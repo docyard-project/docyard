@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 `)
 	if c.Versions != nil {
 		b.WriteString(`        with:
@@ -49,7 +49,7 @@ jobs:
 `)
 	}
 	b.WriteString(`      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 `)
@@ -68,7 +68,7 @@ jobs:
 	}
 	for _, pkg := range c.Python.Packages {
 		if pkg.Src != "" {
-			b.WriteString("      - uses: astral-sh/setup-uv@v5\n")
+			b.WriteString("      - uses: astral-sh/setup-uv@v10.4.2\n")
 			break
 		}
 	}
@@ -81,7 +81,7 @@ jobs:
 	switch {
 	case pagesHere:
 		fmt.Fprintf(&b, `      - run: docyard build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: %s
 
@@ -93,7 +93,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 `, c.Site.Output)
 	case ci == "github-pages":
 		b.WriteString(`      # A deploy key with write access to the repository being published to.

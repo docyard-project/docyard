@@ -158,6 +158,38 @@ func TestInitWritesWorkflows(t *testing.T) {
 	})
 }
 
+// GitHub runs actions that target Node.js 20 on Node.js 24 and warns about
+// each one; these are the first releases of each action that target Node.js
+// 24.
+func TestInitWorkflowActionsTargetNode24(t *testing.T) {
+	want := map[string]string{
+		"actions/checkout":              "v7",
+		"oven-sh/setup-bun":             "v2",
+		"actions/setup-node":            "v7",
+		"astral-sh/setup-uv":            "v10.4.2",
+		"actions/upload-pages-artifact": "v5",
+		"actions/deploy-pages":          "v5",
+	}
+	s := workflow(t, "[[python.packages]]\nname = \"p\"\nsrc = \"p\"\n", "github-pages")
+	seen := map[string]bool{}
+	for _, line := range strings.Split(s, "\n") {
+		_, uses, ok := strings.Cut(line, "uses: ")
+		if !ok {
+			continue
+		}
+		name, version, _ := strings.Cut(strings.TrimSpace(uses), "@")
+		seen[name] = true
+		if want[name] != version {
+			t.Errorf("%s@%s, want @%s", name, version, want[name])
+		}
+	}
+	for name := range want {
+		if !seen[name] {
+			t.Errorf("the workflow does not use %s:\n%s", name, s)
+		}
+	}
+}
+
 // TypeScript 7 does not offer the compiler API the extractor reads.
 func TestInitWorkflowPinsTypeScript5(t *testing.T) {
 	s := workflow(t, "[[api]]\nlanguage = \"typescript\"\nsrc = \"x\"\n", "github-pages")

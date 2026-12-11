@@ -1,6 +1,6 @@
 # Labels for docyard-project/docyard
-# Synced automatically when this file changes on main.
-# To apply manually: npx github-label-sync --access-token $TOKEN --labels .github/labels.yml docyard-project/docyard
+# Synced when this file changes on main.
+# To sync by hand: gh workflow run labels.yml
 
 # ── Type ────────────────────────────────────────────────────────────────────────
 - name: "type: bug"

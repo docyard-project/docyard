@@ -60,10 +60,10 @@ jobs:
       pypi: ${{ steps.plan.outputs.pypi }}
       crates: ${{ steps.plan.outputs.crates }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - id: plan
@@ -156,8 +156,8 @@ jobs:
             ext: .exe
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: packages/docyard/go.sum
@@ -184,7 +184,7 @@ jobs:
           out=$(packages/${{ matrix.pkg }}/bin/docyard --version)
           echo "$out"
           [[ "$out" == "docyard version ${{ needs.plan.outputs.version }}" ]]
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.pkg }}
           path: packages/${{ matrix.pkg }}/bin/
@@ -202,10 +202,10 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       # Trusted publishing needs npm 11.5.1 or newer and Node 22.14 or newer.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
@@ -216,7 +216,7 @@ jobs:
       - run: bun install
       - name: Build the packages
         run: bun run --filter '*' build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: binary-*
           path: ${{ runner.temp }}/binaries
@@ -258,7 +258,7 @@ jobs:
             goarch: amd64
     runs-on: ${{ matrix.runs-on }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Linux: the whole build runs in a manylinux_2_28 container.
       - name: Build and test the wheel (Linux)
@@ -270,16 +270,16 @@ jobs:
             ${{ matrix.container }} bash /work/.github/scripts/build-wheel-linux.sh
 
       # macOS and Windows build and test on the runner itself.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: ${{ !matrix.container }}
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: packages/docyard/go.sum
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: ${{ !matrix.container }}
         with:
           python-version: "3.13"
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
         if: ${{ !matrix.container }}
       - name: Build the wheel
         if: ${{ !matrix.container }}
@@ -302,7 +302,7 @@ jobs:
           "$bin/docyard" init
           test -f docyard.toml
           "$bin/python" -c "import docyard; print(docyard.extract)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.name }}
           path: dist/*.whl
@@ -318,7 +318,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: wheel-*
           path: dist
@@ -347,8 +347,8 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: packages/docyard/go.sum
@@ -404,10 +404,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: npm
         env:
           VERSION: ${{ needs.plan.outputs.version }}
@@ -426,7 +426,7 @@ jobs:
             sleep 30
           done
           echo "::error::uvx docyard@$VERSION did not work"; exit 1
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: matrix.os == 'ubuntu-latest'
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -459,7 +459,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

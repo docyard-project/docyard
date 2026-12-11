@@ -4,6 +4,12 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.1
+
+- The workflow that `docyard init` writes uses releases of its GitHub Actions
+  that run on Node.js 24,
+  so GitHub no longer warns that they target Node.js 20.
+
 ## 1.0.0
 
 The first release.
