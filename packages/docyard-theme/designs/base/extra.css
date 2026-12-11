@@ -1,0 +1,2057 @@
+/* Base: the rules every preset shares.
+ *
+ * Each preset extends this one, so its own stylesheet loads after this file
+ * and only adds what makes it different. The rules here follow common
+ * typographic practice and give every preset the same technical features
+ * (focus rings, reduced motion, forced colors, print, overflow containment,
+ * anchor offsets, tabular numerals). Presets tune the look through the
+ * variables listed in each section instead of restating the rules.
+ *
+ * How the cascade is used
+ * -----------------------
+ * The design stylesheet (this file, then the preset's) is linked after every
+ * component stylesheet, so at equal specificity it wins over the theme's own
+ * rules, and a preset wins over this file. Three kinds of target follow.
+ *
+ *   Nuxt UI classes are layered utilities. Any unlayered rule beats them, so
+ *   base rules for those parts are written in :where() (specificity 0) and
+ *   a preset can override with any selector.
+ *
+ *   Properties that the theme's own unlayered rules already set (scoped
+ *   component styles, main.css) are restated here with the same specificity
+ *   as the rule they replace, so base wins by order and a preset wins over
+ *   base by order. A scoped component rule counts its data-v attribute as
+ *   one class, so ".dy-logo-text" there is (0,2,0).
+ *
+ *   Optional hooks read "var(--dy-x, revert-layer)": with the variable
+ *   unset the declaration rolls back to Nuxt UI's own value, so declaring
+ *   the hook changes nothing until a preset sets it.
+ *
+ * A preset rule must have at least the specificity quoted in a section's
+ * header to override that section. Variables are set on :root.
+ *
+ * Variable vocabulary: --dy-<family>-<property>. Role tokens (accent, rule,
+ * radius, edge, duration) sit in the first section; every family variable
+ * defaults to a role token or to the theme's value, so setting a role token
+ * retunes all families that follow it.
+ */
+
+/* =========================================================================
+ * 1. Role tokens
+ * =========================================================================
+ *
+ * --dy-accent         primary-colored marks (focus, current item, links)  var(--ui-primary)
+ * --dy-rule           hairlines between regions                           var(--ui-border)
+ * --dy-rule-strong    emphasized rules (block frames, table head rule)    var(--ui-border-accented)
+ * --dy-radius         standard corner (controls, rows)                    var(--ui-radius)
+ * --dy-radius-sm      chips, keys, small buttons                          0.67 x --dy-radius
+ * --dy-radius-lg      cards, panels, code blocks                          1.33 x --dy-radius
+ * --dy-radius-pill    fully rounded                                       9999px
+ * --dy-duration       color, border, and underline changes                150ms
+ * --dy-ease           easing of those changes                             Tailwind's default curve
+ * --dy-edge           outer page gutter shared by the header, footer,     1rem; 1.5rem from 640px;
+ *                     breadcrumb bar, and the start of the sidebar        2rem from 1024px; 3rem from 1280px
+ * --dy-selection-bg   text selection fill                                 primary-100 (light), primary-800 (dark)
+ * --dy-selection-fg   text selection color (set only for solid fills)     unset (inherited)
+ * --dy-scrollbar-color  scrollbar-color of the page and inner scrollers   auto
+ * --dy-scrollbar-width  scrollbar-width of code, sidebar, outline, tabs  auto
+ * --dy-code-bg        ground of code listings; --shiki-background        var(--ui-bg-elevated)
+ *                     follows it
+ *
+ * Square designs set --ui-radius (through the design's border.radius) and
+ * all three radius steps follow; presets only set --dy-radius-sm, -lg, or
+ * -pill when one step needs to differ from that ratio.
+ */
+:root {
+  --dy-accent: var(--ui-primary);
+  --dy-rule: var(--ui-border);
+  --dy-rule-strong: var(--ui-border-accented);
+  --dy-radius: var(--ui-radius);
+  --dy-radius-sm: calc(var(--dy-radius) * 0.67);
+  --dy-radius-lg: calc(var(--dy-radius) * 1.33);
+  --dy-radius-pill: 9999px;
+  --dy-duration: 150ms;
+  --dy-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dy-edge: 1rem;
+  --dy-selection-bg: light-dark(
+    var(--ui-color-primary-100),
+    var(--ui-color-primary-800)
+  );
+  --dy-scrollbar-color: auto;
+  --dy-scrollbar-width: auto;
+  --dy-code-bg: var(--ui-bg-elevated);
+
+  /* Native checkboxes, radios, and range inputs take the accent. */
+  accent-color: var(--dy-accent);
+
+  /* Nuxt UI's transition-colors utilities read these two, so one pair of
+   * variables retimes every component. */
+  --default-transition-duration: var(--dy-duration);
+  --default-transition-timing-function: var(--dy-ease);
+
+  /* The code ground is one variable; syntax tokens that a site's Shiki
+   * theme leaves unset fall back to readable values. */
+  --shiki-background: var(--dy-code-bg);
+  --shiki-token-parameter: var(--shiki-foreground);
+}
+@media (min-width: 640px) {
+  :root {
+    --dy-edge: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --dy-edge: 2rem;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --dy-edge: 3rem;
+  }
+}
+
+/* Selection: unlayered, so it replaces the layered default in main.css. */
+::selection {
+  background-color: var(--dy-selection-bg);
+  color: var(--dy-selection-fg, inherit);
+}
+
+html {
+  scrollbar-color: var(--dy-scrollbar-color);
+}
+:where(pre, aside, .dy-toc, .ct-strip, .docyard-nb-output) {
+  scrollbar-width: var(--dy-scrollbar-width);
+}
+
+/* Digits line up wherever they are compared or counted. */
+:where(table, time, output, kbd, [data-slot="kbd"], .tabular-nums, .dy-toc) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+ * 2. Focus ring
+ * =========================================================================
+ *
+ * --dy-focus-color    ring color                                          var(--dy-accent)
+ * --dy-focus-width    ring thickness (3px under prefers-contrast: more)   2px
+ * --dy-focus-offset   gap between control and ring                        2px
+ * --dy-focus-inset    offset used inside scroll containers, where an      -2px
+ *                     outer ring would be clipped
+ *
+ * One ring for every interactive element, as (0,1,0) rules. Form fields keep
+ * Nuxt UI's own ring (it already follows the accent). A preset that needs a
+ * different ring on one surface (ink on a yellow fill) states it with a
+ * more specific selector.
+ */
+:root {
+  --dy-focus-color: var(--dy-accent);
+  --dy-focus-width: 2px;
+  --dy-focus-offset: 2px;
+  --dy-focus-inset: calc(-1 * var(--dy-focus-width));
+}
+:where(
+  a,
+  button,
+  summary,
+  [tabindex]:not([tabindex="-1"]),
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"]
+):focus-visible {
+  outline: var(--dy-focus-width) solid var(--dy-focus-color);
+  outline-offset: var(--dy-focus-offset);
+}
+/* Rows that fill a scrolling or clipping box draw the ring inside it. */
+:where(aside, .dy-toc, [role="dialog"], .ct-strip, .dy-breadcrumbs-bar-inner)
+  :where(a, button, summary, [role="tab"]):focus-visible {
+  outline-offset: var(--dy-focus-inset);
+}
+/* Nuxt UI draws a second ring on the row's pseudo-element; one is enough. */
+:where(aside, [role="dialog"]) a[data-slot="link"]:focus-visible::before {
+  outline: 0;
+}
+/* A card that is one stretched link carries the ring on the whole card. */
+:where(.blog-card):has(.blog-card-title-link:focus-visible) {
+  outline: var(--dy-focus-width) solid var(--dy-focus-color);
+  outline-offset: var(--dy-focus-offset);
+}
+:where(.blog-card) .blog-card-title-link:focus-visible {
+  outline: 0;
+}
+
+/* =========================================================================
+ * 3. Reduced motion, contrast, forced colors
+ * =========================================================================
+ *
+ * No variables: these are guarantees. A reader who asks for less motion gets
+ * no animation or smooth scrolling anywhere; a reader who asks for more
+ * contrast gets stronger borders, muted text raised one step, and a thicker
+ * focus ring; a reader in forced colors still sees which row, tab, or
+ * outline entry is current, because the marks that presets draw with shadows
+ * and fills (which forced colors drops) get a system-color outline.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* html:root outranks a preset's own :root and .dark token blocks. */
+@media (prefers-contrast: more) {
+  html:root {
+    --dy-focus-width: 3px;
+    --dy-link-decoration: currentColor;
+    --dy-link-thickness: 2px;
+    --ui-border: var(--ui-border-accented);
+    --ui-border-muted: var(--ui-border-accented);
+    --ui-text-muted: var(--ui-text-toned);
+    --ui-text-dimmed: var(--ui-text-toned);
+  }
+}
+
+@media (forced-colors: active) {
+  :where(
+      .docs-sidebar-nav,
+      nav[aria-label="Section navigation"],
+      nav[aria-label="Mobile navigation"]
+    )
+    a[data-slot="link"][aria-current="page"],
+  :where(.dy-header-nav)
+    a[data-slot="link"]:is([data-active], [aria-current="page"]),
+  :where(.ct) .ct-tab:is(.ct-tab--active, [aria-selected="true"]),
+  :where(.dy-toc) a[data-slot="link"]:is([data-current], [data-active]),
+  .dy-sidebar-toc-link[data-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    forced-color-adjust: auto;
+  }
+  :where(.dy-shell.dy-shell--nav)::before {
+    border-color: ButtonBorder;
+  }
+  .dy-surround .dy-surround-link:hover {
+    border-color: Highlight;
+  }
+  /* Blocks whose frame and ground are borders and fills. */
+  :where(
+    .docs-prose :is(.docyard-code-block, .ct, .docyard-nb-output-wrap),
+    .docs-prose div:has(> table),
+    .dy-main :is(.blog-card, .papers-link, .team-card, .contact-card),
+    .dy-hero-terminal,
+    header[data-slot="root"],
+    footer
+  ) {
+    border-color: ButtonBorder;
+    forced-color-adjust: auto;
+  }
+}
+
+/* =========================================================================
+ * 4. Overflow containment
+ * =========================================================================
+ *
+ * Wide content scrolls inside its own box instead of widening the page:
+ * code tab strips scroll sideways, long words and URLs break, and grid
+ * tracks may shrink below their widest child.
+ */
+.docs-prose .ct .ct-strip {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: var(--dy-scrollbar-width);
+}
+.docs-prose .ct .ct-tab {
+  flex: none;
+  white-space: nowrap;
+}
+:where(.docs-prose)
+  :where(p, li, dd, td, th, figcaption, blockquote, a, h1, h2, h3, h4, h5, h6) {
+  overflow-wrap: break-word;
+}
+:where(.dy-main, .dy-article > *, .dy-shell > *) {
+  min-width: 0;
+}
+
+/* =========================================================================
+ * 5. Anchor and sticky offsets
+ * =========================================================================
+ *
+ * --dy-sticky-gap     extra room between the sticky chrome and the sticky   0px
+ *                     sidebar and outline rail (large screens)
+ * --dy-sidebar-sticky-gap  the same, for the sidebar alone               var(--dy-sticky-gap)
+ * --dy-toc-sticky-gap      the same, for the outline rail alone          var(--dy-sticky-gap)
+ * --dy-anchor-gap     room kept above a scrolled-to heading or target       1rem
+ * --dy-chrome-height  header, second navigation row, and breadcrumb bar      derived
+ *                     (derived; presets set its
+ *                     inputs, --ui-header-height, on :root)
+ * --dy-sticky-top     chrome height plus the sticky gap (derived; each      derived
+ *                     of the sidebar and the outline gets its own copy)
+ *
+ * Heading anchors land below the sticky header and the breadcrumb bar
+ * whatever the header's height, and every id in the body is a target, so
+ * figures, tables, and equations get the same offset. The two selectors
+ * match main.css's plain and breadcrumb-bar rules at their specificity
+ * ((0,1,0) and (0,3,0)).
+ */
+:root {
+  --dy-sticky-gap: 0px;
+  --dy-anchor-gap: 1rem;
+  --dy-chrome-height: calc(
+    var(--ui-header-height) + var(--dy-subnav-height, 0px) +
+      var(--dy-breadcrumbs-height, 0px)
+  );
+  --dy-sticky-top: calc(var(--dy-chrome-height) + var(--dy-sticky-gap));
+}
+.docs-prose :where(h2, h3, h4, h5, h6, [id]),
+:root:has(.dy-breadcrumbs-bar) .docs-prose :where(h2, h3, h4, h5, h6, [id]) {
+  scroll-margin-top: calc(var(--dy-chrome-height) + var(--dy-anchor-gap));
+}
+.docs-prose :where(.docyard-figure, .docyard-table, .docyard-equation):target {
+  outline: 2px solid color-mix(in oklab, var(--dy-accent) 40%, transparent);
+  outline-offset: 0.5rem;
+}
+@media (min-width: 1024px) {
+  :where(.dy-shell aside) {
+    --dy-sticky-top: calc(
+      var(--dy-chrome-height) +
+        var(--dy-sidebar-sticky-gap, var(--dy-sticky-gap))
+    );
+  }
+  :where(.dy-toc) {
+    --dy-sticky-top: calc(
+      var(--dy-chrome-height) + var(--dy-toc-sticky-gap, var(--dy-sticky-gap))
+    );
+  }
+  :where(.dy-toc, .dy-shell aside) {
+    top: var(--dy-sticky-top);
+    max-height: calc(100vh - var(--dy-sticky-top));
+  }
+  :root:has(.dy-breadcrumbs-bar) :is(.dy-toc, .dy-shell aside) {
+    top: var(--dy-sticky-top);
+    max-height: calc(100vh - var(--dy-sticky-top));
+  }
+}
+
+/* =========================================================================
+ * 6. Print
+ * =========================================================================
+ *
+ * A printed page carries the article only: no header, sidebar, outline,
+ * footer, or copy buttons; blocks do not split across pages; long code
+ * wraps; external link targets are printed; dark mode prints dark ink on
+ * white.
+ */
+@media print {
+  header[data-slot="root"],
+  .dy-shell aside,
+  .dy-toc,
+  .dy-breadcrumbs-bar,
+  .dy-subnav,
+  .dy-surround,
+  .dy-article-footer,
+  footer,
+  .docyard-code-block__copy {
+    display: none !important;
+  }
+  .docs-prose pre {
+    white-space: pre-wrap;
+    overflow: visible;
+  }
+  .docs-prose
+    :is(
+      pre,
+      table,
+      figure,
+      blockquote,
+      .docyard-callout,
+      .docyard-code-block,
+      .docyard-figure,
+      .docyard-nb-output-wrap,
+      .ct
+    ) {
+    break-inside: avoid;
+  }
+  .docs-prose :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+  .docs-prose a[href^="http"]:not([class])::after,
+  .docs-prose a.text-primary[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+  html.dark {
+    color-scheme: light;
+    --ui-bg: #fff;
+    --ui-bg-muted: #f5f5f5;
+    --ui-bg-elevated: #f5f5f5;
+    --ui-text: #222;
+    --ui-text-toned: #333;
+    --ui-text-muted: #444;
+    --ui-text-dimmed: #555;
+    --ui-text-highlighted: #000;
+    --ui-border: #ccc;
+    --ui-border-muted: #ddd;
+    --ui-border-accented: #bbb;
+  }
+}
+
+/* =========================================================================
+ * 7. Page gutter, header, and footer surfaces
+ * =========================================================================
+ *
+ * --dy-topbar-bg        header fill                       Nuxt UI (page color at 75%)
+ * --dy-topbar-backdrop  header backdrop-filter            Nuxt UI (blur)
+ * --dy-topbar-border    header bottom border shorthand    Nuxt UI (1px solid --ui-border)
+ * --dy-topbar-shadow    header bottom hairline (box-shadow)   0 1px 0 0 var(--dy-rule)
+ * --dy-bar-bg           breadcrumb bar fill               page color at 85%
+ * --dy-footer-bg        footer fill                       unset (page ground)
+ * --dy-footer-color     footer text color                 unset (inherited)
+ * --dy-footer-font-size font size of the footer element   unset (inherited);
+ *                       itself, which the brand link      links and credits
+ *                       and the credits inherit           have their own sizes
+ * --dy-footer-shadow    footer top hairline (box-shadow)  0 -1px 0 0 var(--dy-rule)
+ * --dy-footer-link-color         link and credit color    var(--ui-text-muted)
+ * --dy-footer-link-hover         link color on hover      var(--dy-accent)
+ * --dy-footer-link-decoration-hover  underline on hover   links none, credits underline
+ * --dy-footer-size      footer link size                  unset (0.92rem in the full footer of
+ *                                                         header navigation, else 0.875rem)
+ * --dy-footer-meta-size credits size                      unset (0.85rem in the full footer,
+ *                                                         0.8125rem in the compact band)
+ * --dy-footer-pad-block vertical padding of the band      1.125rem
+ *
+ * Every footer variable on :root drives both footers: the full footer
+ * (header navigation, and the credits strip of sidebar navigation) and the
+ * compact band. A preset that restyles only the band sets the variables on
+ * footer.dy-footer-band instead. Leaving the two size variables unset keeps
+ * the component's own sizes, which differ between the footers.
+ *
+ * The header container, footer containers, and breadcrumb bar share
+ * --dy-edge, so the logo, the sidebar text, the bar, and the footer start
+ * on one vertical line. The header fill and edge are (0,0,0) hooks over
+ * Nuxt UI's layered classes; the header hairline is (0,1,1) and the footer
+ * hairline (0,0,1), each above or tying the "header" and "footer" rules in
+ * AppHeader.vue and AppFooter.vue (the page title block's own header
+ * element keeps the core hairline); the bar is (0,1,0) like main.css.
+ */
+:root {
+  --dy-topbar-shadow: 0 1px 0 0 var(--dy-rule);
+  --dy-bar-bg: color-mix(in oklab, var(--ui-bg) 85%, transparent);
+  --dy-footer-shadow: 0 -1px 0 0 var(--dy-rule);
+  --dy-footer-link-color: var(--ui-text-muted);
+  --dy-footer-link-hover: var(--dy-accent);
+  --dy-footer-pad-block: 1.125rem;
+}
+:where(header[data-slot="root"]) {
+  background-color: var(--dy-topbar-bg, revert-layer);
+  -webkit-backdrop-filter: var(--dy-topbar-backdrop, revert-layer);
+  backdrop-filter: var(--dy-topbar-backdrop, revert-layer);
+  border-bottom: var(--dy-topbar-border, revert-layer);
+}
+header[data-slot="root"] {
+  box-shadow: var(--dy-topbar-shadow);
+}
+:where(
+  header[data-slot="root"] > [data-slot="container"],
+  footer [data-slot="container"],
+  footer .dy-footer-band-inner
+) {
+  padding-inline: var(--dy-edge);
+}
+.dy-breadcrumbs-bar,
+.dy-subnav {
+  background: var(--dy-bar-bg);
+}
+.dy-breadcrumbs-bar-inner {
+  padding-inline: var(--dy-edge);
+}
+
+footer {
+  box-shadow: var(--dy-footer-shadow);
+}
+:where(footer) {
+  background-color: var(--dy-footer-bg, revert-layer);
+  color: var(--dy-footer-color, revert-layer);
+  font-size: var(--dy-footer-font-size, revert-layer);
+}
+:root .dy-footer-band-inner {
+  padding-block: var(--dy-footer-pad-block);
+}
+:root .dy-footer-nav-link {
+  color: var(--dy-footer-link-color);
+  font-size: var(--dy-footer-size, 0.92rem);
+}
+:root .dy-footer-band-nav .dy-footer-nav-link,
+:root .dy-footer-nav--meta .dy-footer-nav-link {
+  color: var(--dy-footer-link-color);
+  font-size: var(--dy-footer-size, 0.875rem);
+}
+:root .dy-footer-nav-link:hover {
+  color: var(--dy-footer-link-hover);
+  text-decoration: var(--dy-footer-link-decoration-hover, none);
+}
+:root .dy-footer-credits {
+  font-size: var(--dy-footer-meta-size, 0.85rem);
+}
+:root .dy-footer-band-credits {
+  font-size: var(--dy-footer-meta-size, 0.8125rem);
+}
+:root .dy-footer-band-credits,
+:root .dy-footer-poweredby {
+  color: var(--dy-footer-link-color);
+}
+:root .dy-footer-credits a:hover {
+  color: var(--dy-footer-link-hover);
+  text-decoration: var(--dy-footer-link-decoration-hover, underline);
+}
+
+/* =========================================================================
+ * 8. Header controls, search, and keyboard hints
+ * =========================================================================
+ *
+ * --dy-control-height        height of a control                          2rem
+ * --dy-control-min-width     minimum width of a control                   var(--dy-control-height)
+ * --dy-control-radius        corner radius                                var(--dy-radius)
+ * --dy-control-size          label font size                              0.8125rem
+ * --dy-control-weight        label font weight                            unset (Nuxt UI)
+ * --dy-control-pad-block     vertical padding                             unset (Nuxt UI)
+ * --dy-control-color         label and icon color                         var(--ui-text-toned)
+ * --dy-control-bg            resting fill                                 var(--ui-bg)
+ * --dy-control-border        border shorthand (use transparent to hide)   1px solid var(--dy-rule-strong)
+ * --dy-control-shadow        resting box-shadow (raise, hard offset,      none
+ *                            a ring drawn in place of the border)
+ * --dy-control-hover-bg      fill on hover                                var(--ui-bg-elevated)
+ * --dy-control-hover-border  border color on hover                        var(--dy-rule-strong)
+ * --dy-control-hover-color   label color on hover                         var(--ui-text-highlighted)
+ * --dy-control-hover-shadow  box-shadow on hover                          var(--dy-control-shadow)
+ * --dy-search-width          width of the header search field             clamp(17.5rem, 24vw, 22.5rem)
+ * --dy-search-width-compact  width when a menu fills the header           clamp(10rem, 13vw, 14rem)
+ * --dy-search-gap            space after the field                        0.5rem
+ * --dy-search-color          text and placeholder color of the field      var(--ui-text-muted)
+ *                            (--dy-control-color does not reach it)
+ * --dy-search-size           font size of the field                       var(--dy-control-size)
+ * --dy-search-radius         corner radius of the field                   var(--dy-control-radius)
+ * --dy-filter-border         border of the sidebar filter                 var(--dy-control-border)
+ * --dy-filter-size           font size of the filter                      var(--dy-control-size)
+ * --dy-filter-height         height of the filter (auto for its content)  var(--dy-control-height)
+ * --dy-filter-radius         corner radius of the filter                  var(--dy-control-radius)
+ * --dy-kbd-bg, --dy-kbd-shadow  keyboard hint fill and shadow             unset (Nuxt UI chip)
+ * --dy-kbd-case              keyboard hint text-transform                 uppercase
+ *
+ * The header's right-hand buttons and the phone drawer's copy of them are
+ * one look: search, version, color mode, menu toggle, and links. These are
+ * (0,0,0) rules (plus (0,1,0) for hover). The search field rules tie the
+ * (0,1,1) and (0,2,1) rules in AppHeader.vue, so the compact width applies
+ * in every preset.
+ *
+ * A control is a box of its own: --dy-control-border adds its width to an
+ * auto-width button. A preset that draws the outline as a ring sets
+ * --dy-control-border to 0 and --dy-control-shadow (and
+ * --dy-control-hover-shadow) to the ring, so the buttons keep their size.
+ * The sidebar filter takes the control look through the --dy-filter-*
+ * variables, which default to the control ones; a ring-style control sets
+ * --dy-filter-border to give the filter its frame.
+ */
+:root {
+  --dy-control-height: 2rem;
+  --dy-control-radius: var(--dy-radius);
+  --dy-control-size: 0.8125rem;
+  --dy-control-color: var(--ui-text-toned);
+  --dy-control-bg: var(--ui-bg);
+  --dy-control-border: 1px solid var(--dy-rule-strong);
+  --dy-control-shadow: none;
+  --dy-control-hover-bg: var(--ui-bg-elevated);
+  --dy-control-hover-border: var(--dy-rule-strong);
+  --dy-control-hover-color: var(--ui-text-highlighted);
+  --dy-search-width: clamp(17.5rem, 24vw, 22.5rem);
+  --dy-search-width-compact: clamp(10rem, 13vw, 14rem);
+  --dy-search-gap: 0.5rem;
+  --dy-search-color: var(--ui-text-muted);
+  --dy-search-radius: var(--dy-control-radius);
+}
+:where(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+  :where([data-slot="right"] > button) {
+  box-sizing: border-box;
+  justify-content: center;
+  min-width: var(--dy-control-min-width, var(--dy-control-height));
+  height: var(--dy-control-height);
+  padding-block: var(--dy-control-pad-block, revert-layer);
+  border: var(--dy-control-border);
+  border-radius: var(--dy-control-radius);
+  background: var(--dy-control-bg);
+  color: var(--dy-control-color);
+  font-size: var(--dy-control-size);
+  font-weight: var(--dy-control-weight, revert-layer);
+  box-shadow: var(--dy-control-shadow);
+}
+:where(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+  :where([data-slot="right"] > button:hover) {
+  border-color: var(--dy-control-hover-border);
+  background: var(--dy-control-hover-bg);
+  color: var(--dy-control-hover-color);
+  box-shadow: var(--dy-control-hover-shadow, var(--dy-control-shadow));
+}
+:where(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+  :where([data-slot="right"] > .dy-search-field) {
+  font-size: var(--dy-search-size, var(--dy-control-size));
+}
+header .dy-search-field {
+  width: var(--dy-search-width);
+  margin-inline-end: var(--dy-search-gap);
+  color: var(--dy-search-color);
+  border-radius: var(--dy-search-radius);
+}
+header .dy-search-field.dy-search-field--compact {
+  width: var(--dy-search-width-compact);
+}
+/* The sidebar filter is one more control. It ties the (0,1,0) rule in
+ * DocsSidebarTop.vue. */
+.dy-sidebar-filter {
+  box-sizing: border-box;
+  height: var(--dy-filter-height, var(--dy-control-height));
+  border: var(--dy-filter-border, var(--dy-control-border));
+  border-radius: var(--dy-filter-radius, var(--dy-control-radius));
+  background: var(--dy-control-bg);
+  font-size: var(--dy-filter-size, var(--dy-control-size));
+}
+html kbd,
+html [data-slot="kbd"] {
+  background: var(--dy-kbd-bg, revert-layer);
+  box-shadow: var(--dy-kbd-shadow, revert-layer);
+  text-transform: var(--dy-kbd-case, uppercase);
+}
+
+/* =========================================================================
+ * 9. Logo text
+ * =========================================================================
+ *
+ * --dy-logo-font          font family of the site name                   var(--font-sans)
+ * --dy-logo-size          size in the header and the drawer              0.98rem
+ * --dy-logo-size-footer   size in the footer                             var(--dy-logo-size)
+ * --dy-logo-weight        weight                                         700
+ * --dy-logo-tracking      letter-spacing                                 normal
+ * --dy-logo-color         color                                          var(--ui-text-highlighted)
+ *
+ * (0,2,0), tying AppLogo.vue's scoped rule.
+ */
+:root {
+  --dy-logo-font: var(--font-sans);
+  --dy-logo-size: 0.98rem;
+  --dy-logo-size-footer: var(--dy-logo-size);
+  --dy-logo-weight: 700;
+  --dy-logo-tracking: normal;
+  --dy-logo-color: var(--ui-text-highlighted);
+}
+.dy-logo .dy-logo-text {
+  font-family: var(--dy-logo-font);
+  font-size: var(--dy-logo-size);
+  font-weight: var(--dy-logo-weight);
+  letter-spacing: var(--dy-logo-tracking);
+  color: var(--dy-logo-color);
+}
+footer .dy-logo .dy-logo-text {
+  font-size: var(--dy-logo-size-footer);
+}
+
+/* =========================================================================
+ * 10. Header section tabs (navigation "tabs" and "header")
+ * =========================================================================
+ *
+ * Every variable is an optional hook: unset keeps Nuxt UI's pill menu.
+ *
+ * --dy-nav-gap           gap between entries (the fold-into-More logic     unset
+ *                        reads it, so it stays a gap on the list)
+ * --dy-nav-pad           entry padding                                     unset
+ * --dy-nav-size          font size                                         unset
+ * --dy-nav-weight        font weight                                       unset
+ * --dy-nav-radius        radius of the hover and current fill              unset
+ * --dy-nav-color         resting color                                     contrast-checked gray
+ * --dy-nav-hover-color   color on hover or while a dropdown is open        unset
+ * --dy-nav-hover-bg      fill on hover                                     unset
+ * --dy-nav-active-color  color of the entry holding the current page       unset
+ * --dy-nav-active-weight weight of that entry                              unset
+ * --dy-nav-active-bg     fill of that entry                                unset
+ * --dy-nav-active-shadow box-shadow mark (an underline is                  unset
+ *                        inset 0 -2px 0 <color>)
+ * --dy-nav-icon-display  display of leading icons (none hides them)        unset (shown)
+ *
+ * --dy-header-nav-align  where the menu sits between the logo and the      flex-start
+ *                        controls: flex-start, center, or flex-end
+ * --dy-header-nav-gap    room between the logo and the menu                1rem
+ *
+ * The menu is hidden below lg by its own class. On large screens its cell
+ * takes all the room between the logo and the controls, which is also the
+ * width the menu folds its entries into, and --dy-header-nav-align places
+ * the menu in that cell. The alignment is a site-level choice: presets do
+ * not set it, so every preset starts the menu next to the logo. The
+ * entry holding the current page is a[data-active][aria-current="page"].
+ * Specificity (0,0,0) plus (0,1,0) per state; the label rule ties
+ * main.css's "header nav [data-slot=linkTitle]" at (0,1,2).
+ */
+:root {
+  --dy-nav-color: light-dark(oklch(44% 0.004 80), oklch(73% 0.004 80));
+  --dy-header-nav-align: flex-start;
+  --dy-header-nav-gap: 1rem;
+}
+@media (min-width: 1024px) {
+  :where(header[data-slot="root"]:has(.dy-header-nav))
+    > [data-slot="container"] {
+    & > :where([data-slot="left"]) {
+      flex: 0 1 auto;
+    }
+    & > :where([data-slot="center"]) {
+      flex: 1 1 0;
+      min-width: 0;
+      justify-content: var(--dy-header-nav-align);
+      padding-inline-start: var(--dy-header-nav-gap);
+    }
+    & > :where([data-slot="right"]) {
+      flex: 0 0 auto;
+    }
+  }
+}
+:where(.dy-header-nav) {
+  & :where([data-slot="list"]) {
+    gap: var(--dy-nav-gap, revert-layer);
+  }
+  & :where([data-slot="link"]) {
+    padding: var(--dy-nav-pad, revert-layer);
+    border-radius: var(--dy-nav-radius, revert-layer);
+    font-size: var(--dy-nav-size, revert-layer);
+    font-weight: var(--dy-nav-weight, revert-layer);
+    color: var(--dy-nav-color);
+  }
+  & :where([data-slot="link"])::before {
+    border-radius: var(--dy-nav-radius, revert-layer);
+  }
+  & :where([data-slot="link"]:is(:hover, [data-state="open"])) {
+    color: var(--dy-nav-hover-color, revert-layer);
+  }
+  & :where([data-slot="link"]:is(:hover, [data-state="open"]))::before {
+    background: var(--dy-nav-hover-bg, revert-layer);
+  }
+  & :where(a[data-slot="link"]:is([data-active], [aria-current="page"])) {
+    color: var(--dy-nav-active-color, revert-layer);
+    font-weight: var(--dy-nav-active-weight, revert-layer);
+    box-shadow: var(--dy-nav-active-shadow, revert-layer);
+  }
+  &
+    :where(
+      a[data-slot="link"]:is([data-active], [aria-current="page"])
+    )::before {
+    background: var(--dy-nav-active-bg, revert-layer);
+  }
+  & :where([data-slot="linkLeadingIcon"]) {
+    display: var(--dy-nav-icon-display, revert-layer);
+  }
+}
+header nav [data-slot="linkTitle"],
+header nav [data-slot="linkLabel"] {
+  color: inherit;
+}
+
+/* =========================================================================
+ * 11. Shell: page container, sidebar column, panel, rail gap (1024px and up)
+ * =========================================================================
+ *
+ * --dy-shell-inset      inline padding of the page container            var(--dy-edge)
+ * --dy-shell-gap        gap between the sidebar and the main area       2.5rem
+ * --dy-sidebar-padding  padding of the sticky sidebar column            2rem 1.625rem 2rem 1rem
+ * --dy-sidebar-margin   margin of that column (Nuxt UI pulls it left)   0 0 0 -1rem
+ * --dy-sidebar-fill     fill of the panel behind the sidebar            transparent
+ * --dy-sidebar-rule     color of the panel's right hairline             var(--dy-rule)
+ * --dy-rail-gap         gap between the text column and the outline     2.5rem
+ *                       rail (the rail-reserve rule reads it too)
+ *
+ * A sidebar that sits on the viewport edge sets --dy-shell-inset to 0px,
+ * --dy-sidebar-margin to 0, and puts --dy-edge in the start of
+ * --dy-sidebar-padding. The panel rule ties main.css's
+ * ".dy-shell.dy-shell--nav::before" at (0,2,1). The page-header offset
+ * rules restate main.css's with --dy-rail-gap in place of its literal gap,
+ * at the same specificity ((0,3,0) and :where()), so one variable moves
+ * the whole block.
+ */
+:root {
+  --dy-shell-inset: var(--dy-edge);
+  --dy-shell-gap: 2.5rem;
+  --dy-sidebar-padding: 2rem 1.625rem 2rem 1rem;
+  --dy-sidebar-margin: 0 0 0 -1rem;
+  --dy-sidebar-fill: transparent;
+  --dy-sidebar-rule: var(--dy-rule);
+  --dy-rail-gap: 2.5rem;
+}
+@media (min-width: 1024px) {
+  :where(div:has(> .dy-shell)) {
+    padding-inline: var(--dy-shell-inset);
+  }
+  :where(.dy-shell.dy-shell--nav) {
+    column-gap: var(--dy-shell-gap);
+  }
+  :where(.dy-shell > aside[data-slot="left"]) {
+    margin: var(--dy-sidebar-margin);
+    padding: var(--dy-sidebar-padding);
+  }
+  .dy-shell.dy-shell--nav::before {
+    left: 0;
+    width: var(--dy-sidebar-width);
+    box-sizing: border-box;
+    background: var(--dy-sidebar-fill);
+    border-inline-end: 1px solid var(--dy-sidebar-rule);
+  }
+  :where(.dy-article:has(> .dy-toc)) {
+    column-gap: var(--dy-rail-gap);
+  }
+  .dy-page-header:has(+ .dy-article > .dy-toc),
+  .dy-notebook-breadcrumbs:has(~ .dy-article > .dy-toc) {
+    max-width: min(
+      var(--dy-column-max),
+      calc(100% - var(--dy-toc-width) - var(--dy-rail-gap))
+    );
+  }
+  :where(.dy-page-header, .dy-notebook-flag, .dy-notebook-breadcrumbs):where(
+    :has(~ .dy-article > .dy-toc)
+  ),
+  :where(.dy-landing--column:has(> .dy-article > .dy-toc) > :first-child) {
+    margin-left: max(
+      0px,
+      calc(
+        (
+            100% - var(--dy-toc-width) - var(--dy-rail-gap) -
+              var(--dy-column-max)
+          ) /
+          2
+      )
+    );
+  }
+}
+
+/* =========================================================================
+ * 12. Capitalized labels
+ * =========================================================================
+ *
+ * --dy-label-font      font family                                         var(--font-sans)
+ * --dy-label-size      font size                                           0.6875rem
+ * --dy-label-weight    weight                                              700
+ * --dy-label-case      text-transform (none for sentence case)             uppercase
+ * --dy-label-tracking  letter-spacing; 5 to 12 percent when uppercase,     0.06em
+ *                      0 otherwise
+ * --dy-label-color     color                                               var(--ui-text-muted)
+ * --dy-toc-title-size, -weight, -case, -tracking, -color   the outline title
+ *                      alone                                               the matching --dy-label-*
+ * --dy-surround-label-size, --dy-surround-label-tracking   the previous and
+ *                      next direction label alone                          the matching --dy-label-*
+ *
+ * One style for the sidebar group label, the outline title, and the
+ * previous and next direction label. A preset that styles the outline title
+ * (a sentence-case heading beside capitalized group labels) or the direction
+ * label differently sets the per-element variables. Setting --dy-label-*
+ * on the element itself also works. Specificity: the sidebar label is
+ * (0,1,0) like its rule in DocsSidebarNav.vue; the outline title is
+ * (0,0,0) over layered classes; the direction label is (0,2,0) like its
+ * scoped rule.
+ */
+:root {
+  --dy-label-font: var(--font-sans);
+  --dy-label-size: 0.6875rem;
+  --dy-label-weight: 700;
+  --dy-label-case: uppercase;
+  --dy-label-tracking: 0.06em;
+  --dy-label-color: var(--ui-text-muted);
+}
+.docs-sidebar-section-label {
+  font-family: var(--dy-label-font);
+  font-size: var(--dy-label-size);
+  font-weight: var(--dy-label-weight);
+  text-transform: var(--dy-label-case);
+  letter-spacing: var(--dy-label-tracking);
+  color: var(--dy-label-color);
+}
+:where(.dy-toc) :where([data-slot="title"]) {
+  font-family: var(--dy-label-font);
+  font-size: var(--dy-toc-title-size, var(--dy-label-size));
+  font-weight: var(--dy-toc-title-weight, var(--dy-label-weight));
+  text-transform: var(--dy-toc-title-case, var(--dy-label-case));
+  letter-spacing: var(--dy-toc-title-tracking, var(--dy-label-tracking));
+  color: var(--dy-toc-title-color, var(--dy-label-color));
+}
+.dy-surround .dy-surround-label {
+  font-family: var(--dy-label-font);
+  font-size: var(--dy-surround-label-size, var(--dy-label-size));
+  font-weight: var(--dy-label-weight);
+  text-transform: var(--dy-label-case);
+  letter-spacing: var(--dy-surround-label-tracking, var(--dy-label-tracking));
+  color: var(--dy-label-color);
+}
+
+/* =========================================================================
+ * 13. Sidebar rows (desktop sidebar, drawer, and ungrouped lists)
+ * =========================================================================
+ *
+ * --dy-sidebar-size          row font size                                0.875rem
+ * --dy-sidebar-pad           row padding                                  0.375rem 0.625rem
+ * --dy-sidebar-label-inset  start inset of group labels (rows are pulled   0px
+ *                            out by Nuxt UI, so labels sit flush)
+ * --dy-sidebar-label-inset-end  end inset of group labels                  var(--dy-sidebar-label-inset)
+ * --dy-sidebar-color         resting color                                var(--ui-text-muted)
+ * --dy-sidebar-hover-color   color on hover                               var(--ui-text-highlighted)
+ * --dy-sidebar-hover-bg      fill on hover                                elevated at 50%
+ * --dy-sidebar-active-color  color of the current page's row              var(--dy-accent)
+ * --dy-sidebar-active-weight weight of that row                           500
+ * --dy-sidebar-active-bg     fill of that row                             var(--ui-bg-elevated)
+ * --dy-sidebar-bar           width of the bar on that row (0px for none)  0px
+ * --dy-sidebar-bar-color     color of the bar                             var(--dy-accent)
+ * --dy-sidebar-radius        radius of the row fill and of the row        var(--dy-radius)
+ *                            itself (the focus ring follows it)
+ * --dy-sidebar-pill-inset    inset of the fill inside the row             1px 0
+ * --dy-sidebar-icon-display  display of leading icons (none hides them)   inline-block
+ * --dy-sidebar-title-wrap    white-space of row titles (normal wraps)     nowrap
+ * --dy-sidebar-section-gap   space between groups                         1.25rem
+ * --dy-sidebar-label-gap     space under a group label (the same in every   0.625rem
+ *                            preset; presets do not change it)
+ *
+ * The hook is the grouped list's .docs-sidebar-nav plus the two labeled
+ * navs that wrap the ungrouped lists and the drawer, so rows are styled on
+ * every branch. The current page is the row with aria-current="page", not
+ * Nuxt UI's color class. Row rules are (0,0,0) with (0,1,0) per state,
+ * over layered classes; the group gap and title rules tie the (0,1,0)
+ * rules in DocsSidebarNav.vue and DocsSidebarTop.vue.
+ */
+:root {
+  --dy-sidebar-size: 0.875rem;
+  --dy-sidebar-pad: 0.375rem 0.625rem;
+  --dy-sidebar-label-inset: 0px;
+  --dy-sidebar-color: var(--ui-text-muted);
+  --dy-sidebar-hover-color: var(--ui-text-highlighted);
+  --dy-sidebar-hover-bg: color-mix(
+    in oklab,
+    var(--ui-bg-elevated) 50%,
+    transparent
+  );
+  --dy-sidebar-active-color: var(--dy-accent);
+  --dy-sidebar-active-weight: 500;
+  --dy-sidebar-active-bg: var(--ui-bg-elevated);
+  --dy-sidebar-bar: 0px;
+  --dy-sidebar-bar-color: var(--dy-accent);
+  --dy-sidebar-radius: var(--dy-radius);
+  --dy-sidebar-pill-inset: 1px 0;
+  --dy-sidebar-icon-display: inline-block;
+  --dy-sidebar-title-wrap: nowrap;
+  --dy-sidebar-label-gap: 0.625rem;
+  --dy-sidebar-section-gap: 1.25rem;
+}
+:where(
+  .docs-sidebar-nav,
+  nav[aria-label="Section navigation"],
+  nav[aria-label="Mobile navigation"]
+) {
+  & :where(a[data-slot="link"], [data-slot="itemWithChildren"] > button) {
+    padding: var(--dy-sidebar-pad);
+    border-radius: var(--dy-sidebar-radius);
+    font-size: var(--dy-sidebar-size);
+  }
+  &
+    :where(
+      a[data-slot="link"],
+      [data-slot="itemWithChildren"] > button
+    )::before {
+    inset: var(--dy-sidebar-pill-inset);
+    border-radius: var(--dy-sidebar-radius);
+  }
+  & :where(a[data-slot="link"]:not([aria-current="page"])) {
+    color: var(--dy-sidebar-color);
+  }
+  & :where(a[data-slot="link"]:not([aria-current="page"]):hover) {
+    color: var(--dy-sidebar-hover-color);
+  }
+  & :where(a[data-slot="link"]:not([aria-current="page"]):hover)::before {
+    background: var(--dy-sidebar-hover-bg);
+  }
+  & :where(a[data-slot="link"][aria-current="page"]) {
+    color: var(--dy-sidebar-active-color);
+    font-weight: var(--dy-sidebar-active-weight);
+  }
+  & :where(a[data-slot="link"][aria-current="page"])::before {
+    background: var(--dy-sidebar-active-bg);
+    box-shadow: inset var(--dy-sidebar-bar) 0 0 var(--dy-sidebar-bar-color);
+  }
+  & :where([data-slot="linkLeadingIcon"]) {
+    display: var(--dy-sidebar-icon-display);
+  }
+  & :where([data-slot="linkTitle"], .truncate) {
+    white-space: var(--dy-sidebar-title-wrap);
+  }
+}
+/* One gap under every section label, in every preset: presets do not set
+ * the label's margin or block padding. */
+.docs-sidebar-section-label {
+  margin: 0 0 var(--dy-sidebar-label-gap);
+  padding-block: 0;
+  padding-inline: var(--dy-sidebar-label-inset)
+    var(--dy-sidebar-label-inset-end, var(--dy-sidebar-label-inset));
+}
+.docs-sidebar-section + .docs-sidebar-section {
+  margin-top: var(--dy-sidebar-section-gap);
+}
+/* Outline placed in the sidebar (toc.placement "sidebar"): the current
+ * heading is marked like the current entry of the outline rail. */
+.dy-sidebar-toc-link[data-current] {
+  color: var(--dy-toc-current-color);
+  font-weight: var(--dy-toc-current-weight);
+}
+
+/* =========================================================================
+ * 14. Outline rail ("On this page")
+ * =========================================================================
+ *
+ * --dy-toc-size           entry font size                                  0.875rem
+ * --dy-toc-pad-block      entry vertical padding                           0.25rem
+ * --dy-toc-color          resting entry color                              var(--ui-text-muted)
+ * --dy-toc-hover-color    color on hover                                   var(--ui-text)
+ * --dy-toc-active-color   color of every heading in view                   var(--dy-accent)
+ * --dy-toc-current-color  color of the one current heading                 var(--dy-toc-active-color)
+ * --dy-toc-current-weight weight of that entry                             400
+ * --dy-toc-rail           color of the 1px rail the entries hang on        var(--dy-rule)
+ * --dy-toc-indicator-display  display of the sliding indicator             block
+ * --dy-toc-indicator-width    width of the indicator                       1px
+ * --dy-toc-indicator-color    color of the indicator                       var(--dy-accent)
+ * --dy-toc-bar-width      width of a per-entry bar on the current          0px
+ *                         heading (use with the indicator hidden)
+ * --dy-toc-bar-color      color of that bar                                var(--dy-accent)
+ *
+ * Marks key on the data attributes DocsToc.vue sets: [data-active] on every
+ * heading in view and [data-current] on exactly one. Specificity (0,0,0)
+ * plus (0,1,0) per state, over layered Nuxt UI classes; the entries that
+ * Nuxt UI already colors by its text-primary class keep that color.
+ */
+:root {
+  --dy-toc-size: 0.875rem;
+  --dy-toc-pad-block: 0.25rem;
+  --dy-toc-color: var(--ui-text-muted);
+  --dy-toc-hover-color: var(--ui-text);
+  --dy-toc-active-color: var(--dy-accent);
+  --dy-toc-current-color: var(--dy-toc-active-color);
+  --dy-toc-current-weight: 400;
+  --dy-toc-rail: var(--dy-rule);
+  --dy-toc-indicator-display: block;
+  --dy-toc-indicator-width: 1px;
+  --dy-toc-indicator-color: var(--dy-accent);
+  --dy-toc-bar-width: 0px;
+  --dy-toc-bar-color: var(--dy-accent);
+}
+:where(.dy-toc) {
+  & :where(a[data-slot="link"]) {
+    padding-block: var(--dy-toc-pad-block);
+    border-inline-start: var(--dy-toc-bar-width) solid transparent;
+    font-size: var(--dy-toc-size);
+  }
+  &
+    :where(
+      a[data-slot="link"]:not(
+          [data-active],
+          [data-current],
+          [class~="text-primary"]
+        )
+    ) {
+    color: var(--dy-toc-color);
+  }
+  & :where(a[data-slot="link"]:not([data-active], [data-current]):hover) {
+    color: var(--dy-toc-hover-color);
+  }
+  & :where(a[data-slot="link"][data-active]) {
+    color: var(--dy-toc-active-color);
+  }
+  & :where(a[data-slot="link"][data-current]) {
+    color: var(--dy-toc-current-color);
+    font-weight: var(--dy-toc-current-weight);
+    border-inline-start-color: var(--dy-toc-bar-color);
+  }
+  & :where([data-slot="list"]) {
+    border-color: var(--dy-toc-rail);
+  }
+  & :where([data-slot="indicator"]) {
+    display: var(--dy-toc-indicator-display);
+    width: var(--dy-toc-indicator-width);
+  }
+  & :where([data-slot="indicatorActive"]) {
+    background: var(--dy-toc-indicator-color);
+  }
+}
+
+/* =========================================================================
+ * 15. Previous and next links
+ * =========================================================================
+ *
+ * --dy-surround-gap            gap between the two links                   0.75rem; 1rem from 640px
+ * --dy-surround-margin-top     space above the block                       0px
+ * --dy-surround-pad            link padding                                0.75rem 1rem
+ * --dy-surround-min-height     link minimum height                         4rem
+ * --dy-surround-border         link border shorthand (0 for none)          1px solid var(--dy-rule)
+ * --dy-surround-radius         link radius                                 var(--dy-radius)
+ * --dy-surround-bg             link fill                                   var(--ui-bg)
+ * --dy-surround-hover-border   border color on hover                       var(--dy-accent)
+ * --dy-surround-hover-bg       fill on hover                               var(--ui-bg-elevated)
+ * --dy-surround-title-size     page title size                             0.95rem
+ * --dy-surround-title-weight   page title weight                           500
+ * --dy-surround-title-leading  page title line height                      1.35
+ * --dy-surround-title-color    page title color                            var(--ui-text-highlighted)
+ * --dy-surround-hover-color    title and arrow color on hover              var(--dy-accent)
+ * --dy-surround-arrow-size     arrow icon size                             1.125rem
+ * --dy-surround-arrow-display  display of the arrows (none hides them)     block
+ * --dy-surround-separator      display of the separator rule before it     unset (Nuxt UI)
+ *
+ * All rules tie DocsSurround.vue's scoped rules: (0,2,0) for the block,
+ * link, title, and arrow; (0,3,0) for link hover; (0,4,0) for the hovered
+ * title and arrow. Presets that draw cards from extra elements (shared
+ * edges, dividers, guillemets) keep those and use the variables for the
+ * rest. The label is styled by the label section.
+ */
+:root {
+  --dy-surround-gap: 0.75rem;
+  --dy-surround-margin-top: 0px;
+  --dy-surround-pad: 0.75rem 1rem;
+  --dy-surround-min-height: 4rem;
+  --dy-surround-border: 1px solid var(--dy-rule);
+  --dy-surround-radius: var(--dy-radius);
+  --dy-surround-bg: var(--ui-bg);
+  --dy-surround-hover-border: var(--dy-accent);
+  --dy-surround-hover-bg: var(--ui-bg-elevated);
+  --dy-surround-title-size: 0.95rem;
+  --dy-surround-title-weight: 500;
+  --dy-surround-title-color: var(--ui-text-highlighted);
+  --dy-surround-hover-color: var(--dy-accent);
+  --dy-surround-arrow-size: 1.125rem;
+  --dy-surround-arrow-display: block;
+}
+@media (min-width: 640px) {
+  :root {
+    --dy-surround-gap: 1rem;
+  }
+}
+:root .dy-surround {
+  gap: var(--dy-surround-gap);
+  margin-top: var(--dy-surround-margin-top);
+}
+.dy-surround .dy-surround-link {
+  min-height: var(--dy-surround-min-height);
+  padding: var(--dy-surround-pad);
+  border: var(--dy-surround-border);
+  border-radius: var(--dy-surround-radius);
+  background: var(--dy-surround-bg);
+}
+.dy-surround .dy-surround-link:hover {
+  border-color: var(--dy-surround-hover-border);
+  background: var(--dy-surround-hover-bg);
+}
+.dy-surround .dy-surround-title {
+  font-size: var(--dy-surround-title-size);
+  font-weight: var(--dy-surround-title-weight);
+  line-height: var(--dy-surround-title-leading, 1.35);
+  color: var(--dy-surround-title-color);
+}
+.dy-surround .dy-surround-arrow {
+  display: var(--dy-surround-arrow-display);
+  width: var(--dy-surround-arrow-size);
+  height: var(--dy-surround-arrow-size);
+}
+.dy-surround .dy-surround-link:hover .dy-surround-title,
+.dy-surround .dy-surround-link:hover .dy-surround-arrow {
+  color: var(--dy-surround-hover-color);
+}
+:where([role="separator"]:has(+ .dy-surround)) {
+  display: var(--dy-surround-separator, revert-layer);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dy-surround .dy-surround-arrow {
+    transform: none !important;
+  }
+}
+
+/* =========================================================================
+ * 16. Block frame and rhythm
+ * =========================================================================
+ *
+ * --dy-block-gap        space between boxed blocks                         1.25rem
+ * --dy-block-gap-start  space above a block (0 for bottom-only spacing)    var(--dy-block-gap)
+ * --dy-callout-gap, --dy-callout-gap-start   the same for callouts          the block values
+ * --dy-tabs-gap, --dy-tabs-gap-start         the same for code tabs         the block values
+ * --dy-output-gap, --dy-output-gap-start     the same for notebook output   the block values
+ * --dy-block-radius     corner of code blocks, tabs, outputs, callouts     var(--dy-radius-lg)
+ * --dy-block-border     border shorthand of those boxes                    1px solid var(--dy-rule-strong)
+ * --dy-block-shadow     resting shadow of those boxes                      none
+ * --dy-pre-shadow        shadow of the code listing alone                   var(--dy-block-shadow)
+ * --dy-tab-border, --dy-tab-shadow       frame and strip border, shadow of  the block values
+ *                        code tabs
+ * --dy-output-border, --dy-output-radius, --dy-output-shadow   frame of     the block values
+ *                        notebook output
+ *
+ * Specificity (0,2,0), tying the scoped rules of the code block wrapper,
+ * code tabs, and notebook output; the bare pre ties main.css at (0,1,0).
+ * The notebook seam rules in main.css stay more specific, so joined cells
+ * remain flush whatever radius is set.
+ */
+:root {
+  --dy-block-gap: 1.25rem;
+  --dy-block-gap-start: var(--dy-block-gap);
+  --dy-block-radius: var(--dy-radius-lg);
+  --dy-block-border: 1px solid var(--dy-rule-strong);
+  --dy-block-shadow: none;
+}
+.docs-prose
+  :is(.docyard-code-block, .docyard-figure, .docyard-table, .docyard-equation) {
+  margin-block: var(--dy-block-gap-start) var(--dy-block-gap);
+}
+.docs-prose .docyard-callout {
+  margin-block: var(--dy-callout-gap-start, var(--dy-block-gap-start))
+    var(--dy-callout-gap, var(--dy-block-gap));
+}
+.docs-prose .ct {
+  margin-block: var(--dy-tabs-gap-start, var(--dy-block-gap-start))
+    var(--dy-tabs-gap, var(--dy-block-gap));
+}
+.docs-prose .docyard-nb-output-wrap {
+  margin-block: var(--dy-output-gap-start, var(--dy-block-gap-start))
+    var(--dy-output-gap, var(--dy-block-gap));
+}
+.docs-prose :where(pre) {
+  margin-block: var(--dy-block-gap-start) var(--dy-block-gap);
+}
+
+/* =========================================================================
+ * 17. Code blocks, filename bar, line numbers, copy button
+ * =========================================================================
+ *
+ * --dy-code-size         listing font size                                 0.83rem
+ * --dy-code-pad-block   listing vertical padding                          1.1rem
+ * --dy-code-pad-inline  listing start padding; highlighted lines bleed     1.25rem
+ *                        across it
+ * --dy-code-copy-reserve right padding that keeps text clear of the        3.25rem
+ *                        copy button
+ * --dy-code-bar-bg       filename bar fill                                 var(--ui-bg-muted)
+ * --dy-code-bar-fg       filename bar color                                var(--ui-text-muted)
+ * --dy-code-bar-size     filename bar font size                            0.75rem
+ * --dy-code-bar-pad      filename bar padding                              0.4rem 5rem 0.4rem 1.25rem
+ * --dy-code-lines        line number content; counter(dy-line) turns       none
+ *                        numbers on
+ * --dy-code-gutter       width of the number column                        2rem
+ * --dy-code-gutter-gap   space between the numbers and the text            1rem
+ * --dy-code-highlight    fill of lines marked highlight or highlighted     9% of the text color
+ * --dy-copy-inset        distance of the copy button from the corner       0.5rem
+ * --dy-copy-inset-titled top distance when a filename bar is present       0.2rem
+ * --dy-copy-radius       button radius                                     var(--dy-radius-sm)
+ * --dy-copy-fg           resting color                                     oklch(48% 0.005 80)
+ * --dy-copy-fg-hover     color while the block is hovered                  var(--ui-text)
+ * --dy-copy-bg-hover     fill while the block is hovered                   var(--ui-bg)
+ * --dy-copy-border-hover border while the block is hovered                 var(--dy-rule-strong)
+ * --dy-copy-fg-done      color and border after a copy                     var(--dy-accent)
+ * --dy-copy-idle-opacity opacity at rest (0 reveals it on hover or focus)  1
+ * --dy-copy-icon-display, --dy-copy-label-display  none hides the part     inline-block, inline
+ *                        (the button carries an aria-label, so hiding the
+ *                        label leaves its accessible name intact)
+ *
+ * The box stays on the listing (the pre); the filename bar joins its top.
+ * Specificity: pre (0,1,0) like main.css; the wrapper's padding (0,3,0);
+ * the bar (0,2,0); the copy button and its hover rules (0,3,0) to (0,4,0),
+ * each tying the scoped rule it replaces, so no !important is needed. A
+ * site built with Shiki's variable syntax mode takes the ground from
+ * --shiki-background, which follows --dy-code-bg; the default mode writes
+ * the ground inline and is not affected.
+ */
+:root {
+  --dy-code-size: 0.83rem;
+  --dy-code-pad-block: 1.1rem;
+  --dy-code-pad-inline: 1.25rem;
+  --dy-code-copy-reserve: 3.25rem;
+  --dy-code-bar-bg: var(--ui-bg-muted);
+  --dy-code-bar-fg: var(--ui-text-muted);
+  --dy-code-bar-size: 0.75rem;
+  --dy-code-bar-pad: 0.4rem 5rem 0.4rem 1.25rem;
+  --dy-code-lines: none;
+  --dy-code-gutter: 2rem;
+  --dy-code-gutter-gap: 1rem;
+  --dy-code-highlight: color-mix(in oklab, currentColor 9%, transparent);
+  --dy-copy-inset: 0.5rem;
+  --dy-copy-inset-titled: 0.2rem;
+  --dy-copy-radius: var(--dy-radius-sm);
+  --dy-copy-fg: oklch(48% 0.005 80);
+  --dy-copy-fg-hover: var(--ui-text);
+  --dy-copy-bg-hover: var(--ui-bg);
+  --dy-copy-border-hover: var(--dy-rule-strong);
+  --dy-copy-fg-done: var(--dy-accent);
+  --dy-copy-idle-opacity: 1;
+  --dy-copy-icon-display: inline-block;
+  --dy-copy-label-display: inline;
+}
+.docs-prose :where(pre) {
+  padding: var(--dy-code-pad-block) var(--dy-code-pad-inline);
+  border: var(--dy-block-border);
+  border-radius: var(--dy-block-radius);
+  /* Forced: a syntax theme may write its own ground inline on the listing. */
+  background: var(--dy-code-bg) !important;
+  box-shadow: var(--dy-pre-shadow, var(--dy-block-shadow));
+  font-size: var(--dy-code-size);
+}
+.docs-prose .docyard-code-block > .prose-pre {
+  padding-right: var(--dy-code-copy-reserve);
+}
+.docs-prose .docyard-code-block__title {
+  padding: var(--dy-code-bar-pad);
+  border: var(--dy-block-border);
+  border-bottom: 0;
+  border-radius: var(--dy-block-radius) var(--dy-block-radius) 0 0;
+  background: var(--dy-code-bar-bg);
+  color: var(--dy-code-bar-fg);
+  font-size: var(--dy-code-bar-size);
+}
+
+/* Line numbers and highlighted lines. The pseudo-element exists only when
+ * a preset sets --dy-code-lines. */
+:where(.docs-prose pre) > code {
+  counter-reset: dy-line;
+}
+:where(.docs-prose pre) .line::before {
+  counter-increment: dy-line;
+  content: var(--dy-code-lines);
+  display: inline-block;
+  inline-size: var(--dy-code-gutter);
+  margin-inline-end: var(--dy-code-gutter-gap);
+  text-align: end;
+  color: var(--ui-text-dimmed);
+  user-select: none;
+}
+:where(.docs-prose pre) .line:is(.highlight, .highlighted) {
+  margin-inline: calc(-1 * var(--dy-code-pad-inline));
+  padding-inline: var(--dy-code-pad-inline);
+  background: var(--dy-code-highlight);
+}
+
+.docs-prose .docyard-code-block > .docyard-code-block__copy {
+  top: var(--dy-copy-inset);
+  right: var(--dy-copy-inset);
+  border-radius: var(--dy-copy-radius);
+  color: var(--dy-copy-fg);
+  opacity: var(--dy-copy-idle-opacity);
+}
+.docs-prose .docyard-code-block[data-filename] > .docyard-code-block__copy {
+  top: var(--dy-copy-inset-titled);
+}
+.docs-prose .docyard-code-block:hover .docyard-code-block__copy,
+.docs-prose .docyard-code-block:focus-within .docyard-code-block__copy,
+.docs-prose .docyard-code-block .docyard-code-block__copy:hover,
+.docs-prose .docyard-code-block .docyard-code-block__copy:focus-visible {
+  opacity: 1;
+  color: var(--dy-copy-fg-hover);
+  border-color: var(--dy-copy-border-hover);
+  background: var(--dy-copy-bg-hover);
+}
+.docs-prose .docyard-code-block .docyard-code-block__copy[data-copied] {
+  opacity: 1;
+  color: var(--dy-copy-fg-done);
+  border-color: var(--dy-copy-fg-done);
+}
+.docs-prose .docyard-code-block .docyard-code-block__icon {
+  display: var(--dy-copy-icon-display);
+}
+.docs-prose .docyard-code-block .docyard-code-block__label {
+  display: var(--dy-copy-label-display);
+}
+@media (hover: none) {
+  .docs-prose .docyard-code-block > .docyard-code-block__copy {
+    opacity: 1;
+  }
+}
+
+/* =========================================================================
+ * 18. Code tabs
+ * =========================================================================
+ *
+ * --dy-tab-font        tab label font                                      var(--font-mono)
+ * --dy-tab-size        tab label size                                      0.78rem
+ * --dy-tab-pad         tab padding                                         0.55rem 0.85rem
+ * --dy-tab-fg          inactive tab color                                  var(--ui-text-dimmed)
+ * --dy-tab-fg-hover    color on hover                                      var(--ui-text-muted)
+ * --dy-tab-fg-active   color of the selected tab                           var(--ui-text)
+ * --dy-tab-accent      underline of the selected tab                       var(--dy-accent)
+ * --dy-tab-weight-active weight of the selected tab                         600
+ * --dy-tab-bar          width of an inset bar drawn above the underline     0px
+ *                       on the selected tab (a box-shadow, so it works
+ *                       when the underline border is zeroed)
+ * --dy-tab-border       frame and strip border (a border shorthand)         var(--dy-block-border)
+ * --dy-tab-shadow       frame shadow                                        var(--dy-block-shadow)
+ * --dy-tab-strip-bg    strip fill                                          muted at 50%
+ *
+ * The frame is the block frame; the strip is the filename bar's sibling in
+ * look. Specificity (0,2,0) for the frame and strip, (0,3,0) for the tab
+ * states, tying the scoped rules. The selected tab is the class or
+ * aria-selected.
+ */
+:root {
+  --dy-tab-font: var(--font-mono);
+  --dy-tab-size: 0.78rem;
+  --dy-tab-pad: 0.55rem 0.85rem;
+  --dy-tab-fg: var(--ui-text-dimmed);
+  --dy-tab-fg-hover: var(--ui-text-muted);
+  --dy-tab-fg-active: var(--ui-text);
+  --dy-tab-accent: var(--dy-accent);
+  --dy-tab-strip-bg: color-mix(
+    in oklab,
+    var(--ui-bg-muted, transparent) 50%,
+    transparent
+  );
+}
+.docs-prose .ct {
+  border: var(--dy-tab-border, var(--dy-block-border));
+  border-radius: var(--dy-block-radius);
+  box-shadow: var(--dy-tab-shadow, var(--dy-block-shadow));
+}
+.docs-prose .ct .ct-strip {
+  background: var(--dy-tab-strip-bg);
+  border-bottom: var(--dy-tab-border, var(--dy-block-border));
+}
+.docs-prose .ct .ct-tab {
+  padding: var(--dy-tab-pad);
+  font-family: var(--dy-tab-font);
+  font-size: var(--dy-tab-size);
+  color: var(--dy-tab-fg);
+}
+.docs-prose .ct .ct-tab:hover {
+  color: var(--dy-tab-fg-hover);
+}
+.docs-prose .ct .ct-tab:is(.ct-tab--active, [aria-selected="true"]) {
+  color: var(--dy-tab-fg-active);
+  font-weight: var(--dy-tab-weight-active, 600);
+  border-bottom-color: var(--dy-tab-accent);
+}
+:where(.docs-prose .ct .ct-tab:is(.ct-tab--active, [aria-selected="true"])) {
+  box-shadow: inset 0 calc(-1 * var(--dy-tab-bar, 0px)) 0 var(--dy-tab-accent);
+}
+
+/* =========================================================================
+ * 19. Notebook output
+ * =========================================================================
+ *
+ * --dy-output-bg          ground                                           muted 60% over the page
+ * --dy-output-size        output text size                                 0.83rem
+ * --dy-output-label-font  label font                                       var(--font-mono)
+ * --dy-output-label-size  label size                                       0.6875rem
+ * --dy-output-label-fg    label color                                      var(--ui-text-dimmed)
+ * --dy-output-border, --dy-output-radius, --dy-output-shadow   frame of the  the block values
+ *                         box
+ * --dy-output-gap, --dy-output-gap-start   space below and above the box    the block values
+ *                         (see the block rhythm section)
+ *
+ * The box and its label tie DocyardNotebookOutput.vue's scoped rules at
+ * (0,2,0), as does the output text. The error state (a (0,3,0) rule in the
+ * component) keeps its own tint.
+ */
+:root {
+  --dy-output-bg: color-mix(in oklab, var(--ui-bg-muted) 60%, var(--ui-bg));
+  --dy-output-size: 0.83rem;
+  --dy-output-label-font: var(--font-mono);
+  --dy-output-label-size: 0.6875rem;
+  --dy-output-label-fg: var(--ui-text-dimmed);
+}
+.docs-prose .docyard-nb-output-wrap {
+  border: var(--dy-output-border, var(--dy-block-border));
+  border-radius: var(--dy-output-radius, var(--dy-block-radius));
+  background: var(--dy-output-bg);
+  box-shadow: var(--dy-output-shadow, var(--dy-block-shadow));
+}
+.docs-prose .docyard-nb-output-label {
+  font-family: var(--dy-output-label-font);
+  font-size: var(--dy-output-label-size);
+  color: var(--dy-output-label-fg);
+}
+.docs-prose .docyard-nb-output {
+  font-size: var(--dy-output-size);
+}
+
+/* =========================================================================
+ * 20. Callouts
+ * =========================================================================
+ *
+ * --dy-callout-note, -tip, -warning, -important, -caution   color of each type
+ *                      var(--ui-info), --ui-success, --ui-warning, --ui-error, --ui-warning
+ * --dy-callout-bar-quiet, -strong    bar width (note and tip; warning,     3px, 5px
+ *                      important, caution)
+ * --dy-callout-tint-quiet, -strong   share of the type color in the fill   5%, 8%
+ * --dy-callout-shadow                 box shadow of a callout                 none
+ * --dy-callout-pad-block   vertical padding                                unset (1rem)
+ * --dy-callout-pad-end     end padding                                     unset (1rem)
+ * --dy-callout-pad-start   start padding before the bar adjustment         1.25rem
+ * --dy-callout-radius      corner radius                                   0 r r 0, r = --dy-block-radius
+ * --dy-callout-border      border on the three sides other than the bar    unset (none)
+ * --dy-callout-title-size  title size                                      unset (0.875rem)
+ * --dy-callout-title-weight, -strong   title weight (note and tip;         500, 700
+ *                          warning, important, caution)
+ * --dy-callout-title-case, --dy-callout-title-tracking                     none, normal
+ * --dy-callout-icon-display  display of the type icon (none hides it)      unset
+ * --dy-callout-fg           text color of the box                           the type color
+ * --dy-callout-bar-color    color of the bar                                currentColor
+ * --dy-callout-icon-color   color of the type icon                          inherited
+ * --dy-callout-bg           fill (transparent for none; a tint of 0%        a tint of the type color
+ *                           still paints the page ground)                   over the page ground
+ *
+ * Types without a built-in style map to the nearest one: success is tip;
+ * danger and error are important. The type sets the callout's color, and
+ * the box, bar, and wash derive from it, as in main.css. The type color is
+ * also kept in --dy-callout-c on the callout, so a preset whose text is the
+ * body color sets --dy-callout-fg and, to keep the colored marks,
+ * --dy-callout-bar-color and --dy-callout-icon-color to var(--dy-callout-c).
+ * The core rules use
+ * !important at (0,1,0) and (0,2,0); the rules here repeat those
+ * selectors and the !important, so base wins by order and a preset that
+ * needs a different box states its own !important at the same or higher
+ * specificity.
+ */
+:root {
+  --dy-callout-note: var(--ui-info);
+  --dy-callout-tip: var(--ui-success);
+  --dy-callout-warning: var(--ui-warning);
+  --dy-callout-important: var(--ui-error);
+  --dy-callout-caution: var(--ui-warning);
+  --dy-callout-bar-quiet: 3px;
+  --dy-callout-bar-strong: 5px;
+  --dy-callout-tint-quiet: 5%;
+  --dy-callout-tint-strong: 8%;
+  --dy-callout-pad-start: 1.25rem;
+  --dy-callout-radius: 0 var(--dy-block-radius) var(--dy-block-radius) 0;
+  --dy-callout-title-weight: 500;
+  --dy-callout-title-weight-strong: 700;
+  --dy-callout-title-case: none;
+  --dy-callout-title-tracking: normal;
+}
+.docyard-callout {
+  --dy-callout-bar: var(--dy-callout-bar-quiet);
+  --dy-callout-tint: var(--dy-callout-tint-quiet);
+  --dy-callout-title-w: var(--dy-callout-title-weight);
+}
+.docyard-callout[data-dy-severity="strong"] {
+  --dy-callout-bar: var(--dy-callout-bar-strong);
+  --dy-callout-tint: var(--dy-callout-tint-strong);
+  --dy-callout-title-w: var(--dy-callout-title-weight-strong);
+}
+.docyard-callout[data-callout-type="note"] {
+  --dy-callout-c: var(--dy-callout-note);
+  color: var(--dy-callout-fg, var(--dy-callout-c));
+}
+.docyard-callout:is([data-callout-type="tip"], [data-callout-type="success"]) {
+  --dy-callout-c: var(--dy-callout-tip);
+  color: var(--dy-callout-fg, var(--dy-callout-c));
+}
+.docyard-callout[data-callout-type="warning"] {
+  --dy-callout-c: var(--dy-callout-warning);
+  color: var(--dy-callout-fg, var(--dy-callout-c));
+}
+.docyard-callout[data-callout-type="caution"] {
+  --dy-callout-c: var(--dy-callout-caution);
+  color: var(--dy-callout-fg, var(--dy-callout-c));
+}
+.docyard-callout:is(
+  [data-callout-type="important"],
+  [data-callout-type="danger"],
+  [data-callout-type="error"]
+) {
+  --dy-callout-c: var(--dy-callout-important);
+  color: var(--dy-callout-fg, var(--dy-callout-c));
+}
+.docyard-callout {
+  background-color: var(
+    --dy-callout-bg,
+    color-mix(in oklab, currentColor var(--dy-callout-tint), var(--ui-bg))
+  ) !important;
+  border: var(--dy-callout-border, 0 solid transparent) !important;
+  border-left: var(--dy-callout-bar) solid
+    var(--dy-callout-bar-color, currentColor) !important;
+  border-radius: var(--dy-callout-radius) !important;
+  padding-block: var(--dy-callout-pad-block, revert-layer);
+  padding-inline-end: var(--dy-callout-pad-end, revert-layer);
+  padding-left: calc(
+    var(--dy-callout-pad-start) + 3px - var(--dy-callout-bar)
+  ) !important;
+}
+.docyard-callout[data-dy-severity="strong"] {
+  border-left-color: color-mix(
+    in oklab,
+    var(--dy-callout-bar-color, currentColor),
+    var(--ui-text-highlighted) calc(100% * var(--dy-mono, 0))
+  ) !important;
+}
+:where(.docyard-callout) :where([data-slot="title"]) {
+  font-size: var(--dy-callout-title-size, revert-layer);
+  font-weight: var(--dy-callout-title-w);
+  text-transform: var(--dy-callout-title-case);
+  letter-spacing: var(--dy-callout-title-tracking);
+}
+:where(.docyard-callout) :where([data-slot="icon"], summary > .iconify) {
+  display: var(--dy-callout-icon-display, revert-layer);
+  color: var(--dy-callout-icon-color, revert-layer);
+}
+
+/* =========================================================================
+ * 21. Running text: links, inline code, headings, lists, quotes
+ * =========================================================================
+ *
+ * Links
+ * --dy-link-color        link color (the contrast-checked primary step)    primary 700 / 300
+ * --dy-link-hover-color  color on hover                                    var(--dy-link-color)
+ * --dy-link-visited      color of visited external links                   var(--dy-link-color)
+ * --dy-link-weight       weight                                            500
+ * --dy-link-decoration   underline color at rest (transparent for          45% of the text color
+ *                        hover-only underlines, currentColor for solid)
+ * --dy-link-decoration-hover  underline color on hover                     currentColor
+ * --dy-link-thickness, --dy-link-thickness-hover   underline thickness     1px, 2px
+ * --dy-link-offset       distance of the underline from the text           0.2em
+ * --dy-xref-color        color of cross-references                         var(--ui-secondary)
+ *
+ * (0,2,1) and (0,3,1) with !important on the color, tying the rule in
+ * layouts/docs.vue; the plain-anchor form ties main.css at (0,2,0).
+ *
+ * Inline code
+ * --dy-code-inline-bg, -fg, -border, -radius, -pad, -size, -weight
+ *                        ground, color, border shorthand, radius, padding, size, weight
+ *                        tertiary tint, var(--ui-text-highlighted), tinted 1px line,
+ *                        var(--dy-radius-sm), 0.1em 0.35em, 0.875em, unset
+ * (0,0,0), over main.css's layered chip; code in table cells, headings,
+ * links, and callouts is restated below as plain text (no chip; in a
+ * callout, a tint of the callout color). A preset that wants its chip in
+ * those places states it with a rule at (0,1,1), such as
+ * ".docs-prose :is(table, .docyard-callout, h1, h2, h3, h4, a) :not(pre) > code".
+ *
+ * Headings
+ * --dy-heading-color     color of h2 to h4                                 var(--ui-text-highlighted)
+ * --dy-h2-size, --dy-h3-size, --dy-h4-size   sizes (the core clamps)
+ * --dy-h2-weight, --dy-h3-weight, --dy-h4-weight   700, 600, 600
+ * --dy-h2-tracking       h2 letter-spacing (never negative)                normal
+ * --dy-h2-space, --dy-h3-space, --dy-h4-space   margin above and below    4rem 1.25rem, 2.5rem 0.75rem, 1.75rem 0.5rem
+ * --dy-h2-rule           border above h2 (a border shorthand)             none
+ * --dy-h2-rule-gap       space between that rule and the heading           0
+ * (0,1,0), tying main.css.
+ *
+ * Lists
+ * --dy-ul-marker         bullet: a string, or normal for the browser's     an en dash and two spaces
+ *                        disc
+ * --dy-ul-item-pad       start padding of a bulleted item (0 for none)     0.35em
+ * --dy-marker-color      marker color                                      var(--ui-text-muted)
+ * --dy-ul-indent, --dy-ol-indent   indent of bulleted and numbered lists   1.1em, 1.85rem
+ * --dy-list-gap          margin above and below each item                  0.4em
+ * (0,1,0) to (0,1,1), tying main.css.
+ *
+ * Block quotes
+ * --dy-quote-rule        border at the inline start                        3px solid var(--dy-accent)
+ * --dy-quote-bg          ground                                            accent at 5% over the page
+ * --dy-quote-fg          text color                                        var(--ui-text)
+ * --dy-quote-radius      corner radius                                     0 r r 0, r = --dy-block-radius
+ * --dy-quote-pad         padding (the start is overridden by the           0.9rem 1.25rem 0.9rem 2em
+ *                        typography rule below, which sets at least 2.2em)
+ * (0,1,0), tying main.css; the indent is the typography rule below.
+ *
+ * Page header and lead
+ * --dy-page-title-size (existing), --dy-page-title-weight (700),
+ * --dy-page-title-tracking (normal, never negative), --dy-page-title-leading (1.08),
+ * --dy-page-title-color (var(--ui-text-highlighted)), --dy-lead-size
+ * (1.06rem), --dy-lead-color (var(--ui-text-muted)), --dy-lead-measure
+ * (var(--dy-line-length); 100% for the full column), --dy-header-rule
+ * (1px solid var(--dy-rule), none for no rule), --dy-header-pad (2.25rem).
+ * (0,2,0), tying DocsPageHeader.vue's scoped rules.
+ */
+:root {
+  --dy-link-color: color-mix(
+    in oklab,
+    light-dark(var(--color-primary-700), var(--color-primary-300)),
+    var(--ui-primary) calc(100% * var(--dy-mono, 0))
+  );
+  --dy-link-hover-color: var(--dy-link-color);
+  --dy-link-visited: var(--dy-link-color);
+  --dy-link-weight: 500;
+  --dy-link-decoration: color-mix(in oklab, currentColor 45%, transparent);
+  --dy-link-decoration-hover: currentColor;
+  --dy-link-thickness: 1px;
+  --dy-link-thickness-hover: 2px;
+  --dy-link-offset: 0.2em;
+  --dy-xref-color: var(--ui-secondary);
+
+  --dy-code-inline-bg: color-mix(in oklab, var(--ui-tertiary) 7%, var(--ui-bg));
+  --dy-code-inline-fg: var(--ui-text-highlighted);
+  --dy-code-inline-border: 1px solid
+    color-mix(in oklab, var(--ui-tertiary) 16%, transparent);
+  --dy-code-inline-radius: var(--dy-radius-sm);
+  --dy-code-inline-pad: 0.1em 0.35em;
+  --dy-code-inline-size: 0.875em;
+
+  --dy-heading-color: var(--ui-text-highlighted);
+  --dy-h2-size: clamp(1.6rem, 2.6vw, 2.05rem);
+  --dy-h3-size: clamp(1.18rem, 1.6vw, 1.35rem);
+  --dy-h4-size: 1.05rem;
+  --dy-h2-weight: 700;
+  --dy-h3-weight: 600;
+  --dy-h4-weight: 600;
+  --dy-h2-tracking: normal;
+  --dy-h2-space: 4rem 1.25rem;
+  --dy-h3-space: 2.5rem 0.75rem;
+  --dy-h4-space: 1.75rem 0.5rem;
+  --dy-h2-rule: none;
+  --dy-h2-rule-gap: 0;
+
+  --dy-ul-marker: "\2013\0020\0020";
+  --dy-marker-color: var(--ui-text-muted);
+  --dy-ul-indent: 1.1em;
+  --dy-ol-indent: 1.85rem;
+  --dy-list-gap: 0.4em;
+
+  --dy-quote-rule: 3px solid var(--dy-accent);
+  --dy-quote-bg: color-mix(in oklab, var(--dy-accent) 5%, var(--ui-bg));
+  --dy-quote-fg: var(--ui-text);
+  --dy-quote-radius: 0 var(--dy-block-radius) var(--dy-block-radius) 0;
+
+  --dy-page-title-weight: 700;
+  --dy-page-title-tracking: normal;
+  --dy-page-title-leading: 1.08;
+  --dy-page-title-color: var(--ui-text-highlighted);
+  --dy-lead-size: 1.06rem;
+  --dy-lead-color: var(--ui-text-muted);
+  --dy-lead-measure: var(--dy-line-length);
+  --dy-header-rule: 1px solid var(--dy-rule);
+  --dy-header-pad: 2.25rem;
+}
+
+/* Links. */
+.docs-prose a.text-primary {
+  color: var(--dy-link-color) !important;
+  font-weight: var(--dy-link-weight);
+  text-decoration-color: var(--dy-link-decoration);
+  text-decoration-thickness: var(--dy-link-thickness);
+  text-underline-offset: var(--dy-link-offset);
+}
+.docs-prose a.text-primary:visited:not([href^="#"]) {
+  color: var(--dy-link-visited) !important;
+}
+.docs-prose a.text-primary:hover {
+  color: var(--dy-link-hover-color) !important;
+  text-decoration-color: var(--dy-link-decoration-hover);
+  text-decoration-thickness: var(--dy-link-thickness-hover);
+}
+.docs-prose :where(a):not([class]) {
+  color: var(--dy-link-color);
+  font-weight: var(--dy-link-weight);
+  text-decoration-color: var(--dy-link-decoration);
+  text-decoration-thickness: var(--dy-link-thickness);
+  text-underline-offset: var(--dy-link-offset);
+}
+.docs-prose :where(a):not([class]):hover {
+  color: var(--dy-link-hover-color);
+  text-decoration-color: var(--dy-link-decoration-hover);
+  text-decoration-thickness: var(--dy-link-thickness-hover);
+}
+.docs-prose .docyard-xref {
+  color: var(--dy-xref-color);
+}
+
+/* Inline code. */
+:where(:not(pre) > code) {
+  padding: var(--dy-code-inline-pad);
+  border: var(--dy-code-inline-border);
+  border-radius: var(--dy-code-inline-radius);
+  background: var(--dy-code-inline-bg);
+  color: var(--dy-code-inline-fg);
+  font-size: var(--dy-code-inline-size);
+  font-weight: var(--dy-code-inline-weight, revert-layer);
+}
+:where(table) :where(:not(pre) > code) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.92em;
+}
+:where(h1, h2, h3, h4, h5, h6) :where(:not(pre) > code) {
+  color: inherit;
+  font-size: 0.85em;
+  font-style: normal;
+  font-weight: inherit;
+}
+:where(a) :where(:not(pre) > code) {
+  color: inherit;
+}
+/* Code in a callout takes the callout's type color. */
+:where(.docyard-callout) :where(:not(pre) > code) {
+  color: inherit;
+  background: color-mix(in oklab, currentColor 12%, transparent);
+  border-color: color-mix(in oklab, currentColor 22%, transparent);
+}
+
+/* Headings. */
+.docs-prose :where(h2, h3, h4) {
+  color: var(--dy-heading-color);
+}
+.docs-prose :where(h2) {
+  font-size: var(--dy-h2-size);
+  font-weight: var(--dy-h2-weight);
+  letter-spacing: var(--dy-h2-tracking);
+  margin-block: var(--dy-h2-space);
+  border-top: var(--dy-h2-rule);
+  padding-top: var(--dy-h2-rule-gap);
+}
+.docs-prose :where(h3) {
+  font-size: var(--dy-h3-size);
+  font-weight: var(--dy-h3-weight);
+  margin-block: var(--dy-h3-space);
+}
+.docs-prose :where(h4) {
+  font-size: var(--dy-h4-size);
+  font-weight: var(--dy-h4-weight);
+  margin-block: var(--dy-h4-space);
+}
+/* A rule above the first heading of a page would double the header's rule. */
+:is(.dy-article > * > .dy-column > .docs-prose, .dy-page-header + .docs-prose)
+  > :first-child
+  > h2:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Lists. */
+.docs-prose :where(ul) {
+  padding-left: var(--dy-ul-indent);
+}
+.docs-prose :where(ul) > li {
+  padding-left: var(--dy-ul-item-pad, 0.35em);
+  margin-block: var(--dy-list-gap);
+}
+.docs-prose :where(ul) > li::marker {
+  content: var(--dy-ul-marker);
+  color: var(--dy-marker-color);
+}
+.docs-prose :where(ol) > li {
+  padding-left: var(--dy-ol-indent);
+  margin-block: var(--dy-list-gap);
+}
+.docs-prose :where(ol) > li::before {
+  color: var(--dy-marker-color);
+}
+
+/* Block quotes. */
+.docs-prose :where(blockquote) {
+  padding: var(--dy-quote-pad, 0.9rem 1.25rem 0.9rem 2em);
+  border-left: var(--dy-quote-rule);
+  border-radius: var(--dy-quote-radius);
+  background: var(--dy-quote-bg);
+  color: var(--dy-quote-fg);
+}
+
+/* Page header and lead paragraph. */
+.dy-page-header.dh {
+  padding-bottom: var(--dy-header-pad);
+  border-bottom: var(--dy-header-rule);
+}
+.dy-page-header .dh-title {
+  font-weight: var(--dy-page-title-weight);
+  letter-spacing: var(--dy-page-title-tracking);
+  line-height: var(--dy-page-title-leading);
+  color: var(--dy-page-title-color);
+}
+.dy-page-header .dh-description {
+  font-size: var(--dy-lead-size);
+  color: var(--dy-lead-color);
+}
+
+/* =========================================================================
+ * 22. Tables
+ * =========================================================================
+ *
+ * --dy-table-size            font size of the table and its cells          unset (Nuxt UI's 0.875rem)
+ * --dy-table-pad             cell padding                                  0.6rem 1rem
+ * --dy-table-rule            border between rows                           1px solid var(--dy-rule)
+ * --dy-table-edge            border above the head and below the last row  1px solid var(--dy-rule-strong)
+ * --dy-table-edge-top, --dy-table-edge-bottom   either edge alone           var(--dy-table-edge)
+ * --dy-table-frame           border of the scrolling wrapper (0 for none)  0 solid transparent
+ * --dy-table-head-bg         head row fill                                 transparent
+ * --dy-table-head-fg         head text color                               var(--ui-text-muted)
+ * --dy-table-head-size       head font size                                0.78em
+ * --dy-table-head-weight     head weight                                   600
+ * --dy-table-head-case       head text-transform (none for sentence case)  uppercase
+ * --dy-table-head-tracking   head letter-spacing (5 to 12 percent when     0.06em
+ *                            uppercase)
+ * --dy-table-head-rule       border under the head                         1px solid var(--dy-rule-strong)
+ * --dy-table-hover-bg        row fill on hover                             transparent
+ * --dy-table-stripe-bg       fill of even rows                             transparent
+ *
+ * The tables are layered rules in main.css, so these are (0,1,0) rules
+ * that win over them; Markdown column alignment survives presets' own
+ * text-align. The typography rule below keeps cells free of vertical
+ * borders. Nuxt UI puts a top border, a top-left radius, and a font size
+ * on cells; base resets the border and radius, so only the table's edge
+ * and rule variables draw lines, and applies --dy-table-size to the cells
+ * (a size in em or percent is not applied twice).
+ */
+:root {
+  --dy-table-pad: 0.6rem 1rem;
+  --dy-table-rule: 1px solid var(--dy-rule);
+  --dy-table-edge: 1px solid var(--dy-rule-strong);
+  --dy-table-frame: 0 solid transparent;
+  --dy-table-head-bg: transparent;
+  --dy-table-head-fg: var(--ui-text-muted);
+  --dy-table-head-size: 0.78em;
+  --dy-table-head-weight: 600;
+  --dy-table-head-case: uppercase;
+  --dy-table-head-tracking: 0.06em;
+  --dy-table-head-rule: 1px solid var(--dy-rule-strong);
+  --dy-table-hover-bg: transparent;
+  --dy-table-stripe-bg: transparent;
+}
+.docs-prose div:not(.docyard-nb-output):has(> table) {
+  border: var(--dy-table-frame);
+  border-radius: var(--dy-block-radius);
+}
+.docs-prose :where(table) {
+  border-top: var(--dy-table-edge-top, var(--dy-table-edge));
+  border-bottom: var(--dy-table-edge-bottom, var(--dy-table-edge));
+  font-size: var(--dy-table-size, revert-layer);
+  /* Invalid (so the cells keep their own size) while --dy-table-size is
+   * unset; otherwise 1em, the table's own size. */
+  --dy-table-cell-size: calc(1em + 0 * var(--dy-table-size));
+}
+.docs-prose :where(table) :where(th, td) {
+  padding: var(--dy-table-pad);
+  border-top: 0;
+  border-bottom: var(--dy-table-rule);
+  border-radius: 0;
+}
+.docs-prose :where(table) :where(td, tbody th) {
+  font-size: var(--dy-table-cell-size, revert-layer);
+}
+.docs-prose :where(table) :where(tbody tr:last-child > :is(th, td)) {
+  border-bottom: 0;
+}
+.docs-prose :where(table) :where(thead th) {
+  background: var(--dy-table-head-bg);
+  color: var(--dy-table-head-fg);
+  font-size: var(--dy-table-head-size);
+  font-weight: var(--dy-table-head-weight);
+  letter-spacing: var(--dy-table-head-tracking);
+  text-transform: var(--dy-table-head-case);
+  border-bottom: var(--dy-table-head-rule);
+}
+.docs-prose :where(table) :where(tbody tr:nth-child(even) > :is(td, th)) {
+  background: var(--dy-table-stripe-bg);
+}
+.docs-prose :where(table) :where(tbody tr:hover > :is(td, th)) {
+  background: var(--dy-table-hover-bg);
+}
+.docs-prose :where(th, td)[align="right"] {
+  text-align: end;
+}
+.docs-prose :where(th, td)[align="center"] {
+  text-align: center;
+}
+
+/* =========================================================================
+ * 23. Captions
+ * =========================================================================
+ *
+ * --dy-caption-size       caption size                                     0.875rem
+ * --dy-caption-fg         caption color                                    var(--ui-text-muted)
+ * --dy-caption-align      caption alignment                                start
+ * --dy-caption-label-fg   color of the bold run-in label ("Figure 1")      var(--ui-text-highlighted)
+ *
+ * (0,1,0) over Nuxt UI's layered text utilities.
+ */
+:root {
+  --dy-caption-size: 0.875rem;
+  --dy-caption-fg: var(--ui-text-muted);
+  --dy-caption-align: start;
+  --dy-caption-label-fg: var(--ui-text-highlighted);
+}
+.docs-prose :where(figcaption) {
+  font-size: var(--dy-caption-size);
+  color: var(--dy-caption-fg);
+  text-align: var(--dy-caption-align);
+}
+.docs-prose :where(figcaption) :where(strong, b) {
+  color: var(--dy-caption-label-fg);
+}
+
+/* =========================================================================
+ * 24. Typography rules
+ * =========================================================================
+ *
+ * --dy-leading       line spacing of running text (120 to 145 percent
+ *                    of the type size)                                    1.45
+ * --dy-line-length   widest line of running text; presets set it in em
+ *                    so a line holds about 85 characters of their body
+ *                    font (45 to 90 is the comfortable range)             40em
+ */
+:root {
+  /* The size of running text. It is the one size a preset changes, and only
+   * when its body face needs it to read well (a serif with a small x-height,
+   * say). Every other size in this file is the same in every preset. */
+  --dy-text-size: 1.06rem;
+  --dy-leading: 1.45;
+  --dy-line-length: 40em;
+}
+
+/* Running text: one line spacing and a bounded line length. Code blocks,
+ * tables, and figures may use the full column. The lead paragraph takes
+ * its own measure. */
+.docs-prose {
+  font-size: var(--dy-text-size);
+  line-height: var(--dy-leading);
+}
+html:root .dy-main .docs-prose :is(p, li, dd, blockquote) {
+  max-width: min(100%, var(--dy-line-length));
+}
+html:root .dy-main .dy-page-header .dh-description {
+  max-width: min(100%, var(--dy-lead-measure));
+}
+
+/* Capitalized labels (sidebar group titles, the outline title, callout
+ * titles, table column heads) stay shorter than one line and take 5 to 12
+ * percent letter-spacing; each preset picks its value in that range.
+ * Lowercase text carries no added letter-spacing. Hyphenation stays off
+ * in headings. */
+.docs-prose :is(h1, h2, h3, h4, h5, h6),
+.dy-page-header .dh-title {
+  hyphens: manual;
+}
+
+/* Block quotes: slightly smaller than the running text, upright, and
+ * indented by at least two ems. */
+html:root .dy-main .docs-prose blockquote {
+  font-size: 0.94em;
+  font-style: normal;
+  padding-inline-start: 2.2em !important;
+}
+html:root .dy-main .docs-prose blockquote :is(p, li) {
+  font-size: 1em;
+  font-style: normal;
+}
+
+/* Tables: no vertical cell borders, and digits that line up in columns. */
+html:root .dy-main .docs-prose table :is(td, th) {
+  border-inline: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Emphasis is bold or italic, never both. */
+.docs-prose :is(strong, b) :is(em, i),
+.docs-prose :is(em, i) :is(strong, b) {
+  font-style: normal;
+}
+.docs-prose figcaption :is(strong, b) {
+  font-style: normal;
+}
+
+/* Keyboard hints are capitals and take the same letter-spacing. */
+html kbd {
+  letter-spacing: 0.06em;
+}
+
+/* Card titles are set near body size, so they are not tightened. */
+html:root
+  .dy-main
+  :is(.blog-card-title, .blog-card-title-link, .papers-item-title) {
+  letter-spacing: normal;
+}

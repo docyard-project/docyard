@@ -1,0 +1,374 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A superseded run on an old head is pure waste, and a job that wedges keeps
+# burning until its timeout. Cancel the previous run for this ref when a new
+# commit lands; never cancel main, where each run is the record for its commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Nuxt production builds need more than Node's default heap.
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Without griffe the Python extractor test skips, so `go test` reported
+      # success for a backend it never ran. Same for the Rust nightly below.
+      - run: pip install griffe
+      # The same nightly as the demo job: rustdoc's JSON output changes
+      # between nightlies.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-06
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Same reasoning as griffe and the Rust nightly: without a resolvable
+      # TypeScript compiler the extractor tests skip, so the backend reported
+      # success having run nothing. NODE_PATH is the resolution route the
+      # extractor documents; a scratch install keeps it off the repo tree.
+      - name: Install the TypeScript compiler for extraction tests
+        run: |
+          mkdir -p /tmp/tsdeps
+          cd /tmp/tsdeps
+          npm init -y >/dev/null
+          npm install typescript@5 --no-audit --no-fund
+      # The command line embeds the theme and site template.
+      - name: Pack the embedded site files
+        working-directory: packages/docyard
+        run: go generate ./internal/site
+      - name: Test
+        working-directory: packages/docyard
+        env:
+          NODE_PATH: /tmp/tsdeps/node_modules
+        run: go test ./... -v -cover
+      - name: Vet
+        working-directory: packages/docyard
+        run: go vet ./...
+
+  ts:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install
+      # npm, PyPI, and crates.io packages are released together, so every file
+      # that records the version must say the same thing.
+      - name: Every file has the same version
+        run: node scripts/version.mjs check
+      # The Nix module installs the site's dependencies from this file.
+      - name: templates/site/bun.nix matches its lockfile
+        working-directory: templates/site
+        run: |
+          ../../node_modules/.bin/bun2nix -o bun.nix
+          git diff --exit-code bun.nix
+      - name: Prepare theme layer (generates .nuxt/ type declarations)
+        working-directory: packages/docyard-theme
+        run: bunx nuxi prepare
+      # The docyard wrapper package resolves @docyard/core through its built
+      # type declarations (dist/), which are not committed.
+      - name: Build @docyard/core
+        run: bun run --filter @docyard/core build
+      - run: bun run --filter '*' typecheck
+      - run: bun run --filter '*' lint
+      - run: bun run --filter '*' test
+      - name: Coverage (unit-testable logic; reports gaps, non-blocking)
+        run: bun run --filter '*' coverage
+
+  # packages/docyard-python had no CI job, no tests, and a pytest config that
+  # could not start (addopts referenced --benchmark-disable with no such
+  # plugin declared), so nothing verified that its bundled CGO library loaded.
+  rust:
+    name: Rust bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - name: Pack the embedded site files
+        working-directory: packages/docyard
+        run: go generate ./internal/site
+      - name: Lint and test against the checkout
+        working-directory: packages/docyard-rs
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+      # The published crate builds from its own files, so package it the way a
+      # release would and check that it still compiles on its own. `package`
+      # rather than `publish --dry-run`, which fails for a released version.
+      - name: Verify the packaged crate
+        working-directory: packages/docyard-rs
+        run: |
+          scripts/sync-go.sh
+          cargo package --allow-dirty
+
+  python:
+    name: Python bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v5
+      # The tests drive the real FFI surface, so build the artifacts the wheel
+      # would stage and point the loader at them via its documented env vars.
+      - name: Build shared library and CLI
+        working-directory: packages/docyard
+        run: |
+          go generate ./internal/site
+          CGO_ENABLED=1 go build -buildmode=c-shared -o /tmp/libdocyard.so ./cmd/docyard-lib
+          go build -o /tmp/docyard ./cmd/docyard
+      - name: Test
+        working-directory: packages/docyard-python
+        env:
+          DOCYARD_LIB: /tmp/libdocyard.so
+          DOCYARD_BIN: /tmp/docyard
+        run: uv run --group dev pytest tests -v
+      # The wheel build compiles Go through hatch_build.py, which is the part
+      # most likely to rot; prove it still produces an importable artifact.
+      - name: Build and smoke-test the wheel
+        working-directory: packages/docyard-python
+        run: |
+          uv build --wheel --out-dir /tmp/wheel
+          uv venv /tmp/wheelenv
+          VIRTUAL_ENV=/tmp/wheelenv uv pip install /tmp/wheel/*.whl
+          /tmp/wheelenv/bin/python -c "import docyard; print(docyard.extract)"
+          /tmp/wheelenv/bin/docyard --help >/dev/null
+
+  # The theme is only ever consumed from the workspace in CI, so a tarball that
+  # omits a directory nuxt.config.ts imports (as `files` did for nitro/) ships
+  # broken with everything green. Pack it and load it the way a consumer does.
+  package:
+    name: Published package contents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install
+      - name: Pack @docyard/theme
+        working-directory: packages/docyard-theme
+        run: npm pack --pack-destination /tmp
+      - name: Every path nuxt.config.ts imports is in the tarball
+        run: |
+          set -euo pipefail
+          tar -tzf /tmp/docyard-theme-*.tgz | sed 's|^package/||' | sort >/tmp/packed.txt
+          status=0
+          while read -r ref; do
+            case "$ref" in
+              *.css|*.ts) candidates="$ref" ;;
+              *) candidates="$ref.ts $ref/index.ts $ref.mjs" ;;
+            esac
+            found=""
+            for c in $candidates; do
+              if grep -qxF "$c" /tmp/packed.txt; then found="$c"; break; fi
+            done
+            if [ -z "$found" ]; then
+              echo "::error::nuxt.config.ts imports '$ref' but no candidate ($candidates) is in the published tarball"
+              status=1
+            fi
+          done < <(grep -oE '(from |resolve\()"\./[^"]+"' packages/docyard-theme/nuxt.config.ts \
+                    | grep -oE '"\./[^"]+"' | tr -d '"' | sed 's|^\./||' | sort -u)
+          exit $status
+      # The check above follows explicit imports only, so a directory Nuxt/Nitro
+      # discovers by convention can go missing without tripping it -- `server/`
+      # did, and the published theme shipped no /blog/rss.xml route handler.
+      # Assert the conventional directories are present as directories.
+      - name: Auto-discovered directories are in the tarball
+        run: |
+          set -euo pipefail
+          tar -tzf /tmp/docyard-theme-*.tgz | sed 's|^package/||' >/tmp/packed-all.txt
+          status=0
+          for dir in app modules server; do
+            if [ ! -d "packages/docyard-theme/$dir" ]; then continue
+            fi
+            if ! grep -qE "^$dir/" /tmp/packed-all.txt; then
+              echo "::error::packages/docyard-theme/$dir/ exists but nothing under it is in the published tarball -- add \"$dir\" to package.json files"
+              status=1
+            fi
+          done
+          exit $status
+
+  nix:
+    name: Nix
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@v14
+      # Checks are built by name: the pre-commit check cannot run its hooks in
+      # the sandbox, and `nix flake check --no-build` cannot load the
+      # development inputs into a fresh store.
+      - name: Tree is formatted
+        run: nix build .#checks.x86_64-linux.treefmt --option sandbox true --no-link --print-build-logs
+      # Builds sites with the flake module, offline, from this checkout: the
+      # command's Go dependencies, the site template's bun.nix, and every
+      # configuration the module refuses. The sites build one at a time,
+      # because two Nuxt prerenders at once can exhaust the runner's memory,
+      # and the runner then reports a shutdown signal.
+      - name: The module builds sites
+        run: |
+          for check in site-example site-api site-settings site-refusals; do
+            nix build --option sandbox true --no-link --print-build-logs \
+              ".#checks.x86_64-linux.$check"
+          done
+      - name: Development shell and packages evaluate
+        run: |
+          nix eval --raw .#devShells.x86_64-linux.default.drvPath
+          nix eval --json .#packages.x86_64-linux --apply 'builtins.mapAttrs (_: p: p.drvPath)'
+
+  # The demo, its own Nuxt application, uses every authoring feature and all
+  # four API languages, so its build tests the theme end to end.
+  demo:
+    name: Demo site (build, file list, hydration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The API fixtures need each language's tools: griffe for Python, and
+      # the nightly Rust toolchain for rustdoc's JSON output. The TypeScript
+      # compiler comes with the demo's own dependencies.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install griffe
+      # Pinned: rustdoc's JSON output changes between nightlies. Move the date
+      # when the extractor does.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-06
+      - name: Build docyard
+        working-directory: packages/docyard
+        run: |
+          go generate ./internal/site
+          go build -o "$RUNNER_TEMP/docyard" ./cmd/docyard
+      # The demo uses @docyard/core and @docyard/theme from packages/.
+      - name: Build @docyard/core
+        run: |
+          bun install
+          bun run --filter @docyard/core build
+      - name: Install the demo's dependencies
+        working-directory: demo
+        run: bun install
+      - name: Check the demo
+        working-directory: demo
+        run: '"$RUNNER_TEMP/docyard" check'
+      - name: Build the demo (fail on resolution/parse warnings)
+        working-directory: demo
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/docyard" build --strict 2>&1 | tee "$RUNNER_TEMP/build.log"
+          if grep -nE "could not be resolved|Failed to resolve component|is ignored because parsing is failed|parsing is failed" "$RUNNER_TEMP/build.log"; then
+            echo "::error::demo build emitted resolution/parse warnings (see log above)"
+            exit 1
+          fi
+      - name: Output matches the golden file list
+        env:
+          SKIP_BUILD: "1"
+        run: node demo/test/e2e/file-list.mjs
+      - name: Start the development server
+        working-directory: demo
+        run: |
+          "$RUNNER_TEMP/docyard" dev >"$RUNNER_TEMP/dev.log" 2>&1 &
+          echo $! >"$RUNNER_TEMP/dev.pid"
+          # shellcheck disable=SC2034 # retry counter, not read in the loop body
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:3000/ >/dev/null && exit 0
+            sleep 3
+          done
+          echo "dev server did not become ready"; cat "$RUNNER_TEMP/dev.log"; exit 1
+      - name: Hydration smoke test
+        env:
+          CHROME_BIN: google-chrome
+          SMOKE_BASE_URL: http://localhost:3000
+        run: node demo/test/e2e/smoke.mjs
+      - name: Stop the development server
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/dev.pid")" 2>/dev/null || true
+
+  # One job per mode and target: each build gets a runner's whole memory, and a
+  # failure names its case.
+  render-modes:
+    name: Render mode ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - static-node
+          - hybrid-node
+          - ssr-node
+          - hybrid-pages
+          - hybrid-workers
+          - static-workers
+          - ssr-pages-d1
+          - ssr-workers-d1
+    env:
+      # Bundling a server build, Cloudflare's especially, needs the larger heap.
+      NODE_OPTIONS: --max-old-space-size=8192
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build docyard
+        working-directory: packages/docyard
+        run: |
+          go generate ./internal/site
+          go build -o "$RUNNER_TEMP/docyard" ./cmd/docyard
+      - name: The built site serves pages
+        env:
+          ONLY: ${{ matrix.case }}
+        run: DOCYARD_BIN="$RUNNER_TEMP/docyard" node packages/docyard/test/e2e/render-modes.mjs

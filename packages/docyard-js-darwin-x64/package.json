@@ -1,0 +1,29 @@
+{
+  "name": "@docyard/core-darwin-x64",
+  "version": "1.0.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "macOS x64 binary for @docyard/core",
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "bin": {
+    "docyard": "bin/docyard"
+  },
+  "files": [
+    "bin/",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "homepage": "https://docyard-project.github.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/docyard-project/docyard.git",
+    "directory": "packages/docyard-js-darwin-x64"
+  },
+  "license": "Apache-2.0"
+}

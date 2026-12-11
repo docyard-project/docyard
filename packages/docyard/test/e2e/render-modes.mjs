@@ -1,0 +1,200 @@
+// Builds a small project in every render mode and target, starts the built
+// site with `docyard preview` (Node, or Cloudflare's local runtime), and
+// requests pages from the running server. A build that succeeds but cannot
+// serve fails here.
+//
+//   DOCYARD_BIN   the docyard binary (default "docyard" on PATH)
+//   ONLY          comma-separated case names, to run a subset
+//
+// The Cloudflare cases need several gigabytes of memory to build. Cases run
+// one after another; CI runs one per job. No Cloudflare account is used: D1 is the local one.
+// No npm dependencies; plain Node ESM.
+
+import { spawn, spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+const DOCYARD = process.env.DOCYARD_BIN || "docyard";
+const D1 =
+  '[deploy]\nproject_name = "docyard-e2e"\nd1_database_id = "00000000-0000-0000-0000-000000000000"\n';
+
+const render = (mode, target, extra = "") =>
+  `[render]\nmode = "${mode}"\ntarget = "${target}"\n${extra}`;
+
+const CASES = {
+  "static-node": { toml: render("static", "node") },
+  "hybrid-node": { toml: render("hybrid", "node") },
+  "ssr-node": { toml: render("ssr", "node") },
+  "hybrid-pages": { toml: render("hybrid", "cloudflare-pages") },
+  "hybrid-workers": {
+    toml:
+      render("hybrid", "cloudflare-workers") +
+      '[deploy]\nproject_name = "docyard-e2e"\n',
+  },
+  "static-workers": {
+    toml:
+      render("static", "cloudflare-workers") +
+      '[deploy]\nproject_name = "docyard-e2e"\n',
+  },
+  "ssr-pages-d1": {
+    toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
+  },
+  "ssr-workers-d1": {
+    toml: render("ssr", "cloudflare-workers", 'content_runtime = "d1"\n') + D1,
+  },
+};
+
+const PAGES = [
+  { path: "/", text: "Welcome to the render check" },
+  { path: "/guide", text: "A second page rendered by the server" },
+  // The bibliography, which the server reads from the public files.
+  { path: "/guide", text: "The TeXbook" },
+  // The extracted API reference and the file it reads.
+  { path: "/api/pets", text: "pets" },
+  { path: "/docyard/pets.docs.json", text: "List pets" },
+];
+
+function project(toml) {
+  const root = mkdtempSync(join(tmpdir(), "docyard-render-"));
+  const put = (name, body) => {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), body);
+  };
+  put(
+    "docyard.toml",
+    `[site]\ntitle = "Render check"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n${toml}`,
+  );
+  put(
+    "pets.yaml",
+    'openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\npaths:\n  /pets:\n    get: { summary: List pets, responses: { "200": { description: ok } } }\n',
+  );
+  put(
+    "docs/index.md",
+    "---\ntitle: Home\n---\n\nWelcome to the render check.\n",
+  );
+  put(
+    "docs/guide.md",
+    "---\ntitle: Guide\n---\n\nA second page rendered by the server [@knuth1984].\n\n::bibliography\n::\n",
+  );
+  put(
+    "assets/references.bib",
+    "@book{knuth1984, author = {Donald E. Knuth}, title = {The TeXbook}, publisher = {Addison-Wesley}, year = {1984}}\n",
+  );
+  return root;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchPage(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    return { status: res.status, body: await res.text() };
+  } catch (err) {
+    return { status: 0, body: String(err) };
+  }
+}
+
+async function check(name, { toml }, port) {
+  const root = project(toml);
+  const log = join(root, "build.log");
+  const built = spawnSync(DOCYARD, ["build", "--root", root], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    timeout: 900_000,
+  });
+  writeFileSync(log, `${built.stdout ?? ""}${built.stderr ?? ""}`);
+  if (built.status !== 0) {
+    const tail = readFileSync(log, "utf8").split("\n").slice(-30).join("\n");
+    return `build failed (status=${built.status}, signal=${built.signal}), log: ${log}\n${tail}`;
+  }
+
+  // Its own process group, so the server it starts stops with it.
+  const server = spawn(
+    DOCYARD,
+    ["preview", "--root", root, "--port", String(port)],
+    { detached: true, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let output = "";
+  server.stdout.on("data", (d) => (output += d));
+  server.stderr.on("data", (d) => (output += d));
+  const exited = new Promise((resolve) => server.once("exit", resolve));
+  let passed = false;
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    let first = { status: 0 };
+    for (let i = 0; i < 60 && first.status === 0; i++) {
+      if (server.exitCode !== null) break;
+      await sleep(1000);
+      first = await fetchPage(`${base}/`);
+    }
+    for (const page of PAGES) {
+      const res = await fetchPage(base + page.path);
+      if (res.status !== 200 || !res.body.includes(page.text)) {
+        // The start of the response says why a server answered with an error.
+        const body = res.body.slice(0, 600).replace(/\s+/g, " ");
+        return `GET ${page.path}: status ${res.status}, expected text ${res.body.includes(page.text) ? "present" : "missing"}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      }
+    }
+    passed = true;
+    return null;
+  } finally {
+    stop(server, "SIGTERM");
+    await Promise.race([exited, sleep(10_000)]);
+    stop(server, "SIGKILL");
+    // A failed case keeps its project for inspection.
+    if (passed) remove(root);
+  }
+}
+
+// Signals the server's whole process group.
+function stop(server, signal) {
+  try {
+    process.kill(-server.pid, signal);
+  } catch {
+    // already gone
+  }
+}
+
+// The server's runtime writes into the project until it is gone, so deleting
+// is retried, and failing to clean up does not fail the case.
+function remove(dir) {
+  try {
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 300,
+    });
+  } catch (err) {
+    console.warn(`could not remove ${dir}: ${err.message}`);
+  }
+}
+
+const only = (process.env.ONLY ?? "").split(",").filter(Boolean);
+// A misspelled name must not pass by running nothing.
+const unknown = only.filter((name) => !(name in CASES));
+if (unknown.length) {
+  console.error(`unknown cases: ${unknown.join(", ")}`);
+  process.exit(1);
+}
+let failed = false;
+let port = 4600;
+for (const [name, c] of Object.entries(CASES)) {
+  if (only.length && !only.includes(name)) continue;
+  console.log(`[${name}] building and serving...`);
+  const problem = await check(name, c, port++);
+  if (problem) {
+    failed = true;
+    console.error(`[${name}] FAIL: ${problem}`);
+  } else {
+    console.log(`[${name}] OK`);
+  }
+}
+process.exit(failed ? 1 : 0);

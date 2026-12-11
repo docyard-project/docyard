@@ -1,0 +1,485 @@
+import { describe, expect, it } from "vitest";
+import {
+  apiFileUrl,
+  apiIdHref,
+  apiIndexHref,
+  apiRoot,
+  apiSlugHref,
+  apiContentPath,
+  apiRedirect,
+  canonicalUrl,
+  missingItemRedirect,
+  parseApiRoute,
+  versionCanonicalPath,
+  versionLabel,
+  versionSwitchPath,
+  versionTargetPath,
+  type ApiCatalog,
+  type ApiMount,
+} from "./apiRoute";
+
+const plain: ApiMount = { name: "pkg", version: null, site: null };
+const v20: ApiMount = { name: "pkg", version: "v2.0", site: null };
+const past: ApiMount = { name: "pkg", version: null, site: "v1.0" };
+
+const CATALOG: ApiCatalog = {
+  versions: {
+    ver: {
+      latest: "v2.0",
+      versions: [
+        { slug: "v2.0", version: "v2.0.3", unreleased: false },
+        { slug: "v1.4", version: "1.4.9", unreleased: false },
+        { slug: "feature-x", version: "feature/x", unreleased: true },
+      ],
+    },
+  },
+  apis: ["pkg", "my.api", "ver"],
+  sites: { "v1.0": ["pkg", "ver"] },
+};
+const parse = (path: string) => parseApiRoute(path, CATALOG);
+
+describe("API urls", () => {
+  it("builds item urls from ids and slugs", () => {
+    expect(apiRoot(plain)).toBe("/api/pkg");
+    expect(apiIndexHref(plain)).toBe("/api/pkg");
+    expect(apiIdHref(plain, "pkg")).toBe("/api/pkg");
+    expect(apiIdHref(plain, "pkg.Class.method")).toBe("/api/pkg/Class/method");
+    expect(apiSlugHref(plain, [])).toBe("/api/pkg");
+    expect(apiSlugHref(plain, ["a", "b"])).toBe("/api/pkg/a/b");
+  });
+
+  it("puts a versioned API's pages below the version, its index with a slash", () => {
+    expect(apiRoot(v20)).toBe("/api/pkg/v2.0");
+    expect(apiIndexHref(v20)).toBe("/api/pkg/v2.0/");
+    expect(apiIdHref(v20, "pkg")).toBe("/api/pkg/v2.0/");
+    expect(apiIdHref(v20, "pkg.Class.method")).toBe(
+      "/api/pkg/v2.0/Class/method",
+    );
+    expect(apiSlugHref(v20, [])).toBe("/api/pkg/v2.0/");
+    expect(apiSlugHref(v20, ["a"])).toBe("/api/pkg/v2.0/a");
+  });
+
+  it("puts a past site version's API below the site version", () => {
+    expect(apiIndexHref(past)).toBe("/v1.0/api/pkg");
+    expect(apiIdHref(past, "pkg.A")).toBe("/v1.0/api/pkg/A");
+  });
+
+  it("names the extracted file of each layout", () => {
+    expect(apiFileUrl(plain)).toBe("/docyard/pkg.docs.json");
+    expect(apiFileUrl(v20)).toBe("/docyard/pkg/v2.0/pkg.docs.json");
+    expect(apiFileUrl(past)).toBe("/docyard/@v1.0/pkg.docs.json");
+    expect(apiFileUrl(v20, "pkg.openapi.yaml")).toBe(
+      "/docyard/pkg/v2.0/pkg.openapi.yaml",
+    );
+    expect(apiFileUrl(past, "pkg.openapi.yaml")).toBe(
+      "/docyard/@v1.0/pkg.openapi.yaml",
+    );
+  });
+});
+
+describe("parseApiRoute", () => {
+  it("accepts canonical paths", () => {
+    expect(parse("/api/pkg")).toEqual({
+      mount: plain,
+      slug: [],
+      canonical: true,
+      path: "/api/pkg",
+    });
+    expect(parse("/api/pkg/Class/method")).toMatchObject({
+      mount: plain,
+      slug: ["Class", "method"],
+      canonical: true,
+    });
+  });
+
+  it("drops the trailing slash", () => {
+    expect(parse("/api/pkg/jobs/")).toEqual({
+      mount: plain,
+      slug: ["jobs"],
+      canonical: false,
+      path: "/api/pkg/jobs",
+    });
+    expect(parse("/api/pkg/")).toMatchObject({
+      path: "/api/pkg",
+      canonical: false,
+    });
+    expect(parse("/api/")).toMatchObject({
+      mount: null,
+      path: "/api",
+      canonical: false,
+    });
+  });
+
+  it("drops empty segments in the middle", () => {
+    expect(parse("/api//pkg//a")).toMatchObject({
+      mount: plain,
+      slug: ["a"],
+      path: "/api/pkg/a",
+      canonical: false,
+    });
+  });
+
+  it("splits the dotted form without touching an escaped dot", () => {
+    expect(parse("/api/pkg/Widget.name")).toMatchObject({
+      slug: ["Widget", "name"],
+      path: "/api/pkg/Widget/name",
+      canonical: false,
+    });
+    expect(parse("/api/pkg/%5BSymbol%2Eiterator%5D")).toMatchObject({
+      slug: ["%5BSymbol%2Eiterator%5D"],
+      canonical: true,
+    });
+  });
+
+  it("upper-cases percent escapes without asking for a redirect", () => {
+    expect(parse("/api/pkg/a%5bb%5d")).toMatchObject({
+      slug: ["a%5Bb%5D"],
+      path: "/api/pkg/a%5Bb%5D",
+      canonical: true,
+    });
+  });
+
+  // The server sees the escaped request, a router may hand the browser the
+  // same address with ":" unescaped; both must name the same page, or the
+  // server's data is discarded and the page shows a 404 after loading.
+  it("reads the same page however a reserved character is spelled", () => {
+    const server = parse("/api/pkg/J/%5Bkey%3A%20string%5D");
+    const browser = parse("/api/pkg/J/%5Bkey:%20string%5D");
+    expect(browser).toEqual(server);
+    expect(server).toMatchObject({
+      slug: ["J", "%5Bkey%3A%20string%5D"],
+      path: "/api/pkg/J/%5Bkey%3A%20string%5D",
+      canonical: true,
+    });
+  });
+
+  it("keeps a dotted API name whole", () => {
+    expect(parse("/api/my.api/A")).toMatchObject({
+      mount: { name: "my.api", version: null, site: null },
+      slug: ["A"],
+      canonical: true,
+    });
+  });
+
+  it("ignores the query string and hash", () => {
+    expect(parse("/api/pkg/a?x=1#top")).toMatchObject({
+      path: "/api/pkg/a",
+      canonical: true,
+    });
+  });
+
+  it("returns null outside /api", () => {
+    expect(parse("/docs/x")).toBeNull();
+    expect(parse("/apis/x")).toBeNull();
+    expect(parse("api/x")).toBeNull();
+    // Only a known site version holds APIs of its own.
+    expect(parse("/guide/api/pkg")).toBeNull();
+  });
+});
+
+describe("parseApiRoute on a versioned API", () => {
+  const ver = (version: string): ApiMount => ({
+    name: "ver",
+    version,
+    site: null,
+  });
+
+  it("keeps the version whole, dots included", () => {
+    expect(parse("/api/ver/v2.0/Widget/name")).toEqual({
+      mount: ver("v2.0"),
+      slug: ["Widget", "name"],
+      canonical: true,
+      path: "/api/ver/v2.0/Widget/name",
+    });
+  });
+
+  it("keeps the trailing slash of the version index", () => {
+    expect(parse("/api/ver/v1.4/")).toEqual({
+      mount: ver("v1.4"),
+      slug: [],
+      canonical: true,
+      path: "/api/ver/v1.4/",
+    });
+    expect(parse("/api/ver/v1.4")).toMatchObject({
+      canonical: false,
+      path: "/api/ver/v1.4/",
+    });
+    expect(parse("/api/ver/v1.4//")).toMatchObject({
+      canonical: false,
+      path: "/api/ver/v1.4/",
+    });
+  });
+
+  it("drops the trailing slash of an item", () => {
+    expect(parse("/api/ver/v1.4/A/")).toMatchObject({
+      canonical: false,
+      path: "/api/ver/v1.4/A",
+    });
+  });
+
+  it("sends the API's own path to the latest version", () => {
+    for (const path of ["/api/ver", "/api/ver/"]) {
+      expect(parse(path)).toEqual({
+        mount: ver("v2.0"),
+        slug: [],
+        canonical: false,
+        path: "/api/ver/v2.0/",
+      });
+    }
+  });
+
+  it("reads a branch version", () => {
+    expect(parse("/api/ver/feature-x/A")).toMatchObject({
+      mount: ver("feature-x"),
+      slug: ["A"],
+      canonical: true,
+    });
+  });
+});
+
+describe("parseApiRoute in a past site version", () => {
+  it("reads the site version, the API, and the item", () => {
+    expect(parse("/v1.0/api/pkg/A.b")).toEqual({
+      mount: past,
+      slug: ["A", "b"],
+      canonical: false,
+      path: "/v1.0/api/pkg/A/b",
+    });
+    expect(parse("/v1.0/api/pkg")).toMatchObject({
+      mount: past,
+      canonical: true,
+    });
+  });
+
+  it("shows every API unversioned", () => {
+    expect(parse("/v1.0/api/ver/v2.0")).toMatchObject({
+      mount: { name: "ver", version: null, site: "v1.0" },
+      slug: ["v2", "0"],
+    });
+  });
+
+  it("leaves a path that names none of the site's APIs to the content pages", () => {
+    expect(parse("/api/guide/a.b")).toBeNull();
+    expect(parse("/api/guide")).toBeNull();
+    expect(apiRedirect("/api/guide/a.b", CATALOG)).toBeNull();
+  });
+
+  it("leaves a path that names none of the site version's APIs to the content pages", () => {
+    expect(parse("/v1.0/api/guide/a.b")).toBeNull();
+    expect(parse("/v1.0/api/guide")).toBeNull();
+    expect(parse("/v0.9/api/pkg/A")).toBeNull();
+  });
+
+  it("reads the site version's own /api", () => {
+    expect(parse("/v1.0/api/")).toEqual({
+      mount: null,
+      slug: [],
+      canonical: false,
+      path: "/v1.0/api",
+    });
+  });
+});
+
+describe("parseApiRoute redirects", () => {
+  it("is idempotent, so a redirect cannot loop", () => {
+    for (const path of [
+      "/api/pkg/jobs/",
+      "/api//pkg/Widget.name/",
+      "/api/pkg/a%5bb%5d/c.d",
+      "/api/",
+      "/api/ver",
+      "/api/ver/v1.4",
+      "/api/ver/v1.4/A.b/",
+      "/v1.0/api/pkg/x/",
+      "/v1.0/api/",
+    ]) {
+      const once = parse(path)!;
+      const twice = parse(once.path)!;
+      expect(twice.canonical).toBe(true);
+      expect(twice.path).toBe(once.path);
+    }
+  });
+});
+
+describe("versionCanonicalPath", () => {
+  const ver = (version: string): ApiMount => ({
+    name: "ver",
+    version,
+    site: null,
+  });
+  const versions = CATALOG.versions.ver!;
+
+  it("points the latest version's pages at themselves", () => {
+    expect(versionCanonicalPath(ver("v2.0"), versions, "ver.A", true)).toBe(
+      "/api/ver/v2.0/A",
+    );
+    expect(versionCanonicalPath(ver("v2.0"), versions, null, true)).toBe(
+      "/api/ver/v2.0/",
+    );
+  });
+
+  it("points another version's item at the same item in latest", () => {
+    expect(versionCanonicalPath(ver("v1.4"), versions, "ver.A", true)).toBe(
+      "/api/ver/v2.0/A",
+    );
+    expect(versionCanonicalPath(ver("v1.4"), versions, null, true)).toBe(
+      "/api/ver/v2.0/",
+    );
+  });
+
+  it("points at latest's index when the item is gone there", () => {
+    expect(
+      versionCanonicalPath(ver("feature-x"), versions, "ver.Gone", false),
+    ).toBe("/api/ver/v2.0/");
+  });
+
+  it("keeps an unversioned page's own path", () => {
+    expect(versionCanonicalPath(plain, null, "pkg.A", false)).toBe(
+      "/api/pkg/A",
+    );
+    expect(versionCanonicalPath(past, null, null, false)).toBe("/v1.0/api/pkg");
+  });
+});
+
+describe("apiContentPath", () => {
+  // Content paths never end in a slash; a version's index route does.
+  it("finds a hand-written page at a version's index", () => {
+    expect(apiContentPath("/api/pkg/v2.0/")).toBe("/api/pkg/v2.0");
+  });
+  it("keeps any other path", () => {
+    expect(apiContentPath("/api/pkg")).toBe("/api/pkg");
+    expect(apiContentPath("/api")).toBe("/api");
+  });
+});
+
+describe("apiRedirect", () => {
+  const redirect = (path: string) => apiRedirect(path, CATALOG);
+
+  it("renders a canonical path of a known version, and paths outside the APIs", () => {
+    expect(redirect("/api/ver/v1.4/A")).toBeNull();
+    expect(redirect("/api/ver/v1.4/")).toBeNull();
+    expect(redirect("/api/pkg/A")).toBeNull();
+    expect(redirect("/guide/a.b")).toBeNull();
+  });
+
+  // The target is a router path: the router and the server put the site's
+  // base path before it, once.
+  it("sends another form of a page to its canonical path, permanently", () => {
+    expect(redirect("/api/ver")).toEqual({
+      path: "/api/ver/v2.0/",
+      status: 301,
+    });
+    expect(redirect("/api/ver/")).toEqual({
+      path: "/api/ver/v2.0/",
+      status: 301,
+    });
+    expect(redirect("/api/ver/v1.4/A.b")).toEqual({
+      path: "/api/ver/v1.4/A/b",
+      status: 301,
+    });
+  });
+
+  // A version can be added later, so the redirect is not cached.
+  it("sends a version the API does not have to the latest version's index", () => {
+    for (const path of ["/api/ver/v9/A/b", "/api/ver/v9", "/api/ver/v9/A.b/"]) {
+      expect(redirect(path)).toEqual({ path: "/api/ver/v2.0/", status: 302 });
+    }
+  });
+});
+
+describe("apiRedirect targets", () => {
+  it("are rendered, so a redirect cannot loop", () => {
+    for (const path of [
+      "/api/pkg/jobs/",
+      "/api//pkg/Widget.name/",
+      "/api/",
+      "/api/ver",
+      "/api/ver/v1.4",
+      "/api/ver/v1.4/A.b/",
+      "/api/ver/v9/A",
+      "/api/ver/v9",
+      "/v1.0/api/pkg/x/",
+    ]) {
+      const target = apiRedirect(path, CATALOG);
+      expect(target).not.toBeNull();
+      expect(apiRedirect(target!.path, CATALOG)).toBeNull();
+    }
+  });
+});
+
+describe("missingItemRedirect", () => {
+  it("sends a missing item of a version to that version's index", () => {
+    expect(missingItemRedirect(v20)).toBe("/api/pkg/v2.0/");
+  });
+  it("leaves a missing item of an unversioned API a missing page", () => {
+    expect(missingItemRedirect(plain)).toBeNull();
+    expect(missingItemRedirect(past)).toBeNull();
+  });
+});
+
+describe("versionSwitchPath", () => {
+  // The target version's page itself redirects to its index when it lacks
+  // the item, so switching reads no file.
+  it("opens the same item in the target version", () => {
+    expect(versionSwitchPath(v20, "v1.4", "pkg.A.b")).toBe("/api/pkg/v1.4/A/b");
+  });
+  it("opens the target's index from an index", () => {
+    expect(versionSwitchPath(v20, "v1.4", null)).toBe("/api/pkg/v1.4/");
+  });
+});
+
+describe("versionTargetPath", () => {
+  it("keeps the item when the target version has it", () => {
+    expect(versionTargetPath(v20, "v1.4", "pkg.A.b", true)).toBe(
+      "/api/pkg/v1.4/A/b",
+    );
+  });
+  it("opens the target's index otherwise", () => {
+    expect(versionTargetPath(v20, "v1.4", "pkg.A.b", false)).toBe(
+      "/api/pkg/v1.4/",
+    );
+    expect(versionTargetPath(v20, "v1.4", null, true)).toBe("/api/pkg/v1.4/");
+  });
+});
+
+describe("versionLabel", () => {
+  it("names a release by its slug and a branch by its name", () => {
+    const [release, , branch] = CATALOG.versions.ver!.versions;
+    expect(versionLabel(release!)).toEqual({
+      label: "v2.0",
+      description: "v2.0.3",
+    });
+    expect(versionLabel(branch!)).toEqual({
+      label: "feature/x",
+      description: "unreleased",
+    });
+  });
+
+  it("marks a pre-release", () => {
+    expect(
+      versionLabel({
+        slug: "v2.0",
+        version: "v2.0.0-rc.1",
+        unreleased: false,
+        prerelease: true,
+      }),
+    ).toEqual({ label: "v2.0 · pre-release", description: "v2.0.0-rc.1" });
+  });
+});
+
+describe("canonicalUrl", () => {
+  it("joins the site url and the path", () => {
+    expect(canonicalUrl("https://example.org/pets/", "/api/pkg")).toBe(
+      "https://example.org/pets/api/pkg",
+    );
+  });
+  it("encodes letters outside ASCII", () => {
+    expect(canonicalUrl("https://example.org", "/api/pkg/café")).toBe(
+      "https://example.org/api/pkg/caf%C3%A9",
+    );
+  });
+  it("is absent without a site url", () => {
+    expect(canonicalUrl("", "/api/pkg")).toBeNull();
+    expect(canonicalUrl(undefined, "/api/pkg")).toBeNull();
+  });
+});

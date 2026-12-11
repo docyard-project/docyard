@@ -1,0 +1,3 @@
+/* Site-local stylesheet. docyard appends a Tailwind @source directive for the
+ * project's content directory, so utility classes used inside Markdown/MDC are
+ * generated. Base styling (Tailwind + Nuxt UI) ships with the theme. */

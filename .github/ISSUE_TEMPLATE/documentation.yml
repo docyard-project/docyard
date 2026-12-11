@@ -1,0 +1,41 @@
+name: Documentation
+description: Report missing, incorrect, or unclear documentation
+title: "docs: "
+labels: ["type: docs", "status: needs-triage"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Missing documentation
+        - Incorrect or outdated information
+        - Unclear explanation
+        - Missing example
+        - Broken link
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: URL or file path of the affected page
+      placeholder: "https://docyard-project.github.io/docs/…"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested improvement
+      description: What should the documentation say instead?
+    validations:
+      required: false

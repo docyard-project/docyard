@@ -1,0 +1,71 @@
+name: API Extraction Issue
+description: Bug or feature request for an API extractor (Python, Rust, TypeScript, OpenAPI)
+title: "fix(extract): "
+labels: ["area: api-extraction", "status: needs-triage"]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Python
+        - Rust
+        - TypeScript
+        - OpenAPI
+        - All, or the command itself
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Extraction produces wrong output
+        - Symbol not extracted (missing from docs.json)
+        - Crash or error during extraction
+        - Feature request (new language, new symbol kind)
+        - Performance
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Minimal source example
+      description: The smallest snippet that triggers the issue.
+    validations:
+      required: false
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual extracted output (docs.json excerpt)
+      render: json
+    validations:
+      required: false
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected extracted output
+    validations:
+      required: false
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - docyard version:
+        - Language version (python --version / rustc --version / node --version):
+        - OS and architecture:
+    validations:
+      required: false

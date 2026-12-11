@@ -1,0 +1,10 @@
+__pycache__/
+build/
+dist/
+*.egg-info/
+# Build artifacts staged into the package by hatch_build.py
+/sources/docyard/docyard
+/sources/docyard/docyard.exe
+/sources/docyard/libdocyard.so
+/sources/docyard/libdocyard.dylib
+/sources/docyard/docyard.dll

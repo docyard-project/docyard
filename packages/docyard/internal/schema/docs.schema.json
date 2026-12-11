@@ -1,0 +1,853 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Docyard API documentation file",
+  "description": "A <name>.docs.json file, schema version 2. The Go package internal/schema documents the conventions JSON Schema cannot state; schema.Validate checks them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docyard",
+    "language",
+    "name",
+    "format",
+    "root",
+    "generator",
+    "items"
+  ],
+  "properties": {
+    "docyard": {
+      "type": "string",
+      "const": "2"
+    },
+    "language": {
+      "type": "string",
+      "enum": ["python", "rust", "typescript", "openapi"]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "const": "markdown"
+    },
+    "root": {
+      "$ref": "#/$defs/id"
+    },
+    "generator": {
+      "$ref": "#/$defs/generator"
+    },
+    "repository": {
+      "$ref": "#/$defs/repository"
+    },
+    "spec": {
+      "type": "string"
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/server"
+      }
+    },
+    "securitySchemes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/securityScheme"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "description": "Dot-separated escaped name segments; see the id grammar in the Go package documentation.",
+      "pattern": "^(?:[\\p{L}\\p{N}_$-]|%[0-9A-F]{2})+(?:~[a-z0-9]+)?(?:\\.(?:[\\p{L}\\p{N}_$-]|%[0-9A-F]{2})+(?:~[a-z0-9]+)?)*$"
+    },
+    "kebab": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "markdown": {
+      "type": "string",
+      "description": "CommonMark with GFM tables: no raw HTML, headings of level 4 or deeper, fenced code with a language, links to documented symbols as docyard:<id>."
+    },
+    "inlineMarkdown": {
+      "type": "string",
+      "description": "One line of inline Markdown.",
+      "pattern": "^[^\\n]*$"
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool": {
+          "type": "string"
+        },
+        "toolVersion": {
+          "type": "string"
+        }
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Source URL template with {path}, {line}, {rev}."
+        },
+        "rev": {
+          "type": "string",
+          "description": "Revision {rev} stands for."
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "message"],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["error", "warning", "info"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "oauthFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "implicit",
+            "password",
+            "clientCredentials",
+            "authorizationCode"
+          ]
+        },
+        "authorizationUrl": {
+          "type": "string"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "refreshUrl": {
+          "type": "string"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scope"
+          }
+        }
+      }
+    },
+    "securityScheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": ["apiKey", "http", "oauth2", "openIdConnect", "mutualTLS"]
+        },
+        "description": {
+          "$ref": "#/$defs/markdown"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "bearerFormat": {
+          "type": "string"
+        },
+        "in": {
+          "type": "string",
+          "enum": ["query", "header", "cookie"]
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "openIdConnectUrl": {
+          "type": "string"
+        },
+        "flows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/oauthFlow"
+          }
+        }
+      }
+    },
+    "securityUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securityRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemes"],
+      "properties": {
+        "schemes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/securityUse"
+          }
+        }
+      }
+    },
+    "typeParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["type", "const", "lifetime", "paramspec", "typevartuple"]
+        },
+        "bound": {
+          "type": "string"
+        },
+        "default": {
+          "type": "string"
+        },
+        "doc": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "param": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "positional-only",
+            "positional",
+            "var-positional",
+            "keyword-only",
+            "var-keyword",
+            "prop"
+          ]
+        },
+        "in": {
+          "type": "string",
+          "enum": ["path", "query", "header", "cookie"]
+        },
+        "type": {
+          "type": "string"
+        },
+        "default": {
+          "type": "string"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "doc": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "returns": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "doc": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "raise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "doc": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "overload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signature"],
+      "properties": {
+        "signature": {
+          "type": "string",
+          "minLength": 1
+        },
+        "typeParams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/typeParam"
+          }
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
+        "returns": {
+          "$ref": "#/$defs/returns"
+        },
+        "doc": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "decorator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "text"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "relation"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "relation": {
+          "type": "string",
+          "enum": ["extends", "implements"]
+        }
+      }
+    },
+    "deprecation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "type": "string"
+        },
+        "message": {
+          "$ref": "#/$defs/markdown"
+        },
+        "replacement": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://"
+        }
+      }
+    },
+    "example": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "language"],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/markdown"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kebab"
+          }
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "markdown"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "notes",
+            "warnings",
+            "see-also",
+            "attributes",
+            "safety",
+            "errors",
+            "panics",
+            "other"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "markdown": {
+          "$ref": "#/$defs/markdown"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mediaType"],
+      "properties": {
+        "mediaType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/example"
+          }
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/markdown"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/content"
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/markdown"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/content"
+          }
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        }
+      }
+    },
+    "http": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "route"],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "PUT",
+            "POST",
+            "DELETE",
+            "OPTIONS",
+            "HEAD",
+            "PATCH",
+            "TRACE"
+          ]
+        },
+        "route": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "operationId": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "responses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/response"
+          }
+        },
+        "security": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/securityRequirement"
+          }
+        },
+        "servers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/server"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "description": "One documented symbol.",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "path", "order"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "module",
+            "namespace",
+            "class",
+            "struct",
+            "enum",
+            "interface",
+            "trait",
+            "typealias",
+            "function",
+            "method",
+            "constructor",
+            "property",
+            "field",
+            "variable",
+            "constant",
+            "variant",
+            "macro",
+            "component",
+            "operation",
+            "schema"
+          ]
+        },
+        "subkind": {
+          "$ref": "#/$defs/kebab"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "parent": {
+          "$ref": "#/$defs/id"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "protected", "private", "internal"]
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "abstract",
+              "async",
+              "classmethod",
+              "const",
+              "default",
+              "extern",
+              "final",
+              "generator",
+              "non-exhaustive",
+              "optional",
+              "override",
+              "readonly",
+              "sealed",
+              "static",
+              "unsafe"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "synthesized": {
+          "type": "boolean"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "typeParams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/typeParam"
+          }
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
+        "returns": {
+          "$ref": "#/$defs/returns"
+        },
+        "yields": {
+          "$ref": "#/$defs/returns"
+        },
+        "raises": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/raise"
+          }
+        },
+        "overloads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/overload"
+          }
+        },
+        "decorators": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/decorator"
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "bases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/base"
+          }
+        },
+        "inheritedFrom": {
+          "$ref": "#/$defs/id"
+        },
+        "aliasOf": {
+          "$ref": "#/$defs/id"
+        },
+        "deprecated": {
+          "$ref": "#/$defs/deprecation"
+        },
+        "since": {
+          "type": "string"
+        },
+        "see": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/inlineMarkdown"
+        },
+        "description": {
+          "$ref": "#/$defs/markdown"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/example"
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/section"
+          }
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "http": {
+          "$ref": "#/$defs/http"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    }
+  }
+}

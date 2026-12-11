@@ -1,0 +1,8 @@
+node_modules/
+.nuxt/
+.output/
+.data/
+dist/
+
+# Notebook (.ipynb) image outputs extracted at build time
+public/_nb/

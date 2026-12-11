@@ -1,0 +1,518 @@
+/* Horizon: quiet minimalism.
+ * Near monochrome, almost no chrome, structure from whitespace. One ink,
+ * the primary of the design file, carries every accent role: links,
+ * cross-references, equation numbers, citations, and bibliography keys. */
+
+/* ── TOKENS ── */
+/* The only color values written out in this file. Every rule below takes
+ * its colors from the Nuxt UI variables of the design file. */
+:root {
+  /* The soft bloom behind the top of the page. */
+  --hz-bloom: light-dark(
+    color-mix(in oklab, var(--ui-primary) 5%, transparent),
+    color-mix(in oklab, var(--ui-text-dimmed) 6%, transparent)
+  );
+  /* Syntax colors: a short ramp of slate and steel blue. */
+  --shiki-foreground: light-dark(#1c2430, #dfe6ee);
+  --shiki-token-comment: light-dark(#646c7a, #93a0b0);
+  --shiki-token-constant: light-dark(#23427a, #a9c4ee);
+  --shiki-token-function: light-dark(#1c2430, #f1f5f9);
+  --shiki-token-tag: light-dark(#23427a, #a9c4ee);
+  --shiki-token-keyword: light-dark(#23427a, #a9c4ee);
+  --shiki-token-string: light-dark(#3d5a80, #c3d3e6);
+  --shiki-token-string-expression: light-dark(#3d5a80, #c3d3e6);
+  --shiki-token-variable: light-dark(#1c2430, #dfe6ee);
+  --shiki-token-invalid: light-dark(#9b2c2c, #f0a5a5);
+  --shiki-token-link: light-dark(#23427a, #c3d3e6);
+  --shiki-token-punctuation: light-dark(#565f6d, #b3bcc8);
+  --shiki-token-inserted: light-dark(#2a6338, #8fd0a0);
+  --shiki-token-deleted: light-dark(#9b2c2c, #f0a5a5);
+  --shiki-token-changed: light-dark(#75560f, #e0c27a);
+}
+
+/* ── SETTINGS FOR THE SHARED RULES ── */
+/* One radius scale: boxes (listings, diagrams, cards, images, buttons,
+ * header controls) and small chips (inline code, badges, copy button).
+ * The accent is the ink primary, so focus rings, links, and current-item
+ * marks follow it without further settings. */
+:root {
+  --dy-radius: calc(var(--ui-radius) * 1.5);
+  --dy-radius-sm: var(--ui-radius);
+  --dy-radius-lg: var(--dy-radius);
+
+  /* Selected text is the page ground on ink. */
+  --dy-selection-bg: var(--ui-primary);
+  --dy-selection-fg: var(--ui-bg);
+
+  /* Listings are a faint fill with no frame; the filename bar and the
+   * output boxes below take a hairline instead. */
+  --dy-code-bg: var(--ui-bg-muted);
+  --dy-block-border: 0;
+  --dy-copy-fg: var(--ui-text-muted);
+  --dy-tab-strip-bg: transparent;
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg-active: var(--ui-text-highlighted);
+  --dy-output-bg: var(--ui-bg-muted);
+  --dy-output-label-fg: var(--ui-text-muted);
+  --dy-control-color: var(--ui-text-muted);
+  --dy-control-bg: var(--ui-bg-muted);
+  --dy-control-border: 0;
+  --dy-logo-weight: 650;
+  --dy-footer-link-hover: var(--ui-text-highlighted);
+  --dy-footer-link-decoration-hover: underline 1px;
+
+  /* The current page is the strongest item: ink text, semibold, and a thin
+   * ink bar on the row's left edge, with no fill. The outline echoes it. */
+  --dy-sidebar-active-weight: 600;
+  --dy-sidebar-active-bg: transparent;
+  --dy-sidebar-bar: 2px;
+  --dy-sidebar-hover-bg: transparent;
+  --dy-sidebar-radius: 0;
+  --dy-toc-indicator-width: 2px;
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  --dy-toc-current-weight: 600;
+  /* The outline title is a plain semibold line in the body color, not a
+   * capitalized label. */
+  --dy-toc-title-weight: 600;
+  --dy-toc-title-case: none;
+  --dy-toc-title-tracking: normal;
+  --dy-toc-title-color: var(--ui-text);
+
+  /* Previous and next links are text, not boxes. */
+  --dy-surround-min-height: 0px;
+  --dy-surround-pad: 0.25rem 0;
+  --dy-surround-border: 0;
+  --dy-surround-radius: 0;
+  --dy-surround-bg: transparent;
+  --dy-surround-hover-bg: transparent;
+  --dy-surround-hover-color: var(--ui-text-highlighted);
+  --dy-surround-title-weight: 600;
+  --dy-surround-label-tracking: 0.1em;
+
+  /* Callouts are not boxes: no fill, no rounding, text in the body color,
+   * and a neutral rule on the left, hairline-weight for note and tip and
+   * heavier for the rest. */
+  --dy-callout-fg: var(--ui-text);
+  --dy-callout-bg: transparent;
+  --dy-callout-bar-color: var(--ui-border-accented);
+  --dy-callout-bar-quiet: 2px;
+  --dy-callout-bar-strong: 3px;
+  --dy-callout-tint-quiet: 0%;
+  --dy-callout-tint-strong: 0%;
+  --dy-callout-radius: 0;
+  --dy-callout-pad-block: 0.2rem;
+  --dy-callout-title-weight: 600;
+  --dy-callout-title-weight-strong: 600;
+
+  /* Running text: ink links, quiet quotes, light inline code. */
+  --dy-link-color: var(--ui-primary);
+  --dy-code-inline-bg: var(--ui-bg-elevated);
+  --dy-code-inline-border: 0;
+  --dy-code-inline-pad: 0.125rem 0.375rem;
+  --dy-code-inline-weight: 400;
+  --dy-quote-rule: 2px solid var(--ui-border-accented);
+  --dy-quote-radius: 0 calc(var(--ui-radius) * 2) calc(var(--ui-radius) * 2) 0;
+  --dy-h2-space: 2.75rem 0.9rem;
+  --dy-h3-space: 2.1rem 0.6rem;
+  --dy-caption-label-fg: var(--ui-text);
+  --dy-table-pad: 0.7rem 1rem;
+  --dy-table-head-tracking: 0.07em;
+  --dy-table-head-rule: 1px solid var(--ui-text-highlighted);
+}
+
+/* ── FULL-WIDTH SHELL ── */
+/* The page uses the whole viewport at every width: the header and footer
+ * run edge to edge, the navigation sits at the left edge, the "On this
+ * page" list at the right edge, and the reading column is centered in the
+ * space between them. The rails and the column grow with the viewport;
+ * running text stops at about 95 characters. */
+:root {
+  --dy-sidebar-width: clamp(14rem, 16vw, 19rem);
+  --dy-toc-width: clamp(11rem, 14vw, 17rem);
+  --dy-column-max: clamp(40rem, 40vw, 48rem);
+  /* Left offset that centers the column between sidebar and rail. Zero
+   * when the column already fills that space. */
+  --hz-center: max(
+    0px,
+    (100% - var(--dy-toc-width) - var(--dy-rail-gap) - var(--dy-column-max)) / 2
+  );
+}
+.docs-prose {
+  --dy-prose-measure: clamp(36rem, 35vw, 42rem);
+}
+/* Very wide screens scale the whole interface up a step instead of
+ * leaving the extra width empty. */
+@media (min-width: 2200px) {
+  html {
+    font-size: 125%;
+  }
+}
+@media (min-width: 1024px) {
+  /* Whitespace separates navigation from content; no rule between them. */
+  .dy-shell.dy-shell--nav::before {
+    display: none;
+  }
+  /* Pages with a rail: column and page header share one centered box. */
+  .dy-article:has(> .dy-toc) > * > .dy-column {
+    margin-inline: auto;
+  }
+  /* Pages without a rail center their column in the whole content area. */
+  .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    width: 100%;
+    max-width: var(--dy-column-max);
+    margin-inline: auto;
+  }
+  /* Landing page: the hero copy starts on the body column's left edge and
+   * the hero figure runs out to the right edge, above the rail. */
+  .dy-landing--column:has(.dy-toc) .dy-hero {
+    padding-left: var(--hz-center);
+  }
+  html .dy-landing--column:has(.dy-toc) .dy-hero[data-variant="featured"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+  }
+}
+
+/* Phones and tablets: on the landing page the collapsed "On this page"
+ * bar keeps the same distance from the body text as on every other page. */
+@media (max-width: 1023.98px) {
+  html .dy-landing--column .dy-article:has(> .dy-toc) .docs-prose {
+    margin-top: 1.5rem;
+  }
+}
+
+/* ── HEADER AND FOOTER: one family, no boxes ── */
+/* The search hint is plain text beside the placeholder, not a key cap. */
+header .dy-search-field {
+  --dy-kbd-bg: transparent;
+  --dy-kbd-shadow: none;
+}
+header .dy-search-field kbd {
+  color: var(--ui-text-muted);
+}
+/* On phones and tablets every header control is a plain icon until it is
+ * hovered. */
+@media (max-width: 1023.98px) {
+  header[data-slot="root"],
+  [role="dialog"] > [data-slot="header"] {
+    --dy-control-bg: transparent;
+  }
+}
+/* The drawer's version switch sits in the body, outside the header
+ * controls, and takes the same flat fill. */
+[role="dialog"] > [data-slot="body"] button[data-slot="base"][data-state] {
+  box-shadow: var(--dy-control-shadow);
+  background-color: var(--dy-control-bg);
+}
+[role="dialog"]
+  > [data-slot="body"]
+  button[data-slot="base"][data-state]:hover {
+  background-color: var(--dy-control-hover-bg);
+}
+
+/* Footer text takes the small step; links underline on hover. */
+footer a:hover {
+  text-underline-offset: 0.2em;
+}
+
+/* ── TYPOGRAPHY: system UI only, confidence through weight and space ── */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: normal;
+  line-height: 1.15;
+}
+h1 {
+  font-weight: 700;
+}
+h2 {
+  font-weight: 650;
+}
+h3,
+h4 {
+  font-weight: 600;
+}
+
+/* A stepped scale: page title, section, and subsection are each clearly
+ * one size apart, and a section has about three times as much space above
+ * its heading as below it. */
+
+/* Unhurried reading rhythm (the measure is set with the shell above). */
+.docs-prose p {
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+.docs-prose > :first-child > p:first-of-type {
+  line-height: var(--dy-leading);
+  margin-bottom: 1em;
+}
+
+/* Labels: letterspaced uppercase, never smallcaps. A caption's label
+ * ("Figure 1") is a label; the caption sentence after it stays in
+ * sentence case. Only eyebrows and caption labels are named, because
+ * generic class names such as "label" also occur inside diagrams, where
+ * uppercase letterspacing clips the text. */
+.eyebrow,
+figcaption strong {
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ui-text-muted);
+}
+.docs-prose figcaption {
+  line-height: var(--dy-leading);
+}
+
+/* Hero badge: quiet capsule. */
+.dy-hero-badge {
+  color: var(--ui-text-muted);
+  border: 1px solid var(--ui-border-accented);
+  background: var(--ui-bg-elevated);
+}
+
+/* ── COMPONENTS: hairlines, no decoration ── */
+/* Team and contact cards are the only framed boxes: a hairline frame on
+ * the page ground. Blog entries stay unframed, separated by a hairline. */
+:is(.team-card, .contact-card) {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius);
+  background: var(--ui-bg);
+  box-shadow: none;
+}
+/* Side padding keeps the text clear of the frame. The contact page sets
+ * the contact card's top padding to zero, hence the forced value there;
+ * the card keeps its own bottom padding, which separates it from the
+ * prose below. */
+.team-card {
+  padding: 1.25rem;
+}
+/* Two classes: the card's own padding is a scoped rule. */
+.dy-contact .contact-card {
+  padding-inline: 1.25rem;
+  padding-top: 1.25rem;
+}
+/* Blog listing: a plain list of entries. The title carries the entry and
+ * underlines on hover; tags are quiet. */
+html .blog-card:hover .blog-card-title-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+html a.blog-tag.blog-tag {
+  color: var(--ui-text-muted);
+}
+html a.blog-tag.blog-tag:hover {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Callouts: the status color is kept for the icon alone. Warning,
+ * important, and caution take an ink rule; the heavier weight and the
+ * bolder title come from the shared callout settings. */
+.docyard-callout[data-callout-type]
+  :is([data-slot="icon"], summary > .iconify, [data-slot="leadingIcon"]) {
+  color: var(--dy-callout-c);
+}
+.docyard-callout[data-dy-severity="strong"] {
+  --dy-callout-bar-color: var(--ui-text-highlighted);
+}
+.docyard-callout [data-slot="title"],
+.docyard-callout[data-dy-severity="strong"] [data-slot="title"] {
+  color: var(--ui-text-highlighted);
+}
+.docyard-callout [data-slot="description"] {
+  opacity: 1;
+  color: var(--ui-text);
+}
+
+blockquote {
+  margin: 2.2em 0;
+}
+
+/* Content buttons only (page content and the paper page's citation
+ * buttons): header, drawer, search, outline, and footer controls keep
+ * their native size. Buttons stay flat: no lift, no shadow. */
+:where(.docs-prose, .dy-paper) button {
+  padding: 0.6rem 1.2rem;
+  border-radius: var(--dy-radius);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+:where(.docs-prose, .dy-paper) button:hover {
+  border-color: var(--ui-border-accented);
+}
+
+hr {
+  border: 0;
+  height: 1px;
+  background: var(--ui-border);
+  margin: 3em 0;
+}
+
+/* Tables are ruled, not boxed: no frame, no column rules, no header fill.
+ * One ink rule under the header row, hairlines between body rows, and the
+ * first column flush with the text edge. */
+.docs-prose table {
+  width: 100%;
+  border-collapse: collapse;
+}
+/* The rules between rows are the cells' bottom edges (base preset). */
+.docs-prose table :is(th, td):first-child {
+  padding-left: 0;
+}
+.docs-prose table :is(th, td):last-child {
+  padding-right: 0;
+}
+.docs-prose table thead th {
+  padding-block: 0.5rem;
+}
+
+/* Prose list rhythm only: navigation lists, the paper's author list, and
+ * the toast region keep their own spacing. */
+.docs-prose :where(ol, ul) {
+  padding-left: 1.5rem;
+  margin: var(--dy-block-gap) 0;
+}
+/* List items read at the paragraph size and leading. */
+.docs-prose :where(ul, ol) > li {
+  margin-bottom: 0.5em;
+  line-height: var(--dy-leading);
+}
+
+/* Diagrams keep the same distance from the text around them as listings
+ * do, and sit on the same fill, without a frame. */
+html .docs-prose .mermaid-diagram {
+  margin-block: var(--dy-block-gap);
+  border: 0;
+  border-radius: var(--dy-radius);
+  background: var(--ui-bg-muted);
+}
+
+figure img {
+  border-radius: var(--dy-radius);
+}
+/* Bibliography entries and step titles take sizes from the scale. */
+
+/* ── CODE: filled, unframed, near monochrome ── */
+/* Listings sit on the muted fill with no border; the fill alone marks
+ * them. The syntax colors are in the token block. */
+/* A named listing: the file name sits on the same fill as the code, over
+ * a hairline. File names and tab labels share one size. */
+.docs-prose .docyard-code-block .docyard-code-block__title {
+  border-bottom: 1px solid var(--ui-border);
+}
+/* Code tabs: one filled block; the tab strip is part of it and the active
+ * tab is marked by ink text and an ink underline. */
+html .docs-prose .ct {
+  background: var(--dy-code-bg);
+}
+html .docs-prose .ct .ct-strip {
+  border-bottom: 1px solid var(--ui-border);
+}
+html .docs-prose .ct .ct-tab {
+  border-radius: 0;
+}
+/* Notebook outputs: same family as listings, separated by a hairline. */
+html .docs-prose .docyard-nb-output-wrap {
+  border-top: 1px solid var(--ui-border);
+}
+/* A table inside an output follows the prose table: ruled, not boxed. */
+html .docs-prose .docyard-nb-output--html table {
+  border: 0;
+  background: transparent;
+}
+html .docs-prose .docyard-nb-output--html table :is(th, td) {
+  padding: 0.45rem 0.9rem;
+  background: transparent;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: inherit;
+}
+html .docs-prose .docyard-nb-output--html table :is(th, td):first-child {
+  padding-left: 0;
+}
+html
+  .docs-prose
+  .docyard-nb-output--html
+  :is(thead tr, tr:not(:has(> td)))
+  > th {
+  border-bottom: 1px solid var(--ui-text-highlighted);
+  background: transparent;
+  color: var(--ui-text-highlighted);
+}
+/* The notebook marker keeps clear of the title below it. */
+html .dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  margin-top: 1.1rem;
+}
+html .dnb-badge.dnb-badge {
+  border: 0;
+  border-radius: var(--dy-radius-sm);
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-muted);
+}
+
+/* ── PREVIOUS AND NEXT: text, not boxes ── */
+/* The direction label is spaced more widely than the shared capitalized
+ * label (--dy-surround-label-tracking above). */ /* The title underlines on hover; its color follows the shared setting. */
+html .dy-surround .dy-surround-link:hover .dy-surround-title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* ── LANDING ── */
+/* One quiet spatial cue: a soft grey bloom behind the hero, nothing else. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    circle 45rem at 50% -8.75rem,
+    var(--hz-bloom),
+    transparent 70%
+  );
+}
+/* The hero's terminal example is a plain listing: the same fill as a code
+ * block, without the window bar, frame, or shadow. */
+html .dy-hero .dy-hero-terminal {
+  border: 0;
+  box-shadow: none;
+  background: var(--ui-bg-muted);
+  border-radius: var(--dy-radius);
+}
+html .dy-hero .dy-hero-terminal-bar {
+  display: none;
+}
+html .dy-hero .dy-hero-terminal-line[data-comment] {
+  color: var(--ui-text-muted);
+}
+.dy-hero-lead {
+  letter-spacing: 0;
+}
+
+/* The landing hero is placed by the rules above, so the theme's default
+ * offset for it is switched off. Zero specificity keeps those rules in
+ * charge. */
+:where(.dy-landing--column > :first-child) {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+/* Line length of running text, about 85 characters in this preset's body
+ * font. The base preset applies it. */
+:root {
+  --dy-line-length: 36em;
+}
+
+/* Third-level headings sit near body size, so they are not tightened. */
+html .docs-prose :is(h3, h4) {
+  letter-spacing: normal;
+}

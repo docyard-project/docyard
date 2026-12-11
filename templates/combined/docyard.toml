@@ -1,0 +1,19 @@
+# `docyard dev` serves this site; `docyard build` writes it to dist/.
+[site]
+title = "My Project"
+description = "Documentation for my project."
+# repo = "https://github.com/me/my-project"
+# url = "https://me.github.io/my-project"
+content = "docs"
+
+[[api]]
+language = "python"
+name = "mylib"
+src = "src/mylib"
+
+# Rust extraction runs `cargo rustdoc` with a nightly toolchain:
+#   rustup toolchain install nightly
+# [[api]]
+# language = "rust"
+# name = "mylib-rs"
+# src = "crate"

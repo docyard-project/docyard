@@ -1,0 +1,757 @@
+{
+  "docyard": "2",
+  "language": "python",
+  "name": "docyard_demo_py",
+  "title": "Docyard demo (Python)",
+  "version": "0.2.0",
+  "format": "markdown",
+  "root": "docyard_demo_py",
+  "generator": {
+    "name": "docyard-python",
+    "version": "dev",
+    "tool": "griffe",
+    "toolVersion": "0.48.0"
+  },
+  "repository": {
+    "url": "https://example.org/demo/blob/{rev}/{path}#L{line}",
+    "rev": "0123abc"
+  },
+  "diagnostics": [
+    {
+      "level": "warning",
+      "message": "module docyard_demo_py._broken has a syntax error and was skipped",
+      "file": "src/docyard_demo_py/_broken.py",
+      "line": 3
+    }
+  ],
+  "items": [
+    {
+      "id": "docyard_demo_py",
+      "kind": "module",
+      "subkind": "package",
+      "name": "docyard_demo_py",
+      "path": [
+        "docyard_demo_py"
+      ],
+      "order": 0,
+      "summary": "Job queue helpers for the Docyard demo.",
+      "description": "The package exposes [`JobQueue`](docyard:docyard_demo_py.JobQueue) and [`schedule`](docyard:docyard_demo_py.workers.scheduling.schedule).\n\n| Name | Purpose |\n| --- | --- |\n| `JobQueue` | Holds pending jobs. |\n| `schedule` | Plans a run. |",
+      "examples": [
+        {
+          "title": "Quick start",
+          "text": "Create a queue and add a job.",
+          "code": ">>> q = JobQueue()\n>>> q.put('a')\n1",
+          "language": "pycon"
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/__init__.py",
+        "line": 1,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/__init__.py#L1"
+      }
+    },
+    {
+      "id": "docyard_demo_py.workers",
+      "kind": "module",
+      "name": "workers",
+      "path": [
+        "docyard_demo_py",
+        "workers"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 0,
+      "synthesized": true,
+      "summary": "Worker pools and scheduling."
+    },
+    {
+      "id": "docyard_demo_py.workers.scheduling",
+      "kind": "module",
+      "name": "scheduling",
+      "path": [
+        "docyard_demo_py",
+        "workers",
+        "scheduling"
+      ],
+      "parent": "docyard_demo_py.workers",
+      "order": 0,
+      "summary": "Scheduling helpers.",
+      "source": {
+        "file": "src/docyard_demo_py/workers/scheduling.py",
+        "line": 1,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/workers/scheduling.py#L1"
+      }
+    },
+    {
+      "id": "docyard_demo_py.workers.scheduling.schedule",
+      "kind": "function",
+      "name": "schedule",
+      "path": [
+        "docyard_demo_py",
+        "workers",
+        "scheduling",
+        "schedule"
+      ],
+      "parent": "docyard_demo_py.workers.scheduling",
+      "order": 0,
+      "signature": "schedule(job: Job, /, delay: float = 0.0, *, retries: int = 3, **options: Any) -> Handle",
+      "params": [
+        {
+          "name": "job",
+          "kind": "positional-only",
+          "type": "Job",
+          "doc": "The job to run."
+        },
+        {
+          "name": "delay",
+          "kind": "positional",
+          "type": "float",
+          "default": "0.0",
+          "optional": true,
+          "doc": "Seconds to wait."
+        },
+        {
+          "name": "retries",
+          "kind": "keyword-only",
+          "type": "int",
+          "default": "3",
+          "optional": true
+        },
+        {
+          "name": "options",
+          "kind": "var-keyword",
+          "type": "Any",
+          "doc": "Extra scheduler options."
+        }
+      ],
+      "returns": {
+        "type": "Handle",
+        "doc": "A handle to cancel the run."
+      },
+      "raises": [
+        {
+          "type": "ValueError",
+          "doc": "If `delay` is negative."
+        },
+        {
+          "type": "QueueFull",
+          "id": "docyard_demo_py.errors.QueueFull",
+          "doc": "If the queue has no room."
+        }
+      ],
+      "deprecated": {
+        "since": "0.2.0",
+        "message": "Use `enqueue` instead.",
+        "replacement": "docyard_demo_py.JobQueue.enqueue"
+      },
+      "since": "0.1.0",
+      "see": [
+        {
+          "text": "JobQueue",
+          "id": "docyard_demo_py.JobQueue"
+        },
+        {
+          "text": "Scheduling guide",
+          "url": "https://example.org/guide"
+        }
+      ],
+      "summary": "Plan a run of `job`.",
+      "description": "The delay is measured from the call.",
+      "examples": [
+        {
+          "code": "handle = schedule(job, 1.5, retries=2)",
+          "language": "python"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "notes",
+          "markdown": "Thread safe."
+        },
+        {
+          "kind": "warnings",
+          "markdown": "Blocks when the queue is full."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Job",
+          "id": "docyard_demo_py.Job"
+        },
+        {
+          "text": "Handle",
+          "id": "docyard_demo_py.workers.Handle"
+        },
+        {
+          "text": "Any",
+          "url": "https://docs.python.org/3/library/typing.html#typing.Any"
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/workers/scheduling.py",
+        "line": 12,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/workers/scheduling.py#L12"
+      }
+    },
+    {
+      "id": "docyard_demo_py.workers.Handle",
+      "kind": "class",
+      "name": "Handle",
+      "path": [
+        "docyard_demo_py",
+        "workers",
+        "Handle"
+      ],
+      "parent": "docyard_demo_py.workers",
+      "order": 1,
+      "signature": "class Handle",
+      "summary": "A cancellable run.",
+      "source": {
+        "file": "src/docyard_demo_py/workers/__init__.py",
+        "line": 4,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/workers/__init__.py#L4"
+      }
+    },
+    {
+      "id": "docyard_demo_py.errors",
+      "kind": "module",
+      "name": "errors",
+      "path": [
+        "docyard_demo_py",
+        "errors"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 1,
+      "summary": "Errors.",
+      "source": {
+        "file": "src/docyard_demo_py/errors.py",
+        "line": 1,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/errors.py#L1"
+      }
+    },
+    {
+      "id": "docyard_demo_py.errors.QueueFull",
+      "kind": "class",
+      "subkind": "exception",
+      "name": "QueueFull",
+      "path": [
+        "docyard_demo_py",
+        "errors",
+        "QueueFull"
+      ],
+      "parent": "docyard_demo_py.errors",
+      "order": 0,
+      "signature": "class QueueFull(Exception)",
+      "bases": [
+        {
+          "text": "Exception",
+          "relation": "extends"
+        }
+      ],
+      "summary": "Raised when the queue is full.",
+      "refs": [
+        {
+          "text": "Exception",
+          "url": "https://docs.python.org/3/library/exceptions.html#Exception"
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/errors.py",
+        "line": 5,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/errors.py#L5"
+      }
+    },
+    {
+      "id": "docyard_demo_py.Job",
+      "kind": "class",
+      "subkind": "dataclass",
+      "name": "Job",
+      "path": [
+        "docyard_demo_py",
+        "Job"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 2,
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "class Job",
+      "decorators": [
+        {
+          "name": "dataclass",
+          "text": "@dataclass(frozen=True)"
+        }
+      ],
+      "summary": "A unit of work.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 8,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L8"
+      }
+    },
+    {
+      "id": "docyard_demo_py.Job.created_at",
+      "kind": "field",
+      "name": "created_at",
+      "path": [
+        "docyard_demo_py",
+        "Job",
+        "created_at"
+      ],
+      "parent": "docyard_demo_py.Job",
+      "order": 0,
+      "signature": "created_at: float = <factory: time.time>",
+      "type": "float",
+      "value": "<factory: time.time>",
+      "summary": "Creation time.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 10,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L10"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue",
+      "kind": "class",
+      "subkind": "dataclass",
+      "name": "JobQueue",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 3,
+      "signature": "class JobQueue[T: Job](Generic[T])",
+      "typeParams": [
+        {
+          "name": "T",
+          "bound": "Job",
+          "doc": "The job type."
+        }
+      ],
+      "decorators": [
+        {
+          "name": "dataclass",
+          "text": "@dataclass"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Generic[T]",
+          "relation": "extends"
+        }
+      ],
+      "summary": "A thread-safe queue of jobs.",
+      "sections": [
+        {
+          "kind": "attributes",
+          "markdown": "`maxsize`: the capacity."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Job",
+          "id": "docyard_demo_py.Job"
+        },
+        {
+          "text": "Generic",
+          "url": "https://docs.python.org/3/library/typing.html#typing.Generic"
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 20,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L20"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue.__init__",
+      "kind": "constructor",
+      "name": "__init__",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue",
+        "__init__"
+      ],
+      "parent": "docyard_demo_py.JobQueue",
+      "order": 0,
+      "synthesized": true,
+      "signature": "JobQueue(maxsize: int = 0)",
+      "params": [
+        {
+          "name": "maxsize",
+          "kind": "positional",
+          "type": "int",
+          "default": "0",
+          "optional": true
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 20,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L20"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue.maxsize",
+      "kind": "field",
+      "name": "maxsize",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue",
+        "maxsize"
+      ],
+      "parent": "docyard_demo_py.JobQueue",
+      "order": 1,
+      "signature": "maxsize: int = 0",
+      "type": "int",
+      "value": "0",
+      "summary": "Capacity.",
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 22,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L22"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue.enqueue",
+      "kind": "method",
+      "name": "enqueue",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue",
+        "enqueue"
+      ],
+      "parent": "docyard_demo_py.JobQueue",
+      "order": 2,
+      "modifiers": [
+        "async"
+      ],
+      "signature": "async def enqueue(self, name: str, payload: Payload | None = None) -> Job[T]",
+      "params": [
+        {
+          "name": "name",
+          "kind": "positional",
+          "type": "str"
+        },
+        {
+          "name": "payload",
+          "kind": "positional",
+          "type": "Payload | None",
+          "default": "None",
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type": "Job[T]"
+      },
+      "summary": "Add a job.",
+      "refs": [
+        {
+          "text": "Job",
+          "id": "docyard_demo_py.Job"
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 30,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L30"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue.get",
+      "kind": "method",
+      "name": "get",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue",
+        "get"
+      ],
+      "parent": "docyard_demo_py.JobQueue",
+      "order": 3,
+      "signature": "def get(self, name: str | int, default: Job | None = None) -> Job | None",
+      "params": [
+        {
+          "name": "name",
+          "kind": "positional",
+          "type": "str | int"
+        },
+        {
+          "name": "default",
+          "kind": "positional",
+          "type": "Job | None",
+          "default": "None",
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type": "Job | None"
+      },
+      "overloads": [
+        {
+          "signature": "def get(self, name: str) -> Job | None",
+          "params": [
+            {
+              "name": "name",
+              "kind": "positional",
+              "type": "str"
+            }
+          ],
+          "returns": {
+            "type": "Job | None"
+          },
+          "doc": "Look a job up by name."
+        },
+        {
+          "signature": "def get(self, name: int) -> Job | None",
+          "params": [
+            {
+              "name": "name",
+              "kind": "positional",
+              "type": "int"
+            }
+          ],
+          "returns": {
+            "type": "Job | None"
+          },
+          "doc": "Look a job up by position."
+        }
+      ],
+      "summary": "Find a job.",
+      "refs": [
+        {
+          "text": "Job",
+          "id": "docyard_demo_py.Job"
+        }
+      ],
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 44,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L44"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue.size",
+      "kind": "property",
+      "name": "size",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue",
+        "size"
+      ],
+      "parent": "docyard_demo_py.JobQueue",
+      "order": 4,
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "size: int",
+      "type": "int",
+      "summary": "Number of queued jobs.",
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 60,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L60"
+      }
+    },
+    {
+      "id": "docyard_demo_py.JobQueue.iter_jobs",
+      "kind": "method",
+      "name": "iter_jobs",
+      "path": [
+        "docyard_demo_py",
+        "JobQueue",
+        "iter_jobs"
+      ],
+      "parent": "docyard_demo_py.JobQueue",
+      "order": 5,
+      "modifiers": [
+        "generator"
+      ],
+      "signature": "def iter_jobs(self) -> Iterator[Job[T]]",
+      "returns": {
+        "type": "Iterator[Job[T]]"
+      },
+      "yields": {
+        "type": "Job[T]",
+        "doc": "Each queued job, oldest first."
+      },
+      "summary": "Iterate over the jobs.",
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 66,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L66"
+      }
+    },
+    {
+      "id": "docyard_demo_py.Priority",
+      "kind": "enum",
+      "name": "Priority",
+      "path": [
+        "docyard_demo_py",
+        "Priority"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 4,
+      "signature": "class Priority(Enum)",
+      "bases": [
+        {
+          "text": "Enum",
+          "relation": "extends"
+        }
+      ],
+      "summary": "Job priority.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 30,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L30"
+      }
+    },
+    {
+      "id": "docyard_demo_py.Priority.LOW",
+      "kind": "variant",
+      "name": "LOW",
+      "path": [
+        "docyard_demo_py",
+        "Priority",
+        "LOW"
+      ],
+      "parent": "docyard_demo_py.Priority",
+      "order": 0,
+      "signature": "LOW = 0",
+      "value": "0",
+      "summary": "Run last.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 31,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L31"
+      }
+    },
+    {
+      "id": "docyard_demo_py.Priority.HIGH",
+      "kind": "variant",
+      "name": "HIGH",
+      "path": [
+        "docyard_demo_py",
+        "Priority",
+        "HIGH"
+      ],
+      "parent": "docyard_demo_py.Priority",
+      "order": 1,
+      "signature": "HIGH = 2",
+      "value": "2",
+      "summary": "Run first.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 32,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L32"
+      }
+    },
+    {
+      "id": "docyard_demo_py.Payload",
+      "kind": "typealias",
+      "name": "Payload",
+      "path": [
+        "docyard_demo_py",
+        "Payload"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 5,
+      "signature": "type Payload = dict[str, Any]",
+      "type": "dict[str, Any]",
+      "summary": "Job payload.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 3,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L3"
+      }
+    },
+    {
+      "id": "docyard_demo_py.R_co",
+      "kind": "typealias",
+      "subkind": "typevar",
+      "name": "R_co",
+      "path": [
+        "docyard_demo_py",
+        "R_co"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 6,
+      "signature": "R_co = TypeVar(\"R_co\", covariant=True)",
+      "summary": "Result type.",
+      "source": {
+        "file": "src/docyard_demo_py/jobs.py",
+        "line": 4,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/jobs.py#L4"
+      }
+    },
+    {
+      "id": "docyard_demo_py.DEFAULT_QUEUE_NAME",
+      "kind": "constant",
+      "name": "DEFAULT_QUEUE_NAME",
+      "path": [
+        "docyard_demo_py",
+        "DEFAULT_QUEUE_NAME"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 7,
+      "signature": "DEFAULT_QUEUE_NAME: str = \"default\"",
+      "type": "str",
+      "value": "\"default\"",
+      "summary": "Name of the default queue.",
+      "source": {
+        "file": "src/docyard_demo_py/queue.py",
+        "line": 2,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/queue.py#L2"
+      }
+    },
+    {
+      "id": "docyard_demo_py.RetryPolicy",
+      "kind": "class",
+      "name": "RetryPolicy",
+      "path": [
+        "docyard_demo_py",
+        "RetryPolicy"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 8,
+      "signature": "class RetryPolicy",
+      "aliasOf": "docyard_demo_py.backoff.RetryPolicy",
+      "summary": "Re-exported from the backoff module."
+    },
+    {
+      "id": "docyard_demo_py.backoff",
+      "kind": "module",
+      "name": "backoff",
+      "path": [
+        "docyard_demo_py",
+        "backoff"
+      ],
+      "parent": "docyard_demo_py",
+      "order": 9,
+      "summary": "Retry helpers.",
+      "source": {
+        "file": "src/docyard_demo_py/backoff.py",
+        "line": 1,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/backoff.py#L1"
+      }
+    },
+    {
+      "id": "docyard_demo_py.backoff.RetryPolicy",
+      "kind": "class",
+      "name": "RetryPolicy",
+      "path": [
+        "docyard_demo_py",
+        "backoff",
+        "RetryPolicy"
+      ],
+      "parent": "docyard_demo_py.backoff",
+      "order": 0,
+      "signature": "class RetryPolicy",
+      "summary": "How to retry.",
+      "source": {
+        "file": "src/docyard_demo_py/backoff.py",
+        "line": 5,
+        "url": "https://example.org/demo/blob/0123abc/src/docyard_demo_py/backoff.py#L5"
+      }
+    }
+  ]
+}

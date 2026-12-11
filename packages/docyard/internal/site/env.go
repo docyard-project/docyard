@@ -1,0 +1,148 @@
+package site
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/versions"
+)
+
+// Env is the environment the site application reads, for every command that
+// runs it: the variables to add to the caller's, whose value getenv reports.
+//
+// A project with its own Nuxt application keeps its identity, content, base
+// path and design there; only the settings that decide how it is built are
+// passed on.
+func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func(string) string) (map[string]string, error) {
+	c := p.Config
+	managed := c.Site.NuxtProject == ""
+
+	env := map[string]string{
+		"DOCYARD_SEARCH_BACKEND":     c.Search.Backend,
+		"DOCYARD_RENDER_MODE":        c.Render.Mode,
+		"DOCYARD_RENDER_TARGET":      c.Render.Target,
+		"DOCYARD_CONTENT_RUNTIME":    c.Render.ContentRuntime,
+		"DOCYARD_D1_BINDING":         "DB",
+		"DOCYARD_RENDER_PRERENDER":   jsonValue(append([]string{}, c.Render.Prerender...)),
+		"DOCYARD_RENDER_ROUTE_RULES": jsonValue(orEmpty(c.Render.RouteRules)),
+		// The command line extracts the APIs itself.
+		"DOCYARD_SKIP":            "1",
+		"NUXT_TELEMETRY_DISABLED": "1",
+	}
+	// Nuxt's build peaks well above Node's default heap on a site of any size.
+	if getenv("NODE_OPTIONS") == "" {
+		env["NODE_OPTIONS"] = "--max-old-space-size=8192"
+	}
+	if c.Site.URL != "" {
+		env["NUXT_PUBLIC_SITE_URL"] = c.Site.URL
+		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()
+	}
+	if len(slots) > 0 {
+		env["DOCYARD_VERSIONS"] = jsonValue(slots)
+	}
+	// Pages the command generates (see the legal package) are a content source
+	// of their own, so the project's content is never written to.
+	env["DOCYARD_GENERATED_DIR"] = GeneratedContentDir(p.Root)
+
+	if managed {
+		env["DOCYARD_THEME_PATH"] = filepath.Join(workspace, "theme")
+		env["DOCYARD_CONTENT_DIR"] = filepath.Join(p.Root, c.Site.Content)
+		env["DOCYARD_SITE_TITLE"] = c.Site.Title
+		env["DOCYARD_SITE_DESCRIPTION"] = c.Site.Description
+		env["DOCYARD_SITE_REPO"] = c.Site.Repo
+		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()
+		if exclude := contentExclude(c.Site); len(exclude) > 0 {
+			env["DOCYARD_CONTENT_EXCLUDE"] = jsonValue(exclude)
+		}
+	}
+	if managed || c.Site.Design != "" {
+		if err := designEnv(env, p); err != nil {
+			return nil, err
+		}
+	}
+
+	for k, v := range c.Env {
+		env[k] = v
+	}
+	return env, nil
+}
+
+// designEnv tells the theme which design to apply.
+func designEnv(env map[string]string, p *config.Project) error {
+	design := p.Config.Site.Design
+	usePath := func(file string) {
+		env["DOCYARD_THEME_MODE"] = "path"
+		env["DOCYARD_THEME_PATH_OVERRIDE"] = file
+	}
+	if design == "none" {
+		env["DOCYARD_THEME_MODE"] = "disabled"
+		return nil
+	}
+	if design == "" {
+		// The theme would look beside the application, not in the project.
+		own := filepath.Join(p.Root, "DESIGN.md")
+		if _, err := os.Stat(own); err == nil {
+			usePath(own)
+		} else {
+			env["DOCYARD_THEME_MODE"] = "auto"
+		}
+		return nil
+	}
+	presets, err := Presets()
+	if err != nil {
+		return err
+	}
+	if slices.Contains(presets, design) {
+		env["DOCYARD_THEME_MODE"] = "json"
+		env["DOCYARD_THEME_JSON_OVERRIDE"] = jsonValue(map[string]string{"extends": design})
+		return nil
+	}
+	file := filepath.Join(p.Root, design)
+	if info, err := os.Stat(file); err != nil || info.IsDir() {
+		return fmt.Errorf("site.design: %q is neither a file in the project, \"none\", nor a preset (%s)", design, strings.Join(presets, ", "))
+	}
+	usePath(file)
+	return nil
+}
+
+// contentExclude lists the generated and static directories that lie inside the
+// content directory, so they are not read back as pages.
+func contentExclude(s config.Site) []string {
+	var exclude []string
+	content := path.Clean(s.Content)
+	for _, dir := range []string{s.Output, s.Assets, s.Components} {
+		if dir == "" {
+			continue
+		}
+		if rel, ok := strings.CutPrefix(path.Clean(dir), content+"/"); ok {
+			exclude = append(exclude, rel+"/**")
+		}
+	}
+	return exclude
+}
+
+func orEmpty(rules map[string]map[string]any) map[string]map[string]any {
+	if rules == nil {
+		return map[string]map[string]any{}
+	}
+	return rules
+}
+
+// jsonValue encodes values that cannot fail to marshal.
+func jsonValue(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// GeneratedContentDir is the directory of the content pages the command
+// generates. It sits in the project's workspace directory, which version
+// control ignores.
+func GeneratedContentDir(root string) string {
+	return filepath.Join(root, config.WorkspaceDir, "generated", "content")
+}

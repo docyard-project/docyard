@@ -1,0 +1,100 @@
+# Labels for docyard-project/docyard
+# Synced automatically when this file changes on main.
+# To apply manually: npx github-label-sync --access-token $TOKEN --labels .github/labels.yml docyard-project/docyard
+
+# ── Type ────────────────────────────────────────────────────────────────────────
+- name: "type: bug"
+  color: "d73a4a"
+  description: Something isn't working
+
+- name: "type: feature"
+  color: "0075ca"
+  description: New feature or enhancement
+
+- name: "type: docs"
+  color: "1d76db"
+  description: Documentation improvements
+
+- name: "type: question"
+  color: "d876e3"
+  description: Needs more information
+
+- name: "type: performance"
+  color: "e4e669"
+  description: Build-time, runtime, or bundle-size improvement
+
+- name: "type: chore"
+  color: "fef2c0"
+  description: Maintenance, dependency updates, refactoring
+
+# ── Area ────────────────────────────────────────────────────────────────────────
+- name: "area: theme"
+  color: "0e8a16"
+  description: "Nuxt layer: components, styling, and remark transforms"
+
+- name: "area: command"
+  color: "238636"
+  description: The docyard command and the site it writes
+
+- name: "area: api-extraction"
+  color: "2ea043"
+  description: API extractors (Python, Rust, TypeScript, OpenAPI)
+
+- name: "area: authoring"
+  color: "56d364"
+  description: Markdown, Quarto, Markdoc, and notebook authoring
+
+- name: "area: nix"
+  color: "3fb950"
+  description: Nix flake, flake module, dev shell
+
+- name: "area: ci"
+  color: "7ee787"
+  description: CI/CD, GitHub Actions, deployment workflows
+
+- name: "area: search"
+  color: "aff5b4"
+  description: Full-text search
+
+# ── Priority ─────────────────────────────────────────────────────────────────────
+- name: "priority: high"
+  color: "b91c1c"
+  description: Blocks users or adoption
+
+- name: "priority: medium"
+  color: "c2410c"
+  description: Important, but workarounds exist
+
+- name: "priority: low"
+  color: "ca8a04"
+  description: Nice to have
+
+# ── Status ───────────────────────────────────────────────────────────────────────
+- name: "status: needs-triage"
+  color: "e2e8f0"
+  description: Awaiting review and prioritization
+
+- name: "status: accepted"
+  color: "c2e0c6"
+  description: Confirmed and planned
+
+- name: "status: in-progress"
+  color: "bfd4f2"
+  description: Someone is working on it
+
+- name: "status: blocked"
+  color: "b60205"
+  description: Blocked on a dependency or external decision
+
+# ── Language ─────────────────────────────────────────────────────────────────────
+- name: "lang: python"
+  color: "3572a5"
+  description: Python-specific
+
+- name: "lang: rust"
+  color: "dea584"
+  description: Rust-specific
+
+- name: "lang: typescript"
+  color: "3178c6"
+  description: TypeScript-specific

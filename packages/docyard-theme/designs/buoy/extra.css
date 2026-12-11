@@ -1,0 +1,1284 @@
+/* Buoy: warm paper, rounded ink frames, flat offset shadows, and one
+ * honey-yellow accent. Everything that can be pressed looks pressable. The
+ * navigation and the page are two rounded paper panels on a darker ground,
+ * and together they fill the viewport. */
+
+/* ── TOKENS ── */
+/* The only color values written out in this file. Every rule below takes
+ * its colors from these variables or from the Nuxt UI variables of the
+ * design file; the ink of every frame is --ui-border-accented. */
+:root {
+  /* Honey yellow for fills and marks, the ink set on it (the same in both
+   * color modes), a soft tint for hover and highlights, and a line form
+   * for link underlines and the focus ring. */
+  --buoy-accent: #f0b100;
+  --buoy-on-accent: #221c15;
+  --buoy-accent-soft: light-dark(
+    #ffe08a,
+    color-mix(in srgb, var(--buoy-accent) 26%, transparent)
+  );
+  --buoy-accent-line: light-dark(#b98700, var(--buoy-accent));
+  /* Raised paper for cards and keys, the slab color of the offset shadows,
+   * the ground the panels sit on, and the shadow under a dialog. */
+  --buoy-raised: light-dark(#fffdf8, #26221c);
+  --buoy-shadow: light-dark(#d8c8a8, #5c5245);
+  --buoy-canvas: light-dark(var(--ui-bg-elevated), #131110);
+  --buoy-scrim: rgb(0 0 0 / 0.28);
+  --dy-code-bg: light-dark(#ffffff, #171411);
+  /* Callout fill and slab shadow: the type's hue at a fixed lightness,
+   * which stays clean where a mix with a dark status color turns muddy.
+   * currentColor is the callout's type color where these are used. */
+  --buoy-callout-fill: light-dark(
+    oklch(from currentColor 95.5% 0.03 h),
+    oklch(from currentColor 25% 0.03 h)
+  );
+  --buoy-callout-fill-strong: light-dark(
+    oklch(from currentColor 95.5% 0.06 h),
+    oklch(from currentColor 25% 0.06 h)
+  );
+  --buoy-callout-slab: light-dark(
+    oklch(from currentColor 74% 0.1 h),
+    oklch(from currentColor 48% 0.1 h)
+  );
+  --buoy-callout-slab-strong: light-dark(
+    oklch(from currentColor 74% 0.13 h),
+    oklch(from currentColor 48% 0.13 h)
+  );
+  --buoy-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+}
+
+/* ── SETTINGS ── */
+:root {
+  /* The panels' quiet outline and slab shadow, the shadow of a pressed-key
+   * control (ink on paper, the slab color on dark), the offset of the flat
+   * shadows, and the corner of small keys. */
+  --buoy-panel-border: 1.5px solid var(--ui-border);
+  --buoy-panel-shadow: 0.25rem 0.25rem 0
+    light-dark(var(--buoy-shadow), var(--ui-border-muted));
+  --buoy-key-shadow: light-dark(var(--ui-border-accented), var(--buoy-shadow));
+  --buoy-offset: 0.25rem;
+  --buoy-radius-key: calc(var(--ui-radius) * 0.6);
+  --dy-sidebar-width: clamp(15rem, 19vw, 20rem);
+  --dy-toc-width: clamp(11rem, 15vw, 18rem);
+  --dy-column-max: clamp(42rem, 48vw, 58rem);
+  /* Layout: the gap around the panels, the padding inside the page panel,
+   * and the shared left edge of logo, navigation rows, and footer (gap,
+   * panel border, panel padding). */
+  --buoy-gap: 0.75rem;
+  --buoy-pad: clamp(1.5rem, 3vw, 3.5rem);
+  --buoy-panel-inset: 1.25rem;
+
+  /* Shared variables of the base preset. One radius scale, in steps of the
+   * design's radius: cards and blocks, controls, small keys, pills. One
+   * rule weight for every ink outline; inner dividers are 1px hairlines. */
+  --dy-edge: calc(var(--buoy-gap) + 1.5px + var(--buoy-panel-inset));
+  --dy-duration: 120ms;
+  --dy-radius: calc(var(--ui-radius) * 1.4);
+  --dy-radius-sm: var(--ui-radius);
+  --dy-radius-lg: var(--dy-radius);
+  /* The header lies on the ground without a rule; the panels below give
+   * the page its structure. */
+  --dy-topbar-bg: var(--buoy-canvas);
+  --dy-topbar-border: none;
+  --dy-topbar-shadow: none;
+  --dy-topbar-backdrop: none;
+  --dy-focus-color: var(--buoy-accent-line);
+  --dy-focus-width: 3px;
+  --dy-selection-bg: var(--buoy-accent);
+  --dy-selection-fg: var(--buoy-on-accent);
+
+  /* Header controls: one rounded ink frame at one height, no shadow. */
+  --dy-control-height: 2.375rem;
+  --dy-control-min-width: 0px;
+  --dy-control-radius: var(--dy-radius-sm);
+  --dy-control-color: var(--ui-text-highlighted);
+  --dy-control-weight: 600;
+  --dy-control-bg: var(--buoy-raised);
+  --dy-control-border: var(--dy-block-border);
+  --dy-control-hover-bg: var(--buoy-accent-soft);
+  --dy-search-width: clamp(16rem, 34vw, 40rem);
+  --dy-kbd-bg: var(--ui-bg-muted);
+  --dy-kbd-shadow: none;
+  --dy-logo-font: var(--font-display);
+  --dy-logo-weight: 800;
+  --dy-nav-color: var(--ui-text-muted);
+  --dy-nav-weight: 600;
+
+  /* Page frame: the navigation is one panel, the page another. */
+  --dy-shell-inset: var(--buoy-gap);
+  --dy-shell-gap: var(--buoy-gap);
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-padding: 0.75rem 0 0;
+  --dy-rail-gap: var(--buoy-pad);
+  --dy-sidebar-radius: var(--dy-radius-sm);
+  --dy-sidebar-color: var(--ui-text-toned);
+  --dy-sidebar-hover-bg: var(--buoy-accent-soft);
+  --dy-sidebar-active-color: var(--buoy-on-accent);
+  --dy-sidebar-active-weight: 700;
+  --dy-sidebar-active-bg: var(--buoy-accent);
+
+  /* Outline: a thick yellow indicator; entries in view sit on a tab. */
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  --dy-toc-active-color: var(--ui-text-highlighted);
+  --dy-toc-indicator-width: 3px;
+  --dy-toc-indicator-color: var(--buoy-accent);
+  --dy-toc-title-weight: 600;
+  --dy-toc-title-case: none;
+  --dy-toc-title-tracking: normal;
+  --dy-toc-title-color: var(--ui-text);
+
+  /* Previous and next cards. */
+  --dy-surround-min-height: 4.5rem;
+  --dy-surround-pad: 0.9rem 1.15rem;
+  --dy-surround-border: var(--dy-block-border);
+  --dy-surround-bg: var(--buoy-raised);
+  --dy-surround-hover-border: var(--ui-border-accented);
+  --dy-surround-hover-bg: var(--buoy-raised);
+  --dy-surround-title-weight: 800;
+  --dy-surround-hover-color: var(--ui-text-highlighted);
+
+  /* Footer: a band on the ground, below the panels. */
+  --dy-footer-bg: transparent;
+  --dy-footer-shadow: none;
+  --dy-footer-pad-block: 1.25rem;
+  --dy-footer-link-hover: var(--ui-text-highlighted);
+  --dy-footer-link-decoration-hover: underline var(--buoy-accent) 2px;
+
+  /* Framed blocks share one recipe: ink frame, flat offset shadow. */
+  --dy-block-gap: 1.5rem;
+  --dy-block-border: 1.5px solid var(--ui-border-accented);
+  --dy-block-shadow: var(--buoy-offset) var(--buoy-offset) 0 var(--buoy-shadow);
+  --dy-code-bar-fg: var(--ui-text-highlighted);
+  --dy-code-bar-pad: 0.55rem 5rem 0.55rem 1.25rem;
+  --dy-copy-inset: 0.55rem;
+  --dy-copy-inset-titled: 0.3rem;
+  --dy-copy-radius: var(--buoy-radius-key);
+  --dy-copy-fg: var(--ui-text-highlighted);
+  --dy-copy-fg-hover: var(--ui-text-highlighted);
+  --dy-copy-bg-hover: var(--buoy-accent-soft);
+  --dy-copy-border-hover: var(--ui-border-accented);
+  --dy-tab-font: inherit;
+  --dy-tab-pad: 0.3rem 0.75rem;
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg-active: var(--buoy-on-accent);
+  --dy-tab-accent: var(--buoy-on-accent);
+  --dy-tab-strip-bg: var(--ui-bg-muted);
+  --dy-output-bg: var(--buoy-raised);
+  --dy-output-gap-start: 1.25rem;
+
+  /* Callouts are boxed cards: an ink frame on all four sides, so the bar
+   * takes the ink color too, over a fill in the type's hue. */
+  --dy-callout-bar-quiet: 1.5px;
+  --dy-callout-bar-strong: 1.5px;
+  --dy-callout-bar-color: var(--ui-border-accented);
+  --dy-callout-bg: var(--buoy-callout-fill);
+  --dy-callout-pad-start: calc(1.25rem - 1.5px);
+  --dy-callout-pad-block: 1rem;
+  --dy-callout-pad-end: 1.25rem;
+  --dy-callout-radius: var(--dy-block-radius);
+  --dy-callout-border: var(--dy-block-border);
+  --dy-callout-title-weight: 800;
+  --dy-callout-title-weight-strong: 800;
+
+  /* Running text: about 85 characters per line in this preset's body
+   * font. */
+  --dy-line-length: 41em;
+  --dy-link-color: var(--ui-text-highlighted);
+  --dy-link-hover-color: var(--buoy-on-accent);
+  --dy-link-weight: 600;
+  --dy-link-decoration: var(--buoy-accent-line);
+  --dy-link-decoration-hover: transparent;
+  --dy-link-thickness: 2px;
+  --dy-link-thickness-hover: 2px;
+  --dy-link-offset: 0.22em;
+  --dy-xref-color: var(--ui-text-highlighted);
+  --dy-code-inline-bg: var(--ui-bg-elevated);
+  --dy-code-inline-border: 1px solid var(--ui-border);
+  --dy-code-inline-radius: var(--buoy-radius-key);
+  --dy-code-inline-pad: 0.1rem 0.35rem;
+  --dy-h2-weight: 800;
+  --dy-h3-weight: 800;
+  --dy-h4-weight: 800;
+  --dy-h2-space: 2.75em 0.8em;
+  --dy-h3-space: 2em 0.75rem;
+  --dy-h4-space: 1.75em 0.5rem;
+  --dy-quote-rule: 6px solid var(--buoy-accent);
+  --dy-quote-bg: var(--buoy-raised);
+  --dy-quote-radius: var(--dy-radius);
+  --dy-quote-pad: 1rem 1.25rem 1rem 2em;
+  --dy-page-title-weight: 900;
+
+  /* Tables are rounded cards with a tinted header row. */
+  --dy-table-pad: 0.7rem 1rem;
+  --dy-table-rule: 1px solid var(--ui-border-muted);
+  --dy-table-edge: var(--dy-block-border);
+  --dy-table-head-bg: var(--ui-bg-elevated);
+  --dy-table-head-fg: var(--ui-text-highlighted);
+  --dy-table-head-weight: 700;
+  --dy-table-head-case: none;
+  --dy-table-head-tracking: 0;
+  --dy-table-head-rule: var(--dy-block-border);
+  --dy-table-hover-bg: var(--ui-bg-muted);
+}
+
+/* Very wide windows scale the whole interface up a step, so text, rails,
+ * and frames keep their proportions on a 2560px display. */
+@media (min-width: 2200px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+@media (min-width: 2500px) {
+  html {
+    font-size: 125%;
+  }
+}
+
+body {
+  background-color: var(--buoy-canvas);
+  color: var(--ui-text);
+}
+/* Paper grain on the ground. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: var(--buoy-noise);
+  mix-blend-mode: overlay;
+}
+/* On the yellow fills the focus ring switches to ink so it stays visible. */
+.dy-hero-actions a:first-child:focus-visible,
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  a[data-slot="link"][aria-current="page"]:focus-visible,
+.ct .ct-tab--active:focus-visible,
+.blog-page-link.blog-page-active:focus-visible {
+  --dy-focus-color: var(--ui-border-accented);
+}
+
+/* ── HEADER ── */
+/* Header: logo at the left edge, controls at the right edge, and the
+ * search field centered in the space between them. */
+@media (min-width: 1024px) {
+  html:root header[data-slot="root"] > [data-slot="container"] {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+  html:root header[data-slot="root"] [data-slot="left"],
+  html:root header[data-slot="root"] [data-slot="right"] {
+    display: contents;
+  }
+  html:root header[data-slot="root"] a[data-slot="title"] {
+    flex: 0 0 auto;
+    margin-inline-end: auto;
+  }
+  html:root header[data-slot="root"] .dy-search-field {
+    flex: 0 1 var(--dy-search-width);
+    width: auto;
+    margin-inline-end: auto;
+  }
+  html:root header[data-slot="root"] .dy-search-field.dy-search-field--compact {
+    flex-basis: var(--dy-search-width-compact);
+  }
+}
+
+/* ── PAGE FRAME ── */
+/* Full viewport width at every size. The navigation is a rounded panel at
+ * the left edge; the page is one panel that takes all remaining width. */
+@media (max-width: 1023.98px) {
+  div:has(> .dy-shell) {
+    padding-inline: var(--dy-shell-inset);
+  }
+}
+div.dy-main.dy-main {
+  width: auto;
+  max-width: none;
+  margin-inline: 0;
+  margin-bottom: var(--buoy-gap);
+  padding: 1.25rem 1rem 2.5rem;
+  background: var(--ui-bg);
+  border: var(--buoy-panel-border);
+  border-radius: var(--dy-radius);
+  box-shadow: var(--buoy-panel-shadow);
+}
+/* A page shown without the shell (a listing on a site whose navigation is
+ * in the header) is the same panel. */
+.dy-standalone:not(.dy-shell *) {
+  width: auto;
+  max-width: none;
+  margin: 0 var(--buoy-gap) var(--buoy-gap);
+  padding: 1.25rem 1rem 2.5rem;
+  background: var(--ui-bg);
+  border: var(--buoy-panel-border);
+  border-radius: var(--dy-radius);
+  box-shadow: var(--buoy-panel-shadow);
+}
+/* The page panel supplies the space below the article. */
+.dy-main .docs-prose {
+  padding-bottom: 0;
+}
+@media (min-width: 1024px) {
+  .dy-shell.dy-shell--nav {
+    grid-template-columns:
+      calc(var(--dy-sidebar-width) - 2 * var(--buoy-gap))
+      minmax(0, 1fr);
+  }
+  .dy-shell.dy-shell--nav::before {
+    display: none;
+  }
+  .dy-shell > aside[data-slot="left"] {
+    height: calc(100vh - var(--dy-sticky-top) - var(--buoy-gap));
+    max-height: none;
+    background: var(--ui-bg);
+    border: var(--buoy-panel-border);
+    border-radius: var(--dy-radius);
+    box-shadow: var(--buoy-panel-shadow);
+    align-self: start;
+  }
+  .dy-shell > aside[data-slot="left"] > [data-slot="container"] {
+    padding: 0 var(--buoy-panel-inset) 1rem;
+  }
+  div.dy-main.dy-main {
+    min-height: calc(100vh - var(--dy-chrome-height) - var(--buoy-gap));
+    padding: 2.25rem var(--buoy-pad) 3.5rem;
+  }
+  .dy-standalone:not(.dy-shell *) {
+    min-height: calc(100vh - var(--dy-chrome-height) - var(--buoy-gap));
+    padding: 2.25rem var(--buoy-pad) 3.5rem;
+  }
+  /* A page without a rail keeps the rail's space empty, so its column sits
+   * where a page with a rail puts it. */
+  .dy-shell--rail div.dy-main.dy-main:not(:has(.dy-toc, .dy-landing)) {
+    padding-inline-end: calc(var(--buoy-pad) + var(--dy-rail-reserve));
+  }
+}
+/* The sidebar's sticky top region (title, filter) is painted with the
+ * panel color, so rows scroll under it. */
+.dy-shell > aside [data-slot="top"] {
+  top: -0.75rem;
+  margin-top: -0.75rem;
+}
+.dy-shell > aside :is([data-slot="topHeader"], [data-slot="topBody"]) {
+  margin-inline: calc(-1 * var(--buoy-panel-inset));
+  padding-inline: var(--buoy-panel-inset);
+  background: var(--ui-bg);
+}
+.dy-shell > aside [data-slot="topHeader"] {
+  height: 0.75rem;
+}
+.dy-shell > aside [data-slot="topFooter"] {
+  height: 0.75rem;
+  margin-inline: calc(-1 * var(--buoy-panel-inset));
+  background: linear-gradient(var(--ui-bg), transparent);
+}
+
+/* The reading column is centered in the page panel. */
+.dy-main .dy-page-header.dy-page-header.dy-page-header,
+.dy-main .dy-column,
+.dy-article > :not(.dy-toc) {
+  width: 100%;
+  max-width: var(--dy-column-max);
+  margin-inline: auto;
+}
+/* Wide screens: the page header (or the notebook badge) and the article
+ * share one grid whose last track is the rail, pinned to the right edge of
+ * the page panel. The reading column is centered in the first track. */
+@media (min-width: 1024px) {
+  :is(
+    div:has(> .dy-page-header + .dy-article > .dy-toc),
+    .dy-notebook-page:has(> .dy-article > .dy-toc)
+  ) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+    column-gap: var(--dy-rail-gap);
+    align-items: start;
+  }
+  :is(
+      div:has(> .dy-page-header + .dy-article > .dy-toc),
+      .dy-notebook-page:has(> .dy-article > .dy-toc)
+    )
+    > * {
+    grid-column: 1;
+  }
+  :is(
+      div:has(> .dy-page-header + .dy-article > .dy-toc),
+      .dy-notebook-page:has(> .dy-article > .dy-toc)
+    )
+    > .dy-article {
+    display: contents;
+  }
+  :is(.dy-page-header + .dy-article, .dy-notebook-page > .dy-article)
+    > :not(.dy-toc) {
+    grid-column: 1;
+  }
+  :is(.dy-page-header + .dy-article, .dy-notebook-page > .dy-article)
+    > .dy-toc {
+    grid-column: 2;
+    grid-row: 1 / span 40;
+  }
+  .dy-article > .dy-toc {
+    margin: 0;
+    padding-inline: 0.5rem;
+  }
+  .dy-toc [data-slot="container"] {
+    padding-block: 0;
+  }
+}
+/* The notebook marker starts on the reading column's edge. */
+.dy-main .dy-notebook-flag {
+  width: 100%;
+  max-width: var(--dy-column-max);
+  margin-inline: auto;
+}
+
+/* Running text fills most of the column (about 85 characters); code,
+ * tables, and figures may use all of it. */
+.docs-prose {
+  --dy-prose-measure: clamp(36rem, 42vw, 50rem);
+}
+
+/* Listing pages (blog, papers) lay their entries out as a card grid in the
+ * reading column. */
+html:root .blog-list,
+html:root .papers-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+html:root .blog-list .blog-card,
+html:root .papers-list .papers-link {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1.5rem 1.75rem;
+  background: var(--buoy-raised);
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius);
+  box-shadow: var(--dy-block-shadow);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+html:root .papers-item {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+html:root .blog-card:hover,
+html:root .papers-link:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 0.375rem 0.375rem 0 var(--buoy-accent);
+}
+html:root .blog-card:active,
+html:root .papers-link:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--buoy-shadow);
+}
+html:root .blog-card-excerpt {
+  color: var(--ui-text-muted);
+}
+html:root .blog-tag {
+  padding: 0.15rem 0.55rem;
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-bg-muted);
+  color: var(--ui-text-highlighted);
+  font-family: inherit;
+  font-weight: 600;
+}
+html:root .blog-tag:hover {
+  background: var(--buoy-accent-soft);
+}
+html:root .blog-pagination {
+  margin-top: 2rem;
+  display: flex;
+  gap: 0.5rem;
+}
+html:root .blog-page-link {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius-sm);
+  background: var(--buoy-raised);
+  color: var(--ui-text-highlighted);
+  font-weight: 700;
+  text-decoration: none;
+}
+html:root .blog-page-link:hover {
+  background: var(--buoy-accent-soft);
+}
+html:root .blog-page-link.blog-page-active {
+  background: var(--buoy-accent);
+  color: var(--buoy-on-accent);
+}
+
+/* Footer: a band on the ground across the whole viewport, without a rule. */
+footer.dy-footer-band {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+html:root footer .dy-footer-project {
+  color: var(--dy-footer-link-color);
+}
+html:root
+  footer
+  :is(.dy-footer-nav-link, .dy-footer-poweredby, .dy-footer-project) {
+  font-weight: 500;
+  text-decoration: underline transparent 2px;
+  text-underline-offset: 0.3em;
+  transition:
+    color 0.12s ease,
+    text-decoration-color 0.12s ease;
+}
+html:root footer .dy-footer-poweredby:hover {
+  color: var(--dy-footer-link-hover);
+  text-decoration-color: var(--buoy-accent);
+}
+
+/* ── HEADER CONTROLS ── */
+/* Search, version picker, color mode, and the drawer toggle share one
+ * rounded ink frame without a shadow, at one height; they tint yellow on
+ * hover and sink a pixel when pressed. */
+html:root [role="dialog"] button[data-slot="base"] {
+  font-weight: 600;
+}
+html:root header[data-slot="root"] button,
+html:root [role="dialog"] button[data-slot="base"] {
+  transition:
+    background-color 0.12s ease,
+    transform 0.08s ease;
+}
+html:root header[data-slot="root"] button:active {
+  transform: translateY(1px);
+}
+/* The search field shares the controls' frame and has a readable prompt. */
+html:root header[data-slot="root"] .dy-search-field {
+  padding-inline: 0.9rem 0.5rem;
+  font-weight: 500;
+}
+html:root header[data-slot="root"] .dy-search-field [data-slot="leadingIcon"] {
+  color: var(--ui-text-highlighted);
+}
+
+/* Keycaps: a thicker bottom edge, like a pressed-in key. */
+html:root kbd {
+  border: var(--dy-block-border);
+  border-bottom-width: 2.5px;
+  border-radius: var(--buoy-radius-key);
+  color: var(--ui-text-highlighted);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* ── SIDEBAR ── */
+/* Group rows are bold labels with a chevron. Links are roomy rounded rows
+ * that tint on hover; the current page is a yellow key with an ink frame. */
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  [data-slot="itemWithChildren"]
+  > button {
+  font-weight: 700;
+  color: var(--ui-text-highlighted);
+}
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  [data-slot="itemWithChildren"]
+  > button:hover {
+  background-color: var(--buoy-accent-soft);
+}
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  a[data-slot="link"][aria-current="page"]
+  .iconify {
+  color: var(--buoy-on-accent);
+}
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  a[data-slot="link"][aria-current="page"]::before {
+  border: 1.5px solid var(--buoy-on-accent);
+  box-shadow: 0.125rem 0.125rem 0 var(--buoy-key-shadow);
+}
+/* Section labels above each group. */
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  :is([data-slot="label"], .dy-sidebar-title) {
+  color: var(--ui-text-muted);
+  font-weight: 700;
+}
+
+/* ── "ON THIS PAGE" ── */
+.dy-toc [data-slot="indicator"],
+.dy-toc [data-slot="indicatorActive"] {
+  border-radius: var(--dy-radius-pill);
+}
+.dy-toc a[data-slot="link"]:hover {
+  text-decoration: underline var(--buoy-accent-line) 2px;
+  text-underline-offset: 0.22em;
+}
+/* The list title starts on the same edge as the entries below it. */
+@media (min-width: 1024px) {
+  .dy-toc [data-slot="trigger"] {
+    padding-inline-start: 1.625rem;
+  }
+}
+.dy-toc a[data-slot="link"][data-active] {
+  font-weight: 700;
+}
+/* The entries in view sit on a soft yellow tab. It is drawn behind the link
+ * without padding, so the list does not shift. */
+.dy-toc a[data-slot="link"][data-active]::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.5rem;
+  z-index: -1;
+  border-radius: var(--buoy-radius-key);
+  background-color: var(--buoy-accent-soft);
+}
+
+/* ── HEADINGS ── */
+/* Every heading takes the display face at one heavy weight, also where a
+ * component sets a weight of its own, except eyebrow labels set as
+ * headings, which keep their small register. API member headings set a
+ * face too, so they are named. The page title is heavier still. */
+:root :is(h1, h2, h3, h4):not(.eyebrow),
+:root .api-card-head .api-heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+html:root .dy-page-header h1 {
+  font-weight: 900;
+}
+/* Section headings are sentence case with a highlighter stroke under the
+ * text. The stroke follows the words, so it also works on wrapped lines. */
+.docs-prose h2 {
+  line-height: 1.25;
+}
+.docs-prose h2 > a {
+  padding-inline: 0.12em;
+  margin-inline: -0.12em;
+  border-radius: var(--buoy-radius-key);
+  background-image: linear-gradient(
+    to top,
+    var(--buoy-accent-soft) 0.42em,
+    transparent 0.42em
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Code inside a heading keeps its own case and reads as part of the line. */
+.docs-prose :is(h1, h2, h3, h4) code {
+  font-weight: 700;
+}
+
+/* ── PROSE ── */
+/* Links: ink text over a thick honey underline; hover fills the word. The
+ * hover rule outranks the base preset's visited-link rule, so a visited
+ * link also turns dark on the yellow fill. */
+.docs-prose a.text-primary,
+.docs-prose :where(a):not([class]) {
+  border-radius: calc(var(--ui-radius) * 0.4);
+  transition:
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+html:root .docs-prose a.text-primary:hover,
+html:root .docs-prose :where(a):not([class]):hover {
+  background: var(--buoy-accent);
+  box-shadow: 0 0 0 0.15em var(--buoy-accent);
+  color: var(--buoy-on-accent);
+}
+
+/* Block quotes are framed cards behind the yellow bar; the padding is
+ * --dy-quote-pad. */
+:root blockquote {
+  border-block: var(--dy-block-border);
+  border-inline-end: var(--dy-block-border);
+  box-shadow: var(--dy-block-shadow);
+  font-style: normal;
+}
+
+/* ── FRAMED BLOCKS ── */
+/* Callouts, code, tables, and outputs share one recipe: raised surface,
+ * rounded ink frame, flat offset shadow. Code tabs, notebook outputs, and
+ * tables take it from the base preset's block variables; the code block
+ * and the dialogs draw it on their wrapper. */
+:root .docyard-code-block,
+:root .dy-hero .dy-hero-terminal,
+[role="dialog"] {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-block-radius);
+  box-shadow: var(--dy-block-shadow);
+}
+[role="dialog"] {
+  box-shadow: 0.5rem 0.5rem 0 var(--buoy-scrim);
+}
+
+/* The same gap above and below the blocks the base preset does not space,
+ * and one line height in listings. */
+html:root .docs-prose :is(.steps, blockquote),
+html:root
+  .docs-prose
+  [data-slot="root"]:has(> :is([data-slot="header"], [data-slot="body"])) {
+  margin-block: var(--dy-block-gap);
+}
+html:root .docs-prose pre,
+html:root .dy-hero-terminal pre {
+  line-height: var(--dy-leading);
+}
+
+/* Callouts: a tinted card whose shadow takes the type's color. Warning,
+ * important, and caution get a deeper tint and a longer shadow, so they
+ * stand out from note and tip without relying on color alone. The frame,
+ * bar, and fill come from the callout variables above; the theme's own
+ * callout rule switches the shadow off with !important, so the shadow is
+ * forced here. */
+.docyard-callout[data-dy-severity="strong"] {
+  --dy-callout-bg: var(--buoy-callout-fill-strong);
+}
+.docs-prose .docyard-callout {
+  --dy-callout-shadow: var(--buoy-offset) var(--buoy-offset) 0
+    var(--buoy-callout-slab);
+}
+.docs-prose .docyard-callout[data-dy-severity="strong"] {
+  --dy-callout-shadow: 0.375rem 0.375rem 0 var(--buoy-callout-slab-strong);
+}
+.docyard-callout [data-slot="title"] {
+  font-family: inherit;
+}
+.docyard-callout :where(p, li) {
+  color: var(--ui-text);
+}
+
+/* Code blocks: the wrapper carries the frame, so a file name bar and the
+ * listing below it read as one card. */
+.docyard-code-block {
+  overflow: hidden;
+  background: var(--dy-code-bg);
+}
+/* The ground stays the code ground even where a site's syntax theme
+ * writes its own inline, hence the forced value. */
+.docyard-code-block pre,
+.docyard-nb-output-wrap pre {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dy-code-bg);
+  margin: 0;
+}
+html:root .docyard-code-block__title {
+  border: 0;
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
+  font-weight: 600;
+}
+/* Copy is a small key: always visible, yellow on hover, pressed on click.
+ * The selectors repeat the base preset's, which set the hover colors. */
+.docs-prose .docyard-code-block > .docyard-code-block__copy {
+  padding: 0.3rem 0.55rem;
+  border: var(--dy-block-border);
+  border-bottom-width: 2.5px;
+  background: var(--buoy-raised);
+  font-weight: 600;
+}
+.docs-prose .docyard-code-block:hover .docyard-code-block__copy,
+.docs-prose .docyard-code-block:focus-within .docyard-code-block__copy {
+  background: var(--buoy-raised);
+}
+.docs-prose .docyard-code-block .docyard-code-block__copy:hover {
+  background: var(--dy-copy-bg-hover);
+}
+.docs-prose .docyard-code-block .docyard-code-block__copy:active {
+  transform: translateY(1px);
+  border-bottom-width: 1.5px;
+}
+.docs-prose .docyard-code-block .docyard-code-block__copy[data-copied] {
+  border-color: var(--ui-border-accented);
+  background: var(--buoy-accent);
+  color: var(--buoy-on-accent);
+}
+
+/* Code tabs: the group wears the frame; the active tab is a yellow key. */
+.ct {
+  overflow: hidden;
+  background: var(--dy-code-bg);
+}
+html:root .ct .ct-strip {
+  gap: 0.375rem;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+html:root .ct .ct-tab {
+  height: auto;
+  margin: 0;
+  border: 1.5px solid transparent;
+  border-radius: var(--buoy-radius-key);
+  box-shadow: none;
+  background: transparent;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  transform: none;
+}
+html:root .ct .ct-tab:hover {
+  background: var(--buoy-accent-soft);
+}
+html:root .ct .ct-tab--active,
+html:root .ct .ct-tab--active:hover {
+  border-color: var(--buoy-on-accent);
+  background: var(--buoy-accent);
+  color: var(--buoy-on-accent);
+}
+:root .ct .docyard-code-block {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Notebook cells: the output continues the code card above it, and the
+ * pair shares one shadow. */
+.docyard-nb-output-wrap {
+  overflow: hidden;
+}
+.docs-prose .docyard-nb-output-wrap[data-kind="error"] {
+  border-color: var(--ui-error);
+}
+/* The theme joins a code cell to the output below it; here the frame is on
+ * the cell's wrapper, so the wrapper gives up its lower corners and its
+ * shadow. */
+.docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+/* Tables: a rounded card with a tinted header row and soft row rules. */
+.docs-prose table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius);
+  box-shadow: var(--dy-block-shadow);
+  background: var(--buoy-raised);
+}
+.docs-prose table thead th {
+  font-family: inherit;
+}
+/* Head labels start at the left edge of their cell, over numeric columns
+ * too. */
+.docs-prose table thead th,
+.docs-prose table thead th[align] {
+  text-align: left;
+}
+/* The table's wrapper leaves room for the offset shadow. */
+.docs-prose div:has(> table) {
+  padding: 0 0.3125rem 0.3125rem 0;
+}
+
+/* A table inside a notebook output is already framed by the output card. */
+.docs-prose .docyard-nb-output-wrap table {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.docs-prose .docyard-nb-output-wrap div:has(> table) {
+  padding: 0;
+}
+html:root .docyard-nb-output-wrap + .docyard-nb-output-wrap {
+  margin-top: var(--dy-block-gap);
+}
+/* The notebook marker is a small paper pill above the title. */
+html:root .dy-notebook-flag {
+  height: auto;
+  margin-bottom: 0.5rem;
+}
+html:root .dnb-badge {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius-pill);
+  box-shadow: none;
+  background: var(--buoy-raised);
+  color: var(--ui-text-highlighted);
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Cards placed in page content take the same frame. */
+.docs-prose
+  [data-slot="root"]:has(> :is([data-slot="header"], [data-slot="body"])) {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius);
+  box-shadow: var(--dy-block-shadow);
+  background: var(--buoy-raised);
+  overflow: hidden;
+}
+
+/* Figures sit on a rounded mat. */
+.docs-prose .docyard-figure img {
+  border-radius: var(--dy-radius-sm);
+}
+
+/* Procedural steps: numbered yellow tokens joined by a guide line. */
+html:root .docs-prose .steps {
+  border-top: 0;
+}
+html:root .docs-prose .step :is(.docyard-code-block, .docyard-callout, .ct) {
+  margin-block: 1rem;
+}
+html:root .docs-prose .step {
+  position: relative;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  column-gap: 1rem;
+  align-items: start;
+  border-bottom: 0;
+  padding-block: 0.25rem 1.75rem;
+}
+html:root .docs-prose .step::before {
+  content: counter(dy-step);
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  box-sizing: border-box;
+  border: 1.5px solid var(--buoy-on-accent);
+  border-radius: var(--dy-radius-pill);
+  background: var(--buoy-accent);
+  box-shadow: 0.125rem 0.125rem 0 var(--buoy-shadow);
+  color: var(--buoy-on-accent);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+html:root .docs-prose .step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 2.9rem;
+  bottom: 0.4rem;
+  left: calc(1.125rem - 1px);
+  width: 2px;
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-border);
+}
+html:root .docs-prose .step-title {
+  margin-top: 0.3rem;
+  font-weight: 800;
+}
+
+/* ── BUTTONS ── */
+/* Buttons in page content, on the paper page, and in the hero are keys:
+ * rounded ink frame, ink offset shadow, lift on hover, press on click. */
+:where(.docs-prose, .dy-paper)
+  :where(button, a[data-slot="base"]):not(.docyard-code-block__copy, .ct-tab),
+.dy-hero-actions a {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius-sm);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--buoy-key-shadow);
+  font-weight: 700;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    background-color 0.1s ease;
+}
+/* A soft button carries the class the link rules look for; it keeps the
+ * key's frame. */
+:is(.docs-prose, .dy-paper) a[data-slot="base"] {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius-sm);
+}
+:where(.docs-prose, .dy-paper)
+  :where(button, a[data-slot="base"]):not(
+    .docyard-code-block__copy,
+    .ct-tab
+  ):hover,
+.dy-hero-actions a:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 0.25rem 0.25rem 0 var(--buoy-accent);
+}
+:where(.docs-prose, .dy-paper)
+  :where(button, a[data-slot="base"]):not(
+    .docyard-code-block__copy,
+    .ct-tab
+  ):active,
+.dy-hero-actions a:active {
+  transform: translate(0.1875rem, 0.1875rem);
+  box-shadow: 0 0 0 var(--ui-border-accented);
+}
+
+/* ── LANDING HERO ── */
+/* The hero is a tinted panel across the page panel. */
+.dy-landing > div:has(> .dy-hero) {
+  max-width: none;
+  padding: 0;
+  margin-bottom: 2.5rem;
+}
+.dy-main section.dy-hero.dy-hero {
+  padding: 2.75rem 3rem;
+  align-items: center;
+  background: var(--ui-bg-muted);
+  border: var(--buoy-panel-border);
+  border-radius: var(--dy-radius);
+}
+.docs-prose section.dy-hero.dy-hero {
+  margin-block: 0 1rem;
+}
+@media (max-width: 639.98px) {
+  .dy-main section.dy-hero.dy-hero {
+    padding: 1.5rem 1.25rem;
+  }
+}
+html:root .dy-hero-eyebrow {
+  display: inline-block;
+  letter-spacing: 0;
+  padding: 0.3rem 0.8rem;
+  border: 1.5px solid var(--buoy-on-accent);
+  border-radius: var(--dy-radius-pill);
+  background: var(--buoy-accent);
+  color: var(--buoy-on-accent);
+  font-family: inherit;
+  font-weight: 700;
+  text-transform: none;
+  box-shadow: none;
+}
+html:root .dy-hero-badge {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius-pill);
+  background: var(--buoy-raised);
+  color: var(--ui-text-highlighted);
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+}
+html:root a.dy-hero-badge:hover {
+  background: var(--buoy-accent-soft);
+}
+html:root .dy-hero-title {
+  font-weight: 900;
+}
+html:root .dy-hero-lead {
+  color: var(--ui-text-muted);
+}
+/* The first action is the yellow key; the second stays paper. */
+html:root .dy-hero-actions a {
+  background: var(--buoy-raised);
+  color: var(--ui-text-highlighted);
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html:root .dy-hero-actions a:first-child {
+  background: var(--buoy-accent);
+  color: var(--buoy-on-accent);
+}
+html:root .dy-hero-actions a:first-child :is(span, svg) {
+  color: var(--buoy-on-accent);
+}
+html:root .dy-hero-specs {
+  color: var(--ui-text-muted);
+  font-family: inherit;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+html:root .dy-hero-terminal {
+  overflow: hidden;
+  background: var(--dy-code-bg);
+}
+html:root .dy-hero-terminal-line[data-comment] {
+  color: var(--ui-text-muted);
+}
+html:root .dy-hero-terminal pre {
+  border: 0;
+  box-shadow: none;
+}
+html:root .dy-hero-terminal-bar {
+  background: var(--ui-bg-muted);
+  border-bottom: 1px solid var(--ui-border);
+}
+html:root .dy-hero-terminal-bar span {
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-border);
+  border: 1px solid var(--ui-border-accented);
+}
+html:root .dy-hero-terminal-bar span:nth-child(1) {
+  background: var(--buoy-accent);
+}
+
+/* ── REFERENCES, CAPTIONS, DIAGRAMS ── */
+/* Cross-references and citations are links like any other: ink text over
+ * the honey underline, filled on hover. Caption labels, bibliography keys,
+ * and equation numbers use ink and muted ink, so yellow stays the only
+ * accent. */
+html:root .docs-prose :is(a.docyard-xref, a.cite-link) {
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+  text-decoration: underline var(--buoy-accent-line) 2px;
+  text-underline-offset: 0.22em;
+  border: 0;
+  border-radius: calc(var(--ui-radius) * 0.4);
+}
+html:root .docs-prose :is(a.docyard-xref, a.cite-link):hover {
+  background: var(--buoy-accent);
+  box-shadow: 0 0 0 0.15em var(--buoy-accent);
+  color: var(--buoy-on-accent);
+  text-decoration-color: transparent;
+}
+html:root .bib-key {
+  color: var(--ui-text-highlighted);
+}
+html:root .docyard-equation > span {
+  color: var(--ui-text-muted);
+}
+/* Diagrams and the paper page's citation box take the card frame. */
+html:root .mermaid-diagram,
+html:root .cite-text {
+  border: var(--dy-block-border);
+  border-radius: var(--dy-radius);
+  background: var(--buoy-raised);
+  box-shadow: var(--dy-block-shadow);
+}
+html:root .docs-prose .mermaid-diagram {
+  margin-block: var(--dy-block-gap);
+}
+/* Solid buttons in page content and on the paper page are the yellow key,
+ * like the hero's first action. */
+html:root
+  :where(.docs-prose, .dy-paper)
+  a[data-slot="base"].dy-variant-solid:where(.dy-color-primary) {
+  background: var(--buoy-accent);
+  color: var(--buoy-on-accent);
+}
+html:root
+  :where(.docs-prose, .dy-paper)
+  :is(a, button)[data-slot="base"]:not(
+    .dy-variant-solid:where(.dy-color-primary)
+  ) {
+  background: var(--buoy-raised);
+  color: var(--ui-text-highlighted);
+}
+
+/* ── PREVIOUS / NEXT ── */
+/* The cards lift onto a yellow shadow on hover and sink when pressed. */
+html:root .dy-surround-link {
+  box-shadow: var(--dy-block-shadow);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+html:root .dy-surround-link:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 0.375rem 0.375rem 0 var(--buoy-accent);
+}
+html:root .dy-surround-link:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--buoy-shadow);
+}
+html:root .dy-surround-label {
+  font-weight: 600;
+}
+html:root .dy-surround-title {
+  font-family: var(--font-display);
+}
+html:root .dy-surround-arrow,
+html:root .dy-surround-link:hover .dy-surround-arrow {
+  color: var(--ui-text-highlighted);
+}
+
+/* The paper page's separator above the citation block is an ink rule. */
+.cite-us:not(.dy-page-header + .cite-us) {
+  border-top: var(--dy-block-border);
+}
+
+/* ── PHONE AND TABLET ── */
+@media (max-width: 1023.98px) {
+  /* The site name gets the room it needs: tighter type, smaller keys. */
+  /* Shadows shrink so framed blocks stay inside the narrow column. */
+  :root {
+    --dy-h2-space: 2.25em 0.8em;
+    --buoy-offset: 0.1875rem;
+  }
+  html:root .dy-logo {
+    gap: 0.375rem;
+  }
+  html:root header[data-slot="root"] {
+    --dy-control-height: 2.125rem;
+  }
+  html:root header[data-slot="root"] [data-slot="right"] {
+    gap: 0.25rem;
+  }
+  html:root header[data-slot="root"] button {
+    padding: 0;
+    justify-content: center;
+  }
+  /* The collapsed "On this page" bar keeps clear of the first paragraph. */
+  html:root .dy-landing .dy-article .docs-prose {
+    margin-top: 1.5rem;
+  }
+  html:root .docs-prose .step {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+  }
+  html:root .docs-prose .step::before {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.9rem;
+  }
+  html:root .docs-prose .step:not(:last-child)::after {
+    top: 2.6rem;
+    left: calc(1rem - 1px);
+  }
+}
+
+/* ── MOTION ── */
+/* Hover and press movements are small and fast, and none survive a
+ * reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  button:hover,
+  button:active,
+  .dy-hero-actions a:hover,
+  .dy-hero-actions a:active,
+  html:root .dy-surround-link:hover,
+  html:root .dy-surround-link:active,
+  html:root .blog-card:hover,
+  html:root .blog-card:active,
+  html:root .papers-link:hover,
+  html:root .papers-link:active {
+    transform: none !important;
+  }
+}
+
+/* The landing hero fills the page panel's width, so the theme's default
+ * offset for it is switched off. Zero specificity keeps the hero rules
+ * above in charge. */
+:where(.dy-landing--column > :first-child) {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}

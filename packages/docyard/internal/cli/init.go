@@ -1,0 +1,130 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+)
+
+var ciProviders = []string{"github-pages", "cloudflare-pages", "cloudflare-workers"}
+
+func newInitCmd() *cobra.Command {
+	var ci string
+	cmd := &cobra.Command{
+		Use:   "init [directory]",
+		Short: "Start a documentation site, and optionally its CI workflow",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := "."
+			if len(args) > 0 {
+				dir = args[0]
+			}
+			root, err := filepath.Abs(dir)
+			if err != nil {
+				return err
+			}
+			if ci != "" && !slices.Contains(ciProviders, ci) {
+				return fmt.Errorf("--ci: %q is not one of %s", ci, strings.Join(ciProviders, ", "))
+			}
+			existing := slices.ContainsFunc(config.Filenames, func(name string) bool {
+				_, err := os.Stat(filepath.Join(root, name))
+				return err == nil
+			})
+			if existing && ci == "" {
+				return fmt.Errorf("%s already has a configuration; add --ci to write a workflow for it", root)
+			}
+			if !existing {
+				if err := scaffold(cmd.ErrOrStderr(), root, ci); err != nil {
+					return err
+				}
+			}
+			if ci == "" {
+				return nil
+			}
+			project, err := config.Resolve(config.Source{Root: root})
+			if err != nil {
+				return err
+			}
+			path := filepath.Join(root, ".github", "workflows", "docs.yml")
+			return create(cmd.ErrOrStderr(), root, path, workflowFor(project.Config, ci))
+		},
+	}
+	cmd.Flags().StringVar(&ci, "ci", "", "Write .github/workflows/docs.yml for "+strings.Join(ciProviders, ", "))
+	return cmd
+}
+
+// scaffold writes a configuration, a first page, and the ignore rule for the
+// build output. Existing files are kept.
+func scaffold(log io.Writer, root, ci string) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	toml := fmt.Sprintf(`# Documentation settings. See `+"`docyard schema`"+` for every key.
+[site]
+title = %s
+content = "docs"
+output = "dist"
+`, strconv.Quote(filepath.Base(root)))
+	if ci != "" && ci != "github-pages" {
+		toml += fmt.Sprintf("\n[deploy]\nprovider = %q\nproject_name = %q\n", ci, filepath.Base(root))
+		if ci == "cloudflare-workers" {
+			toml += "\n[render]\ntarget = \"cloudflare-workers\"\n"
+		}
+	}
+	if err := create(log, root, filepath.Join(root, config.Filenames[0]), toml); err != nil {
+		return err
+	}
+	index := filepath.Join(root, "docs", "index.md")
+	if _, err := os.Stat(index); errors.Is(err, fs.ErrNotExist) {
+		page := fmt.Sprintf("---\ntitle: %s\n---\n\nWrite your documentation in the `docs` directory.\n", strconv.Quote(filepath.Base(root)))
+		if err := create(log, root, index, page); err != nil {
+			return err
+		}
+	}
+	return ignore(filepath.Join(root, ".gitignore"), "dist/")
+}
+
+func create(log io.Writer, root, path, body string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("%s already exists; remove it to write a new one", path)
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := io.WriteString(f, body); err != nil {
+		return err
+	}
+	rel, _ := filepath.Rel(root, path)
+	fmt.Fprintf(log, "docyard: wrote %s\n", rel)
+	return nil
+}
+
+func ignore(path, rule string) error {
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	text := string(b)
+	if slices.Contains(strings.Split(text, "\n"), rule) {
+		return nil
+	}
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	return os.WriteFile(path, []byte(text+rule+"\n"), 0o644)
+}

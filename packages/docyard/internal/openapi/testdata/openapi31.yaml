@@ -1,0 +1,151 @@
+openapi: "3.1.0"
+info:
+  title: Gadgets
+  summary: A catalog of gadgets.
+  version: "2.0.0"
+  description: |
+    An OpenAPI 3.1 document that uses JSON Schema 2020-12 features.
+
+    Types are arrays such as `[string, "null"]` instead of `nullable`.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: https://gadgets.example.com/api
+    description: Production
+tags:
+  - name: gadgets
+    description: Operations on gadgets
+  - name: inventory
+    description: Stock levels
+paths:
+  /gadgets:
+    get:
+      operationId: listGadgets
+      summary: List gadgets
+      tags: [gadgets]
+      parameters:
+        - name: color
+          in: query
+          description: Filter by color, or pass nothing for all colors.
+          schema:
+            type: [string, "null"]
+            enum: [red, green, blue, null]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: A list of gadgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Gadget"
+        default:
+          description: An error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      operationId: createGadget
+      summary: Create a gadget
+      tags: [gadgets, inventory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Gadget"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gadget"
+  /gadgets/{gadgetId}:
+    get:
+      operationId: getGadget
+      summary: Get a gadget
+      tags: [gadgets]
+      parameters:
+        - name: gadgetId
+          in: path
+          required: true
+          schema:
+            type: [integer, string]
+      responses:
+        "200":
+          description: A gadget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gadget"
+        "404":
+          description: Not found
+webhooks:
+  gadgetRestocked:
+    post:
+      operationId: onGadgetRestocked
+      summary: A gadget came back in stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Gadget"
+      responses:
+        "200":
+          description: Acknowledged
+components:
+  schemas:
+    Gadget:
+      type: object
+      description: A gadget in the catalog.
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        nickname:
+          type: [string, "null"]
+          description: An optional short name.
+        weightGrams:
+          type: [number, "null"]
+          minimum: 0
+        tags:
+          type: array
+          items:
+            type: string
+        dimensions:
+          type: array
+          prefixItems:
+            - type: number
+            - type: number
+            - type: number
+          minItems: 3
+          maxItems: 3
+        kind:
+          const: gadget
+        parent:
+          $ref: "#/components/schemas/Gadget"
+          description: The gadget this one was derived from.
+    Problem:
+      type: object
+      description: A problem detail document.
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer

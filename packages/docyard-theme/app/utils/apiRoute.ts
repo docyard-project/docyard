@@ -1,0 +1,284 @@
+import { apiItemPath, canonicalSlug } from "./apiId";
+
+/** Where every generated API of the current site version lives. */
+export const API_PREFIX = "/api";
+
+/** One version of a versioned API (an entry of `<name>.versions.json`). */
+export interface ApiVersion {
+  /** The URL segment ("v2.0", or a branch name with "/" written as "-"). */
+  slug: string;
+  /** The release or branch as the source writes it ("v2.0.3", "feature/x"). */
+  version: string;
+  /** True for a branch. */
+  unreleased: boolean;
+  /** True for a pre-release (a release candidate, a beta). */
+  prerelease?: boolean;
+}
+
+/** The versions of a versioned API: releases newest first, then branches. */
+export interface ApiVersions {
+  /** Slug of the version the API's own URL leads to. */
+  latest: string;
+  versions: ApiVersion[];
+}
+
+/**
+ * Where the pages of one extracted file live: an API of the current site
+ * version (`version` set when the API is versioned), or an API of a past site
+ * version (`site` set; those are never versioned).
+ */
+export interface ApiMount {
+  name: string;
+  version: string | null;
+  site: string | null;
+}
+
+/** What route parsing needs to know about the site's APIs. */
+export interface ApiCatalog {
+  /** The version lists of the versioned APIs of the current site version. */
+  versions: Readonly<Record<string, ApiVersions>>;
+  /** The API names of the current site version (`/api/<name>/…`). */
+  apis: readonly string[];
+  /**
+   * The API names of each past site version that has APIs, by its slug
+   * (`/<slug>/api/<name>/…`).
+   */
+  sites: Readonly<Record<string, readonly string[]>>;
+}
+
+/** The URL of a mount's API root, without a trailing slash. */
+export function apiRoot(mount: ApiMount): string {
+  const site = mount.site ? `/${mount.site}` : "";
+  const version = mount.version ? `/${mount.version}` : "";
+  return `${site}${API_PREFIX}/${mount.name}${version}`;
+}
+
+/**
+ * The URL of an API's index page. A version's index keeps its trailing slash,
+ * so a static build writes `v2.0/index.html` rather than a file named `v2.0`.
+ */
+export function apiIndexHref(mount: ApiMount): string {
+  return mount.version ? `${apiRoot(mount)}/` : apiRoot(mount);
+}
+
+/** URL of the item `id` in the API at `mount`. */
+export function apiIdHref(mount: ApiMount, id: string): string {
+  const path = apiItemPath(apiRoot(mount), id);
+  return path === apiRoot(mount) ? apiIndexHref(mount) : path;
+}
+
+/** URL of the item whose URL segments below the API root are `slug`. */
+export function apiSlugHref(mount: ApiMount, slug: readonly string[]): string {
+  return slug.length === 0
+    ? apiIndexHref(mount)
+    : `${apiRoot(mount)}/${slug.join("/")}`;
+}
+
+/**
+ * The URL of a mount's extracted file, or of `file` (such as an OpenAPI spec)
+ * beside it.
+ */
+export function apiFileUrl(mount: ApiMount, file?: string): string {
+  const dir = mount.site
+    ? `/docyard/@${mount.site}/`
+    : mount.version
+      ? `/docyard/${mount.name}/${mount.version}/`
+      : "/docyard/";
+  return dir + (file ?? `${mount.name}.docs.json`);
+}
+
+export interface ApiRoute {
+  /** The API the page belongs to; null on the bare /api route. */
+  mount: ApiMount | null;
+  /** Canonical item slug: escaped id segments after the API root. */
+  slug: string[];
+  /** True when the requested path is already the canonical one. */
+  canonical: boolean;
+  /** The canonical path of the page. */
+  path: string;
+}
+
+/**
+ * Reads the API, its version, and the item slug from the still-encoded
+ * request path (never from decoded route params, which cannot tell "%2E" from
+ * a separator) and normalizes it: empty segments are dropped, dotted segments
+ * (such as `Widget.name`) are split, and percent-escapes are normalized to the
+ * escaped form of `normalizeSegment`. An item has no trailing slash; a
+ * version's index has one. A versioned API's own path leads to its latest
+ * version. `canonical` is false when the structure differs, so the page can
+ * redirect to `path`. Returns null for a path outside the APIs, which
+ * includes a path below an `api` folder that names none of that site
+ * version's APIs: a hand-written page.
+ */
+export function parseApiRoute(
+  requestPath: string,
+  catalog: ApiCatalog,
+): ApiRoute | null {
+  const clean = requestPath.split(/[?#]/)[0] ?? "";
+  const segments = clean.split("/");
+  if (segments[0] !== "") return null;
+  let site: string | null = null;
+  let rest: string[];
+  if (segments[1] === "api") {
+    rest = segments.slice(2);
+  } else if (
+    segments[2] === "api" &&
+    Object.hasOwn(catalog.sites, segments[1] ?? "")
+  ) {
+    site = segments[1]!;
+    rest = segments.slice(3);
+  } else {
+    return null;
+  }
+  const parts = rest.filter((s) => s !== "");
+  const name = parts[0] ?? "";
+  if (name === "") {
+    const path = `${site ? `/${site}` : ""}${API_PREFIX}`;
+    return { mount: null, slug: [], canonical: rest.length === 0, path };
+  }
+  // Below an `api` folder, only that site version's APIs are API pages; the
+  // rest are hand-written pages.
+  if (!(site ? catalog.sites[site]! : catalog.apis).includes(name)) return null;
+  const versions = site ? undefined : catalog.versions[name];
+  if (versions && parts.length === 1) {
+    const mount = { name, version: versions.latest, site };
+    return { mount, slug: [], canonical: false, path: apiIndexHref(mount) };
+  }
+  const mount: ApiMount = { name, version: versions ? parts[1]! : null, site };
+  const skip = versions ? 2 : 1;
+  const { slug, canonical: slugCanonical } = canonicalSlug(parts.slice(skip));
+  // Only the structure decides (no empty or dotted segments, a slash after a
+  // version's index only); how a reserved character is spelled differs
+  // between the server and the browser.
+  const expected =
+    versions && slug.length === 0 ? [...parts, ""] : parts.slice();
+  const canonical =
+    slugCanonical &&
+    rest.length === expected.length &&
+    rest.every((s, i) => (s === "") === (expected[i] === ""));
+  return { mount, slug, canonical, path: apiSlugHref(mount, slug) };
+}
+
+/**
+ * The content path of a hand-written page shown at the API route `path`.
+ * Content paths never end in a slash, while a version's index route does.
+ */
+export function apiContentPath(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+/** A redirect of the API page: where to and with which status. */
+export interface ApiRedirect {
+  path: string;
+  status: 301 | 302;
+}
+
+/**
+ * Where the API page sends a request before reading any file, or null to
+ * render it. Another form of a page goes to its canonical path, permanently
+ * (see parseApiRoute). A version the API does not have goes to the latest
+ * version's index, temporarily, since that version can appear later. The
+ * path is a router path, without the site's base path.
+ */
+export function apiRedirect(
+  requestPath: string,
+  catalog: ApiCatalog,
+): ApiRedirect | null {
+  const route = parseApiRoute(requestPath, catalog);
+  if (!route) return null;
+  const mount = route.mount;
+  const versions = mount?.version ? catalog.versions[mount.name] : undefined;
+  if (
+    mount &&
+    versions &&
+    !versions.versions.some((v) => v.slug === mount.version)
+  ) {
+    const latest = { ...mount, version: versions.latest };
+    return { path: apiIndexHref(latest), status: 302 };
+  }
+  return route.canonical ? null : { path: route.path, status: 301 };
+}
+
+/**
+ * Where a page of an item the API at `mount` lacks leads: a version's index,
+ * since a link from another version (the version selector keeps the item)
+ * often names an item this version does not have. Null for an unversioned
+ * API or a past site version's API, where the page is missing.
+ */
+export function missingItemRedirect(mount: ApiMount): string | null {
+  return mount.version ? apiIndexHref(mount) : null;
+}
+
+/**
+ * The canonical path of a page: the page itself in the latest version or an
+ * unversioned API; otherwise the same item in the latest version, or the
+ * latest version's index when it has no such item (`inLatest`). `id` is null
+ * on an index.
+ */
+export function versionCanonicalPath(
+  mount: ApiMount,
+  versions: ApiVersions | null,
+  id: string | null,
+  inLatest: boolean,
+): string {
+  if (!mount.version || !versions || versions.latest === mount.version) {
+    return id ? apiIdHref(mount, id) : apiIndexHref(mount);
+  }
+  return versionTargetPath(mount, versions.latest, id, inLatest);
+}
+
+/**
+ * Where switching to version `target` leads: the same item when the target
+ * has it (`exists`), else the target's index.
+ */
+export function versionTargetPath(
+  mount: ApiMount,
+  target: string,
+  id: string | null,
+  exists: boolean,
+): string {
+  const to = { ...mount, version: target };
+  return id && exists ? apiIdHref(to, id) : apiIndexHref(to);
+}
+
+/**
+ * Where switching to version `target` leads: the same item, or the
+ * target's index from an index. The target's page redirects to its index
+ * when it lacks the item (see missingItemRedirect), so switching reads no
+ * file.
+ */
+export function versionSwitchPath(
+  mount: ApiMount,
+  target: string,
+  id: string | null,
+): string {
+  return versionTargetPath(mount, target, id, true);
+}
+
+/** The label of a version in the selector. */
+export function versionLabel(version: ApiVersion): {
+  label: string;
+  description: string;
+} {
+  if (version.unreleased) {
+    return { label: version.version, description: "unreleased" };
+  }
+  const label = version.prerelease
+    ? `${version.slug} · pre-release`
+    : version.slug;
+  return { label, description: version.version };
+}
+
+/**
+ * Absolute canonical URL of a page, or null when the site has no URL. Letters
+ * outside ASCII (an id keeps them as they are) are percent-encoded, as a
+ * browser would request them.
+ */
+export function canonicalUrl(
+  siteUrl: string | undefined,
+  path: string,
+): string | null {
+  const base = (siteUrl ?? "").replace(/\/+$/, "");
+  if (base === "") return null;
+  return `${base}${path.replace(/[^\x21-\x7e]/gu, encodeURIComponent)}`;
+}

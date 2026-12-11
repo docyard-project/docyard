@@ -1,0 +1,29 @@
+{
+  "name": "@docyard/core-linux-arm64",
+  "version": "1.0.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Linux arm64 binary for @docyard/core",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "bin": {
+    "docyard": "bin/docyard"
+  },
+  "files": [
+    "bin/",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "homepage": "https://docyard-project.github.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/docyard-project/docyard.git",
+    "directory": "packages/docyard-js-linux-arm64"
+  },
+  "license": "Apache-2.0"
+}

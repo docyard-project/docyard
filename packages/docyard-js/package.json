@@ -1,0 +1,57 @@
+{
+  "name": "@docyard/core",
+  "version": "1.0.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Docyard core: JavaScript and TypeScript bindings, and the launcher for the docyard command",
+  "license": "Apache-2.0",
+  "homepage": "https://docyard-project.github.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/docyard-project/docyard.git",
+    "directory": "packages/docyard-js"
+  },
+  "type": "module",
+  "bin": {
+    "docyard": "./bin.mjs"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "bin.mjs",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "prepublishOnly": "bun run build"
+  },
+  "dependencies": {
+    "koffi": "^2.10.0"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^3.2.6",
+    "tsup": "^8.0.0",
+    "typescript": "^5.4.0",
+    "vitest": "^3.2.6"
+  },
+  "optionalDependencies": {
+    "@docyard/core-linux-x64": "workspace:*",
+    "@docyard/core-linux-arm64": "workspace:*",
+    "@docyard/core-darwin-x64": "workspace:*",
+    "@docyard/core-darwin-arm64": "workspace:*",
+    "@docyard/core-win32-x64": "workspace:*"
+  }
+}

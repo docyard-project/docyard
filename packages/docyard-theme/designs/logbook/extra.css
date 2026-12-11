@@ -1,0 +1,864 @@
+/* Logbook: a bookish, long-form look. Serif running text on a
+ * centered reading column, sans-serif interface chrome, emerald accents. */
+
+/* ── TOKENS ── */
+/* The only color values written out in this file. Every rule below takes
+ * its colors from these variables or from the Nuxt UI variables of the
+ * design file. */
+:root {
+  /* --lb-accent paints rules, bars, and ornaments: emerald on paper, a
+   * quiet sage in dark mode. --lb-accent-ink is the same hue for text and
+   * focus rings, dark enough for small type (the design file's secondary
+   * colors read it). --lb-rule is the ink of the heavy rules. */
+  --lb-accent: light-dark(#10b981, #6fa58d);
+  --lb-accent-ink: light-dark(#047857, #a3cdb9);
+  --lb-rule: light-dark(#1e293b, #d8d2c7);
+  /* Code reads as a crisp white panel on paper and as a panel one step
+   * above the page in dark mode. */
+  --dy-code-bg: light-dark(#ffffff, var(--ui-bg-elevated));
+  /* Links in dark mode are the primary sage, lightened. */
+  --dy-link-color: color-mix(
+    in oklab,
+    light-dark(
+      var(--color-primary-700),
+      color-mix(in oklch, var(--ui-primary) 69%, white)
+    ),
+    var(--ui-primary) calc(100% * var(--dy-mono, 0))
+  );
+  /* Paper grain: generated noise, dark specks at a few percent. The dark
+   * rule below swaps in light specks. */
+  --lb-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.075'/%3E%3C/svg%3E");
+}
+/* Dark mode is the printed page inverted: warm off-white ink on a neutral
+ * near-black ground, every hue at reduced chroma. An image and the code
+ * token colors (set for dark mode only; light mode keeps the theme's) have
+ * no light-dark() form, so they sit in this rule. */
+.dark {
+  --lb-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.6 0 0 0 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.055'/%3E%3C/svg%3E");
+  /* Code tokens: one low-chroma family per kind. */
+  --shiki-foreground: #d9d3c8;
+  --shiki-token-comment: #969089;
+  --shiki-token-constant: #a9b8c9;
+  --shiki-token-function: #c9bc9f;
+  --shiki-token-tag: #a9c0a6;
+  --shiki-token-keyword: #cfa79c;
+  --shiki-token-string: #a9c0a6;
+  --shiki-token-string-expression: #a9c0a6;
+  --shiki-token-variable: #cdb596;
+  --shiki-token-invalid: #d9a3a0;
+  --shiki-token-link: #a9c0a6;
+  --shiki-token-punctuation: #b8b2a8;
+  --shiki-token-inserted: #a9c0a6;
+  --shiki-token-deleted: #d9a3a0;
+  --shiki-token-changed: #cdb596;
+}
+
+/* ── PAGE GEOMETRY ── */
+:root {
+  /* The gutter is the distance from a viewport edge to the
+   * first thing beside it (logo, navigation, rail, footer text). Running
+   * text grows with the viewport so the reading column keeps a similar
+   * number of characters per line from a laptop to a large monitor. */
+  --lb-gutter: clamp(1.25rem, 2.2vw, 2.5rem);
+  --dy-rail-gap: var(--lb-gutter);
+  --dy-text-size: clamp(1.0625rem, 0.9rem + 0.25vw, 1.25rem);
+  --dy-sidebar-width: clamp(14.5rem, 17vw, 19rem);
+  --dy-toc-width: clamp(12.5rem, 15.5vw, 18rem);
+  --dy-column-max: clamp(38rem, 26rem + 20vw, 52rem);
+  --dy-header-gap: clamp(1.75rem, 1rem + 1.6vw, 2.75rem);
+}
+@media (min-width: 2200px) {
+  :root {
+    --dy-text-size: 1.375rem;
+    --dy-sidebar-width: 22rem;
+    --dy-toc-width: 21rem;
+    --dy-column-max: 58rem;
+  }
+}
+
+/* ── BASE PRESET VARIABLES ── */
+/* The structure shared by every preset (header and controls, sidebar rows,
+ * outline, links, code blocks, callouts, tables, previous and next links,
+ * footer) comes from the base preset. These values are this preset's look.
+ * Color pairs are written once with light-dark(); the few non-color values
+ * that differ in dark mode sit in the .dark block below. */
+:root {
+  /* Focus ring. */
+  --dy-focus-color: var(--lb-accent-ink);
+
+  /* Header: one hairline (the header's own border) closes the masthead;
+   * the site name is serif, sized for that face. */
+  --dy-topbar-shadow: none;
+  --dy-logo-font: var(--font-display);
+  --dy-control-color: var(--ui-text);
+  --dy-control-border: 0 solid transparent;
+  --dy-control-shadow: inset 0 0 0 1px var(--ui-border-accented);
+  --dy-control-hover-bg: var(--ui-bg-muted);
+  --dy-control-hover-shadow: inset 0 0 0 1px var(--lb-rule);
+  --dy-search-color: var(--ui-text);
+  --dy-filter-border: 1px solid var(--ui-border-accented);
+
+  /* Shell: the sidebar sits on the left edge, flush with the window. */
+  --dy-shell-inset: 0px;
+  --dy-shell-gap: 0px;
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-padding: 1.75rem 1rem 3rem var(--lb-gutter);
+
+  /* Labels: tracked capitals. */
+  --dy-label-tracking: 0.1em;
+  --dy-label-color: var(--ui-text-toned);
+
+  /* Sidebar rows: no icons, a tint and a bar on the current page. */
+  --dy-sidebar-pad: 0.4rem 0.625rem;
+  --dy-sidebar-active-color: light-dark(
+    var(--lb-accent-ink),
+    var(--ui-text-highlighted)
+  );
+  --dy-sidebar-active-weight: 600;
+  --dy-sidebar-active-bg: light-dark(
+    color-mix(in oklab, var(--lb-accent) 13%, transparent),
+    color-mix(in oklab, var(--ui-text) 8%, transparent)
+  );
+  --dy-sidebar-bar: 3px;
+  --dy-sidebar-bar-color: var(--lb-accent);
+  --dy-sidebar-icon-display: none;
+  --dy-sidebar-title-wrap: normal;
+  --dy-sidebar-section-gap: 1.75rem;
+
+  /* Outline: a wide indicator bar and an ink or emerald current entry. */
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  --dy-toc-active-color: light-dark(
+    var(--lb-accent-ink),
+    var(--ui-text-highlighted)
+  );
+  --dy-toc-indicator-width: 3px;
+  --dy-toc-indicator-color: var(--lb-accent);
+
+  /* Previous and next: a ruled running foot instead of cards. */
+  --dy-surround-margin-top: 1.5rem;
+  --dy-surround-gap: 0 2.5rem;
+  --dy-surround-pad: 1.1rem 0 1.25rem;
+  --dy-surround-min-height: 0px;
+  --dy-surround-border: 0;
+  --dy-surround-radius: 0;
+  --dy-surround-bg: transparent;
+  --dy-surround-hover-bg: transparent;
+  --dy-surround-hover-border: light-dark(var(--lb-accent), var(--lb-rule));
+  --dy-surround-hover-color: light-dark(
+    var(--lb-accent-ink),
+    var(--ui-text-highlighted)
+  );
+  --dy-surround-title-weight: 600;
+  --dy-surround-separator: none;
+
+  /* Content blocks. */
+  --dy-block-radius: var(--dy-radius);
+  --dy-block-border: 1px solid
+    light-dark(var(--ui-border-accented), var(--ui-border));
+  --dy-block-gap: 1.6em;
+  --dy-code-bar-fg: var(--ui-text-toned);
+  --dy-copy-fg: var(--ui-text-muted);
+  --dy-copy-fg-hover: var(--lb-accent-ink);
+  --dy-copy-border-hover: var(--lb-accent-ink);
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg-active: var(--ui-text-highlighted);
+  --dy-tab-accent: var(--lb-accent);
+  /* Code tabs keep the theme's own hairline, and the selected tab keeps
+   * the weight of the others; notebook outputs take the stronger line. */
+  --dy-tab-border: 1px solid var(--ui-border);
+  --dy-tab-weight-active: 500;
+  --dy-output-border: 1px solid var(--ui-border-accented);
+  --dy-output-gap: 1.25rem;
+  --dy-output-gap-start: 1.25rem;
+
+  /* Callouts: a wide bar and a tinted wash in the type color; in dark mode
+   * a neutral panel, where the status shows only in the bar and the icon. */
+  --dy-callout-bg: light-dark(
+    color-mix(in oklab, currentColor 10%, var(--ui-bg)),
+    var(--ui-bg-muted)
+  );
+  --dy-callout-gap: 1.75em;
+  --dy-callout-gap-start: 1.75em;
+  --dy-callout-bar-quiet: 4px;
+  --dy-callout-bar-strong: 6px;
+  --dy-callout-tint-quiet: 10%;
+  --dy-callout-tint-strong: 10%;
+  --dy-callout-title-weight: 700;
+  --dy-callout-title-case: uppercase;
+  --dy-callout-title-tracking: 0.08em;
+
+  /* Running text. */
+  --dy-link-decoration-hover: var(--lb-accent);
+  --dy-link-offset: 3px;
+  --dy-h2-weight: 600;
+  --dy-h4-weight: 500;
+  --dy-h2-tracking: normal;
+  --dy-h2-space: 2em 0.6em;
+  --dy-h3-space: 2em 0.5em;
+  --dy-h4-space: 1.6em 0.4em;
+  --dy-h2-rule-gap: 0.75em;
+  --dy-code-inline-bg: var(--ui-bg-muted);
+  --dy-code-inline-border: 1px solid var(--ui-border-muted);
+  --dy-code-inline-pad: 0.12em 0.36em;
+  --dy-page-title-weight: 600;
+  --dy-page-title-tracking: normal;
+  --dy-page-title-leading: 1.06;
+  --dy-header-pad: clamp(1.5rem, 1rem + 1vw, 2.25rem);
+  --dy-lead-color: var(--ui-text-toned);
+  --dy-caption-align: center;
+
+  /* Block quotes: a thin rule and an indent, no panel. */
+  --dy-quote-rule: 2px solid light-dark(var(--lb-accent), var(--lb-rule));
+  --dy-quote-bg: transparent;
+
+  /* Tables: ruled like print, with a heavy rule under the head. */
+  --dy-table-pad: 0.7rem 1rem;
+  --dy-table-head-fg: var(--ui-text);
+  --dy-table-head-weight: 700;
+  --dy-table-head-tracking: 0.08em;
+  --dy-table-head-rule: 2px solid var(--lb-accent);
+  --dy-table-hover-bg: light-dark(
+    color-mix(in oklab, var(--lb-accent) 7%, transparent),
+    color-mix(in oklab, var(--ui-text) 5%, transparent)
+  );
+
+  /* Footer: a 2px emerald rule and a serif colophon. */
+  --dy-footer-shadow: 0 -2px 0 0 var(--lb-accent);
+  --dy-footer-link-hover: light-dark(
+    var(--lb-accent-ink),
+    var(--ui-text-highlighted)
+  );
+  --dy-footer-link-decoration-hover: underline
+    light-dark(var(--lb-accent), var(--lb-rule));
+
+  /* Line length of running text, about 85 characters in this preset's
+   * body font. */
+  --dy-line-length: 38.5em;
+}
+@media (min-width: 640px) {
+  :root {
+    --dy-edge: var(--lb-gutter);
+  }
+}
+.dark {
+  --dy-callout-bar-quiet: 2px;
+  --dy-callout-bar-strong: 3px;
+  --dy-sidebar-bar: 2px;
+  --dy-toc-indicator-width: 2px;
+  --dy-table-head-rule: 1px solid var(--lb-rule);
+  --dy-footer-shadow: 0 -1px 0 0 var(--ui-border-accented);
+}
+
+/* ── PAPER GRAIN ── */
+/* The page ground carries a fine grain, so the margins, the sidebar, and
+ * the header read as paper. Code, callouts, and other filled blocks paint
+ * their own flat ground over it. */
+body {
+  background-image: var(--lb-grain);
+}
+/* The sticky box that holds the sidebar's filter has an opaque ground so
+ * rows scroll under it; it takes the same grain. */
+.dy-shell aside [data-slot="topBody"] {
+  background-image: var(--lb-grain);
+}
+@media print {
+  body {
+    background-image: none;
+  }
+}
+
+/* ── FULL-WIDTH SHELL ── */
+/* Header and footer run edge to edge: the logo and the footer brand sit
+ * one gutter from the left edge, the controls one gutter from the right.
+ * The shell drops its centered container: the navigation column is
+ * attached to the left edge and the "On this page" rail to the right. */
+@media (min-width: 1024px) {
+  .dy-main {
+    padding-inline: var(--lb-gutter);
+    padding-top: clamp(2rem, 1rem + 2vw, 3.5rem);
+  }
+  .dy-main:has(.dy-toc) {
+    padding-inline-end: 0;
+  }
+
+  /* Pages with a rail: the reading column is centered in the space
+   * between the navigation and the rail, and the page header above the
+   * grid lines up with it. */
+  .dy-article > * > .dy-column {
+    margin-inline: auto;
+  }
+  .dy-article > .dy-toc {
+    margin-inline: 0;
+    padding-inline: 0 var(--lb-gutter);
+  }
+
+  /* Pages without a rail (listings, posts, about, legal) on a site without
+   * one: the column is centered in the whole area right of the navigation.
+   * On a site with a rail they keep the rail's space instead (main.css). */
+  html
+    .dy-shell:not(.dy-shell--rail)
+    .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    width: 100%;
+    max-width: calc(var(--dy-column-max) + 2 * var(--lb-gutter));
+    margin-inline: auto;
+  }
+}
+
+/* The landing hero starts on the reading column's left edge and runs to
+ * the right gutter, above the rail, so the hero and the text below it
+ * share one left edge. */
+@media (min-width: 1024px) {
+  .dy-landing:has(.dy-toc) > :not(.dy-article) {
+    width: auto;
+    max-width: none;
+    padding-inline: 0;
+    margin-inline-start: max(
+      0px,
+      calc(
+        (
+            100% - var(--dy-toc-width) - var(--dy-rail-gap) -
+              var(--dy-column-max)
+          ) /
+          2
+      )
+    );
+    margin-inline-end: var(--dy-rail-gap);
+  }
+}
+
+/* ── MASTHEAD ── */
+/* The hairline under the header, the serif site name, and the outlined
+ * controls come from the variables above. The outline is an inset hairline
+ * that turns to ink on hover, so it adds no width. Controls sit a little
+ * apart on large screens, and a link in the strip takes the buttons' box. */
+:is(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+  [data-slot="right"]
+  > a:hover {
+  box-shadow: var(--dy-control-hover-shadow);
+}
+@media (min-width: 1024px) {
+  header[data-slot="root"] [data-slot="right"] {
+    gap: 0.5rem;
+  }
+  header[data-slot="root"] [data-slot="right"] > :is(button, a) {
+    margin-inline: 0;
+  }
+  header[data-slot="root"] [data-slot="right"] > a {
+    box-sizing: border-box;
+    min-width: var(--dy-control-height);
+    height: var(--dy-control-height);
+    border: var(--dy-control-border);
+    border-radius: var(--dy-control-radius);
+    background: var(--dy-control-bg);
+    box-shadow: var(--dy-control-shadow);
+    color: var(--dy-control-color);
+  }
+  header[data-slot="root"] [data-slot="right"] > a:hover {
+    background: var(--dy-control-hover-bg);
+    color: var(--dy-control-hover-color);
+  }
+}
+
+/* ── HEADINGS AND RUNNING TEXT ── */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-wrap: balance;
+  color: var(--ui-text);
+}
+
+/* Article text is serif at a reading size; every block in the article
+ * shares one right edge, the edge of the column. */
+.docs-prose {
+  --dy-prose-measure: 100%;
+  font-family: var(--font-display);
+}
+/* Interface components placed in an article (alerts, cards, badges,
+ * tabs) keep the sans face; only their paragraphs follow the body text. */
+.docs-prose :where([data-slot="root"]) {
+  font-family: var(--font-sans);
+}
+/* Body paragraphs and lists only: the previous/next links at the foot of
+ * a page sit inside the prose container and keep their own size. */
+.docs-prose p:not([data-slot]),
+.docs-prose :where(ul, ol) > li:not([data-slot]) {
+  font-family: var(--font-display);
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+.docs-prose p:not([data-slot]) {
+  margin-block: 1em;
+  hanging-punctuation: first;
+  text-wrap: pretty;
+}
+.docs-prose ul > li:not([data-slot])::marker {
+  color: light-dark(var(--lb-accent-ink), var(--ui-text-dimmed));
+}
+
+/* Section headings step down in clear intervals from the page title. A
+ * short emerald rule above each h2 marks the start of a section. */
+.docs-prose h2 {
+  position: relative;
+  line-height: 1.2;
+}
+.docs-prose h2::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3rem;
+  height: 2px;
+  background: var(--lb-accent);
+}
+.docs-prose h3 {
+  line-height: 1.3;
+}
+.docs-prose h4 {
+  font-style: normal;
+  letter-spacing: 0;
+  color: var(--ui-text);
+}
+
+/* ── PAGE HEADER ── */
+/* Title, then an italic standfirst, closed by a hairline that starts
+ * with a short heavy emerald segment. */
+html .dy-page-header.dh {
+  position: relative;
+}
+html .dy-page-header.dh::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 4.5rem;
+  height: 3px;
+  background: var(--lb-accent);
+}
+html .dy-page-header.dh .dh-description {
+  font-family: var(--font-display);
+  font-style: italic;
+  line-height: var(--dy-leading);
+}
+
+/* ── LINKS ── */
+/* Article links keep their dark emerald at rest under a faint underline;
+ * on hover the underline thickens and brightens instead of the text
+ * turning a lighter, harder to read green. */
+a {
+  text-underline-offset: 3px;
+}
+
+/* ── QUOTES, DROP CAPS, FIGURES ── */
+blockquote {
+  font-family: var(--font-display);
+  line-height: var(--dy-leading);
+}
+blockquote cite {
+  display: block;
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 600;
+  color: light-dark(var(--lb-accent-ink), var(--ui-text-muted));
+  margin-top: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.dy-hero-badge {
+  font-family: var(--font-display);
+  font-style: italic;
+}
+
+/* Blog articles open with a drop cap; ordinary docs pages do not. */
+.dy-blog-post .docs-prose > :first-child > p:first-of-type::first-letter {
+  font-family: var(--font-display);
+  font-size: 3.4em;
+  float: left;
+  line-height: 0.82;
+  margin-top: 0.08em;
+  margin-right: 0.05em;
+  color: light-dark(var(--lb-accent-ink), var(--ui-text-highlighted));
+  font-weight: 700;
+}
+
+/* A figure is centered in the column, over its caption. */
+.docs-prose .docyard-figure > :is(img, svg, picture, video) {
+  margin-inline: auto;
+}
+
+/* Captions are centered serif italics under a short rule. */
+figcaption {
+  font-family: var(--font-display);
+  font-style: italic;
+  line-height: var(--dy-leading);
+  margin-top: 0.75rem;
+}
+figcaption::before {
+  content: "";
+  display: block;
+  width: 2rem;
+  height: 1px;
+  margin: 0 auto 0.6rem;
+  background: light-dark(var(--lb-accent), var(--ui-border-accented));
+}
+
+/* ── TABLES ── */
+/* Tables are set in the sans face with lining tabular figures, small
+ * capital-style column heads over an emerald rule, and hairline rows.
+ * Ruled like a printed table: no box, no column rules, no fill. A heavy
+ * rule opens the table and a plain one closes it. */
+.docs-prose table {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.docs-prose table thead {
+  background: transparent;
+}
+.docs-prose table thead th {
+  border-top: 2px solid var(--lb-rule);
+}
+.docs-prose table tbody tr:last-child td {
+  border-bottom: 1px solid var(--lb-rule);
+}
+
+/* ── CODE ── */
+/* Light mode code reads as a crisp white panel; dark mode as a panel one
+ * step above the page. Listings fill the column so they end on the same
+ * edge as the text around them. */
+:root:not(.dark) .dy-hero-terminal,
+:root:not(.dark) pre {
+  background-color: var(--dy-code-bg);
+}
+:root:not(.dark) .dy-hero-terminal-bar {
+  background-color: var(--ui-bg-muted);
+}
+.docs-prose .docyard-code-block {
+  font-family: var(--font-mono);
+}
+/* The hero terminal shares the listings' code size. */
+html .dy-hero-terminal pre {
+  line-height: var(--dy-leading);
+}
+/* A tab is square. */
+html .ct .ct-tab {
+  font-weight: 500;
+  border-radius: 0;
+}
+/* The filename bar opens with a short emerald rule. */
+html .docyard-code-block .docyard-code-block__title {
+  border-top: 2px solid var(--lb-accent);
+  font-weight: 500;
+}
+
+/* ── CORNERS ── */
+/* Alerts, cards, and diagrams share the block radius; inline chips (keys
+ * and badges) take the small one. */
+.docs-prose [data-slot="root"]:not(.docyard-callout),
+html .mermaid-diagram.mermaid-diagram,
+html .dy-hero .dy-hero-terminal {
+  border-radius: var(--dy-block-radius);
+}
+html .docs-prose .docyard-nb-output-wrap {
+  border-radius: 0 0 var(--dy-block-radius) var(--dy-block-radius);
+}
+.docs-prose span[data-slot="base"],
+.docs-prose kbd {
+  border-radius: var(--dy-radius-sm);
+}
+
+/* ── DIAGRAMS ── */
+/* Mermaid diagrams are drawn like a printed figure in both modes: page
+ * colored boxes with hairline outlines, ink labels, and gray connectors
+ * on a quiet panel. Each diagram carries a stylesheet of its own with
+ * more specific selectors, hence the forced values. */
+html .mermaid-diagram.mermaid-diagram {
+  margin-block: 1.6em;
+  background: var(--ui-bg-muted);
+  border-color: var(--ui-border);
+}
+.mermaid-diagram
+  svg
+  :is(.node, .cluster)
+  :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--ui-bg) !important;
+  stroke: var(--ui-border-accented) !important;
+  stroke-width: 1px !important;
+}
+.mermaid-diagram svg :is(.flowchart-link, .edgePath path, .relation, line) {
+  stroke: var(--ui-text-dimmed) !important;
+}
+.mermaid-diagram svg :is(.marker, .arrowheadPath, marker path) {
+  fill: var(--ui-text-dimmed) !important;
+  stroke: var(--ui-text-dimmed) !important;
+}
+.mermaid-diagram svg :is(.label, .nodeLabel, .edgeLabel, .edgeLabel p, span) {
+  color: var(--ui-text-highlighted) !important;
+  font-family: var(--font-sans) !important;
+}
+/* Labels are set in the sans face one size below the diagram's measured
+ * size and may overflow their measured box, so no label is cut off. */
+html .mermaid-diagram.mermaid-diagram,
+.mermaid-diagram svg foreignObject :is(div, span, p) {
+  font-family: var(--font-sans) !important;
+  font-size: 0.875rem;
+  line-height: var(--dy-leading);
+}
+.mermaid-diagram svg foreignObject {
+  overflow: visible;
+}
+.mermaid-diagram svg text {
+  fill: var(--ui-text-highlighted) !important;
+}
+.mermaid-diagram svg :is(.edgeLabel, .edgeLabel p, .labelBkg) {
+  background-color: var(--ui-bg-muted) !important;
+}
+.mermaid-diagram svg .edgeLabel rect {
+  fill: var(--ui-bg-muted) !important;
+  opacity: 1 !important;
+}
+
+/* ── CALLOUTS ── */
+/* Callouts are asides in the sans face, one size below the body text,
+ * with a small tracked title. On the light tint the title takes a darker
+ * shade of its status color. */
+.docyard-callout {
+  font-family: var(--font-sans);
+}
+:root .docyard-callout[data-callout-type] [data-slot="title"] {
+  color: light-dark(
+    color-mix(in oklab, currentColor 82%, black),
+    var(--ui-text-highlighted)
+  );
+}
+:root:not(.dark) .docyard-callout [data-slot="title"] {
+  color: color-mix(in oklab, currentColor 82%, black);
+}
+.docs-prose .docyard-callout p:not([data-slot]),
+.docs-prose .docyard-callout :where(ul, ol) > li:not([data-slot]) {
+  font-family: var(--font-sans);
+  line-height: var(--dy-leading);
+  margin-block: 0.4em;
+}
+
+/* ── BUTTONS ── */
+button {
+  border-radius: var(--dy-radius);
+  font-weight: 500;
+}
+
+.dy-hero-actions a:not(:first-of-type):hover {
+  border-color: light-dark(var(--lb-accent-ink), var(--lb-rule));
+  color: light-dark(var(--lb-accent-ink), var(--ui-text-highlighted));
+}
+
+/* Cards are named explicitly: a substring match on "card" also gave the
+ * title, excerpt, and tags inside a card their own top rule on hover. */
+:root :is(.blog-card, .team-card, .contact-card):hover {
+  border-top: 2px solid light-dark(var(--lb-accent), var(--lb-rule));
+  box-shadow: none;
+}
+
+/* ── LISTINGS ── */
+/* Blog and paper listings read as a contents page: large serif titles,
+ * a serif excerpt, and a small sans byline. */
+html .blog-card .blog-card-title,
+html .papers-list .papers-item-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.2;
+}
+html .blog-card .blog-card-excerpt {
+  font-family: var(--font-display);
+  line-height: var(--dy-leading);
+  color: var(--ui-text-toned);
+  margin-block: 0.5rem 0.8rem;
+}
+html .blog-card.blog-card {
+  padding-block: 2rem;
+}
+html .blog-list > .blog-card.blog-card:first-child {
+  padding-top: 0;
+}
+/* Pagination: page numbers are underlined on hover and the current page
+ * takes the accent. */
+html .blog-pagination .blog-page-link {
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--dy-radius-sm);
+}
+html .blog-pagination .blog-page-link:hover {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+  text-decoration-color: var(--lb-accent);
+  text-underline-offset: 4px;
+}
+html .blog-pagination .blog-page-link.blog-page-active {
+  color: var(--lb-accent-ink);
+}
+html .papers-list .papers-authors {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--ui-text-toned);
+}
+html .papers-list .papers-meta {
+  margin-top: 0.5rem;
+  color: var(--ui-text-muted);
+}
+html .blog-card .blog-tag {
+  color: var(--lb-accent-ink);
+}
+.blog-card:hover .blog-card-title-link,
+.papers-link:hover .papers-item-title {
+  color: var(--lb-accent-ink);
+}
+
+/* A notebook's own first heading is its page title and takes the same
+ * weight and leading as every other page title. */
+.dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.06;
+  margin-bottom: 0.6em;
+}
+
+/* ── LANDING HERO ── */
+html .dy-hero .dy-hero-title.dy-hero-title {
+  font-weight: 700;
+  letter-spacing: normal;
+}
+html .dy-hero--column .dy-hero-title.dy-hero-title {
+  line-height: 1.02;
+}
+/* The hero lead reads as a magazine standfirst: serif italic, a size up. */
+html .dy-hero .dy-hero-lead {
+  font-family: var(--font-display);
+  font-style: italic;
+  line-height: 1.45;
+}
+.dy-hero .dy-hero-terminal-bar span {
+  background: light-dark(
+    color-mix(in oklab, var(--lb-accent) 35%, var(--ui-border)),
+    var(--ui-border-accented)
+  );
+}
+
+/* ── PREVIOUS / NEXT ── */
+/* The two links read as a running foot: a heavy rule above, a small
+ * tracked label, and the neighboring page's title in the serif. */
+html .dy-surround.dy-surround {
+  max-width: none;
+  border-top: 2px solid var(--lb-rule);
+}
+.dy-surround .dy-surround-link {
+  border-bottom: 1px solid var(--ui-border);
+}
+.dy-surround .dy-surround-link:hover {
+  box-shadow: 0 1px 0 var(--dy-surround-hover-border);
+}
+html .dy-surround .dy-surround-title {
+  font-family: var(--font-display);
+  line-height: 1.25;
+}
+
+/* ── FOOTER ── */
+/* A 2px emerald rule closes the page, echoing the table-head underline.
+ * The credit line is a serif italic colophon. */
+footer.dy-footer-band {
+  padding-block: 0.75rem;
+}
+footer .dy-footer-credits {
+  font-family: var(--font-display);
+  font-style: italic;
+}
+footer .dy-footer-nav-link:hover {
+  text-underline-offset: 4px;
+}
+
+/* ── SIDEBAR ── */
+/* The navigation reads as a book's contents list: no icons, part labels
+ * in tracked capitals over a hairline, and the current page marked by an
+ * emerald tint with a solid bar on its left edge. The same rules cover
+ * the desktop sidebar and the mobile drawer's copy of it. */
+.docs-sidebar-nav [data-slot="link"] {
+  line-height: 1.4;
+}
+/* Long titles wrap onto a second line instead of ending in an ellipsis. */
+.docs-sidebar-nav [data-slot="linkTitle"] {
+  overflow: visible;
+  text-overflow: clip;
+}
+.docs-sidebar-nav .docs-sidebar-section-label {
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+/* ── TABLE OF CONTENTS ── */
+/* The rail's title is a tracked label like the sidebar's part labels.
+ * Entries in view echo the active sidebar page: emerald text (ink in dark
+ * mode) at the same weight, and the sliding indicator widened into a bar. */
+/* On the rail the title starts on the same edge as the entries' text;
+ * the guide line hangs to their left. */
+@media (min-width: 1024px) {
+  .dy-toc [data-slot="title"] {
+    padding-inline-start: 1.625rem;
+  }
+}
+.dy-toc a[data-slot="link"][data-active] {
+  font-weight: 600;
+}
+
+/* ── DARK MODE ── */
+/* The same publication printed in reverse. Marks that are emerald in
+ * light mode (active rows, table rules, quote bars, the drop cap, the
+ * footer rule) are drawn in ink or as neutral hairlines here; the sage
+ * accent is kept for links, focus rings, and the short heading rules.
+ * Pairs of colors sit in light-dark() values above; what remains is the
+ * rules that restyle a different property or element. */
+.dark .blog-card .blog-tag,
+.dark .blog-tag {
+  color: var(--ui-text-muted);
+}
+.dark .blog-card:hover .blog-card-title-link,
+.dark .papers-link:hover .papers-item-title {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+  text-decoration-color: var(--lb-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Code: a hairline top edge on the filename bar. */
+.dark .docyard-code-block .docyard-code-block__title {
+  border-top: 1px solid var(--ui-border-accented);
+}
+
+/* Callouts: ink text on the neutral panel. */
+/* Filled alerts and badges placed in an article become neutral panels
+ * with a hairline outline. */
+.dark .docs-prose :is(.dy-variant-solid:where(:not(.dy-color-neutral))) {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  box-shadow: inset 0 0 0 1px var(--ui-border-accented);
+}
+.dark .docyard-callout [data-slot="description"] {
+  color: var(--ui-text);
+  opacity: 1;
+}
+
+/* Buttons and hero: the primary action is an ink block, not a color. */
+.dark .dy-hero-actions a:first-of-type {
+  background: var(--ui-text-highlighted);
+  color: var(--ui-bg);
+}
+.dark .dy-hero-actions a:first-of-type:hover {
+  background: var(--ui-text);
+}
+.dark .dy-hero-badge {
+  color: var(--ui-text-toned);
+  border-color: var(--ui-border-accented);
+}

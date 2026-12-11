@@ -1,0 +1,1105 @@
+/* Beacon: dark-first, dense docs shell with a rounded content panel. */
+
+/* ---------- Color tokens ----------
+ * The only color literals in this file. Surfaces, text, borders, and the
+ * accent are Nuxt UI variables set in DESIGN.md (ui:). The values here are
+ * the colors this preset needs beyond those, each written once as a
+ * light-dark() pair: dark is the primary look, and light keeps 4.5:1 for
+ * text on every surface. */
+:root {
+  /* The header bar and the panel that carries the page. */
+  --bc-header: light-dark(#edebf4, #030303);
+  --bc-panel: light-dark(#ffffff, #131313);
+  /* Accent fill behind inline code, tags, and alerts. */
+  --bc-accent-tint: light-dark(
+    color-mix(in oklab, var(--ui-primary) 9%, transparent),
+    color-mix(in oklab, var(--ui-primary) 12%, transparent)
+  );
+
+  /* Code grounds: listing, tab strip, notebook output. */
+  --dy-code-bg: light-dark(#f6f4fc, #282a36);
+  --dy-tab-strip-bg: light-dark(#ebe8f5, #1f2029);
+  --dy-output-bg: light-dark(#fbfafd, #17171b);
+
+  /* Callout type colors. Important takes the accent (set below). */
+  --dy-callout-note: light-dark(#1d5fd6, #8ab4ff);
+  --dy-callout-tip: light-dark(#0f7541, #6ee7a8);
+  --dy-callout-warning: light-dark(#8a5a08, #fbbf24);
+  --dy-callout-caution: light-dark(#c0281e, #ff8a80);
+
+  /* Syntax token colors: pink keywords, green functions, yellow strings,
+   * and violet constants on the slate ground; the same hues deepened for
+   * the pale ground. Comments keep 4.5:1 on both. */
+  --shiki-foreground: light-dark(#2a2735, #f8f8f2);
+  --shiki-token-comment: light-dark(#646180, #8e9bcb);
+  --shiki-token-constant: light-dark(#6a3fd0, #bd93f9);
+  --shiki-token-function: light-dark(#14710a, #50fa7b);
+  --shiki-token-tag: light-dark(#a3144d, #ff79c6);
+  --shiki-token-keyword: light-dark(#a3144d, #ff79c6);
+  --shiki-token-string: light-dark(#7a6410, #f1fa8c);
+  --shiki-token-string-expression: light-dark(#7a6410, #f1fa8c);
+  --shiki-token-variable: light-dark(#a34d14, #ffb86c);
+  --shiki-token-invalid: light-dark(#b3261a, #ff5555);
+  --shiki-token-link: light-dark(#036a96, #8be9fd);
+  --shiki-token-punctuation: light-dark(#2a2735, #f8f8f2);
+  --shiki-token-inserted: light-dark(#14710a, #50fa7b);
+  --shiki-token-deleted: light-dark(#b3261a, #ff6e6e);
+  --shiki-token-changed: light-dark(#a34d14, #ffb86c);
+}
+/* ---------- End of color tokens ---------- */
+
+/* ---------- Geometry ----------
+ * --bc-measure is the running-text line length (about 100 characters);
+ * wider blocks may grow to --dy-column-max. */
+:root {
+  --dy-sidebar-width: 13.125rem;
+  --dy-toc-width: 14.75rem;
+  --dy-column-max: 55rem;
+  --dy-measure: 100%;
+  --dy-header-gap: calc(var(--spacing) * 3);
+  --bc-measure: 46rem;
+  --bc-panel-pad: calc(var(--spacing) * 8);
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  :root {
+    --dy-toc-width: 12.25rem;
+    --bc-panel-pad: calc(var(--spacing) * 6);
+  }
+}
+/* Wide windows: type, column, and both side columns step up together, so
+ * the page keeps filling the screen at the same characters per line. */
+@media (min-width: 1680px) {
+  :root {
+    --dy-sidebar-width: 14.5rem;
+    --dy-toc-width: 16rem;
+    --dy-column-max: 60rem;
+    --bc-measure: 50rem;
+    --bc-panel-pad: calc(var(--spacing) * 10);
+  }
+}
+@media (min-width: 2200px) {
+  :root {
+    --dy-sidebar-width: 17rem;
+    --dy-toc-width: 18.5rem;
+    --dy-column-max: 67.5rem;
+    --bc-measure: 55rem;
+    --bc-panel-pad: calc(var(--spacing) * 12);
+  }
+}
+
+/* ---------- Base preset variables ----------
+ * The structure shared by every preset (header and controls, sidebar rows,
+ * outline, links, code blocks, callouts, tables, previous and next links,
+ * footer) comes from the base preset. These values are this preset's look.
+ * Hairlines are the Nuxt UI border colors; faint fills are a few percent
+ * of the strongest text color. */
+:root {
+  /* Page gutter, selection, scrollbars, sticky offsets. */
+  --dy-edge: calc(var(--spacing) * 5);
+  --dy-duration: 120ms;
+  --dy-selection-bg: color-mix(in oklab, var(--ui-primary) 28%, transparent);
+  --dy-scrollbar-width: thin;
+  --dy-scrollbar-color: var(--ui-border-accented) transparent;
+  --dy-sticky-gap: calc(var(--spacing) * 3);
+  --dy-anchor-gap: 1.25rem;
+
+  /* Header: a filled bar with no blur and no bottom border. */
+  --dy-topbar-bg: var(--bc-header);
+  --dy-topbar-backdrop: none;
+  --dy-topbar-border: 0;
+  --dy-logo-weight: 600;
+
+  /* Header controls and the search field. */
+  --dy-control-radius: var(--dy-radius-lg);
+  --dy-control-bg: transparent;
+  --dy-control-border: 1px solid var(--ui-border);
+  --dy-control-hover-bg: color-mix(
+    in oklab,
+    var(--ui-text-highlighted) 5%,
+    transparent
+  );
+  --dy-control-hover-border: light-dark(
+    var(--ui-color-primary-700),
+    var(--ui-color-primary-400)
+  );
+  --dy-search-width: clamp(12.5rem, 22vw, 20rem);
+  --dy-search-width-compact: var(--dy-search-width);
+  --dy-search-gap: var(--spacing);
+
+  /* Shell: a flush sidebar column on the canvas. */
+  --dy-shell-inset: 0px;
+  --dy-shell-gap: 0px;
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-padding: calc(var(--spacing) * 3) calc(var(--spacing) * 2)
+    calc(var(--spacing) * 6);
+  --dy-label-tracking: 0.08em;
+  --dy-label-color: var(--ui-text-dimmed);
+  --dy-sidebar-pad: 0.3125rem calc(var(--spacing) * 3);
+  --dy-sidebar-label-inset: calc(var(--spacing) * 3);
+  --dy-sidebar-color: var(--ui-text);
+  --dy-sidebar-hover-bg: color-mix(
+    in oklab,
+    var(--ui-text-highlighted) 6%,
+    transparent
+  );
+  --dy-sidebar-active-bg: color-mix(
+    in oklab,
+    var(--ui-primary) 9%,
+    transparent
+  );
+  --dy-sidebar-pill-inset: 0;
+  --dy-sidebar-radius: 0 var(--dy-radius) var(--dy-radius) 0;
+  --dy-sidebar-icon-display: none;
+  --dy-sidebar-title-wrap: normal;
+  --dy-sidebar-section-gap: calc(var(--spacing) * 3.5);
+  --dy-toc-active-color: var(--dy-toc-color);
+  --dy-toc-current-color: var(--ui-primary);
+  --dy-toc-current-weight: 500;
+  --dy-toc-indicator-display: none;
+  --dy-toc-bar-width: 2px;
+
+  /* Previous and next links sit on the panel, not on the canvas. */
+  --dy-surround-pad: 0.5625rem calc(var(--spacing) * 3.5);
+  --dy-surround-bg: var(--bc-panel);
+
+  /* Content blocks. */
+  --dy-block-radius: var(--dy-radius);
+  --dy-block-border: 1px solid var(--ui-border);
+  --dy-block-gap: calc(var(--spacing) * 4);
+  --dy-block-gap-start: 0px;
+  --dy-code-pad-block: calc(var(--spacing) * 3);
+  --dy-code-pad-inline: calc(var(--spacing) * 3.5);
+  --dy-copy-inset: 0.4375rem;
+  --dy-copy-inset-titled: 0.3125rem;
+  --dy-copy-fg: var(--ui-text-toned);
+  --dy-copy-fg-hover: var(--ui-text-toned);
+  --dy-copy-bg-hover: var(--dy-sidebar-hover-bg);
+  --dy-copy-border-hover: var(--ui-border-accented);
+  --dy-copy-icon-display: none;
+  --dy-tab-pad: 0.4375rem 0.625rem;
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg-active: var(--ui-primary);
+  /* The selected tab is underlined by an inset bar inside its box, not by
+   * a border below it. */
+  --dy-tab-accent: transparent;
+
+  /* Callouts: each type has a color; the fill and bar derive from it. */
+  --dy-callout-important: var(--ui-primary);
+  --dy-callout-bar-quiet: 2px;
+  --dy-callout-bar-strong: 2px;
+  --dy-callout-tint-quiet: 7%;
+  --dy-callout-tint-strong: 7%;
+  --dy-callout-pad-start: 0.8125rem;
+  --dy-callout-pad-block: 0.5625rem 0.625rem;
+  --dy-callout-pad-end: calc(var(--spacing) * 3.5);
+  --dy-callout-title-weight: 600;
+  --dy-callout-title-weight-strong: 600;
+
+  /* Running text. */
+  --dy-link-color: var(--ui-primary);
+  --dy-link-hover-color: color-mix(
+    in oklab,
+    var(--ui-primary),
+    var(--ui-text-highlighted) 30%
+  );
+  --dy-link-decoration: transparent;
+  --dy-link-thickness-hover: 1px;
+  --dy-link-offset: 3px;
+  --dy-code-inline-bg: var(--bc-accent-tint);
+  --dy-code-inline-fg: var(--ui-primary);
+  --dy-code-inline-border: 0;
+  --dy-code-inline-pad: 1px 0.3125rem;
+  --dy-code-inline-weight: 400;
+  --dy-h2-space: calc(var(--spacing) * 9) calc(var(--spacing) * 3);
+  --dy-h3-space: calc(var(--spacing) * 6.5) calc(var(--spacing) * 2);
+  --dy-h4-space: calc(var(--spacing) * 5) calc(var(--spacing) * 1.5);
+  --dy-h2-rule: 1px solid var(--ui-border);
+  --dy-h2-rule-gap: calc(var(--spacing) * 3.5);
+  --dy-ul-marker: normal;
+  --dy-marker-color: var(--ui-text-dimmed);
+  --dy-quote-rule: 2px solid var(--ui-primary);
+  --dy-quote-bg: transparent;
+  --dy-quote-fg: var(--ui-text-muted);
+  --dy-quote-radius: 0;
+  --dy-header-rule: none;
+  --dy-header-pad: 0px;
+  --dy-table-pad: 0.4375rem calc(var(--spacing) * 3);
+  --dy-table-edge: 0;
+  --dy-table-frame: 1px solid var(--ui-border);
+  --dy-table-head-bg: color-mix(
+    in oklab,
+    var(--ui-text-highlighted) 4%,
+    transparent
+  );
+  --dy-table-head-fg: var(--ui-text-toned);
+  --dy-table-head-tracking: 0.05em;
+  --dy-table-hover-bg: color-mix(in oklab, var(--ui-primary) 5%, transparent);
+
+  /* Footer: on the canvas, like the sidebar. */
+  --dy-footer-bg: var(--ui-bg);
+}
+@media (max-width: 479.98px) {
+  :root {
+    --dy-edge: calc(var(--spacing) * 2);
+  }
+}
+
+html {
+  background-color: var(--ui-bg);
+}
+
+/* ---------- Header ---------- */
+
+/* Search field: a faintly filled box whose border takes the accent on
+ * hover. The header copy takes its box and width from the control and
+ * search variables; the sidebar copy takes the box from here. */
+.dy-search-field {
+  height: var(--dy-control-height);
+  background: color-mix(in oklab, var(--ui-text-highlighted) 3%, transparent);
+  border: var(--dy-control-border);
+  border-radius: var(--dy-control-radius);
+  box-shadow: none;
+}
+.dy-search-field:hover {
+  border-color: var(--dy-control-hover-border);
+  background: var(--dy-control-hover-bg);
+}
+.dy-search-field kbd {
+  box-shadow: none;
+  background: transparent;
+  color: var(--ui-text-muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.dy-search-field [data-slot="leadingIcon"] {
+  width: 14px;
+  height: 14px;
+}
+/* The version picker keeps room for its chevron. */
+:is(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+  [data-slot="right"]
+  button[aria-haspopup="listbox"] {
+  padding-inline: 10px 30px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+:is(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+  [data-slot="right"]
+  button
+  .iconify {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Shell: flush sidebar on the canvas, page in a rounded panel ---------- */
+@media (min-width: 1024px) {
+  .dy-shell.dy-shell--nav::before {
+    display: none;
+  }
+  .dy-shell > [data-slot="center"] {
+    --ui-bg: var(--bc-panel);
+    position: relative;
+    background: var(--bc-panel);
+    box-shadow: 0 0 0 1px light-dark(var(--ui-border), transparent);
+    border-radius: var(--dy-radius-lg);
+    margin: 0 0.75rem 0.75rem 0;
+    padding: 0 0.75rem 2rem var(--bc-panel-pad);
+    min-width: 0;
+    min-height: calc(100vh - var(--ui-header-height) - 0.75rem);
+  }
+  /* Pages without a sidebar still get the panel. */
+  .dy-shell:not(.dy-shell--nav) > [data-slot="center"] {
+    margin-left: 12px;
+  }
+  /* A page with no rail centers its column in the panel at every width. */
+  .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    width: 100%;
+    max-width: var(--dy-column-max);
+    margin-inline: auto;
+    padding-right: calc(var(--bc-panel-pad) - 12px);
+  }
+}
+@media (max-width: 1023.98px) {
+  div:has(> .dy-shell) {
+    --ui-bg: var(--bc-panel);
+    background: var(--bc-panel);
+  }
+}
+.dy-main {
+  padding-top: 28px;
+}
+
+/* ---------- Breadcrumbs ---------- */
+.dy-breadcrumbs {
+  color: var(--ui-text-muted);
+}
+.dy-breadcrumbs-list,
+.dy-breadcrumbs-item {
+  gap: 6px;
+}
+.dy-breadcrumbs-item a {
+  color: var(--ui-text-muted);
+  text-decoration: none;
+}
+.dy-breadcrumbs-item a:hover {
+  color: var(--ui-primary);
+}
+.dy-breadcrumbs-sep {
+  color: var(--ui-text-dimmed);
+}
+.dy-breadcrumbs [aria-current="page"] {
+  color: var(--ui-primary);
+  font-weight: 600;
+}
+/* The inline trail becomes a 40px strip across the top of the panel. On
+ * wide screens it is lifted out of the centered column and pinned to the
+ * panel's top left, and the panel draws a full-width hairline under it. */
+.dy-page-header .dh-eyebrow:has(.dy-breadcrumbs),
+html .dy-notebook-breadcrumbs {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+html .dy-notebook-page .dy-notebook-flag {
+  height: auto;
+  margin-bottom: 8px;
+}
+@media (min-width: 1024px) {
+  .dy-page-header .dh-eyebrow:has(.dy-breadcrumbs),
+  html .dy-notebook-breadcrumbs {
+    position: absolute;
+    top: 0;
+    left: 20px;
+    right: 20px;
+    width: auto;
+    max-width: none;
+    height: 40px;
+    margin: 0;
+  }
+  .dy-main:has(:is(.dh-eyebrow .dy-breadcrumbs, .dy-notebook-breadcrumbs)) {
+    padding-top: 68px;
+  }
+  .dy-shell
+    > [data-slot="center"]:has(
+      :is(.dh-eyebrow .dy-breadcrumbs, .dy-notebook-breadcrumbs)
+    ) {
+    background-image: linear-gradient(var(--ui-border), var(--ui-border));
+    background-repeat: no-repeat;
+    background-position: 0 2.5rem;
+    background-size: 100% 1px;
+  }
+}
+@media (max-width: 1023.98px) {
+  .dy-main:has(:is(.dh-eyebrow .dy-breadcrumbs, .dy-notebook-breadcrumbs)) {
+    padding-top: 0;
+  }
+  .dy-page-header .dh-eyebrow:has(.dy-breadcrumbs),
+  html .dy-notebook-breadcrumbs {
+    width: auto;
+    margin: 0 -16px 1.25rem;
+    padding-inline: 1rem;
+    border-bottom: 1px solid var(--ui-border);
+    background: color-mix(in oklab, var(--ui-text-highlighted) 2%, transparent);
+  }
+}
+
+/* ---------- Sidebar ---------- */
+:is(aside, [role="dialog"][data-slot="content"]) nav ul {
+  margin-inline: 0;
+  margin-top: 0;
+}
+:is(aside, [role="dialog"][data-slot="content"]) nav ul > li + li {
+  margin-top: 0;
+}
+/* Rows are regular weight and a little looser than the default; the current
+ * row keeps the base preset's weight. */
+:where(aside, [role="dialog"][data-slot="content"])
+  :where(a[data-slot="link"], [data-slot="itemWithChildren"] > button) {
+  line-height: 1.43;
+}
+:where(aside, [role="dialog"][data-slot="content"])
+  :where(
+    a[data-slot="link"]:not([aria-current="page"]),
+    [data-slot="itemWithChildren"] > button
+  ) {
+  font-weight: 400;
+}
+/* Long page titles wrap onto a second line instead of being cut off. */
+:is(aside, [role="dialog"][data-slot="content"]) nav [data-slot="linkTitle"] {
+  overflow: visible;
+  text-overflow: clip;
+  text-align: left;
+}
+/* Group buttons take the same resting, hover, and open states as the rows. */
+:is(aside, [role="dialog"][data-slot="content"])
+  [data-slot="itemWithChildren"]
+  > button {
+  color: var(--dy-sidebar-color);
+}
+:is(aside, [role="dialog"][data-slot="content"])
+  [data-slot="itemWithChildren"]
+  > button:hover {
+  color: var(--dy-sidebar-hover-color);
+}
+:is(aside, [role="dialog"][data-slot="content"])
+  [data-slot="itemWithChildren"]
+  > button:hover::before {
+  background: var(--dy-sidebar-hover-bg);
+}
+:is(aside, [role="dialog"][data-slot="content"])
+  [data-slot="itemWithChildren"]
+  > button[data-state="open"] {
+  color: var(--ui-text-highlighted);
+  font-weight: 500;
+}
+/* Group chevrons point right and turn down when the group opens. */
+:is(aside, [role="dialog"][data-slot="content"])
+  [data-slot="itemWithChildren"]
+  > button
+  [data-slot="linkTrailingIcon"] {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--ui-text-dimmed);
+  rotate: -90deg;
+  transform: none;
+  transition: rotate 0.15s;
+}
+:is(aside, [role="dialog"][data-slot="content"])
+  [data-slot="itemWithChildren"]
+  > button[data-state="open"]
+  [data-slot="linkTrailingIcon"] {
+  rotate: 0deg;
+}
+/* One continuous hairline rail along each list's left edge; the current
+ * page's row widens it into a bar in the accent. */
+:is(aside, [role="dialog"][data-slot="content"])
+  :is(a[data-slot="link"], [data-slot="itemWithChildren"] > button)::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 1px;
+  background: var(--ui-border);
+}
+:is(aside, [role="dialog"][data-slot="content"])
+  a[data-slot="link"][aria-current="page"]::after {
+  width: 2px;
+  background: var(--ui-primary);
+}
+/* Nested lists indent 8px per level instead of carrying their own border. */
+:is(aside, [role="dialog"][data-slot="content"]) nav ul ul {
+  margin-inline-start: 8px;
+  padding-inline-start: 0;
+  border: 0;
+}
+:is(aside, [role="dialog"][data-slot="content"]) nav ul ul::before {
+  display: none;
+}
+
+/* Phone navigation drawer: the sidebar's list on the canvas, under a bar
+ * that repeats the top bar, with larger touch targets. */
+[role="dialog"][data-slot="content"] {
+  --dy-sidebar-pad: 8px 12px;
+}
+[role="dialog"][data-slot="content"] > [data-slot="header"] {
+  padding-inline: var(--dy-edge);
+  background: var(--bc-header);
+  border-bottom: 1px solid var(--ui-border);
+}
+[role="dialog"][data-slot="content"] > [data-slot="body"] {
+  padding: 12px 8px 24px;
+}
+[role="dialog"][data-slot="content"]
+  > [data-slot="body"]
+  button[aria-haspopup="listbox"] {
+  height: var(--dy-control-height);
+  margin-bottom: 8px;
+  box-shadow: none;
+  background: var(--dy-control-bg);
+  border: var(--dy-control-border);
+  border-radius: var(--dy-control-radius);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--dy-control-color);
+}
+
+/* ---------- Page header ---------- */
+html .dh.dy-page-header {
+  max-width: var(--bc-measure);
+  box-shadow: none;
+}
+html .dy-page-header .dh-title,
+html .dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  margin-top: 0;
+  margin-bottom: 8px;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: normal;
+  color: var(--ui-text-highlighted);
+}
+html .dy-page-header .dh-description {
+  margin-top: 0;
+  line-height: var(--dy-leading);
+}
+
+/* ---------- Prose ---------- */
+.docs-prose {
+  --dy-prose-measure: var(--bc-measure);
+  padding-bottom: 24px;
+  color: var(--ui-text);
+}
+/* Body, rule, and previous/next links sit 28px apart. */
+.docs-prose > * + * {
+  margin-top: calc(var(--spacing) * 7) !important;
+}
+.docs-prose :is(p, li) {
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+.docs-prose p {
+  margin: 0 0 12px;
+}
+/* Headings: a clear four-step scale. Section headings carry a hairline
+ * rule so a long, dense page can be scanned by section. The rule sits above
+ * the heading, tying it to the text it introduces. */
+.docs-prose :is(h2, h3, h4, h5, h6) {
+  max-width: var(--bc-measure);
+  font-family: var(--font-sans);
+}
+.docs-prose h2 {
+  line-height: 1.35;
+}
+.docs-prose h3,
+.docs-prose h4 {
+  line-height: 1.4;
+}
+.docs-prose :is(h5, h6) {
+  margin: 16px 0 6px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ui-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* The heading's anchor mark: a small lavender hash in the left gutter. */
+.docs-prose :is(h2, h3, h4) > a > span:first-child {
+  top: 50%;
+  translate: 0 -50%;
+  margin-inline-start: -22px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ui-primary);
+}
+.docs-prose h2 > a > span:first-child {
+  top: calc(50% - 4px);
+}
+.docs-prose strong,
+.docs-prose b {
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+
+/* Lists: plain disc and decimal markers. */
+.docs-prose ul,
+.docs-prose ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+.docs-prose ul {
+  list-style: disc;
+}
+.docs-prose ol {
+  list-style: decimal;
+}
+.docs-prose ol > li::marker {
+  color: var(--ui-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.docs-prose :is(ul, ol) > li {
+  margin-block: 0 3px;
+  padding-left: 0;
+}
+.docs-prose ol > li::before {
+  content: none;
+}
+
+/* Links: lavender, medium weight, underline only on hover. */
+.docs-prose :is(h2, h3, h4) > a {
+  color: inherit;
+}
+.docs-prose .docyard-xref {
+  text-decoration-color: color-mix(
+    in oklab,
+    var(--ui-primary) 50%,
+    transparent
+  );
+}
+
+/* Citations sit on the baseline as compact bracketed keys. */
+html .docs-prose .cite {
+  vertical-align: baseline;
+  font-size: 0.86em;
+  line-height: inherit;
+}
+.docs-prose .cite-link {
+  color: var(--ui-primary);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+.docs-prose .cite-link:hover {
+  text-decoration: underline;
+}
+.docs-prose .bibliography .bib-key {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92em;
+  color: var(--ui-primary);
+}
+
+/* Inline code: lavender chip, kept in headings too. */
+.docs-prose :is(h2, h3, h4) :not(pre) > code {
+  color: var(--dy-code-inline-fg);
+  font-size: 0.85em;
+  font-weight: inherit;
+}
+
+/* Blockquote: a bare lavender bar. */
+.docs-prose blockquote {
+  margin: 16px 0;
+  padding: 2px 0;
+}
+.docs-prose blockquote p {
+  color: inherit;
+}
+
+.docs-prose hr {
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+  margin-block: 1.5rem;
+}
+.docs-prose > [role="separator"] {
+  max-width: var(--bc-measure);
+}
+.docs-prose img {
+  border-radius: var(--dy-radius);
+}
+
+/* ---------- Code blocks ---------- */
+.docyard-code-block > pre,
+.docs-prose pre.shiki {
+  color: var(--shiki-foreground);
+}
+.docyard-code-block[data-filename] > pre {
+  border-top: 0;
+}
+/* The language name sits left of the copy button. */
+.docyard-code-block[data-language]:not(
+    [data-language="text"],
+    [data-language=""]
+  )::after {
+  content: attr(data-language);
+  position: absolute;
+  top: 9px;
+  right: 62px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ui-text-dimmed);
+  pointer-events: none;
+}
+.docyard-code-block[data-filename][data-language]::after {
+  top: 7px;
+}
+/* The copy button is a small filled label. It keeps its resting look while
+ * the pointer is over the block and takes the accent only when it is
+ * hovered itself. */
+html .docyard-code-block .docyard-code-block__copy {
+  padding: 0 0.5rem;
+  line-height: 1.25rem;
+  background: var(--dy-copy-bg-hover);
+  border: 1px solid var(--ui-border-accented);
+}
+.docs-prose .docyard-code-block .docyard-code-block__copy:hover {
+  color: var(--ui-text-highlighted);
+  background: var(--bc-accent-tint);
+  border-color: var(--dy-control-hover-border);
+}
+
+/* Code tabs: a flat strip joined to the listing below it. */
+.docs-prose .ct {
+  margin-block: 1rem;
+}
+.docs-prose .ct .ct-strip {
+  padding-inline: 6px;
+}
+/* The selected tab is underlined by an inset bar inside its box, not by a
+ * border below it. */
+.docs-prose .ct .ct-tab--active {
+  box-shadow: inset 0 -2px 0 var(--ui-primary);
+}
+/* Notebook outputs keep their own vertical spacing. */
+.docs-prose .docyard-nb-output-wrap {
+  margin-block: 1.25rem;
+}
+
+/* The hero terminal and the diagram frame share the block radius; the
+ * terminal's text shares the code size. */
+.dy-hero-terminal pre {
+  font-family: var(--font-mono);
+  line-height: var(--dy-leading);
+}
+.dy-hero-terminal,
+.docs-prose .mermaid-diagram {
+  border-radius: var(--dy-block-radius);
+}
+
+/* ---------- Callouts ----------
+ * Each type has its own color for the bar, the title, and a faint fill,
+ * set in the callout variables. The type icon is hidden; a collapsible
+ * callout keeps its chevron. */
+.docyard-callout > [data-slot="icon"],
+.docyard-callout > summary > .iconify:first-child {
+  display: none;
+}
+.docyard-callout [data-slot="description"] {
+  padding-inline-start: 0;
+  margin-top: 2px;
+  line-height: var(--dy-leading);
+  opacity: 1;
+  color: var(--ui-text);
+}
+.docyard-callout [data-slot="description"] p {
+  margin-block: 0 8px;
+  line-height: var(--dy-leading);
+  color: inherit;
+}
+.docyard-callout [data-slot="description"] > :first-child {
+  margin-top: 0;
+}
+.docyard-callout [data-slot="description"] > :last-child {
+  margin-bottom: 0;
+}
+.docyard-callout :not(pre) > code {
+  background: color-mix(in oklab, var(--ui-text-highlighted) 8%, transparent);
+  color: var(--ui-text-highlighted);
+}
+
+/* Generic alerts, badges, and cards placed in prose join the preset's palette. */
+.docs-prose
+  [data-slot="root"][data-orientation="vertical"]:not(.docyard-callout) {
+  max-width: var(--bc-measure);
+  padding: 0.625rem 0.875rem;
+  border: 1px solid color-mix(in oklab, var(--ui-primary) 28%, transparent);
+  border-radius: var(--dy-radius);
+  background: var(--bc-accent-tint);
+  color: var(--ui-text);
+  box-shadow: none;
+}
+.docs-prose
+  [data-slot="root"][data-orientation="vertical"]:not(.docyard-callout)
+  > [data-slot="icon"] {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 2px;
+  color: var(--ui-primary);
+}
+.docs-prose
+  [data-slot="root"][data-orientation="vertical"]:not(.docyard-callout)
+  [data-slot="title"] {
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+.docs-prose
+  [data-slot="root"][data-orientation="vertical"]:not(.docyard-callout)
+  [data-slot="description"] {
+  margin-top: 2px;
+  opacity: 1;
+  color: var(--ui-text);
+}
+.docs-prose p > span[data-slot="base"] {
+  padding: 0 0.375rem;
+  border-radius: var(--dy-radius-sm);
+  font-weight: 600;
+  line-height: 1.125rem;
+  vertical-align: 1px;
+}
+.docs-prose
+  [data-slot="root"]:has(> [data-slot="header"], > [data-slot="body"]) {
+  max-width: var(--bc-measure);
+  border-radius: var(--dy-radius);
+  background: color-mix(in oklab, var(--ui-text-highlighted) 2%, transparent);
+  box-shadow: 0 0 0 1px var(--ui-border);
+}
+.docs-prose [data-slot="root"] > [data-slot="header"] {
+  padding: 9px 14px;
+}
+.docs-prose [data-slot="root"] > [data-slot="body"] {
+  padding: 12px 14px;
+}
+.docs-prose [data-slot="root"] > [data-slot="body"] > p:last-child {
+  margin-bottom: 0;
+}
+
+/* Steps: a compact numbered column. */
+.docs-prose .steps .step-title {
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+
+/* ---------- Tables: framed grid with a tinted header row ---------- */
+.docs-prose div:not(.docyard-nb-output):has(> table) {
+  margin-block: var(--dy-block-gap-start) var(--dy-block-gap);
+}
+.docs-prose .docyard-table > div:has(> table) {
+  margin-bottom: 0;
+}
+.docs-prose table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.docs-prose table :is(th, td) {
+  text-align: left;
+  border-radius: 0;
+}
+.docs-prose table td {
+  color: var(--ui-text);
+}
+.docs-prose table thead {
+  border: 0;
+}
+.docs-prose table thead th {
+  border-top: 0;
+}
+.docs-prose table :not(pre) > code {
+  padding: var(--dy-code-inline-pad);
+  background: var(--dy-code-inline-bg);
+  color: var(--dy-code-inline-fg);
+}
+.docs-prose .docyard-nb-output--html > table {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-block-radius);
+  overflow: hidden;
+}
+
+/* ---------- Page grid and "on this page" rail ----------
+ * The rail is pinned to the panel's right edge and runs beside the page
+ * header as well as the body. The article grid is dissolved into its
+ * parent, which becomes a four-track grid: two equal flexible gutters
+ * center the column in the space between the panel edge and the rail.
+ * The last row is flexible so a rail taller than the page never stretches
+ * the header row. */
+@media (min-width: 1024px) {
+  .dy-main :has(> .dy-article > .dy-toc) {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, var(--dy-column-max))
+      minmax(0, 1fr) var(--dy-toc-width);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: 0;
+    align-items: start;
+  }
+  .dy-main :has(> .dy-article > .dy-toc) > *,
+  .dy-main .dy-article:has(> .dy-toc) > * {
+    grid-column: 2;
+  }
+  .dy-main .dy-article:has(> .dy-toc) {
+    display: contents;
+  }
+  html .dy-page-design-scope > div > .dh.dy-page-header {
+    width: 100%;
+    max-width: var(--bc-measure);
+  }
+  html .dy-main .dy-article > .dy-toc {
+    grid-column: 4;
+    grid-row: 1 / -1;
+    align-self: start;
+    margin-top: 0;
+    margin-inline-end: 0;
+    padding-inline: 28px 0;
+  }
+  .dy-toc [data-slot="container"] {
+    padding-top: 4px;
+  }
+}
+.dy-toc [data-slot="title"] {
+  padding-inline-start: 13px;
+}
+.dy-toc [data-slot="content"] > ul {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-left: 1px solid var(--dy-toc-rail);
+}
+.dy-toc [data-slot="content"] ul ul {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border: 0;
+}
+.dy-toc a[data-slot="link"] {
+  margin-left: -1px;
+  padding-inline: 12px 0;
+  line-height: var(--dy-leading);
+}
+.dy-toc a[data-slot="link"]:not([data-current]) {
+  font-weight: 400;
+}
+.dy-toc [data-slot="content"] ul ul a[data-slot="link"] {
+  padding-left: 22px;
+}
+.dy-toc a[data-slot="link"]:not([data-current]):hover {
+  border-left-color: color-mix(
+    in oklab,
+    var(--ui-text-highlighted) 30%,
+    transparent
+  );
+}
+
+/* ---------- Previous / next ---------- */
+html .dy-surround {
+  max-width: var(--bc-measure) !important;
+}
+
+/* ---------- Listing pages (blog, papers) ---------- */
+.blog-list .blog-card,
+.papers-list .papers-item {
+  margin: 0;
+  padding: 0.875rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.blog-list .blog-card:first-child,
+.papers-list .papers-item:first-child {
+  border-top: 1px solid var(--ui-border);
+}
+.blog-list .blog-card-title,
+.papers-list .papers-item-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ui-text-highlighted);
+}
+.blog-list .blog-card-title-link:hover,
+.papers-list .papers-link:hover .papers-item-title {
+  color: var(--ui-primary);
+}
+.blog-list .blog-card-excerpt,
+.papers-list .papers-authors {
+  margin: 3px 0 0;
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+.blog-list .byline {
+  margin-top: 6px;
+  color: var(--ui-text-muted);
+}
+.blog-list .byline-name {
+  color: var(--ui-text-toned);
+}
+.blog-list .blog-card-tags {
+  margin-top: 8px;
+  gap: 6px;
+}
+.blog-tag {
+  padding: 0 0.375rem;
+  border-radius: var(--dy-radius-sm);
+  background: var(--bc-accent-tint);
+  color: var(--ui-primary);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  text-decoration: none;
+}
+.blog-tag:hover {
+  background: color-mix(in oklab, var(--ui-primary) 22%, transparent);
+}
+.papers-list {
+  gap: 0 !important;
+}
+html .papers-list .papers-link {
+  padding: 0;
+  border: 0;
+}
+.papers-list .papers-meta {
+  margin-top: 6px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-muted);
+}
+.blog-pagination {
+  margin-top: 20px;
+  gap: 6px;
+}
+.blog-pagination .blog-page-link {
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--ui-text-toned);
+  text-decoration: none;
+}
+.blog-pagination .blog-page-link:hover {
+  border-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
+  color: var(--ui-text-highlighted);
+}
+.blog-pagination .blog-page-link.blog-page-active {
+  border-color: transparent;
+  background: var(--ui-primary);
+  color: var(--ui-text-inverted);
+}
+
+/* ---------- Footer ---------- */
+footer .dy-logo svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 1023.98px) {
+  .dy-toc {
+    --ui-bg: var(--bc-panel);
+  }
+  footer .dy-footer-band-inner {
+    padding-inline: 16px;
+  }
+  .docyard-code-block:not([data-filename]) > pre {
+    padding-top: 34px;
+  }
+}
+
+/* Sticky columns: the sidebar sticks directly under the header; the
+ * outline keeps a 12px gap above it and below it. */
+@media (min-width: 1024px) {
+  .dy-shell aside {
+    --dy-sticky-top: var(--dy-chrome-height);
+  }
+  html:root .dy-toc,
+  html:root:has(.dy-breadcrumbs-bar) .dy-toc {
+    max-height: calc(100vh - var(--dy-sticky-top) - 12px);
+  }
+}
+
+/* Line length of running text, about 85 characters in this preset's body
+ * font. The base preset applies it. */
+:root {
+  --dy-line-length: 41em;
+}

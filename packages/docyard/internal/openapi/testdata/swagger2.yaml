@@ -1,0 +1,28 @@
+# A deliberately small Swagger 2.0 document. The extractor supports only
+# OpenAPI 3.x and must reject this file with a clear error.
+swagger: "2.0"
+info:
+  title: Legacy
+  version: "0.1.0"
+host: legacy.example.com
+basePath: /v1
+schemes: [https]
+paths:
+  /things:
+    get:
+      operationId: listThings
+      summary: List things
+      produces: [application/json]
+      responses:
+        "200":
+          description: A list of things
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Thing"
+definitions:
+  Thing:
+    type: object
+    properties:
+      id:
+        type: integer

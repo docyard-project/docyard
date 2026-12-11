@@ -1,0 +1,34 @@
+# The demo is its own Nuxt application; `docyard dev` and `docyard build` run
+# it, after extracting the API fixtures below into public/docyard/.
+
+[site]
+title = "Docyard demo"
+nuxt_project = "."
+
+[[api]]
+language = "python"
+name = "docyard_demo_py"
+src = "fixtures/python/docyard_demo_py"
+
+[[api]]
+language = "typescript"
+name = "docyard-demo-ts"
+src = "fixtures/typescript/index.ts"
+
+[[api]]
+language = "rust"
+name = "docyard_demo_rs"
+src = "fixtures/rust"
+
+[[api]]
+language = "openapi"
+name = "widgets"
+src = "fixtures/openapi/widgets.openapi.yaml"
+
+[legal.license]
+software = "Apache-2.0"
+documentation = "CC-BY-4.0"
+
+[legal.cookies]
+policy = true
+contact = "privacy@example.org"

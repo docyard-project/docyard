@@ -1,0 +1,65 @@
+---
+title: Quarto showcase
+description: "How Docyard handles .qmd files: frontmatter normalization and code-cell fences."
+navigation:
+  icon: i-lucide-file-code
+format: # Quarto-only key; Docyard strips it when it reads the page
+  html:
+    toc: true
+execute: # Quarto-only key; Docyard never executes code, so this is a no-op
+  echo: false
+---
+
+This file has the `.qmd` extension and a Quarto frontmatter header.
+The [component showcase](/components) uses the same Quarto syntax
+from plain `.md` files;
+this page tests what changes when the file itself is a `.qmd`.
+
+## 1. Frontmatter normalization
+
+The frontmatter of this page sets `format:` and `execute:`,
+which control HTML rendering and code execution in the Quarto CLI.
+Docyard strips both,
+so a file written for the Quarto CLI renders here unchanged.
+`title` and `description` pass through as they do in `.md` files.
+
+## 2. Executable code-cell fences
+
+Quarto marks executable cells with a language tag in curly braces.
+Docyard does not execute code,
+so these cells render as highlighted code blocks:
+
+```{python}
+#| echo: false
+import pandas as pd
+df = pd.DataFrame({"x": [1, 2, 3]})
+df.describe()
+```
+
+The `#| echo: false` cell option has no effect,
+and the fence displays as written.
+
+A plain fence can name its file in square brackets after the language,
+which renders as a title bar above the listing:
+
+```python [prepare.py]
+from pathlib import Path
+
+
+def load_rows(path: Path) -> list[str]:
+    """Read non-empty lines from a text file."""
+    return [line for line in path.read_text().splitlines() if line.strip()]
+```
+
+## 3. Shared syntax
+
+Citations, callouts, cross-references, and math
+work in `.qmd` files as they do in `.md` files.
+
+::: {.callout-note}
+This callout comes from a `.qmd` file.
+The extension changes only how frontmatter is handled,
+not which syntax is available.
+:::
+
+A citation resolves here as well: @docyard2026.

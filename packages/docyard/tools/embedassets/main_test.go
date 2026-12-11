@@ -1,0 +1,137 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func tree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func names(t *testing.T, archive []byte) []string {
+	t.Helper()
+	gz, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(gz)
+	var out []string
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			return out
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, hdr.Name)
+	}
+}
+
+func fixture(t *testing.T) (theme, template string) {
+	theme = tree(t, map[string]string{
+		"package.json":              `{"files": ["app", "nuxt.config.ts", "designs/*/DESIGN.md"]}`,
+		"nuxt.config.ts":            "export default {}",
+		"app/app.vue":               "<template />",
+		"app/utils/x.ts":            "",
+		"app/utils/x.test.ts":       "",
+		"app/node_modules/dep/i.js": "",
+		"designs/buoy/DESIGN.md":    "---\n---",
+		"designs/buoy/notes.txt":    "",
+		"test/unit.ts":              "",
+		"vitest.config.ts":          "",
+	})
+	template = tree(t, map[string]string{
+		"package.json":            "{}",
+		"bun.lock":                "{}",
+		"bun.nix":                 "{}",
+		"nuxt.config.ts":          "",
+		"content.config.ts":       "",
+		"app/assets/css/site.css": "",
+		"node_modules/x/y.js":     "",
+		".nuxt/gen.ts":            "",
+	})
+	return theme, template
+}
+
+func TestPackShipsWhatThePackagesPublish(t *testing.T) {
+	theme, template := fixture(t)
+	archive, err := pack(theme, template)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := names(t, archive)
+	want := []string{
+		"app/assets/css/site.css",
+		"bun.lock",
+		"content.config.ts",
+		"nuxt.config.ts",
+		"package.json",
+		"theme/app/app.vue",
+		"theme/app/utils/x.ts",
+		"theme/designs/buoy/DESIGN.md",
+		"theme/nuxt.config.ts",
+		"theme/package.json",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("archive holds\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestPackIsReproducible(t *testing.T) {
+	theme, template := fixture(t)
+	a, err := pack(theme, template)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := filepath.Join(theme, "nuxt.config.ts")
+	if err := os.Chmod(later, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := pack(theme, template)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a, b) {
+		t.Error("two packs of the same content differ")
+	}
+}
+
+func TestPackFailsWhenAListedEntryIsMissing(t *testing.T) {
+	theme, template := fixture(t)
+	if err := os.Remove(filepath.Join(theme, "nuxt.config.ts")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pack(theme, template); err == nil || !strings.Contains(err.Error(), "nuxt.config.ts") {
+		t.Fatalf("want an error naming nuxt.config.ts, got %v", err)
+	}
+}
+
+func TestPackFailsWithoutALockfile(t *testing.T) {
+	theme, template := fixture(t)
+	if err := os.Remove(filepath.Join(template, "bun.lock")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pack(theme, template); err == nil || !strings.Contains(err.Error(), "bun.lock") {
+		t.Fatalf("want an error naming bun.lock, got %v", err)
+	}
+}

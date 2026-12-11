@@ -1,0 +1,44 @@
+# Docyard
+*.docs.json
+# The extractor tests compare against fixtures with this name.
+!packages/docyard/internal/*/testdata/*.docs.json
+.docyard/
+
+# Node
+node_modules/
+
+# Build output
+dist/
+# A test library whose declarations sit in dist/, as published packages ship them.
+!packages/docyard/internal/typescript/testdata/dtslib/dist/
+coverage/
+.nuxt/
+.output/
+# Go binaries release.yml places into the platform packages before
+# changesets/action runs; npm packs them via each package's `files`.
+packages/docyard-js-*/bin/*
+!packages/docyard-js-*/bin/.gitkeep
+# Nix build symlink
+result
+result-*
+
+
+# Worktrees
+worktrees
+.worktrees
+
+# Direnv
+.direnv
+.pre-commit-config.yaml
+.diff
+.playwright-cli
+.fastembed_cache
+.venv
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# The theme and site template packed into the command line (go generate)
+packages/docyard/internal/site/assets.tar.gz

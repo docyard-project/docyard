@@ -1,0 +1,177 @@
+// Golden-snapshot test pinning the demo site's static build output.
+//
+// Builds the demo with `docyard build` (the binary named by DOCYARD_BIN, else
+// `docyard` on PATH), then compares the resulting file list against a
+// committed golden, so a change cannot silently drop a route or remove
+// llms.txt.
+//
+// Hash-stability: the filter deliberately excludes every directory whose
+// filenames churn across rebuilds:
+//   _nuxt/       -- content-hashed JS/CSS bundles and build-metadata UUIDs
+//   _fonts/      -- base64-ish font filenames from @nuxt/fonts
+//   _nb/         -- notebook image caches (hex-prefixed)
+//   _docyard/    -- the design stylesheet, named by a hash of its contents
+//   _og/s/       -- content-derived OG images whose names encode page titles/
+//                   descriptions and change on any frontmatter edit
+//
+// Everything else (HTML routes, _payload.json, raw Markdown, llms.txt,
+// references.bib, _og-static-fonts, __nuxt_content) is route-derived and
+// therefore name-stable between rebuilds.
+//
+// OG generation health is checked via a structural assertion (see below)
+// rather than the golden file-list.
+//
+//   UPDATE_GOLDEN=1  regenerate test/e2e/__golden__/static-filelist.txt
+//   SKIP_BUILD=1     compare an existing dist/ without building
+//
+// No npm dependencies; plain Node ESM.
+
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const demoDir = join(__dirname, "..", "..");
+const outputPublic = join(demoDir, "dist");
+const goldenPath = join(__dirname, "__golden__", "static-filelist.txt");
+
+// ─── Build ───────────────────────────────────────────────────────────────────
+
+if (process.env.SKIP_BUILD !== "1") {
+  const docyard = process.env.DOCYARD_BIN || "docyard";
+  console.log(`Building the demo with ${docyard} build...`);
+  const result = spawnSync(docyard, ["build", "--root", demoDir], {
+    stdio: "inherit",
+    timeout: 600_000,
+  });
+  if (result.error) {
+    throw new Error(`Failed to launch ${docyard}: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      `docyard build failed (status=${result.status}, signal=${result.signal})`,
+    );
+  }
+}
+
+// ─── Structural assertions ────────────────────────────────────────────────────
+
+if (!existsSync(join(outputPublic, "index.html"))) {
+  throw new Error(`dist/index.html is missing after build.`);
+}
+
+// Assert that OG image generation ran and produced at least one image.
+// (The _og/s/ directory is excluded from the golden because filenames encode
+// page content and change on every frontmatter edit.)
+const ogDir = join(outputPublic, "_og", "s");
+const ogFiles = existsSync(ogDir)
+  ? readdirSync(ogDir).filter((f) => f.endsWith(".png"))
+  : [];
+if (ogFiles.length === 0) {
+  throw new Error(
+    `dist/_og/s/ is missing or contains no .png files -- ` +
+      `OG image generation appears to have broken entirely.`,
+  );
+}
+
+// ─── Collect filtered file list ───────────────────────────────────────────────
+
+// Directories to exclude: their filenames churn on every rebuild.
+// _og/s/ is excluded because names encode page titles/descriptions/hashes.
+const EXCLUDED_DIRS = new Set(["_nuxt", "_fonts", "_nb", "_docyard"]);
+
+/** Recursively collect all files under `dir`, returning paths relative to
+ *  `outputPublic`. Directories listed in EXCLUDED_DIRS are skipped entirely.
+ *  The `_og/s/` subdirectory is also excluded (content-derived filenames). */
+function collectFiles(dir) {
+  const results = [];
+  for (const entry of readdirSync(dir)) {
+    // Skip top-level churning directories.
+    if (dir === outputPublic && EXCLUDED_DIRS.has(entry)) {
+      continue;
+    }
+    const fullPath = join(dir, entry);
+    // Skip _og/s/ (content-derived OG images).
+    const rel = relative(outputPublic, fullPath).replace(/\\/g, "/");
+    if (rel === "_og/s" || rel.startsWith("_og/s/")) {
+      continue;
+    }
+    const st = statSync(fullPath);
+    if (st.isDirectory()) {
+      results.push(...collectFiles(fullPath));
+    } else {
+      results.push(rel);
+    }
+  }
+  return results;
+}
+
+const files = collectFiles(outputPublic).sort(); // JS sort is stable and consistent
+
+// ─── Sanity-check the filtered list ──────────────────────────────────────────
+
+const hasIndex = files.includes("index.html");
+const hasLlms = files.includes("llms.txt");
+if (!hasIndex || !hasLlms) {
+  throw new Error(
+    `Filter produced a degenerate golden -- expected index.html and llms.txt, ` +
+      `got:\n${files.slice(0, 20).join("\n")}`,
+  );
+}
+
+// ─── Update or compare ───────────────────────────────────────────────────────
+
+const content = files.join("\n") + "\n";
+
+if (process.env.UPDATE_GOLDEN === "1") {
+  mkdirSync(dirname(goldenPath), { recursive: true });
+  writeFileSync(goldenPath, content, "utf8");
+  console.log(
+    `Golden snapshot written: ${relative(demoDir, goldenPath)} (${files.length} files)`,
+  );
+  console.log("file list OK (golden updated)");
+  process.exit(0);
+}
+
+// Compare mode.
+if (!existsSync(goldenPath)) {
+  throw new Error(
+    `No golden snapshot found at ${goldenPath}. ` +
+      `Run with UPDATE_GOLDEN=1 to create it.`,
+  );
+}
+
+const golden = readFileSync(goldenPath, "utf8")
+  .split("\n")
+  .filter((l) => l.length > 0);
+
+const goldenSet = new Set(golden);
+const actualSet = new Set(files);
+
+const missing = golden.filter((f) => !actualSet.has(f));
+const added = files.filter((f) => !goldenSet.has(f));
+
+if (missing.length > 0 || added.length > 0) {
+  const lines = [];
+  if (missing.length > 0) {
+    lines.push(`REMOVED from golden (${missing.length}):`);
+    for (const f of missing) lines.push(`  - ${f}`);
+  }
+  if (added.length > 0) {
+    lines.push(`ADDED vs golden (${added.length}):`);
+    for (const f of added) lines.push(`  + ${f}`);
+  }
+  throw new Error(
+    `backward-compat: file list differs from golden.\n${lines.join("\n")}`,
+  );
+}
+
+console.log(`file list OK (${files.length} files match golden)`);

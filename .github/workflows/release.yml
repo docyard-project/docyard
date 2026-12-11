@@ -1,0 +1,474 @@
+name: Release
+
+# A release is a tag `vX.Y.Z` pushed to a commit on main whose files all say
+# X.Y.Z (scripts/version.mjs sets and checks them). The tag builds and
+# publishes to npm, PyPI, and crates.io, then creates the GitHub release.
+#
+# One workflow publishes all three registries, and each registry trusts this
+# file by name, as a trusted publisher on npm, PyPI, and crates.io.
+# Nothing here stores a registry token: every publish exchanges
+# the job's OIDC identity for a short-lived credential.
+#
+# Everything else is a dry run that builds and checks every package and
+# publishes nothing: pull requests that touch the release files, and a manual
+# run (Actions > Release > Run workflow) with dry run on. A manual run from a
+# tag with dry run off repeats that tag's release; registries that already
+# have the version are skipped, so it is safe after a partial failure.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/scripts/**
+      - scripts/version.mjs
+      - packages/docyard-npm/**
+      - packages/docyard-js/**
+      - packages/docyard-js-*/**
+      - packages/docyard-python/hatch_build.py
+      - packages/docyard-python/pyproject.toml
+      - packages/docyard-rs/Cargo.toml
+      - packages/docyard-rs/build.rs
+      - packages/docyard-rs/scripts/**
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check every package; publish nothing
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.24.0"
+
+jobs:
+  # Decides what this run builds and publishes. A registry that already has
+  # the version is left alone, which makes a release safe to re-run.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      npm: ${{ steps.plan.outputs.npm }}
+      pypi: ${{ steps.plan.outputs.pypi }}
+      crates: ${{ steps.plan.outputs.crates }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: plan
+        shell: bash
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          # Every file that records the version must agree.
+          version=$(node scripts/version.mjs get)
+          echo "version $version"
+
+          # Only a pushed tag, or a manual run from a tag with dry run off,
+          # publishes for real.
+          real=false
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            if [[ "$EVENT" == "push" ]]; then real=true; fi
+            if [[ "$EVENT" == "workflow_dispatch" && "$INPUT_DRY_RUN" != "true" ]]; then real=true; fi
+          fi
+
+          if [[ "$real" == "true" ]]; then
+            node scripts/version.mjs check "$REF_NAME"
+            git fetch --quiet origin main
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::the tag $REF_NAME is not on main"
+              exit 1
+            fi
+            if ! grep -q "^## $version\$" CHANGELOG.md; then
+              echo "::error::CHANGELOG.md has no '## $version' section"
+              exit 1
+            fi
+          fi
+          dry_run=true
+          if [[ "$real" == "true" ]]; then dry_run=false; fi
+
+          missing_npm=false
+          for pkg in docyard @docyard/core @docyard/theme @docyard/core-linux-x64 @docyard/core-linux-arm64 \
+                     @docyard/core-darwin-x64 @docyard/core-darwin-arm64 @docyard/core-win32-x64; do
+            if ! npm view "$pkg@$version" version >/dev/null 2>&1; then missing_npm=true; fi
+          done
+          status() { curl -s -o /dev/null -w '%{http_code}' -A 'docyard-release-plan' "$1"; }
+          missing_pypi=false
+          [[ "$(status "https://pypi.org/pypi/docyard/$version/json")" == "404" ]] && missing_pypi=true
+          missing_crates=false
+          [[ "$(status "https://crates.io/api/v1/crates/docyard/$version")" == "404" ]] && missing_crates=true
+
+          if [[ "$dry_run" == "true" ]]; then
+            missing_npm=true; missing_pypi=true; missing_crates=true
+          fi
+          {
+            echo "version=$version"
+            echo "dry_run=$dry_run"
+            echo "npm=$missing_npm"
+            echo "pypi=$missing_pypi"
+            echo "crates=$missing_crates"
+          } >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry_run npm=$missing_npm pypi=$missing_pypi crates=$missing_crates"
+          if [[ "$dry_run" == "false" && "$missing_npm$missing_pypi$missing_crates" == "falsefalsefalse" ]]; then
+            echo "$version is on every registry; nothing to publish"
+          fi
+
+  # ---- npm -------------------------------------------------------------
+
+  build-binaries:
+    name: Go binary (${{ matrix.pkg }})
+    needs: [plan]
+    if: needs.plan.outputs.npm == 'true'
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            pkg: docyard-js-linux-x64
+          - goos: linux
+            goarch: arm64
+            pkg: docyard-js-linux-arm64
+          - goos: darwin
+            goarch: amd64
+            pkg: docyard-js-darwin-x64
+          - goos: darwin
+            goarch: arm64
+            pkg: docyard-js-darwin-arm64
+          - goos: windows
+            goarch: amd64
+            pkg: docyard-js-win32-x64
+            ext: .exe
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: packages/docyard/go.sum
+      # Packed for the host before GOOS/GOARCH select the target.
+      - name: Pack the embedded site files
+        working-directory: packages/docyard
+        run: go generate ./internal/site
+      - name: Build
+        working-directory: packages/docyard
+        shell: bash
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          go build -trimpath \
+            -ldflags "-s -w -X github.com/docyard-project/docyard/packages/docyard/internal/version.Version=$VERSION" \
+            -o ../${{ matrix.pkg }}/bin/docyard${{ matrix.ext || '' }} ./cmd/docyard
+      # The Linux x64 binary is the only one this runner can execute.
+      - name: Run it
+        if: matrix.pkg == 'docyard-js-linux-x64'
+        run: |
+          out=$(packages/${{ matrix.pkg }}/bin/docyard --version)
+          echo "$out"
+          [[ "$out" == "docyard version ${{ needs.plan.outputs.version }}" ]]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.pkg }}
+          path: packages/${{ matrix.pkg }}/bin/
+          if-no-files-found: error
+
+  publish-npm:
+    name: Publish to npm
+    needs: [plan, build-binaries]
+    if: needs.plan.outputs.npm == 'true'
+    runs-on: ubuntu-latest
+    # The environment, when it is used, is what the registries' trusted
+    # publisher settings name; a dry run publishes nothing and needs none.
+    environment: ${{ needs.plan.outputs.dry_run == 'false' && 'release' || null }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # Trusted publishing needs npm 11.5.1 or newer and Node 22.14 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Use an npm that supports trusted publishing
+        run: |
+          npm install --global npm@^11.5.1
+          npm --version
+      - run: bun install
+      - name: Build the packages
+        run: bun run --filter '*' build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: binary-*
+          path: ${{ runner.temp }}/binaries
+      - name: Publish
+        env:
+          BINARIES_DIR: ${{ runner.temp }}/binaries
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+        run: node .github/scripts/publish-npm.mjs
+
+  # ---- PyPI ------------------------------------------------------------
+
+  build-wheels:
+    name: Wheel (${{ matrix.name }})
+    needs: [plan]
+    if: needs.plan.outputs.pypi == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            runs-on: ubuntu-latest
+            container: quay.io/pypa/manylinux_2_28_x86_64
+            goarch: amd64
+          - name: linux-arm64
+            runs-on: ubuntu-24.04-arm
+            container: quay.io/pypa/manylinux_2_28_aarch64
+            goarch: arm64
+          - name: macos-arm64
+            runs-on: macos-15
+            goos: darwin
+            goarch: arm64
+          - name: macos-x64
+            runs-on: macos-15-intel
+            goos: darwin
+            goarch: amd64
+          - name: windows-x64
+            runs-on: windows-latest
+            goos: windows
+            goarch: amd64
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Linux: the whole build runs in a manylinux_2_28 container.
+      - name: Build and test the wheel (Linux)
+        if: matrix.container
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/work" \
+            -e GO_VERSION=${{ env.GO_VERSION }} -e HATCH_GOARCH=${{ matrix.goarch }} \
+            ${{ matrix.container }} bash /work/.github/scripts/build-wheel-linux.sh
+
+      # macOS and Windows build and test on the runner itself.
+      - uses: actions/setup-go@v5
+        if: ${{ !matrix.container }}
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: actions/setup-python@v5
+        if: ${{ !matrix.container }}
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v5
+        if: ${{ !matrix.container }}
+      - name: Build the wheel
+        if: ${{ !matrix.container }}
+        working-directory: packages/docyard-python
+        shell: bash
+        env:
+          HATCH_GOOS: ${{ matrix.goos }}
+          HATCH_GOARCH: ${{ matrix.goarch }}
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: uv build --wheel --out-dir ../../dist
+      - name: Install and run the wheel
+        if: ${{ !matrix.container }}
+        shell: bash
+        run: |
+          uv venv "$RUNNER_TEMP/smoke"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then bin="$RUNNER_TEMP/smoke/Scripts"; else bin="$RUNNER_TEMP/smoke/bin"; fi
+          VIRTUAL_ENV="$RUNNER_TEMP/smoke" uv pip install dist/*.whl
+          cd "$(mktemp -d)"
+          "$bin/docyard" --version
+          "$bin/docyard" init
+          test -f docyard.toml
+          "$bin/python" -c "import docyard; print(docyard.extract)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [plan, build-wheels]
+    if: needs.plan.outputs.pypi == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.plan.outputs.dry_run == 'false' && 'release' || null }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - name: Check the distributions
+        run: |
+          ls -la dist
+          [[ "$(find dist -name '*.whl' | wc -l)" == "5" ]]
+          pipx run twine check --strict dist/*
+      - name: Publish
+        if: needs.plan.outputs.dry_run == 'false'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Safe to re-run after a partial failure.
+          skip-existing: true
+
+  # ---- crates.io -------------------------------------------------------
+
+  publish-crates:
+    name: Publish to crates.io
+    needs: [plan]
+    if: needs.plan.outputs.crates == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.plan.outputs.dry_run == 'false' && 'release' || null }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: dtolnay/rust-toolchain@stable
+      # The crate builds from its own files: the Go library and its
+      # dependencies are vendored into go/ before packaging.
+      - name: Prepare the Go library
+        working-directory: packages/docyard-rs
+        run: scripts/sync-go.sh
+      - name: Package and verify
+        working-directory: packages/docyard-rs
+        run: |
+          cargo package --allow-dirty
+          ls -la target/package/*.crate
+          # crates.io rejects packages over 10 MiB.
+          size=$(stat -c %s target/package/docyard-*.crate)
+          [[ "$size" -lt 10485760 ]]
+      - name: Dry run
+        if: needs.plan.outputs.dry_run == 'true'
+        working-directory: packages/docyard-rs
+        run: cargo publish --dry-run --allow-dirty
+      - name: Get a short-lived crates.io token
+        if: needs.plan.outputs.dry_run == 'false'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+      - name: Publish
+        if: needs.plan.outputs.dry_run == 'false'
+        working-directory: packages/docyard-rs
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --allow-dirty
+
+  # ---- after publishing ------------------------------------------------
+
+  # Installs the release from the registries the way a reader does. The
+  # registries take a while to serve a new version, so each check retries.
+  verify:
+    name: Install from the registries (${{ matrix.os }})
+    needs: [plan, publish-npm, publish-pypi, publish-crates]
+    # Only after a real release in which no publish failed; a registry that
+    # already had the version is skipped but still checked here.
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.dry_run == 'false'
+      && contains(fromJSON('["success", "skipped"]'), needs.publish-npm.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.publish-pypi.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.publish-crates.result) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v5
+      - name: npm
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          for _ in $(seq 1 20); do
+            if out=$(npx --yes "docyard@$VERSION" --version 2>&1); then echo "$out"; [[ "$out" == *"$VERSION"* ]] && exit 0; fi
+            sleep 30
+          done
+          echo "::error::npx docyard@$VERSION did not work"; exit 1
+      - name: PyPI
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          for _ in $(seq 1 20); do
+            if out=$(uvx --refresh --python 3.13 "docyard@$VERSION" --version 2>&1); then echo "$out"; [[ "$out" == *"$VERSION"* ]] && exit 0; fi
+            sleep 30
+          done
+          echo "::error::uvx docyard@$VERSION did not work"; exit 1
+      - uses: actions/setup-go@v5
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.os == 'ubuntu-latest'
+      - name: crates.io
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          for _ in $(seq 1 20); do
+            if cargo install docyard --version "$VERSION" --locked --root "$RUNNER_TEMP/cargo-docyard" 2>&1 | tail -3; then
+              "$RUNNER_TEMP/cargo-docyard/bin/docyard" --version | grep -q "$VERSION" && exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::cargo install docyard@$VERSION did not work"; exit 1
+
+  # The GitHub release carries the CHANGELOG section for the version. It is
+  # created once the registries have the packages, and left alone if it exists.
+  github-release:
+    name: GitHub release
+    needs: [plan, publish-npm, publish-pypi, publish-crates]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.dry_run == 'false'
+      && contains(fromJSON('["success", "skipped"]'), needs.publish-npm.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.publish-pypi.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.publish-crates.result) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG exists"
+            exit 0
+          fi
+          awk -v v="$VERSION" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md

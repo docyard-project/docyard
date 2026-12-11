@@ -1,0 +1,414 @@
+{
+  "docyard": "2",
+  "language": "openapi",
+  "name": "widgets",
+  "title": "Widgets API",
+  "version": "1.2.0",
+  "format": "markdown",
+  "root": "widgets",
+  "generator": {
+    "name": "docyard-openapi",
+    "version": "dev",
+    "tool": "openapi",
+    "toolVersion": "3.1.0"
+  },
+  "spec": "widgets.openapi.yaml",
+  "servers": [
+    {
+      "url": "https://api.example.org/v1",
+      "description": "Production"
+    },
+    {
+      "url": "http://localhost:8080",
+      "description": "Local"
+    }
+  ],
+  "securitySchemes": [
+    {
+      "name": "api_key",
+      "type": "apiKey",
+      "description": "A key.",
+      "in": "header",
+      "parameter": "X-Api-Key"
+    },
+    {
+      "name": "oauth",
+      "type": "oauth2",
+      "flows": [
+        {
+          "type": "authorizationCode",
+          "authorizationUrl": "https://auth.example.org/authorize",
+          "tokenUrl": "https://auth.example.org/token",
+          "scopes": [
+            {
+              "name": "widgets:write",
+              "description": "Change widgets."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "widgets",
+      "kind": "module",
+      "subkind": "api",
+      "name": "widgets",
+      "path": [
+        "widgets"
+      ],
+      "order": 0,
+      "summary": "Manage widgets.",
+      "description": "Create, list, and delete [widgets](docyard:widgets.schemas.Widget)."
+    },
+    {
+      "id": "widgets.Widgets",
+      "kind": "module",
+      "subkind": "tag",
+      "name": "Widgets",
+      "path": [
+        "widgets",
+        "Widgets"
+      ],
+      "parent": "widgets",
+      "order": 0,
+      "summary": "Widget operations."
+    },
+    {
+      "id": "widgets.Widgets.listWidgets",
+      "kind": "operation",
+      "subkind": "get",
+      "name": "listWidgets",
+      "path": [
+        "widgets",
+        "Widgets",
+        "listWidgets"
+      ],
+      "parent": "widgets.Widgets",
+      "order": 0,
+      "signature": "GET /widgets",
+      "params": [
+        {
+          "name": "limit",
+          "kind": "keyword-only",
+          "in": "query",
+          "type": "integer",
+          "default": "20",
+          "optional": true,
+          "doc": "Page size."
+        },
+        {
+          "name": "kind",
+          "kind": "keyword-only",
+          "in": "query",
+          "type": "WidgetKind",
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type": "Widget[]",
+        "doc": "A page of widgets."
+      },
+      "summary": "List widgets.",
+      "refs": [
+        {
+          "text": "Widget",
+          "id": "widgets.schemas.Widget"
+        },
+        {
+          "text": "WidgetKind",
+          "id": "widgets.schemas.WidgetKind"
+        }
+      ],
+      "http": {
+        "method": "GET",
+        "route": "/widgets",
+        "operationId": "listWidgets",
+        "tags": [
+          "Widgets"
+        ],
+        "responses": [
+          {
+            "status": "200",
+            "description": "A page of widgets.",
+            "content": [
+              {
+                "mediaType": "application/json",
+                "type": "Widget[]",
+                "examples": [
+                  {
+                    "code": "[{\"name\": \"a\"}]",
+                    "language": "json"
+                  }
+                ]
+              }
+            ],
+            "headers": [
+              {
+                "name": "X-Total",
+                "kind": "keyword-only",
+                "in": "header",
+                "type": "integer"
+              }
+            ]
+          },
+          {
+            "status": "default",
+            "description": "Unexpected error."
+          }
+        ],
+        "security": [
+          {
+            "schemes": [
+              {
+                "name": "api_key"
+              }
+            ]
+          },
+          {
+            "schemes": [
+              {
+                "name": "oauth",
+                "scopes": [
+                  "widgets:write"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "widgets.Widgets.createWidget",
+      "kind": "operation",
+      "subkind": "post",
+      "name": "createWidget",
+      "path": [
+        "widgets",
+        "Widgets",
+        "createWidget"
+      ],
+      "parent": "widgets.Widgets",
+      "order": 1,
+      "signature": "POST /widgets",
+      "returns": {
+        "type": "Widget",
+        "doc": "Created."
+      },
+      "deprecated": {
+        "since": "1.1.0",
+        "message": "Use bulk create."
+      },
+      "summary": "Create a widget.",
+      "refs": [
+        {
+          "text": "Widget",
+          "id": "widgets.schemas.Widget"
+        }
+      ],
+      "http": {
+        "method": "POST",
+        "route": "/widgets",
+        "operationId": "createWidget",
+        "tags": [
+          "Widgets",
+          "Admin"
+        ],
+        "request": {
+          "description": "The widget to create.",
+          "required": true,
+          "content": [
+            {
+              "mediaType": "application/json",
+              "type": "Widget"
+            }
+          ]
+        },
+        "responses": [
+          {
+            "status": "201",
+            "description": "Created.",
+            "content": [
+              {
+                "mediaType": "application/json",
+                "type": "Widget"
+              }
+            ]
+          },
+          {
+            "status": "422",
+            "description": "Invalid widget."
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://admin.example.org/v1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "widgets.schemas",
+      "kind": "module",
+      "subkind": "schemas",
+      "name": "schemas",
+      "path": [
+        "widgets",
+        "schemas"
+      ],
+      "parent": "widgets",
+      "order": 1,
+      "synthesized": true,
+      "summary": "Schemas."
+    },
+    {
+      "id": "widgets.schemas.Widget",
+      "kind": "schema",
+      "subkind": "object",
+      "name": "Widget",
+      "path": [
+        "widgets",
+        "schemas",
+        "Widget"
+      ],
+      "parent": "widgets.schemas",
+      "order": 0,
+      "signature": "object",
+      "bases": [
+        {
+          "text": "Base",
+          "id": "widgets.schemas.Base",
+          "relation": "extends"
+        }
+      ],
+      "summary": "A widget.",
+      "refs": [
+        {
+          "text": "Base",
+          "id": "widgets.schemas.Base"
+        }
+      ]
+    },
+    {
+      "id": "widgets.schemas.Widget.id",
+      "kind": "field",
+      "name": "id",
+      "path": [
+        "widgets",
+        "schemas",
+        "Widget",
+        "id"
+      ],
+      "parent": "widgets.schemas.Widget",
+      "order": 0,
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "id: string (uuid)",
+      "type": "string (uuid)",
+      "summary": "Identifier."
+    },
+    {
+      "id": "widgets.schemas.Widget.kind",
+      "kind": "field",
+      "name": "kind",
+      "path": [
+        "widgets",
+        "schemas",
+        "Widget",
+        "kind"
+      ],
+      "parent": "widgets.schemas.Widget",
+      "order": 1,
+      "signature": "kind: WidgetKind",
+      "type": "WidgetKind",
+      "summary": "Kind.",
+      "refs": [
+        {
+          "text": "WidgetKind",
+          "id": "widgets.schemas.WidgetKind"
+        }
+      ]
+    },
+    {
+      "id": "widgets.schemas.Widget.tags",
+      "kind": "field",
+      "name": "tags",
+      "path": [
+        "widgets",
+        "schemas",
+        "Widget",
+        "tags"
+      ],
+      "parent": "widgets.schemas.Widget",
+      "order": 2,
+      "modifiers": [
+        "optional"
+      ],
+      "signature": "tags?: string[]",
+      "type": "string[]",
+      "value": "[]",
+      "summary": "Labels."
+    },
+    {
+      "id": "widgets.schemas.Base",
+      "kind": "schema",
+      "subkind": "object",
+      "name": "Base",
+      "path": [
+        "widgets",
+        "schemas",
+        "Base"
+      ],
+      "parent": "widgets.schemas",
+      "order": 1,
+      "signature": "object",
+      "summary": "Shared fields."
+    },
+    {
+      "id": "widgets.schemas.WidgetKind",
+      "kind": "enum",
+      "name": "WidgetKind",
+      "path": [
+        "widgets",
+        "schemas",
+        "WidgetKind"
+      ],
+      "parent": "widgets.schemas",
+      "order": 2,
+      "signature": "string enum",
+      "summary": "Kinds."
+    },
+    {
+      "id": "widgets.schemas.WidgetKind.button",
+      "kind": "variant",
+      "name": "button",
+      "path": [
+        "widgets",
+        "schemas",
+        "WidgetKind",
+        "button"
+      ],
+      "parent": "widgets.schemas.WidgetKind",
+      "order": 0,
+      "signature": "\"button\"",
+      "value": "\"button\""
+    },
+    {
+      "id": "widgets.schemas.WidgetKind.slider",
+      "kind": "variant",
+      "name": "slider",
+      "path": [
+        "widgets",
+        "schemas",
+        "WidgetKind",
+        "slider"
+      ],
+      "parent": "widgets.schemas.WidgetKind",
+      "order": 1,
+      "signature": "\"slider\"",
+      "value": "\"slider\""
+    }
+  ]
+}

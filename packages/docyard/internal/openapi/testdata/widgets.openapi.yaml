@@ -1,0 +1,742 @@
+openapi: "3.0.3"
+info:
+  title: Widgets API
+  version: "1.2.0"
+  description: |
+    A small illustrative REST API for the Docyard Demo.
+
+    It manages **widgets**, the things the demo tracks, and the numeric
+    **samples** that numeric widgets record over time.
+
+    ## Authentication
+
+    Most operations need credentials. Pick one of the schemes below:
+
+    - an API key in the `X-Api-Key` header, for server-to-server calls;
+    - a bearer token in the `Authorization` header, for scripts and tools;
+    - OAuth 2.0 with the scopes listed on each operation, for applications
+      acting on behalf of a person.
+
+    ## Rate limits
+
+    Every response carries `X-RateLimit-Remaining`. When it reaches zero the
+    API answers `429` until the window resets.
+
+    ```http
+    GET /widgets?kind=numeric HTTP/1.1
+    X-Api-Key: demo-key
+    ```
+  termsOfService: https://example.com/terms
+  contact:
+    name: Widgets team
+    url: https://example.com/support
+    email: widgets@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+externalDocs:
+  description: Guides and tutorials
+  url: https://example.com/docs/widgets
+servers:
+  - url: https://api.example.com/{version}
+    description: Production
+    variables:
+      version:
+        default: v1
+        enum: [v1, v2]
+        description: The API version segment.
+  - url: https://staging.example.com/v1
+    description: Staging, reset every night
+  - url: http://localhost:8080
+    description: A local development server
+tags:
+  - name: widgets
+    description: Create, read, update, and delete widgets.
+    externalDocs:
+      url: https://example.com/docs/widgets
+  - name: metrics
+    description: Numeric samples recorded by numeric widgets.
+  - name: search
+    description: Finding widgets by free text.
+  - name: admin
+    description: Operations restricted to administrators.
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check service health
+      description: Returns `200` when the service can accept requests.
+      tags: [admin]
+      security: []
+      responses:
+        "200":
+          description: The service is healthy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok, degraded]
+                    default: ok
+                  uptimeSeconds:
+                    type: integer
+                    format: int64
+                    description: Seconds since the process started.
+              example:
+                status: ok
+                uptimeSeconds: 86412
+        default:
+          $ref: "#/components/responses/Error"
+  /widgets:
+    parameters:
+      - $ref: "#/components/parameters/RequestId"
+    get:
+      operationId: listWidgets
+      summary: List all widgets
+      description: |
+        Returns widgets in pages, newest first.
+
+        Combine the filters to narrow the result; filters are joined with
+        *and*.
+      tags: [widgets]
+      parameters:
+        - name: kind
+          in: query
+          description: Filter by widget kind
+          required: false
+          schema:
+            $ref: "#/components/schemas/WidgetKind"
+        - name: status
+          in: query
+          description: Keep widgets in any of these states.
+          required: false
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/WidgetStatus"
+            example: [active, draft]
+        - $ref: "#/components/parameters/Limit"
+        - name: cursor
+          in: query
+          description: Opaque cursor from a previous page's `nextCursor`.
+          schema:
+            type: string
+        - name: createdAfter
+          in: query
+          description: Only widgets created after this instant.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: A page of widgets
+          headers:
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WidgetPage"
+              examples:
+                firstPage:
+                  summary: A first page with more to fetch
+                  value:
+                    items:
+                      - id: 6f1c3a52-6a39-4f7c-9a0e-0d1c2d9a7a10
+                        name: pressure gauge
+                        kind: numeric
+                        status: active
+                        samples: [1.2, 1.4]
+                    nextCursor: c_8f2a
+                empty:
+                  summary: No matches
+                  value:
+                    items: []
+                    nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createWidget
+      summary: Create a widget
+      description: >
+        Creates a widget in the `draft` state. Send `Idempotency-Key` to make
+        retries safe.
+      tags: [widgets]
+      security:
+        - BearerAuth: []
+        - OAuth2: [widgets:write]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: A unique value; repeated requests return the first result.
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        $ref: "#/components/requestBodies/WidgetInput"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              description: URL of the new widget.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: A widget with that name already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: E_CONFLICT
+                message: A widget named "pressure gauge" already exists.
+        default:
+          $ref: "#/components/responses/Error"
+  /widgets/search:
+    get:
+      operationId: searchWidgets
+      summary: Search widgets by text
+      description: |
+        Free-text search over names and notes.
+
+        **Deprecated.** Use `listWidgets` with the `kind` and `status`
+        filters. This operation will be removed in version 2.
+      tags: [widgets, search]
+      deprecated: true
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The text to look for.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        "200":
+          description: Matching widgets, best match first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Widget"
+        default:
+          $ref: "#/components/responses/Error"
+  /widgets/{widgetId}:
+    parameters:
+      - $ref: "#/components/parameters/WidgetId"
+      - $ref: "#/components/parameters/RequestId"
+    get:
+      operationId: getWidgetById
+      summary: Get a widget by ID
+      tags: [widgets]
+      responses:
+        "200":
+          description: A single widget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceWidget
+      summary: Replace a widget
+      description: Replaces every writable field. Omitted optional fields reset.
+      tags: [widgets]
+      security:
+        - OAuth2: [widgets:write]
+      requestBody:
+        $ref: "#/components/requestBodies/WidgetInput"
+      responses:
+        "200":
+          description: The replaced widget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateWidget
+      summary: Update some fields of a widget
+      tags: [widgets]
+      security:
+        - OAuth2: [widgets:write]
+      requestBody:
+        required: true
+        description: The fields to change; omitted fields keep their value.
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/WidgetPatch"
+      responses:
+        "200":
+          description: The updated widget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: The patch is well-formed but not applicable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteWidget
+      summary: Delete a widget
+      description: Deleting an already deleted widget succeeds.
+      tags: [widgets, admin]
+      security:
+        - OAuth2: [widgets:write, widgets:admin]
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Error"
+  /widgets/{widgetId}/samples:
+    parameters:
+      - $ref: "#/components/parameters/WidgetId"
+    post:
+      operationId: addSample
+      summary: Record a sample
+      description: Adds one sample to a numeric widget.
+      tags: [widgets, metrics]
+      requestBody:
+        $ref: "#/components/requestBodies/SampleInput"
+      responses:
+        "202":
+          description: The sample was accepted for processing.
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The widget is not numeric.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    get:
+      operationId: listSamples
+      summary: List a widget's samples
+      tags: [metrics]
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: resolution
+          in: query
+          description: Bucket size used to aggregate samples.
+          schema:
+            type: string
+            enum: [raw, minute, hour, day]
+            default: raw
+      responses:
+        "200":
+          description: Samples, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Sample"
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Error"
+  /admin/purge:
+    post:
+      operationId: purgeWidgets
+      summary: Delete all retired widgets
+      description: Permanently removes widgets in the `retired` state.
+      tags: [admin]
+      security:
+        - OAuth2: [widgets:admin]
+      parameters:
+        - name: olderThanDays
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 30
+      responses:
+        "202":
+          description: A purge job was scheduled.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId]
+                properties:
+                  jobId:
+                    type: string
+                    format: uuid
+        "403":
+          description: The caller is not an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: A long-lived key issued from the dashboard.
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A short-lived token from the `/token` endpoint.
+    OAuth2:
+      type: oauth2
+      description: Authorization code flow for applications.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.example.com/authorize
+          tokenUrl: https://auth.example.com/token
+          scopes:
+            widgets:write: Create, change, and delete widgets.
+            widgets:admin: Administrative operations.
+  parameters:
+    WidgetId:
+      name: widgetId
+      in: path
+      required: true
+      description: The ID of the widget
+      schema:
+        type: string
+        format: uuid
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: A caller-chosen ID echoed in logs, for tracing.
+      schema:
+        type: string
+        maxLength: 64
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of results per page.
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 20
+  headers:
+    RateLimitRemaining:
+      description: Requests left in the current window.
+      schema:
+        type: integer
+  requestBodies:
+    WidgetInput:
+      required: true
+      description: Widget to create or store
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/WidgetInput"
+          examples:
+            numeric:
+              summary: A numeric widget
+              value:
+                name: pressure gauge
+                kind: numeric
+                unit: kPa
+            generic:
+              summary: A generic widget
+              value:
+                name: label printer
+                kind: generic
+    SampleInput:
+      required: true
+      description: The sample to record.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Sample"
+  responses:
+    BadRequest:
+      description: The request was malformed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: E_BAD_REQUEST
+            message: "limit must be between 1 and 200"
+    Unauthorized:
+      description: Credentials are missing or invalid.
+      headers:
+        WWW-Authenticate:
+          description: The accepted authentication scheme.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Widget not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: E_NOT_FOUND
+            message: No widget with that ID.
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error:
+      description: An unexpected error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    WidgetKind:
+      type: string
+      description: The widget's category.
+      enum: [generic, numeric]
+      default: generic
+    WidgetStatus:
+      type: string
+      description: Lifecycle state of a widget.
+      enum: [draft, active, retired]
+      default: draft
+    WidgetBase:
+      type: object
+      description: Fields shared by every kind of widget.
+      required:
+        - name
+        - kind
+      properties:
+        name:
+          type: string
+          description: The display name; unique per account.
+          minLength: 1
+          maxLength: 64
+          example: pressure gauge
+        kind:
+          $ref: "#/components/schemas/WidgetKind"
+        note:
+          type: string
+          nullable: true
+          description: A free-form note, or null when there is none.
+        tags:
+          type: array
+          description: Labels attached by the owner.
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+        attributes:
+          type: object
+          description: Free-form string attributes.
+          additionalProperties:
+            type: string
+          example:
+            location: lab 2
+    WidgetInput:
+      description: The writable fields of a widget.
+      allOf:
+        - $ref: "#/components/schemas/WidgetBase"
+        - type: object
+          properties:
+            unit:
+              type: string
+              description: Unit label for numeric widgets, for example `kPa`.
+              example: kPa
+    WidgetPatch:
+      type: object
+      description: A partial update; every field is optional.
+      properties:
+        name:
+          type: string
+        note:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/WidgetStatus"
+        tags:
+          type: array
+          items:
+            type: string
+    Widget:
+      description: A widget tracked by the demo API.
+      allOf:
+        - $ref: "#/components/schemas/WidgetBase"
+        - type: object
+          required:
+            - id
+            - status
+            - createdAt
+          properties:
+            id:
+              type: string
+              format: uuid
+              readOnly: true
+            status:
+              $ref: "#/components/schemas/WidgetStatus"
+            unit:
+              type: string
+              nullable: true
+            samples:
+              type: array
+              description: The most recent samples, newest last.
+              items:
+                type: number
+                format: double
+            createdAt:
+              type: string
+              format: date-time
+              readOnly: true
+            updatedAt:
+              type: string
+              format: date-time
+              readOnly: true
+            ownerEmail:
+              type: string
+              format: email
+            homepage:
+              type: string
+              format: uri
+            thumbnail:
+              type: string
+              format: byte
+              description: Base64-encoded PNG data.
+            revision:
+              type: integer
+              format: int64
+              minimum: 0
+    WidgetPage:
+      type: object
+      description: One page of a widget listing.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Widget"
+        nextCursor:
+          type: string
+          nullable: true
+          description: Pass as `cursor` to fetch the next page; null on the last.
+    Sample:
+      description: One recorded measurement.
+      oneOf:
+        - $ref: "#/components/schemas/GaugeSample"
+        - $ref: "#/components/schemas/CounterSample"
+      discriminator:
+        propertyName: type
+        mapping:
+          gauge: "#/components/schemas/GaugeSample"
+          counter: "#/components/schemas/CounterSample"
+    GaugeSample:
+      type: object
+      description: A value that can go up and down.
+      required: [type, value]
+      properties:
+        type:
+          type: string
+          enum: [gauge]
+        value:
+          type: number
+          format: double
+        at:
+          type: string
+          format: date-time
+    CounterSample:
+      type: object
+      description: A value that only increases.
+      required: [type, delta]
+      properties:
+        type:
+          type: string
+          enum: [counter]
+        delta:
+          type: integer
+          format: int64
+          minimum: 0
+        at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      description: The error body returned by every failing operation.
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: A stable code such as `E_NOT_FOUND`.
+        message:
+          type: string
+          description: A human-readable explanation.
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              issue:
+                type: string

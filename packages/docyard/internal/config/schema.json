@@ -1,0 +1,421 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "docyard.toml",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "default": "Docs",
+          "description": "Name shown in the header."
+        },
+        "description": {
+          "type": "string",
+          "description": "One-line description of the site."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Address the site is published at. Its path is the base path of every asset."
+        },
+        "repo": {
+          "type": "string",
+          "description": "Repository linked from the header."
+        },
+        "content": {
+          "type": "string",
+          "default": "docs",
+          "description": "Directory of Markdown, Quarto, Markdoc, and notebook pages."
+        },
+        "assets": {
+          "type": "string",
+          "description": "Directory copied into the site's public files."
+        },
+        "components": {
+          "type": "string",
+          "description": "Directory of Vue components usable from Markdown."
+        },
+        "output": {
+          "type": "string",
+          "default": "dist",
+          "description": "Where the built site is written. Removed before each build."
+        },
+        "design": {
+          "type": "string",
+          "description": "A preset name, a path to a DESIGN.md file, or \"none\". Empty uses DESIGN.md in the project root, else the default preset."
+        },
+        "navigation": {
+          "type": "string",
+          "enum": ["sidebar", "tabs", "header"],
+          "description": "How the site navigates. sidebar: a left sidebar with the whole site, no navigation in the header. tabs: the sections are tabs in the header and the sidebar lists the active tab. header: top-level sections in the header and the active section in the sidebar. Unset, the design chooses."
+        },
+        "favicon": {
+          "type": "string",
+          "description": "Public path of an SVG favicon."
+        },
+        "logo": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "light": { "type": "string" },
+            "dark": { "type": "string" },
+            "alt": { "type": "string" }
+          }
+        },
+        "og_image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "template": { "type": "string", "default": "DocyardCard" }
+          }
+        },
+        "nuxt_project": {
+          "type": "string",
+          "description": "Directory of a Nuxt application the project maintains itself."
+        }
+      }
+    },
+    "footer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string" },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": { "type": "string" },
+                    "to": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": ["content", "pagefind", "algolia"],
+          "default": "content"
+        },
+        "algolia": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "app_id": { "type": "string" },
+            "api_key": {
+              "type": "string",
+              "description": "Search-only key; it is published with the site."
+            },
+            "index_name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "legal": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The license page and the cookie policy the command writes.",
+      "properties": {
+        "license": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The license page at /legal/license: a card for the software license and one for the documentation license.",
+          "properties": {
+            "page": {
+              "type": "boolean",
+              "default": true,
+              "description": "Write the license page."
+            },
+            "software": {
+              "type": "string",
+              "pattern": "^$|^(?:[A-Za-z0-9.+-]+)(?: OR (?:[A-Za-z0-9.+-]+))*$|^(?:[A-Za-z0-9.+-]+)(?: AND (?:[A-Za-z0-9.+-]+))*$",
+              "description": "The license of the software, as an SPDX expression: one identifier, or identifiers joined by one OR or one AND, such as \"MIT OR Apache-2.0\". Empty reads the license files at the project root."
+            },
+            "documentation": {
+              "type": "string",
+              "enum": [
+                "",
+                "AGPL-3.0-only",
+                "Apache-2.0",
+                "BSD-3-Clause",
+                "CC-BY-4.0",
+                "CC-BY-SA-4.0",
+                "CC0-1.0",
+                "GPL-3.0-only",
+                "GPL-3.0-or-later",
+                "ISC",
+                "LGPL-3.0-only",
+                "MIT",
+                "MPL-2.0"
+              ],
+              "description": "The license of the documentation text, one identifier such as \"CC-BY-4.0\". Empty leaves the documentation section out."
+            },
+            "files": {
+              "type": "object",
+              "description": "The file that holds the text of each software license, by identifier, relative to the project root.",
+              "propertyNames": {
+                "enum": [
+                  "AGPL-3.0-only",
+                  "Apache-2.0",
+                  "BSD-3-Clause",
+                  "CC-BY-4.0",
+                  "CC-BY-SA-4.0",
+                  "CC0-1.0",
+                  "GPL-3.0-only",
+                  "GPL-3.0-or-later",
+                  "ISC",
+                  "LGPL-3.0-only",
+                  "MIT",
+                  "MPL-2.0"
+                ]
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A relative path inside the project, with forward slashes."
+              }
+            }
+          }
+        },
+        "cookies": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The cookie policy at /legal/cookies, generated from the render mode and the services the site loads.",
+          "properties": {
+            "policy": {
+              "type": "boolean",
+              "default": false,
+              "description": "Write the cookie policy. A page the project has at legal/cookies.md is kept instead."
+            },
+            "contact": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[^\\r\\n]*$",
+              "description": "How readers reach the operator about the cookie policy: an email address, an https URL, or one line of text. Required when policy is true."
+            }
+          }
+        }
+      }
+    },
+    "extract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strict": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail an API whose extraction reports a warning, as the --strict flag does."
+        }
+      }
+    },
+    "api": {
+      "type": "array",
+      "description": "APIs to extract, one table each.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": ["python", "rust", "typescript", "openapi"]
+          },
+          "name": { "type": "string" },
+          "src": {
+            "type": "string",
+            "description": "Where the code comes from: a local path (Python package directory, Rust crate directory, TypeScript entry file, or OpenAPI spec), pypi:<name>[@<version>], npm:<name>[@<version>], crates:<name>[@<version>], git+https://<repo>[@<rev>] (also git+ssh:// and git+file://), or an https:// OpenAPI document. A #<path> suffix names a path inside a remote source."
+          },
+          "versions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1,
+            "description": "Makes the API versioned, at /api/<name>/<version>/: version patterns (* keeps a part, + takes its highest value, as in v*.*.+), exact versions, and branch names."
+          },
+          "entry": {
+            "type": "string",
+            "description": "Python: importable top-level package name to document (default: the base name of src). TypeScript: entry file relative to src when src is a directory."
+          },
+          "docstring_style": {
+            "type": "string",
+            "enum": ["auto", "google", "numpy", "sphinx"],
+            "default": "auto",
+            "description": "Python docstring convention; auto detects it per docstring."
+          },
+          "features": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Rust: cargo features to enable while documenting."
+          },
+          "all_features": {
+            "type": "boolean",
+            "default": false,
+            "description": "Rust: enable every cargo feature while documenting."
+          },
+          "tsconfig": {
+            "type": "string",
+            "description": "TypeScript: tsconfig.json to compile with (default: the closest one above the entry)."
+          },
+          "source_url": {
+            "type": "string",
+            "description": "URL template that links each item's source; placeholders {path} (relative to the project root), {line}, and {rev}."
+          }
+        }
+      }
+    },
+    "python": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index_path": {
+          "type": "string",
+          "default": "simple",
+          "description": "Path of the package index on the site."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "src": {
+                "type": "string",
+                "description": "Project directory built with uv."
+              },
+              "prebuilt": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "filename": { "type": "string" },
+                    "url": { "type": "string" },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{64}$"
+                    }
+                  }
+                }
+              },
+              "index_path": {
+                "type": "string",
+                "description": "Subdirectory of the index for this variant."
+              }
+            }
+          }
+        }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "granularity": {
+          "type": "string",
+          "enum": ["major", "minor", "patch"],
+          "default": "minor"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Regular expression applied to git tags."
+        },
+        "content_path": {
+          "type": "string",
+          "description": "Content directory in tagged releases, if it differs."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Version slugs to leave out."
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["static", "hybrid", "ssr"],
+          "default": "static"
+        },
+        "target": {
+          "type": "string",
+          "enum": ["node", "cloudflare-pages", "cloudflare-workers"],
+          "default": "node"
+        },
+        "prerender": { "type": "array", "items": { "type": "string" } },
+        "route_rules": {
+          "type": "object",
+          "additionalProperties": { "type": "object" }
+        },
+        "content_runtime": {
+          "type": "string",
+          "enum": ["build", "d1"],
+          "default": "build"
+        }
+      }
+    },
+    "deploy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "none",
+            "github-pages",
+            "cloudflare-pages",
+            "cloudflare-workers"
+          ],
+          "default": "none"
+        },
+        "project_name": { "type": "string" },
+        "branch": { "type": "string" },
+        "d1_database_id": { "type": "string" },
+        "repository": {
+          "type": "string",
+          "description": "\"owner/name\" or a git URL to push the built site to."
+        },
+        "path": { "type": "string" },
+        "keep": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "dev": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 3000
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "before_build": { "type": "string" } }
+    },
+    "env": { "type": "object", "additionalProperties": { "type": "string" } }
+  }
+}

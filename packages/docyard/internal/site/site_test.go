@@ -1,0 +1,349 @@
+package site
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/versions"
+)
+
+// project builds a project directory from a docyard.toml and further files.
+func project(t *testing.T, toml string, files ...string) *config.Project {
+	t.Helper()
+	root := t.TempDir()
+	put := func(name, body string) {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("docyard.toml", toml)
+	for i := 0; i+1 < len(files); i += 2 {
+		put(files[i], files[i+1])
+	}
+	p, err := config.Resolve(config.Source{Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	return string(b)
+}
+
+func exists(path string) bool { _, err := os.Stat(path); return err == nil }
+
+func TestPresetsListsTheEmbeddedDesigns(t *testing.T) {
+	names, err := Presets()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"buoy", "pontoon"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("presets %v lack %q", names, want)
+		}
+	}
+	if slices.Contains(names, "base") {
+		t.Error("base is shared by the presets, not one a project picks")
+	}
+}
+
+func TestMaterializeWritesTheApplication(t *testing.T) {
+	p := project(t, `[site]
+title = "Pets"
+assets = "web/public"
+components = "web/components"
+`,
+		"docs/index.md", "# Hi",
+		"web/public/logo.svg", "<svg/>",
+		"web/components/LatencyDemo.vue", "<template/>",
+	)
+	ws, err := Materialize(p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws != filepath.Join(p.Root, ".docyard", "site") {
+		t.Errorf("workspace = %s", ws)
+	}
+	for _, name := range []string{
+		"package.json", "bun.lock", "nuxt.config.ts", "content.config.ts",
+		"theme/nuxt.config.ts", "theme/designs/pontoon/DESIGN.md",
+		// The design module reads its default tokens from here.
+		"theme/DESIGN.md",
+		"public/logo.svg",
+		// Components under components/content are global, so Markdown can use them.
+		"app/components/content/LatencyDemo.vue",
+	} {
+		if !exists(filepath.Join(ws, name)) {
+			t.Errorf("missing %s", name)
+		}
+	}
+	if got := read(t, filepath.Join(ws, "app/app.config.ts")); !strings.Contains(got, `"Pets"`) {
+		t.Errorf("app config lacks the title:\n%s", got)
+	}
+	// Tailwind needs a literal path to find classes used inside Markdown.
+	css := read(t, filepath.Join(ws, "app/assets/css/site.css"))
+	if !strings.Contains(css, `@source "`+filepath.ToSlash(filepath.Join(p.Root, "docs"))+`";`) {
+		t.Errorf("site.css lacks the content source:\n%s", css)
+	}
+	if got := read(t, filepath.Join(p.Root, ".docyard", ".gitignore")); strings.TrimSpace(got) != "*" {
+		t.Errorf(".docyard/.gitignore = %q", got)
+	}
+}
+
+func TestMaterializeDropsStaleFilesButKeepsDependencies(t *testing.T) {
+	p := project(t, "", "docs/index.md", "# Hi")
+	ws, err := Materialize(p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An API that has since been removed from the configuration must not keep
+	// rendering from its old JSON.
+	stale := filepath.Join(ws, "public", "docyard", "gone.docs.json")
+	dep := filepath.Join(ws, "node_modules", "nuxt", "package.json")
+	for _, path := range []string{stale, dep} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Materialize(p, ""); err != nil {
+		t.Fatal(err)
+	}
+	if exists(stale) {
+		t.Error("stale API JSON survived")
+	}
+	if !exists(dep) {
+		t.Error("installed dependencies were removed")
+	}
+}
+
+func TestMaterializeRefusesAForeignDirectory(t *testing.T) {
+	p := project(t, "", "docs/index.md", "# Hi")
+	dir := t.TempDir()
+	precious := filepath.Join(dir, "thesis.tex")
+	if err := os.WriteFile(precious, []byte("years of work"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Materialize(p, dir); err == nil {
+		t.Fatal("wrote into a directory it did not create")
+	}
+	if !exists(precious) {
+		t.Fatal("deleted a file it did not create")
+	}
+	empty := filepath.Join(t.TempDir(), "export")
+	for range 2 {
+		if _, err := Materialize(p, empty); err != nil {
+			t.Fatalf("new directory, then its own: %v", err)
+		}
+	}
+}
+
+func appConfig(t *testing.T, toml string) map[string]map[string]any {
+	t.Helper()
+	src := AppConfig(project(t, toml).Config)
+	_, body, ok := strings.Cut(src, "defineAppConfig(")
+	if !ok {
+		t.Fatalf("not an app config:\n%s", src)
+	}
+	var out map[string]map[string]any
+	if err := json.Unmarshal([]byte(strings.TrimSuffix(strings.TrimSpace(body), ");")), &out); err != nil {
+		t.Fatalf("%v\n%s", err, src)
+	}
+	return out
+}
+
+func TestAppConfig(t *testing.T) {
+	plain := appConfig(t, "")
+	// Left unset, the theme's own favicon and header mark apply.
+	for _, section := range []struct{ name, key string }{{"docyard", "favicon"}, {"header", "logo"}, {"footer", "columns"}} {
+		if _, ok := plain[section.name][section.key]; ok {
+			t.Errorf("%s.%s should be left to the theme", section.name, section.key)
+		}
+	}
+	if len(plain["header"]["links"].([]any)) != 0 {
+		t.Errorf("header = %v", plain["header"])
+	}
+	// Left unset, the design chooses how the site navigates.
+	if _, ok := plain["header"]["navigation"]; ok {
+		t.Errorf("header.navigation should be left to the design: %v", plain["header"])
+	}
+	for _, mode := range []string{"sidebar", "tabs", "header"} {
+		got := appConfig(t, "[site]\nnavigation = \""+mode+"\"")
+		if got["header"]["navigation"] != mode {
+			t.Errorf("navigation %q: header = %v", mode, got["header"])
+		}
+	}
+
+	full := appConfig(t, `[site]
+title = "Pets"
+repo = "https://example.org/pets"
+navigation = "header"
+favicon = "/f.svg"
+logo = { dark = "/d.svg" }
+[search]
+backend = "algolia"
+algolia = { app_id = "A", api_key = "K", index_name = "I" }
+[[footer.columns]]
+title = "Docs"
+links = [{ label = "Guide", to = "/docs" }]
+`)
+	if full["header"]["navigation"] != "header" || full["docyard"]["favicon"] != "/f.svg" {
+		t.Errorf("header/docyard = %v / %v", full["header"], full["docyard"])
+	}
+	logo := full["header"]["logo"].(map[string]any)
+	if logo["dark"] != "/d.svg" || logo["alt"] != "Pets" {
+		t.Errorf("logo = %v", logo)
+	}
+	if len(full["header"]["links"].([]any)) != 1 || len(full["footer"]["columns"].([]any)) != 1 {
+		t.Errorf("links/columns missing: %v %v", full["header"], full["footer"])
+	}
+	algolia := full["docyard"]["search"].(map[string]any)["algolia"].(map[string]any)
+	if algolia["appId"] != "A" || algolia["indexName"] != "I" {
+		t.Errorf("algolia = %v", algolia)
+	}
+}
+
+func env(t *testing.T, p *config.Project, slots []versions.Slot, outer map[string]string) map[string]string {
+	t.Helper()
+	got, err := Env(p, filepath.Join(p.Root, "ws"), slots, func(k string) string { return outer[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestEnvDescribesTheBuild(t *testing.T) {
+	p := project(t, `[site]
+title = "Pets"
+url = "https://example.github.io/pets"
+content = "docs"
+output = "docs/dist"
+assets = "docs/public"
+[search]
+backend = "pagefind"
+[render]
+mode = "hybrid"
+prerender = ["/x"]
+[env]
+MY_FLAG = "1"
+`)
+	got := env(t, p, nil, nil)
+	want := map[string]string{
+		"DOCYARD_THEME_PATH":         filepath.Join(p.Root, "ws", "theme"),
+		"DOCYARD_CONTENT_DIR":        filepath.Join(p.Root, "docs"),
+		"DOCYARD_SITE_TITLE":         "Pets",
+		"NUXT_PUBLIC_SITE_URL":       "https://example.github.io/pets",
+		"NUXT_APP_BASE_URL":          "/pets/",
+		"DOCYARD_SEARCH_BACKEND":     "pagefind",
+		"DOCYARD_RENDER_MODE":        "hybrid",
+		"DOCYARD_RENDER_TARGET":      "node",
+		"DOCYARD_CONTENT_RUNTIME":    "build",
+		"DOCYARD_D1_BINDING":         "DB",
+		"DOCYARD_RENDER_PRERENDER":   `["/x"]`,
+		"DOCYARD_RENDER_ROUTE_RULES": `{}`,
+		"DOCYARD_THEME_MODE":         "auto",
+		// The theme must not run its own extraction.
+		"DOCYARD_SKIP": "1",
+		// A build output or asset folder inside the content must not be read
+		// back as pages.
+		"DOCYARD_CONTENT_EXCLUDE": `["dist/**","public/**"]`,
+		"NUXT_TELEMETRY_DISABLED": "1",
+		"NODE_OPTIONS":            "--max-old-space-size=8192",
+		"MY_FLAG":                 "1",
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %q, want %q", k, got[k], v)
+		}
+	}
+	if _, ok := got["DOCYARD_VERSIONS"]; ok {
+		t.Error("DOCYARD_VERSIONS set for an unversioned build")
+	}
+}
+
+func TestEnvKeepsTheCallersNodeOptions(t *testing.T) {
+	got := env(t, project(t, ""), nil, map[string]string{"NODE_OPTIONS": "--max-old-space-size=100"})
+	if _, ok := got["NODE_OPTIONS"]; ok {
+		t.Error("overrode NODE_OPTIONS the caller set")
+	}
+}
+
+func TestEnvListsVersions(t *testing.T) {
+	got := env(t, project(t, "[versions]\n"), []versions.Slot{{Slug: "v1.0", Tag: "v1.0.0", ContentDir: "/c"}}, nil)
+	if got["DOCYARD_VERSIONS"] != `[{"slug":"v1.0","tag":"v1.0.0","contentDir":"/c"}]` {
+		t.Errorf("DOCYARD_VERSIONS = %s", got["DOCYARD_VERSIONS"])
+	}
+}
+
+func TestEnvSelectsTheDesign(t *testing.T) {
+	// The theme looks for DESIGN.md beside the application, which is the
+	// workspace, so the project's file has to be named explicitly.
+	p := project(t, "", "DESIGN.md", "---\n---")
+	got := env(t, p, nil, nil)
+	if got["DOCYARD_THEME_MODE"] != "path" || got["DOCYARD_THEME_PATH_OVERRIDE"] != filepath.Join(p.Root, "DESIGN.md") {
+		t.Errorf("own DESIGN.md: %s %s", got["DOCYARD_THEME_MODE"], got["DOCYARD_THEME_PATH_OVERRIDE"])
+	}
+
+	got = env(t, project(t, "[site]\ndesign = \"buoy\""), nil, nil)
+	if got["DOCYARD_THEME_MODE"] != "json" || got["DOCYARD_THEME_JSON_OVERRIDE"] != `{"extends":"buoy"}` {
+		t.Errorf("preset: %s %s", got["DOCYARD_THEME_MODE"], got["DOCYARD_THEME_JSON_OVERRIDE"])
+	}
+
+	p = project(t, "[site]\ndesign = \"brand/DESIGN.md\"", "brand/DESIGN.md", "---\n---")
+	got = env(t, p, nil, nil)
+	if got["DOCYARD_THEME_MODE"] != "path" || got["DOCYARD_THEME_PATH_OVERRIDE"] != filepath.Join(p.Root, "brand", "DESIGN.md") {
+		t.Errorf("file: %s %s", got["DOCYARD_THEME_MODE"], got["DOCYARD_THEME_PATH_OVERRIDE"])
+	}
+
+	if got = env(t, project(t, "[site]\ndesign = \"none\""), nil, nil); got["DOCYARD_THEME_MODE"] != "disabled" {
+		t.Errorf("none: %s", got["DOCYARD_THEME_MODE"])
+	}
+
+	_, err := Env(project(t, "[site]\ndesign = \"bouy\""), "ws", nil, func(string) string { return "" })
+	if err == nil || !strings.Contains(err.Error(), "buoy") {
+		t.Errorf("a misspelled preset should list the presets, got %v", err)
+	}
+}
+
+// A project with its own Nuxt application keeps its identity there.
+func TestEnvForAnOwnNuxtProject(t *testing.T) {
+	p := project(t, "[site]\nnuxt_project = \"web\"\n[render]\nmode = \"ssr\"")
+	got := env(t, p, nil, nil)
+	for _, key := range []string{"DOCYARD_THEME_PATH", "DOCYARD_CONTENT_DIR", "DOCYARD_SITE_TITLE", "NUXT_APP_BASE_URL", "DOCYARD_THEME_MODE"} {
+		if v, ok := got[key]; ok {
+			t.Errorf("%s = %q should be left to the application", key, v)
+		}
+	}
+	if got["DOCYARD_RENDER_MODE"] != "ssr" || got["DOCYARD_SKIP"] != "1" {
+		t.Errorf("build settings missing: %v", got)
+	}
+}
+
+func TestEnvPointsTheThemeAtGeneratedContent(t *testing.T) {
+	p := project(t, "[site]\ntitle = \"T\"\n")
+	env, err := Env(p, filepath.Join("work", "app"), nil, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(p.Root, ".docyard", "generated", "content")
+	if env["DOCYARD_GENERATED_DIR"] != want {
+		t.Errorf("DOCYARD_GENERATED_DIR = %q, want %q", env["DOCYARD_GENERATED_DIR"], want)
+	}
+}

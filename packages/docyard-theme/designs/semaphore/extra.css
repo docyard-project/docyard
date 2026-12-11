@@ -1,0 +1,899 @@
+/* Semaphore: extra component styles.
+ *
+ * A terminal-like workspace. The page
+ * is three panes divided by hairlines (navigation, article, page outline)
+ * that always fill the viewport; code blocks are warm-black terminal panels
+ * in both color modes; labels and headings are set in the mono face; the
+ * footer reads as an editor status line. The base preset supplies the
+ * shared structure; this file sets its variables and keeps what is
+ * distinctive. */
+
+/* ── COLOR TOKENS ── */
+/* The only color literals in this file. Surfaces, text, borders, and the
+ * violet used as text (the primary color) are Nuxt UI variables set in
+ * DESIGN.md (ui:). The values here are the colors this preset needs beyond
+ * those. */
+:root {
+  /* Violet as a fill (status-line segment, bars, primary action); the same
+   * in both color modes. Its tint, line, and glow derive from it. */
+  --sm-accent-fill: #7c3aed;
+  --sm-accent-soft: light-dark(
+    color-mix(in oklab, var(--sm-accent-fill) 10%, transparent),
+    color-mix(in oklab, var(--ui-color-primary-500) 16%, transparent)
+  );
+  --sm-accent-line: light-dark(
+    color-mix(in oklab, var(--sm-accent-fill) 40%, transparent),
+    color-mix(in oklab, var(--ui-color-primary-400) 45%, transparent)
+  );
+  --sm-glow: color-mix(in oklab, var(--ui-color-primary-500) 45%, transparent);
+
+  /* Token colors for the terminal panels, which are dark in both color
+   * modes; each keeps at least 7:1 against the panel ground. */
+  --shiki-token-comment: #a8a29e;
+  --shiki-token-constant: #7dd3fc;
+  --shiki-token-function: #fcd34d;
+  --shiki-token-tag: #f0abfc;
+  --shiki-token-keyword: #c4b5fd;
+  --shiki-token-string: #86efac;
+  --shiki-token-string-expression: #86efac;
+  --shiki-token-variable: #fdba74;
+  --shiki-token-invalid: #fca5a5;
+  --shiki-token-link: #7dd3fc;
+  --shiki-token-punctuation: #d6d3d1;
+  --shiki-token-inserted: #86efac;
+  --shiki-token-deleted: #fca5a5;
+  --shiki-token-changed: #fdba74;
+}
+/* ── END OF COLOR TOKENS ── */
+
+:root {
+  --dy-sidebar-width: clamp(15rem, 16vw, 19rem);
+  --dy-toc-width: clamp(12rem, 15vw, 18rem);
+  --dy-column-max: 58rem;
+  --sm-measure: 48rem;
+  --sm-gutter: clamp(1.5rem, 3vw, 3.5rem);
+  --sm-edge: calc(var(--spacing) * 5);
+}
+
+/* Terminal panels are dark islands: inside them the Nuxt UI surface, text,
+ * and border variables resolve to their dark values in both color modes,
+ * so the panel rules below use those variables instead of a palette of
+ * their own. */
+.docyard-code-block,
+.docs-prose .ct,
+.docs-prose .api-sig,
+.dy-hero-terminal {
+  color-scheme: dark;
+}
+
+/* Variables the base preset reads. The base rules do the work; this block
+ * is what makes them look like Semaphore. */
+:root {
+  --dy-edge: var(--sm-edge);
+  --dy-selection-bg: light-dark(
+    color-mix(in oklab, var(--sm-accent-fill) 25%, transparent),
+    color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent)
+  );
+  /* Corner scale, from the Nuxt UI radius: chips and keys, controls and
+   * inline boxes, panels. */
+  --dy-radius: calc(var(--ui-radius) * 0.75);
+  --dy-radius-sm: calc(var(--ui-radius) * 0.5);
+  --dy-radius-lg: var(--ui-radius);
+
+  /* Header and framed controls. */
+  --dy-topbar-bg: color-mix(in oklab, var(--ui-bg) 88%, transparent);
+  --dy-control-bg: var(--ui-bg-elevated);
+  --dy-control-border: 1px solid
+    color-mix(in oklab, var(--sm-accent-fill) 22%, var(--ui-border));
+  --dy-control-hover-border: var(--sm-accent-line);
+  --dy-kbd-shadow: 0 1px 0 0 var(--ui-border-accented);
+
+  /* Three panes: the sidebar sits on the viewport edge over a tinted
+   * panel, and the outline pane follows the same gutter. */
+  --dy-shell-inset: 0px;
+  --dy-shell-gap: 0px;
+  --dy-sidebar-padding: 1.25rem 0.75rem 3rem var(--dy-edge);
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-fill: color-mix(in oklab, var(--ui-bg-muted) 60%, transparent);
+  --dy-rail-gap: var(--sm-gutter);
+
+  /* Labels keep the base style, set in the heading face. */
+  --dy-label-font: var(--font-display);
+
+  /* Sidebar rows: a violet tint and a solid violet bar on the left edge. */
+  --dy-sidebar-pad: 0.3125rem 0.625rem;
+  --dy-sidebar-color: var(--ui-text-toned);
+  --dy-sidebar-hover-bg: var(--ui-bg-elevated);
+  --dy-sidebar-active-weight: 600;
+  --dy-sidebar-active-bg: var(--sm-accent-soft);
+  --dy-sidebar-bar: 3px;
+  --dy-sidebar-bar-color: var(--sm-accent-fill);
+  --dy-sidebar-radius: 0 var(--dy-radius-sm) var(--dy-radius-sm) 0;
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  --dy-toc-indicator-width: 3px;
+  --dy-toc-indicator-color: var(--sm-accent-fill);
+
+  /* Status-line footer. */
+  --dy-footer-bg: var(--ui-bg-muted);
+  --dy-footer-shadow: 0 -1px 0 0
+    color-mix(in oklab, var(--sm-accent-fill) 35%, var(--ui-border));
+  --dy-footer-pad-block: 0px;
+  --dy-footer-link-decoration-hover: underline;
+
+  /* One block rhythm, one line apart. */
+  --dy-block-gap: 1rem;
+
+  /* Terminal panels (the colors resolve inside the dark island). */
+  --dy-code-bg: var(--ui-bg-muted);
+  --shiki-foreground: var(--ui-text);
+  --dy-code-pad-block: 0.875rem;
+  --dy-code-pad-inline: 1rem;
+  --dy-tab-pad: 0 1rem;
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg-active: var(--ui-text-highlighted);
+  --dy-tab-accent: var(--ui-color-primary-400);
+  --dy-tab-strip-bg: var(--ui-bg-elevated);
+  --dy-output-label-fg: var(--ui-text-muted);
+
+  /* Annotated code notes. */
+  --dy-callout-radius: var(--dy-radius);
+  --dy-callout-border: 1px solid
+    color-mix(in oklab, currentColor 28%, var(--ui-border));
+  --dy-callout-title-weight: 700;
+  --dy-callout-title-case: uppercase;
+  --dy-callout-title-tracking: 0.09em;
+
+  /* Previous and next: two wide keys. */
+  --dy-surround-hover-border: var(--sm-accent-line);
+  --dy-surround-hover-bg: var(--sm-accent-soft);
+
+  /* Running text. */
+  --dy-link-color: var(--ui-primary);
+  --dy-ul-indent: 1.6em;
+  --dy-code-inline-bg: var(--ui-bg-elevated);
+  --dy-code-inline-border: 1px solid var(--ui-border);
+  --dy-code-inline-weight: 500;
+  --dy-h2-weight: 600;
+  --dy-h2-tracking: 0;
+  --dy-h2-space: 3rem 1rem;
+  --dy-h2-rule: 1px solid var(--dy-rule);
+  --dy-h2-rule-gap: 1.5rem;
+  --dy-h3-space: 2rem 0.75rem;
+  --dy-h4-space: 1.5rem 0.5rem;
+  /* The mono heading face has a fixed advance that reads loose at title
+   * size, so the page title alone is tightened. */
+  --dy-page-title-tracking: -0.02em;
+  --dy-table-pad: 0.5625rem 0.875rem;
+  --dy-table-rule: 1px solid var(--ui-border-muted);
+  --dy-table-edge: 0 solid transparent;
+  --dy-table-frame: 1px solid var(--ui-border);
+  --dy-table-head-bg: var(--ui-bg-elevated);
+  --dy-table-head-fg: var(--ui-text-toned);
+  --dy-table-head-weight: 700;
+  --dy-table-head-rule: 1px solid var(--ui-border);
+  --dy-table-hover-bg: var(--sm-accent-soft);
+}
+
+/* Very large screens: the whole interface scales up one step, so the three
+ * panes and the reading column keep their proportions instead of leaving
+ * wide empty margins around a small column. */
+@media (min-width: 2200px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+/* Phones and tablets: a smaller heading scale, and a status line with a
+ * little room below. */
+@media (max-width: 1023.98px) {
+  :root {
+    --dy-h2-space: 2.25rem 1rem;
+    --dy-h2-rule-gap: 1.25rem;
+    --dy-footer-pad-block: 0 0.5rem;
+  }
+}
+
+/* ── AMBIENT GLOW ── */
+/* One faint violet light behind the top of the page ground; it never sits
+ * over content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 60vw 26.25rem at 50% -7.5rem,
+    light-dark(
+      color-mix(in oklab, var(--sm-accent-fill) 7%, transparent),
+      color-mix(in oklab, var(--ui-color-primary-500) 14%, transparent)
+    ),
+    transparent 70%
+  );
+}
+
+/* ── SHELL: THREE PANES, EDGE TO EDGE ── */
+@media (min-width: 1024px) {
+  .dy-shell {
+    position: relative;
+  }
+  .dy-main {
+    padding: 0;
+  }
+
+  /* Pages with an outline rail: the page header and the article share one
+   * centered column, and the rail is a full-height pane on the right
+   * viewport edge that starts directly under the site header. */
+  .dy-main :has(> .dy-article > .dy-toc) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+    column-gap: var(--dy-rail-gap);
+    align-items: start;
+    padding-left: var(--sm-gutter);
+    padding-top: 2.5rem;
+  }
+  .dy-main :has(> .dy-article > .dy-toc) > *,
+  .dy-main .dy-article:has(> .dy-toc) > :not(.dy-toc) {
+    grid-column: 1;
+    width: 100%;
+    max-width: var(--dy-column-max);
+    justify-self: center;
+  }
+  .dy-main :has(> .dy-article > .dy-toc) > .dy-article {
+    display: contents;
+  }
+  .dy-main .dy-article > .dy-toc {
+    grid-column: 2;
+    grid-row: 1 / span 40;
+    align-self: start;
+    position: sticky;
+    top: var(--dy-sticky-top);
+    height: calc(100vh - var(--dy-sticky-top));
+    max-height: none;
+    overflow-y: auto;
+    margin: -2.5rem 0 0;
+    padding: 0 var(--sm-edge) 0 1.25rem;
+    border-left: 1px solid var(--dy-rule);
+    background: color-mix(in oklab, var(--ui-bg-muted) 60%, transparent);
+  }
+  .dy-main .dy-article > .dy-toc > [data-slot="container"] {
+    padding-block: 1.5rem 2rem;
+  }
+  /* The outline title and its entries share one left edge; the pane's
+   * hairline serves as the track, and the active marker sits on it. */
+  .dy-toc [data-slot="content"] > ul {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .dy-toc [data-slot="indicator"] {
+    left: -1.25rem;
+    margin-left: 0;
+  }
+
+  /* Pages without a rail (listings, about, legal): one centered column in
+   * the area right of the sidebar at every desktop width. */
+  .dy-main:not(:has(.dy-toc)) {
+    padding: 2.5rem var(--sm-gutter) 0;
+  }
+  .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) > * {
+    width: 100%;
+    max-width: var(--dy-column-max);
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+  .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    max-width: none;
+    margin-inline: 0;
+  }
+  .dy-main .dy-column {
+    max-width: none;
+  }
+  /* Listing pages (blog, papers) take a wider column and lay their
+   * entries out as a grid of panels, so they fill the area as well. */
+  .dy-main > :is(.blog-index, .papers-index) {
+    --dy-column-max: 76rem;
+  }
+  .dy-main :is(.blog-index, .papers-index) .dy-page-header {
+    max-width: none;
+  }
+}
+
+/* ── HEADER ── */
+/* Header controls take the framed look from the base preset's control
+ * variables. These selectors add it to the controls that are not in the
+ * header row: those in page content, on the paper page, in the drawer body
+ * and search palette, and the secondary hero action. Navigation rows,
+ * palette results, the outline toggle, and the footer are left out by
+ * listing these containers. */
+:where(.docs-prose, .dy-paper)
+  button:not(.dy-variant-solid:where(.dy-color-primary)):not(
+    .docyard-code-block__copy
+  ):not(.ct-tab),
+[role="dialog"] button[data-slot="base"],
+.dy-hero-actions a:not(:first-of-type) {
+  border: var(--dy-control-border);
+  border-radius: var(--dy-control-radius);
+  background-color: var(--dy-control-bg);
+  font-weight: 500;
+}
+/* Every framed control, header included, answers hover with a violet edge
+ * and a soft glow. */
+:where(.docs-prose, .dy-paper, header[data-slot="root"])
+  button:not(.docyard-code-block__copy):not(.ct-tab),
+[role="dialog"] button[data-slot="base"],
+.dy-hero-actions a {
+  transition:
+    border-color var(--dy-duration) var(--dy-ease),
+    box-shadow var(--dy-duration) var(--dy-ease),
+    background-color var(--dy-duration) var(--dy-ease);
+}
+:where(.docs-prose, .dy-paper, header[data-slot="root"])
+  button:not(.docyard-code-block__copy):not(.ct-tab):hover,
+[role="dialog"] button[data-slot="base"]:hover,
+.dy-hero-actions a:hover {
+  border-color: var(--dy-control-hover-border) !important;
+  box-shadow: 0 0 18px -6px var(--sm-glow);
+}
+header[data-slot="root"] button {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+header[data-slot="root"] kbd {
+  font-family: var(--font-mono);
+}
+
+/* ── SIDEBAR ── */
+/* Group rows are set apart by weight. The same rules cover the mobile
+ * drawer. */
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  ul
+  > li
+  + li {
+  margin-top: 1px;
+}
+[data-slot="itemWithChildren"] > button {
+  font-weight: 600;
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button {
+  color: var(--dy-sidebar-color);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button:hover {
+  color: var(--dy-sidebar-hover-color);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button:hover::before {
+  background-color: var(--dy-sidebar-hover-bg);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  a[data-slot="link"][aria-current="page"]
+  [data-slot="linkLeadingIcon"] {
+  color: var(--ui-primary);
+}
+
+/* ── OUTLINE RAIL ── */
+.dy-toc a[data-slot="link"]:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--sm-accent-line);
+  text-underline-offset: 0.25em;
+}
+.dy-toc a[data-slot="link"]:is([data-active], [data-current]) {
+  font-weight: 600;
+}
+
+/* ── PAGE HEADER ── */
+h1 {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: var(--dy-page-title-tracking);
+}
+.eyebrow,
+.dh-eyebrow {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: var(--ui-text-muted);
+}
+.dh-description {
+  line-height: var(--dy-leading);
+}
+/* On article pages the header rule, the section rules, and the
+ * previous/next row all end where running text ends, so the page has one
+ * right text edge and only wide code, tables, and figures pass it. */
+.dy-page-header:has(+ .dy-article) {
+  border-bottom-color: transparent;
+  box-shadow: none;
+  background: linear-gradient(var(--dy-rule), var(--dy-rule)) left bottom /
+    min(100%, var(--sm-measure)) 1px no-repeat;
+}
+.docs-prose :is(h2, h3, h4, hr, .docyard-equation),
+.docs-prose > * > :where(div[data-slot="root"]),
+.dy-main :is(.dy-article, .docs-prose) [role="separator"],
+.dy-main :is(.dy-article, .docs-prose) .dy-surround,
+.dy-main :is(.dy-article, .docs-prose) .dy-article-footer {
+  max-width: min(100%, var(--sm-measure));
+}
+/* The breadcrumb trail reads as a file path. */
+.dy-breadcrumbs {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dy-breadcrumbs-item :is(a, span):not(.dy-breadcrumbs-sep) {
+  color: var(--ui-text-muted);
+}
+.dy-breadcrumbs-item a:hover {
+  color: var(--ui-primary);
+}
+.dy-breadcrumbs-item [aria-current="page"] {
+  color: var(--ui-text-highlighted);
+}
+.dy-breadcrumbs-sep {
+  font-size: 0;
+  color: var(--ui-primary);
+}
+.dy-breadcrumbs-sep::before {
+  content: "/";
+  font-size: 0.75rem;
+}
+.dnb-badge {
+  margin-bottom: 0.75rem;
+  font-family: var(--font-mono);
+}
+[data-badge]:not([data-badge=""])::before {
+  content: attr(data-badge);
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ui-primary);
+  background: var(--sm-accent-soft);
+  border: 1px solid var(--sm-accent-line);
+  padding: 0.15rem 0.65rem;
+  border-radius: var(--dy-radius-pill);
+  margin-bottom: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ── PROSE ── */
+/* A 16px body. Running text stops at the measure; code, tables, and
+ * figures may use the full column. */
+.docs-prose {
+  --dy-prose-measure: var(--sm-measure);
+}
+.docs-prose :where(p),
+.docs-prose :where(ul, ol) > li {
+  line-height: var(--dy-leading);
+}
+/* Section headings: mono, a hairline above to open each section, and a
+ * violet hash that marks the anchor. Subsections get a lighter marker. */
+.docs-prose :is(h2, h3, h4) {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.docs-prose h2 {
+  line-height: 1.3;
+}
+.docs-prose h3 {
+  line-height: 1.4;
+}
+.docs-prose h4 {
+  line-height: var(--dy-leading);
+}
+.docs-prose h2 > a::before,
+.docs-prose h3 > a::before {
+  font-weight: 500;
+  color: var(--ui-primary);
+  margin-right: 0.5ch;
+}
+.docs-prose h2 > a::before {
+  content: "#";
+}
+.docs-prose h3 > a::before {
+  content: "##";
+  opacity: 0.8;
+}
+/* The hover anchor icon is replaced by the always-visible hash. */
+.docs-prose :is(h2, h3) > a > span:first-child {
+  display: none;
+}
+.docs-prose :is(h2, h3) > a:hover::before {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* Bullets are violet; numerals keep the muted marker color. */
+.docs-prose :where(ul) > li::marker {
+  color: var(--ui-primary);
+}
+hr {
+  border-top: 1px solid var(--dy-rule);
+}
+/* Step lists sit one line apart from their neighbors, like the other
+ * blocks. */
+.docs-prose .steps {
+  margin-block: 1rem;
+}
+.docs-prose .step-title {
+  line-height: var(--dy-leading);
+}
+.mermaid-diagram {
+  border-radius: var(--dy-radius-lg);
+}
+
+/* Inline code: a quiet chip that keeps the body's line height. */
+code:not(pre code) {
+  display: inline;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+kbd {
+  font-family: var(--font-mono);
+  border-radius: var(--dy-radius-sm);
+}
+
+/* ── CODE BLOCKS: TERMINAL PANELS ── */
+/* Every block is a warm-black panel in both color modes, with a title bar
+ * that names the file (when given) or the language, and the copy control
+ * docked in that bar. Token colors are set per kind for the panel ground;
+ * each keeps at least 7:1 against it. */
+.docyard-code-block {
+  position: relative;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius-lg);
+  background: var(--ui-bg-muted);
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.docyard-code-block:hover,
+.docyard-code-block:focus-within {
+  border-color: var(--sm-accent-line);
+  box-shadow: 0 0 28px -6px var(--sm-glow);
+}
+.docyard-code-block::before,
+.docyard-code-block > .docyard-code-block__title {
+  display: block;
+  box-sizing: border-box;
+  height: 2rem;
+  padding: 0 5.5rem 0 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 2rem;
+  color: var(--ui-text-muted);
+  background: var(--ui-bg-elevated);
+  border-bottom: 1px solid var(--ui-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.docyard-code-block::before {
+  content: attr(data-language);
+  text-transform: lowercase;
+  letter-spacing: 0;
+}
+.docyard-code-block:not([data-language])::before {
+  content: "text";
+}
+.docyard-code-block[data-filename]::before {
+  content: none;
+}
+/* The bar is a flat strip inside the panel's own frame. */
+.docyard-code-block > .docyard-code-block__title {
+  padding: 0 5.5rem 0 1rem;
+  color: var(--ui-text);
+  background: var(--ui-bg-elevated);
+  border: 0;
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
+  letter-spacing: 0;
+  line-height: 2rem;
+}
+.docyard-code-block > .prose-pre,
+.docyard-code-block[data-filename] > .prose-pre {
+  border: 0;
+  border-radius: 0;
+  background: var(--ui-bg-muted);
+  color: var(--ui-text);
+  padding-bottom: 1rem;
+  scrollbar-color: var(--ui-border-accented) transparent;
+  scrollbar-width: thin;
+}
+/* The copy control is docked in the bar, so it sits at the bar's corner
+ * whether or not a file name is given. */
+.docs-prose .docyard-code-block > .docyard-code-block__copy,
+.docs-prose .docyard-code-block[data-filename] > .docyard-code-block__copy {
+  top: 0.3125rem;
+  right: 0.375rem;
+  height: 1.375rem;
+  font-family: var(--font-mono);
+  text-transform: lowercase;
+  letter-spacing: 0;
+  color: var(--ui-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--dy-radius-sm);
+  box-shadow: none;
+}
+.docyard-code-block > .docyard-code-block__copy:hover,
+.docyard-code-block > .docyard-code-block__copy:focus-visible {
+  color: var(--ui-text-highlighted) !important;
+  background: var(--ui-bg-accented) !important;
+  border-color: var(--ui-border-accented) !important;
+}
+.docyard-code-block > .docyard-code-block__copy[data-copied] {
+  color: var(--ui-success) !important;
+  border-color: var(--ui-success) !important;
+}
+/* Notebook outputs stay on the page ground, in the mono face, so a cell
+ * reads as dark input above light output. */
+pre.docyard-nb-output {
+  font-family: var(--font-mono);
+  color: var(--ui-text);
+}
+/* A standalone output keeps a line and a quarter of space above it; one
+ * joined to the cell above stays flush. */
+.docs-prose
+  .docyard-nb-output-wrap:not(
+    .docyard-code-block + *,
+    .docyard-nb-output-wrap + *
+  ) {
+  margin-top: 1.25rem;
+}
+
+/* Hero terminal: the same panel, with red, amber, and green window
+ * buttons on its title bar, a violet prompt, and comment lines in the
+ * muted panel tone. */
+.dy-hero-terminal {
+  border-color: var(--ui-border);
+  border-radius: var(--dy-radius-lg);
+  background: var(--ui-bg-muted);
+}
+.dy-hero-terminal-bar {
+  background: var(--ui-bg-elevated);
+  border-bottom-color: var(--ui-border);
+}
+.dy-hero-terminal pre {
+  border: 0;
+  border-radius: 0;
+  background: var(--ui-bg-muted);
+  color: var(--ui-text);
+}
+.dy-hero-terminal-line {
+  color: var(--ui-text);
+}
+.dy-hero-terminal-line:not([data-comment])::before {
+  color: var(--ui-color-primary-400);
+}
+.dy-hero-terminal-line[data-comment] {
+  color: var(--ui-text-muted);
+}
+.dy-hero-terminal-line[data-comment]::before {
+  content: "# ";
+}
+.dy-hero-terminal-bar span:nth-child(1) {
+  background: var(--ui-error);
+}
+.dy-hero-terminal-bar span:nth-child(2) {
+  background: var(--ui-warning);
+}
+.dy-hero-terminal-bar span:nth-child(3) {
+  background: var(--ui-success);
+}
+
+/* Code tabs: a terminal tab strip joined to the panel below it. The strip
+ * replaces the panel's own title bar; the selected tab takes the panel
+ * ground and a violet underline. */
+.docs-prose .ct {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius-lg);
+  background: var(--ui-bg-muted);
+}
+.docs-prose .ct .ct-strip {
+  padding: 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.docs-prose .ct .ct-tab {
+  height: 2rem;
+  border-radius: 0;
+  border-right: 1px solid var(--ui-border);
+}
+.docs-prose .ct .ct-tab:hover {
+  background: var(--ui-bg-accented);
+}
+.docs-prose .ct .ct-tab:is(.ct-tab--active, [aria-selected="true"]) {
+  background: var(--ui-bg-muted);
+}
+.ct-panel .docyard-code-block {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ct-panel .docyard-code-block:not([data-filename])::before {
+  content: none;
+}
+.ct-panel .docyard-code-block:not([data-filename]) > .docyard-code-block__copy {
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+/* ── CALLOUTS ── */
+/* Annotated code notes: a mono uppercase label, a quiet body in the
+ * regular text color, and a left bar in the callout type's own status
+ * color at the theme's bar width. */
+.docyard-callout {
+  background-color: color-mix(in oklab, currentColor 7%, var(--ui-bg-muted));
+}
+.docyard-callout [data-slot="title"] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  /* The status color alone is too light for small text on the tint. */
+  color: color-mix(in oklab, currentColor 62%, var(--ui-text-highlighted));
+}
+.docyard-callout [data-slot="description"] {
+  opacity: 1;
+  color: var(--ui-text);
+}
+.docyard-callout [data-slot="description"] :where(p, li) {
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+
+/* ── LISTINGS ── */
+/* Blog and paper entries are framed panels in a grid: one column on
+ * phones, as many as fit on wider screens. */
+:is(.blog-list, .papers-list) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+.blog-list > .blog-card,
+.papers-list .papers-link {
+  height: 100%;
+  padding: 1.25rem 1.375rem;
+  border: 1px solid var(--dy-rule);
+  border-radius: var(--dy-radius-lg);
+  background: var(--ui-bg-muted);
+}
+.blog-card-title,
+.papers-item-title {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.papers-meta {
+  color: var(--ui-text-muted);
+}
+.blog-tag {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-primary);
+}
+.blog-page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--dy-rule);
+  border-radius: var(--dy-radius);
+  color: var(--ui-text-muted);
+}
+.blog-page-link:hover {
+  border-color: var(--sm-accent-line);
+  color: var(--ui-primary);
+}
+.blog-page-active {
+  border-color: var(--sm-accent-fill);
+  background: var(--sm-accent-soft);
+  color: var(--ui-primary);
+}
+
+/* ── CARDS ── */
+/* Every card (blog, paper, team, contact) answers hover and keyboard
+ * focus the same way: a violet edge, a top stripe, and a soft glow. */
+:is(.blog-card, .papers-link, .team-card, .contact-card) {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+:is(.blog-card, .papers-link, .team-card, .contact-card):is(
+  :hover,
+  :focus-within
+) {
+  border-color: var(--sm-accent-line) !important;
+  box-shadow:
+    inset 0 2px 0 0 var(--sm-accent-fill),
+    0 4px 20px -6px var(--sm-glow) !important;
+}
+
+/* ── PREVIOUS / NEXT ── */
+/* Two wide keys: a direction label over the page title, with the arrow
+ * moving toward its direction on hover. */
+.dy-surround .dy-surround-link:hover {
+  box-shadow: 0 0 18px -6px var(--sm-glow);
+}
+.dy-surround .dy-surround-arrow {
+  color: var(--ui-primary);
+  transition: transform 0.15s ease;
+}
+.dy-surround-link--prev:hover .dy-surround-arrow {
+  transform: translateX(-3px);
+}
+.dy-surround-link--next:hover .dy-surround-arrow {
+  transform: translateX(3px);
+}
+
+/* ── HERO ACTIONS ── */
+.dy-hero-actions a:first-of-type {
+  background: var(--sm-accent-fill);
+  border-color: var(--sm-accent-fill);
+  border-radius: var(--dy-radius);
+  color: var(--ui-color-neutral-50);
+}
+
+/* ── FOOTER: STATUS LINE ── */
+/* A compact mono strip across the full width; the brand sits in a filled
+ * violet segment at the left edge, like an editor's mode indicator. */
+footer.dy-footer-band {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.dy-footer-band-inner {
+  min-height: 2.25rem;
+  padding-left: 0;
+  row-gap: 0.25rem;
+}
+.dy-footer-band-brand {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding-inline: var(--dy-edge) 1rem;
+  background: var(--sm-accent-fill);
+  color: var(--ui-color-neutral-50);
+}
+.dy-footer-band-brand * {
+  color: var(--ui-color-neutral-50);
+}
+.dy-footer-band :is(.dy-footer-nav-link, .dy-footer-credits a):hover {
+  text-underline-offset: 0.25em;
+}
+
+/* ── PHONE AND TABLET ── */
+@media (max-width: 1023.98px) {
+  /* Code panels run to the screen edges so long lines get the full width. */
+  .docs-prose .docyard-code-block {
+    width: auto;
+    max-width: none;
+    margin-inline: -1rem;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .docs-prose .docyard-code-block {
+    margin-inline: 0;
+    border-inline: 1px solid var(--ui-border);
+    border-radius: var(--dy-radius-lg);
+  }
+}
+
+/* Third-level headings sit near body size, so they are not tightened. */
+html .docs-prose :is(h3, h4) {
+  letter-spacing: normal;
+}

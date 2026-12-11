@@ -1,0 +1,367 @@
+package source
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"hash"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
+)
+
+// Ref is one version a source offers.
+type Ref struct {
+	// Name is the tag or release version as the source writes it ("v2.0.3",
+	// "2.0.3"), or a branch name.
+	Name string
+	// Commit is the commit a git tag or branch points at; "" for a registry.
+	Commit string
+	// Branch marks a git branch.
+	Branch bool
+}
+
+// Fetched is a source made local.
+type Fetched struct {
+	// Root is the directory holding the fetched tree; source links are
+	// relative to it.
+	Root string
+	// Path is what the extractor reads: Root joined with the spec's #path, or
+	// for npm without one, the package's types entry.
+	Path string
+	// Rev is the commit of a git source, or of a local path read at a ref;
+	// "" otherwise.
+	Rev string
+	// Top is the top of the fetched tree, the directory in the cache that
+	// holds it; "" for a local path read in place.
+	Top string
+}
+
+// The registries' addresses. Tests point them at local servers.
+var (
+	PyPIURL        = "https://pypi.org"
+	NPMURL         = "https://registry.npmjs.org"
+	CratesIndexURL = "https://index.crates.io"
+)
+
+// httpClient makes every request. A registry that does not start answering
+// within a minute, or a download that takes longer than proc's deadline for
+// a subprocess, fails instead of hanging the build. A redirect is followed
+// only to another https address.
+var httpClient = func() *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = time.Minute
+	return &http.Client{Transport: t, Timeout: proc.Timeout(), CheckRedirect: httpsRedirect}
+}()
+
+// httpsRedirect refuses a redirect to an address that is not https, and
+// stops after 10 redirects as the default policy does.
+func httpsRedirect(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" {
+		return fmt.Errorf("refusing the redirect to %s, which is not https", req.URL)
+	}
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
+}
+
+// The most a source may take. Tests lower them.
+var (
+	// maxDownload bounds one downloaded file: a release archive or a wheel.
+	maxDownload int64 = 1 << 30
+	// maxDocument bounds registry metadata and an OpenAPI document.
+	maxDocument int64 = 256 << 20
+	// maxArchiveSize bounds the bytes an archive unpacks to.
+	maxArchiveSize int64 = 4 << 30
+	// maxArchiveEntries bounds the entries of an archive.
+	maxArchiveEntries = 200000
+)
+
+// size writes a byte count for messages: "256 MiB", or "1000 bytes".
+func size(n int64) string {
+	for _, u := range []struct {
+		unit  string
+		bytes int64
+	}{{"GiB", 1 << 30}, {"MiB", 1 << 20}, {"KiB", 1 << 10}} {
+		if n >= u.bytes && n%u.bytes == 0 {
+			return fmt.Sprintf("%d %s", n/u.bytes, u.unit)
+		}
+	}
+	if n == 1 {
+		return "1 byte"
+	}
+	return fmt.Sprintf("%d bytes", n)
+}
+
+// copyAtMost copies r to w and fails when r holds more than limit bytes.
+func copyAtMost(w io.Writer, r io.Reader, limit int64, url string) error {
+	n, err := io.Copy(w, io.LimitReader(r, limit+1))
+	if err != nil {
+		return fmt.Errorf("GET %s: %w", url, err)
+	}
+	if n > limit {
+		return fmt.Errorf("GET %s: the answer is larger than %s", url, size(limit))
+	}
+	return nil
+}
+
+// readDocument reads a registry answer or an OpenAPI document into memory.
+func readDocument(r io.Reader, url string) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := copyAtMost(&buf, r, maxDocument, url); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// versionPattern is what a version may look like before it names a cache
+// directory: no path separators and no "..".
+var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+!-]*$`)
+
+func checkVersion(s Spec, version string) error {
+	if !versionPattern.MatchString(version) || strings.Contains(version, "..") {
+		return fmt.Errorf("%s: %q is not a version", at(s), version)
+	}
+	return nil
+}
+
+// languages are the API languages a registry or https source can hold.
+var languages = map[Kind]string{KindPyPI: "python", KindNPM: "typescript", KindCrates: "rust", KindHTTPS: "openapi"}
+
+// Refs lists what a source offers: tags and branches for git (git ls-remote
+// for a repository; the tags and branches of repo, the project root, for a
+// local path), releases for a registry, leaving out yanked ones. An https
+// source offers none.
+func Refs(s Spec, repo string) ([]Ref, error) {
+	switch s.Kind {
+	case KindPath:
+		return localRefs(repo)
+	case KindGit:
+		return remoteRefs(s.URL)
+	case KindPyPI:
+		return pypiRefs(s)
+	case KindNPM:
+		return npmRefs(s)
+	case KindCrates:
+		return cratesRefs(s)
+	}
+	return nil, fmt.Errorf("%s: an https source offers no versions", s)
+}
+
+// Fetch makes the source local at version: a release, tag, branch, or
+// commit; "" means the spec's own version. language is the API's language.
+// Downloads are kept in cacheDir, one directory per release or commit, and
+// reused. A local path without a version is the path itself, resolved
+// against repo; at a version it is the tree of that git ref of repo.
+func Fetch(s Spec, version, language, repo, cacheDir string) (Fetched, error) {
+	if version == "" {
+		version = s.Version
+	}
+	if lang, ok := languages[s.Kind]; ok && lang != language {
+		return Fetched{}, fmt.Errorf("%s: %s sources hold %s APIs, not %s", s, s.Kind, lang, language)
+	}
+	switch s.Kind {
+	case KindPath:
+		if version == "" {
+			root, err := filepath.Abs(repo)
+			if err != nil {
+				return Fetched{}, err
+			}
+			return Fetched{Root: root, Path: resolve(root, s.Path)}, nil
+		}
+		return fetchLocal(s, version, repo, cacheDir)
+	case KindHTTPS:
+		return fetchHTTPS(s, cacheDir)
+	}
+	if version == "" {
+		return Fetched{}, fmt.Errorf("%s: a %s source needs a version", s, s.Kind)
+	}
+	if s.Kind != KindGit {
+		if err := checkVersion(s, version); err != nil {
+			return Fetched{}, err
+		}
+	}
+	var f Fetched
+	var err error
+	switch s.Kind {
+	case KindGit:
+		f, err = fetchGit(s, version, cacheDir)
+	case KindPyPI:
+		f, err = fetchPyPI(s, version, cacheDir)
+	case KindNPM:
+		f, err = fetchNPM(s, version, cacheDir)
+	case KindCrates:
+		f, err = fetchCrate(s, version, cacheDir)
+	default:
+		return Fetched{}, fmt.Errorf("%s: unknown source kind %q", s, s.Kind)
+	}
+	if err != nil {
+		return Fetched{}, err
+	}
+	if s.Sub != "" {
+		if _, err := os.Stat(f.Path); err != nil {
+			return Fetched{}, fmt.Errorf("%s does not contain %s", label(s, version), s.Sub)
+		}
+	}
+	return f, nil
+}
+
+// at names the source without its version and path, for messages.
+func at(s Spec) string {
+	s.Version, s.Sub = "", ""
+	return s.String()
+}
+
+// label names a source at a version, for messages: "pypi:demo@1.0".
+func label(s Spec, version string) string { return at(s) + "@" + version }
+
+func resolve(root, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(root, filepath.FromSlash(p))
+}
+
+// cached makes dir by running fill on a new temporary directory beside it
+// and renaming that into place once fill succeeds, so dir exists only when
+// complete. An existing dir is complete and left as is.
+func cached(dir string, fill func(tmp string) error) error {
+	parent := filepath.Dir(dir)
+	removeStale(parent)
+	if _, err := os.Stat(dir); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(parent, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	if err := fill(tmp); err != nil {
+		os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		os.RemoveAll(tmp)
+		// Another run published the same directory first.
+		if _, statErr := os.Stat(dir); statErr == nil {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+// staleAge is how old a temporary file or directory in the source cache must
+// be before it counts as left behind by a run that was killed. A running
+// fetch ends within proc's deadline, so it is never that old.
+func staleAge() time.Duration { return max(time.Hour, 2*proc.Timeout()) }
+
+// removeStale removes the temporary files and directories in dir that a
+// killed run left behind.
+func removeStale(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-staleAge())
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), ".tmp-") {
+			continue
+		}
+		if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+// errNotFound marks a 404 from a registry.
+var errNotFound = errors.New("not found")
+
+// get fetches url into memory, for registry metadata.
+func get(url string) ([]byte, error) {
+	resp, err := request(url, "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	return readDocument(resp.Body, url)
+}
+
+func request(url, accept string) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound {
+			return nil, fmt.Errorf("GET %s: %w (404)", url, errNotFound)
+		}
+		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
+	}
+	return resp, nil
+}
+
+// download writes url to a temporary file in dir, hashing it with h on the
+// way. The caller removes the file.
+func download(url, dir string, h hash.Hash) (string, []byte, error) {
+	resp, err := request(url, "")
+	if err != nil {
+		return "", nil, err
+	}
+	defer resp.Body.Close()
+	f, err := os.CreateTemp(dir, ".tmp-download-*")
+	if err != nil {
+		return "", nil, err
+	}
+	err = copyAtMost(io.MultiWriter(f, h), resp.Body, maxDownload, url)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", nil, err
+	}
+	return f.Name(), h.Sum(nil), nil
+}
+
+// fetchArchive downloads url, checks its sha256 against the hex digest want,
+// and unpacks it into dir with unpack. Errors name the source as name.
+func fetchArchive(name, url, want, dir string, unpack func(file, dir string) error) error {
+	file, sum, err := download(url, filepath.Dir(dir), sha256.New())
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	defer os.Remove(file)
+	if got := hex.EncodeToString(sum); !strings.EqualFold(got, want) {
+		return fmt.Errorf("%s: the download from %s has sha256 %s, but the registry publishes %s", name, url, got, want)
+	}
+	if err := unpack(file, dir); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}
+
+// shortHash is a file-name-safe key for an arbitrary string.
+func shortHash(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:8])
+}

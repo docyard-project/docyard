@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import {
+  anchorId,
+  apiItemPath,
+  canonicalSlug,
+  childId,
+  displayPath,
+  docyardLinkId,
+  escapeIdSegment,
+  idNames,
+  idSlug,
+  isValidId,
+  joinId,
+  parentId,
+  slugToId,
+  unescapeIdSegment,
+} from "./apiId";
+
+describe("id segments", () => {
+  it.each([
+    ["plain_name1", "plain_name1"],
+    ["[Symbol.iterator]", "%5BSymbol%2Eiterator%5D"],
+    ["a~b", "a%7Eb"],
+    ["100%", "100%25"],
+    ["é", "é"],
+    ["/pets/{id}", "%2Fpets%2F%7Bid%7D"],
+  ])("escapes %s", (name, escaped) => {
+    expect(escapeIdSegment(name)).toBe(escaped);
+    expect(unescapeIdSegment(escaped)).toBe(name);
+    expect(isValidId(escaped)).toBe(true);
+  });
+
+  it("builds and takes apart ids", () => {
+    const id = joinId(["pkg", "Class", "[Symbol.iterator]"]);
+    expect(idNames(id)).toEqual(["pkg", "Class", "[Symbol.iterator]"]);
+    expect(parentId(id)).toBe("pkg.Class");
+    expect(parentId("pkg")).toBe("");
+    expect(childId("", "pkg")).toBe("pkg");
+    expect(childId("pkg", "a b")).toBe("pkg.a%20b");
+    expect(idNames("p.point~macro")).toEqual(["p", "point"]);
+  });
+
+  it("rejects malformed ids", () => {
+    for (const bad of ["", "a..b", "a.", "a b", "a::b", "a/b", "a~", "a%2"]) {
+      expect(isValidId(bad)).toBe(false);
+    }
+    expect(isValidId("p.from~2")).toBe(true);
+  });
+});
+
+describe("slugs", () => {
+  it("drops the root segment and restores it", () => {
+    expect(idSlug("pkg.Class.m")).toEqual(["Class", "m"]);
+    expect(slugToId("pkg", ["Class", "m"])).toBe("pkg.Class.m");
+    expect(idSlug("pkg")).toEqual([]);
+    expect(slugToId("pkg", [])).toBe("pkg");
+    expect(apiItemPath("/api/x", "pkg.Class.m")).toBe("/api/x/Class/m");
+    expect(apiItemPath("/api/x", "pkg")).toBe("/api/x");
+  });
+
+  it("canonicalizes request slugs", () => {
+    expect(canonicalSlug(["jobs", ""])).toEqual({
+      slug: ["jobs"],
+      canonical: false,
+    });
+    expect(canonicalSlug(["Widget.name"])).toEqual({
+      slug: ["Widget", "name"],
+      canonical: false,
+    });
+    // How a reserved character is spelled is not a difference that deserves a
+    // redirect: a router may turn "%3A" into ":" and back, so the slug is
+    // normalized but still canonical.
+    expect(canonicalSlug(["a%5bb%5d"])).toEqual({
+      slug: ["a%5Bb%5D"],
+      canonical: true,
+    });
+    expect(canonicalSlug(["JsonObject", "[key:%20string]"])).toEqual({
+      slug: ["JsonObject", "%5Bkey%3A%20string%5D"],
+      canonical: true,
+    });
+    expect(canonicalSlug(["x~macro"]).slug).toEqual(["x~macro"]);
+    expect(canonicalSlug(["Widget", "name"]).canonical).toBe(true);
+    expect(canonicalSlug([])).toEqual({ slug: [], canonical: true });
+  });
+
+  it("makes anchors and display paths", () => {
+    expect(anchorId("p.C.%5Bx%5D")).toBe("m-_5Bx_5D");
+    expect(anchorId("p.C.m")).toBe("m-m");
+    expect(displayPath("rust", ["c", "ops", "f"])).toBe("c::ops::f");
+    expect(displayPath("python", ["p", "f"])).toBe("p.f");
+  });
+
+  it("reads docyard links", () => {
+    expect(docyardLinkId("docyard:pkg.Class#x")).toBe("pkg.Class");
+    expect(docyardLinkId("https://example.org")).toBeNull();
+    expect(docyardLinkId("docyard:")).toBeNull();
+  });
+});

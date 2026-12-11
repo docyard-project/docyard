@@ -1,0 +1,78 @@
+name: Bug Report
+description: Report a reproducible bug in docyard
+title: "fix: "
+labels: ["type: bug", "status: needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Fill in as much detail as you can.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of docyard is affected?
+      options:
+        - Theme (Nuxt layer, components, styling)
+        - Authoring (Markdown, Quarto, Markdoc, and notebooks)
+        - API extraction
+        - Command line and configuration
+        - Search
+        - CI/CD
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What goes wrong?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add `...` to docyard.toml
+        2. Run `docyard build`
+        3. See error: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include error messages, tracebacks, or logs.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - docyard version:
+        - Bun version (bun --version):
+        - OS and architecture:
+        - Node version (node --version):
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+    validations:
+      required: false

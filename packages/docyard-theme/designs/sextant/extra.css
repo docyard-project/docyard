@@ -1,0 +1,1285 @@
+/* Component styles beyond the color, font, and radius tokens. */
+
+/* ── Tokens ── */
+/* The one place this file writes color values. Surfaces, text, borders, and
+ * the accent are Nuxt UI variables (the ui: block of DESIGN.md); the colors
+ * below are the ones this preset needs beyond them. Each is one variable
+ * that follows the color mode through light-dark(). */
+:root {
+  /* Header rows, the sidebar text, the accent's hover and soft steps, and
+   * the ground of a field. */
+  --sx-header: color-mix(in oklab, var(--ui-bg-muted) 78%, var(--ui-bg));
+  --sx-header-tabs: light-dark(#f2f5f9, #0c1329);
+  --sx-nav: light-dark(#1a2c44, #dfe5ee);
+  --sx-accent-hover: light-dark(#3a25c9, #c9d0ff);
+  --sx-accent-soft: light-dark(#efedff, #1b2350);
+  --sx-field: light-dark(var(--ui-bg), var(--ui-bg-muted));
+  --sx-lift: 0 1px 1px rgb(16 17 26 / 0.08);
+  --sx-press: 0 1px 2px rgb(26 31 54 / 0.2);
+  --sx-float:
+    0 30px 60px -12px rgb(50 50 93 / 0.25), 0 18px 36px -18px rgb(0 0 0 / 0.3);
+
+  /* Callouts: the bar color and a darker title step per tone. The note
+   * title takes the sidebar text color. */
+  --sx-note-bar: light-dark(#8a9bb5, #5b6b8e);
+  --sx-important-bar: light-dark(#533afd, #8f9bff);
+  --sx-important-title: light-dark(#4330d9, #b4bdff);
+  --sx-warn-bar: light-dark(#d9822b, #e0a04a);
+  --sx-warn-title: light-dark(#96500a, #f2bd73);
+  --sx-danger-bar: light-dark(#e61947, #ff5c7c);
+  --sx-danger-title: light-dark(#b70f38, #ff8aa1);
+  --sx-tip-bar: light-dark(#09825d, #3ecf8e);
+  --sx-tip-title: light-dark(#076a4c, #6fdcab);
+
+  /* Code: a navy surface in both modes, with pastel tokens (applied when
+   * the site renders code with syntax variables). */
+  --sx-code-bg: light-dark(#212d63, #111a33);
+  --sx-code-bar: light-dark(#2a3874, #17213f);
+  --sx-code-edge: light-dark(#212d63, #26335c);
+  --sx-code-dim: #c1c9d2;
+  --sx-code-strong: #ffffff;
+  --shiki-foreground: #f5fbff;
+  --shiki-token-comment: #c1c9d2;
+  --shiki-token-constant: #7fd3ed;
+  --shiki-token-function: #fbb5b2;
+  --shiki-token-tag: #a4cdfe;
+  --shiki-token-keyword: #a4cdfe;
+  --shiki-token-string: #85d996;
+  --shiki-token-string-expression: #85d996;
+  --shiki-token-variable: #f5fbff;
+  --shiki-token-invalid: #fbb5b2;
+  --shiki-token-link: #85d996;
+  --shiki-token-punctuation: #f5fbff;
+  --shiki-token-inserted: #85d996;
+  --shiki-token-deleted: #fbb5b2;
+  --shiki-token-changed: #f8e3a1;
+}
+
+/* ── Settings for the shared rules ── */
+:root {
+  /* Geometry. The gutter is the distance from a viewport edge to the logo,
+   * the header controls, the sidebar text, the rail, and the footer. The
+   * pad separates the sidebar rule from the article column. The rail width
+   * includes its own left padding. */
+  --sx-gutter: 1.5rem;
+  --sx-pad: 2rem;
+  --dy-rail-gap: 1.5rem;
+  --dy-sidebar-width: 15rem;
+  --dy-toc-width: 13rem;
+  --dy-column-max: clamp(46rem, 45vw, 60rem);
+  --dy-measure: 46rem;
+  --dy-header-gap: 1.5rem;
+
+  /* Base preset variables: this design's values for the shared rules. */
+  --dy-edge: var(--sx-gutter);
+  --dy-duration: 120ms;
+  --dy-selection-bg: color-mix(in oklab, var(--ui-primary) 22%, transparent);
+  --dy-radius-lg: var(--dy-radius);
+  --dy-code-bg: var(--sx-code-bg);
+
+  /* Header and footer surfaces. */
+  --dy-topbar-bg: var(--sx-header);
+  --dy-topbar-border: none;
+  --dy-topbar-backdrop: none;
+  --dy-topbar-shadow: inset 0 -1px 0 var(--ui-border);
+  --dy-footer-bg: var(--sx-header);
+  --dy-footer-color: var(--ui-text-muted);
+  --dy-footer-shadow: inset 0 1px 0 var(--ui-border);
+  --dy-footer-link-decoration-hover: none;
+
+  /* Header controls: a white field in a hairline ring drawn outside the box
+   * (so the control keeps its width), with a faint lift. The ring darkens on
+   * hover (see the control rule below). */
+  --dy-control-bg: var(--sx-field);
+  --dy-control-border: 0;
+  --dy-control-color: var(--ui-text-muted);
+  --dy-control-shadow: var(--sx-lift), 0 0 0 1px var(--ui-border-accented);
+  --dy-control-hover-shadow: var(--sx-lift), 0 0 0 1px var(--ui-text-dimmed);
+  --dy-filter-border: 1px solid var(--ui-border-accented);
+  --dy-control-hover-bg: var(--sx-field);
+  --dy-control-weight: 500;
+
+  /* Header section tabs (the underline mark is drawn below). */
+  --dy-nav-gap: 0;
+  --dy-nav-pad: 0 0.75rem;
+  --dy-nav-weight: 500;
+  --dy-nav-radius: 0;
+  --dy-nav-color: var(--ui-text-muted);
+  --dy-nav-hover-color: var(--ui-text-highlighted);
+  --dy-nav-active-color: var(--ui-primary);
+  --dy-nav-active-weight: 600;
+  --dy-nav-icon-display: none;
+
+  /* Three panes from edge to edge. */
+  --dy-shell-inset: 0px;
+  --dy-shell-gap: 0px;
+  --dy-sidebar-padding: 1rem var(--sx-gutter) 2rem;
+  --dy-sidebar-margin: 0;
+
+  /* Labels and sidebar rows. */
+  --dy-label-tracking: 0.07em;
+  --dy-sidebar-pad: 0.3125rem 0.625rem;
+  --dy-sidebar-color: var(--sx-nav);
+  --dy-sidebar-hover-bg: var(--ui-bg-elevated);
+  --dy-sidebar-active-bg: var(--sx-accent-soft);
+  --dy-sidebar-active-weight: 600;
+  --dy-sidebar-radius: var(--dy-radius-sm);
+  --dy-sidebar-pill-inset: 0;
+  --dy-sidebar-icon-display: none;
+  --dy-sidebar-section-gap: 0.875rem;
+  --dy-toc-pad-block: 0.3125rem;
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  --dy-toc-active-color: var(--ui-text-muted);
+  --dy-toc-current-color: var(--ui-primary);
+  --dy-toc-current-weight: 500;
+  --dy-toc-indicator-display: none;
+  --dy-toc-bar-width: 2px;
+  --dy-toc-bar-color: var(--ui-primary);
+
+  /* Previous and next: one ruled row split in two. */
+  --dy-surround-gap: 0px;
+  --dy-surround-margin-top: 3rem;
+  --dy-surround-pad: 0.875rem 1rem;
+  --dy-surround-border: 0;
+  --dy-surround-radius: 0;
+  --dy-surround-bg: transparent;
+  --dy-surround-hover-bg: var(--ui-bg-muted);
+  --dy-surround-title-weight: 600;
+  --dy-surround-separator: none;
+
+  /* Running text. */
+  --dy-link-color: var(--ui-primary);
+  --dy-link-hover-color: var(--sx-accent-hover);
+  --dy-link-decoration: transparent;
+  --dy-link-thickness-hover: 1px;
+  --dy-link-offset: 3px;
+  --dy-xref-color: var(--ui-primary);
+  --dy-h2-space: 2.5rem 0;
+  --dy-h2-rule: 1px solid var(--ui-border);
+  --dy-h2-rule-gap: 1.5rem;
+  --dy-h3-weight: 700;
+  --dy-h3-space: 2rem 0;
+  --dy-h4-space: 1.5rem 0;
+  --dy-ul-marker: "\2022";
+  --dy-ul-indent: 1rem;
+  --dy-ol-indent: 2rem;
+  --dy-list-gap: 0.25rem;
+  --dy-marker-color: var(--ui-text-dimmed);
+  --dy-quote-rule: 3px solid var(--sx-note-bar);
+  --dy-quote-bg: transparent;
+  --dy-quote-radius: 0;
+  --dy-quote-pad: 0 0 0 2em;
+  --dy-code-inline-bg: var(--ui-bg-elevated);
+  --dy-code-inline-border: 1px solid var(--ui-border);
+  --dy-code-inline-pad: 1px 5px;
+  --dy-code-inline-weight: 500;
+  --dy-page-title-leading: 1.25;
+  --dy-table-pad: 0.5625rem 0.75rem;
+  --dy-table-edge: 1px solid var(--ui-border);
+  --dy-table-head-rule: 1px solid var(--ui-border);
+  --dy-table-head-bg: var(--ui-bg-muted);
+  --dy-table-head-weight: 700;
+  --dy-table-head-tracking: 0.07em;
+  --dy-table-hover-bg: var(--ui-bg-muted);
+
+  /* Code: a navy surface in both modes. */
+  --dy-block-gap: 1rem;
+  --dy-code-pad-block: 0.875rem;
+  --dy-code-pad-inline: 1rem;
+  --dy-code-bar-bg: var(--sx-code-bar);
+  --dy-code-bar-fg: var(--shiki-foreground);
+  --dy-code-bar-pad: 0 1rem;
+  --dy-copy-inset: 0.3125rem;
+  --dy-copy-inset-titled: 0.3125rem;
+  --dy-copy-fg: var(--sx-code-dim);
+  --dy-copy-fg-hover: var(--sx-code-strong);
+  --dy-copy-bg-hover: color-mix(
+    in oklab,
+    var(--sx-code-strong) 12%,
+    transparent
+  );
+  --dy-copy-border-hover: transparent;
+  --dy-copy-fg-done: var(--shiki-token-string);
+  --dy-tab-font: var(--font-sans);
+  --dy-tab-fg: var(--sx-code-dim);
+  --dy-tab-fg-hover: var(--shiki-foreground);
+  --dy-tab-fg-active: var(--sx-code-strong);
+  --dy-tab-accent: var(--sx-code-strong);
+  --dy-tab-strip-bg: var(--sx-code-bar);
+  --dy-output-bg: var(--ui-bg-muted);
+  --dy-output-label-font: var(--font-sans);
+  --dy-output-label-fg: var(--ui-text-muted);
+
+  /* Callouts: a 3px bar over a faint fill of the bar color, no icon. */
+  --dy-callout-note: var(--sx-note-bar);
+  --dy-callout-tip: var(--sx-tip-bar);
+  --dy-callout-warning: var(--sx-warn-bar);
+  --dy-callout-important: var(--sx-important-bar);
+  --dy-callout-caution: var(--sx-danger-bar);
+  --dy-callout-bar-strong: 3px;
+  --dy-callout-tint-quiet: 7%;
+  --dy-callout-tint-strong: 7%;
+  --dy-callout-pad-start: 1rem;
+  --dy-callout-pad-block: 0.75rem;
+  --dy-callout-pad-end: 1rem;
+  --dy-callout-radius: 0 var(--dy-radius-sm) var(--dy-radius-sm) 0;
+  --dy-callout-title-weight: 600;
+  --dy-callout-title-weight-strong: 600;
+  --dy-callout-icon-display: none;
+}
+/* The gutter and the header ground follow the viewport: tighter on phones,
+ * where the header is one row on the page ground. */
+@media (max-width: 1023.98px) {
+  :root {
+    --dy-edge: 1.25rem;
+    --dy-topbar-bg: var(--ui-bg);
+  }
+}
+/* The header search field is centered in the top row and grows with the
+ * viewport. */
+@media (min-width: 1024px) {
+  :root {
+    --dy-search-width: clamp(14rem, 28vw, 30rem);
+    --dy-search-width-compact: clamp(14rem, 28vw, 30rem);
+    --dy-search-gap: 0px;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --sx-pad: 3rem;
+    --dy-sidebar-width: 17.5rem;
+    --dy-toc-width: 15rem;
+  }
+}
+@media (min-width: 1600px) {
+  :root {
+    --dy-toc-width: 17.5rem;
+  }
+}
+@media (min-width: 2200px) {
+  :root {
+    --dy-sidebar-width: 20rem;
+    --dy-toc-width: 20rem;
+  }
+}
+
+:root,
+body {
+  color: var(--ui-text);
+  background: var(--ui-bg);
+}
+
+/* ── Shell: three panes from edge to edge ──
+ * Sidebar on the left viewport edge, rail on the right viewport edge, and
+ * the article column centered in the space between them. Hairlines
+ * separate the panes from header to footer. */
+@media (max-width: 1023.98px) {
+  div:has(> .dy-shell) {
+    padding-inline: var(--dy-edge);
+  }
+}
+@media (min-width: 1024px) {
+  .dy-shell .dy-main {
+    padding-top: 2rem;
+    padding-left: var(--sx-pad);
+    padding-right: var(--sx-pad);
+  }
+  /* A page with a rail: the rail reaches the right gutter, and a hairline
+   * runs down its left side for the full height of the page. On a site
+   * with a rail, a page without one keeps the rail's space and the
+   * hairline too, so the column sits in the same place on every page. */
+  .dy-shell .dy-main:has(.dy-toc) {
+    padding-right: var(--sx-gutter);
+  }
+  .dy-shell.dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-landing)) {
+    padding-right: calc(var(--sx-gutter) + var(--dy-rail-reserve));
+  }
+  .dy-shell .dy-main:has(.dy-toc):not(:has(.dy-landing)),
+  .dy-shell.dy-shell--rail .dy-main:not(:has(.dy-landing)) {
+    background: linear-gradient(var(--ui-border), var(--ui-border)) no-repeat
+      right calc(var(--sx-gutter) + var(--dy-toc-width)) top / 1px 100%;
+  }
+  /* A page without a rail on a site without one: the column is centered
+   * right of the sidebar. */
+  .dy-shell:not(.dy-shell--rail)
+    .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    width: 100%;
+    max-width: calc(var(--dy-column-max) + 2 * var(--sx-pad));
+    margin-inline: auto;
+  }
+}
+
+/* ── Header ──
+ * Fill, hairline, gutter, logo, and control look come from the base
+ * variables set on :root. */
+
+/* Two rows on wide screens: logo, search, and controls on a 56px row,
+ * section tabs on a 44px row beneath it. */
+@media (min-width: 1024px) {
+  :root:has(
+    header[data-slot="root"] :is([data-slot="center"] nav, .dy-header-nav)
+  ) {
+    --ui-header-height: 6.25rem;
+  }
+  header[data-slot="root"]:has(:is([data-slot="center"] nav, .dy-header-nav)) {
+    background:
+      linear-gradient(var(--ui-border), var(--ui-border)) no-repeat 0 3.5rem /
+        100% 1px,
+      linear-gradient(var(--sx-header) 0 3.5rem, var(--sx-header-tabs) 3.5rem);
+  }
+  header[data-slot="root"] [data-slot="container"] {
+    height: 3.5rem;
+    position: static;
+  }
+  header[data-slot="root"] [data-slot="center"] {
+    position: absolute;
+    left: calc(var(--dy-edge) - 0.75rem);
+    right: calc(var(--dy-edge) - 0.75rem);
+    bottom: 0;
+    height: 2.75rem;
+    transform: none;
+    display: flex;
+    align-items: stretch;
+  }
+  header[data-slot="root"] [data-slot="center"] > nav {
+    width: 100%;
+  }
+  /* Search is centered in the top row; its width comes from the search
+   * variables. */
+  header[data-slot="root"] .dy-search-field {
+    position: absolute;
+    top: 0.75rem;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/* Section tabs: full-height entries on the second header row. Typography,
+ * color, and the hidden leading icon come from the nav variables; the mark
+ * is an underline inset from the tab's edges. */
+header [data-slot="center"] nav > div {
+  height: 100%;
+}
+header [data-slot="center"] [data-slot="list"] {
+  height: 100%;
+  align-items: stretch;
+}
+header [data-slot="center"] [data-slot="item"] {
+  height: 100%;
+  padding-block: 0;
+  display: flex;
+}
+header [data-slot="center"] [data-slot="linkTrailing"] {
+  display: none;
+}
+header [data-slot="center"] [data-slot="link"] {
+  height: 100%;
+  line-height: 1.25rem;
+  position: relative;
+}
+header [data-slot="center"] [data-slot="link"]::before {
+  display: none;
+}
+header [data-slot="center"] [data-slot="link"]::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+  transition: background-color var(--dy-duration) ease;
+}
+header [data-slot="center"] [data-slot="link"]:hover::after {
+  background: var(--ui-border-accented);
+}
+header
+  [data-slot="center"]
+  [data-slot="link"]:is([data-active], [aria-current])::after {
+  background: var(--ui-primary);
+}
+
+/* The header controls are medium weight, and their hover ring is the darker
+ * hairline. The search field's keyboard hint is an outlined key. */
+header[data-slot="root"] [data-slot="right"] button[data-slot="base"] {
+  font-weight: var(--dy-control-weight);
+}
+header[data-slot="root"] [data-slot="right"] button[data-slot="base"]:hover {
+  box-shadow: var(--dy-control-hover-shadow);
+}
+header .dy-search-field {
+  --dy-kbd-bg: transparent;
+  --dy-kbd-shadow: none;
+}
+header[data-slot="root"] .dy-search-field [data-slot="leadingIcon"] {
+  width: 1rem;
+  height: 1rem;
+}
+header[data-slot="root"] .dy-search-field kbd {
+  border: 1px solid var(--ui-border-accented);
+  color: var(--ui-text-muted);
+}
+
+/* ── Sidebar ──
+ * Row size, padding, colors, fills, and hidden icons come from the base
+ * variables; the rules here set row weight, group rows, and nested lists. */
+.dy-shell aside {
+  background: var(--ui-bg);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"]) li {
+  margin-block: 0;
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  a[data-slot="link"]:not([aria-current="page"]) {
+  font-weight: 400;
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  a[data-slot="link"] {
+  line-height: 1.25rem;
+}
+/* Group rows: chevron before the label, label bold while open. */
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button {
+  min-height: 0;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  color: var(--dy-sidebar-color);
+  font-weight: 400;
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button
+  [data-slot="linkTrailing"] {
+  margin-inline-start: -0.125rem;
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button[data-state="open"] {
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="linkTrailingIcon"] {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--ui-text-dimmed);
+}
+/* Closed groups point right, open groups point down. */
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button[data-state="closed"]
+  [data-slot="linkTrailingIcon"] {
+  transform: rotate(-90deg);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  [data-slot="itemWithChildren"]
+  > button[data-state="open"]
+  [data-slot="linkTrailingIcon"] {
+  transform: none;
+}
+/* Nested entries: muted, indented one step per level, on a guide line. */
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"]) ul ul {
+  border: 0;
+  border-left: 1px solid var(--ui-border);
+  margin-inline-start: 1rem;
+  padding-inline-start: 0.375rem;
+  margin-block: 0.125rem 0.375rem;
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  ul
+  ul
+  a[data-slot="link"]:not([aria-current="page"]) {
+  color: var(--ui-text-muted);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  ul
+  ul
+  a[data-slot="link"]:not([aria-current="page"]):hover {
+  color: var(--ui-text-highlighted);
+}
+:is([aria-label="Section navigation"], [aria-label="Mobile navigation"])
+  ul
+  ul
+  :is(a, button)::after {
+  display: none;
+}
+/* Section labels and the rules between sections. */
+.docs-sidebar-section-label {
+  line-height: 1rem;
+}
+.docs-sidebar-section + .docs-sidebar-section {
+  padding-top: 1rem;
+  border-top: 1px solid var(--ui-border);
+}
+
+/* ── Page header ── */
+.dy-page-header .dh-eyebrow {
+  min-height: 0;
+}
+.dy-page-header .dh-eyebrow :is(.eyebrow, span, p) {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-text-muted);
+  font-weight: 700;
+}
+.dy-page-header .dh-title {
+  margin-top: 0.75rem;
+}
+.dy-page-header .dh-description {
+  margin-top: 0.5rem;
+  line-height: var(--dy-leading);
+  text-wrap: pretty;
+}
+.dy-page-header .dh-links {
+  margin-top: 1rem;
+  gap: 0;
+}
+.dy-page-header .dh-links > :is(a, button) {
+  height: auto;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+  color: var(--ui-text-muted);
+}
+.dy-page-header .dh-links > :is(a, button):first-child {
+  padding-left: 0;
+}
+.dy-page-header .dh-links > :is(a, button) + :is(a, button) {
+  border-left: 1px solid var(--ui-border);
+}
+.dy-page-header .dh-links > :is(a, button):hover {
+  color: var(--ui-text-highlighted);
+}
+
+/* Breadcrumbs: muted trail with slash separators; the current page is
+ * darker than its ancestors. */
+.dy-breadcrumbs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--dy-leading);
+  color: var(--ui-text-muted);
+}
+.dy-breadcrumbs-item a {
+  color: var(--ui-text-muted);
+  text-decoration: none;
+}
+.dy-breadcrumbs-item a:hover {
+  color: var(--ui-primary);
+  text-decoration: none;
+}
+.dy-breadcrumbs-item [aria-current="page"] {
+  color: var(--ui-text-highlighted);
+  font-weight: 500;
+}
+.dy-breadcrumbs-sep {
+  margin-inline: 0.5rem;
+  color: var(--ui-text-dimmed);
+}
+
+/* ── Content column and right rail ──
+ * The rail starts level with the page title: the page header and the
+ * article share one two-column grid, the article's own grid steps aside,
+ * and the rail spans every row. The first track takes all the room left
+ * of the rail and the column is centered in it. */
+@media (min-width: 1024px) {
+  div:has(> .dy-page-header + .dy-article > .dy-toc) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+    column-gap: var(--dy-rail-gap);
+    align-items: start;
+  }
+  div:has(> .dy-page-header + .dy-article > .dy-toc) > .dy-page-header {
+    grid-column: 1;
+    width: 100%;
+    max-width: var(--dy-column-max);
+    justify-self: center;
+  }
+  div:has(> .dy-page-header + .dy-article > .dy-toc) > .dy-article {
+    display: contents;
+  }
+  .dy-page-header + .dy-article > :not(.dy-toc) {
+    grid-column: 1;
+    width: 100%;
+    max-width: var(--dy-column-max);
+    justify-self: center;
+  }
+  .dy-page-header + .dy-article > .dy-toc {
+    grid-column: 2;
+    grid-row: 1 / span 40;
+  }
+  /* Pages whose article grid holds the rail itself (notebooks, the landing
+   * page) use the same tracks and the same centered column. */
+  .dy-article > * > .dy-column {
+    margin-inline: auto;
+  }
+  .dy-main .dy-toc {
+    margin: 0;
+    padding-inline: 0;
+  }
+  .dy-main .dy-toc [data-slot="container"] {
+    padding: 0.25rem 0 2rem var(--dy-rail-gap);
+  }
+}
+/* Running text stops at the measure; code, tables, and figures may use the
+ * whole column. */
+.docs-prose {
+  --dy-prose-measure: var(--dy-measure);
+}
+
+/* ── Table of contents ── */
+.dy-toc [data-slot="title"] {
+  line-height: 1rem;
+}
+@media (min-width: 1024px) {
+  .dy-toc p[data-slot="trigger"] {
+    margin: 0 0 0.5rem;
+    padding-block: 0.25rem;
+  }
+}
+/* The list hangs on a hairline track; the current heading marks it with a
+ * 2px accent segment. */
+.dy-toc [data-slot="content"] > ul {
+  border: 0;
+  border-left: 1px solid var(--dy-toc-rail);
+  padding: 0;
+  margin: 0;
+}
+.dy-toc li {
+  margin: 0;
+}
+.dy-toc ul ul {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Visible headings stay plain; only the current one takes the accent. */
+.dy-toc [data-slot="link"] {
+  margin-left: -1px;
+  padding-inline: 0.875rem 0;
+  line-height: 1.125rem;
+}
+.dy-toc [data-slot="link"]:not([data-current]) {
+  font-weight: 400;
+}
+.dy-toc ul ul [data-slot="link"] {
+  padding-left: 1.75rem;
+}
+.dy-toc [data-slot="link"]:not([data-current]):hover {
+  border-left-color: var(--ui-border-accented);
+}
+.dy-toc [data-slot="linkText"] {
+  line-height: 1.125rem;
+}
+/* Links under the rail (edit link and extras). */
+
+/* ── Prose ──
+ * Heading sizes, rules, and spacing, list markers, links, inline code, and
+ * block quotes come from the base variables set on :root. */
+.docs-prose :where(p),
+.docs-prose :where(ul, ol) > li {
+  font-family: var(--font-sans);
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+.docs-prose :where(p) {
+  margin-block: 0.75rem 0;
+}
+.docs-prose :where(h2, h3, h4) {
+  font-family: var(--font-sans);
+  font-variation-settings: normal;
+}
+.docs-prose :where(h2) {
+  line-height: 1.75rem;
+}
+.docs-prose :where(h3) {
+  line-height: 1.5rem;
+}
+.docs-prose :where(h4) {
+  line-height: var(--dy-leading);
+  color: var(--ui-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.docs-prose :where(h2, h3, h4) + :where(p, ul, ol) {
+  margin-top: 0.75rem;
+}
+.docs-prose :where(ul, ol) {
+  margin-block: 0.75rem 0;
+}
+.docs-prose :where(ul) > li {
+  padding-left: 0.5rem;
+}
+/* Ordered items carry a gray numeral disc. */
+.docs-prose :where(ol) > li::before {
+  content: counter(docs-ol);
+  top: 0.1875rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: var(--dy-leading);
+  text-align: center;
+  color: var(--ui-text-muted);
+}
+.docs-prose strong,
+.docs-prose b {
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+
+/* Cross-references and citations: accent, no underline until hover. */
+.docs-prose .docyard-xref,
+.docs-prose a.cite-link {
+  text-decoration: none;
+}
+.docs-prose a.cite-link {
+  color: var(--dy-xref-color);
+}
+.docs-prose .docyard-xref:hover,
+.docs-prose a.cite-link:hover {
+  color: var(--dy-link-hover-color);
+  text-decoration: underline;
+  text-decoration-thickness: var(--dy-link-thickness-hover);
+  text-underline-offset: var(--dy-link-offset);
+}
+/* Citations and bibliography entries sit on the type scale. */
+.docs-prose :is(.bib-key, .bib-body) {
+  line-height: var(--dy-leading);
+}
+.docs-prose .bib-key {
+  color: var(--ui-primary);
+}
+.docs-prose .bib-body {
+  color: var(--ui-text);
+}
+
+/* Steps: the title matches a third-level heading, the number a label. */
+/* The next section's rule follows the last step, so it draws none. */
+.docs-prose .step:last-child {
+  border-bottom: 0;
+}
+.docs-prose .step::before {
+  font-size: 0.75rem;
+  color: var(--ui-text-dimmed);
+}
+.docs-prose .step .step-title {
+  font-family: var(--font-sans);
+  line-height: 1.5rem;
+  font-weight: 700;
+  color: var(--ui-text-highlighted);
+}
+
+/* Diagrams sit in a tinted, hairline-edged box. */
+.docs-prose .mermaid-diagram {
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+
+/* Inline code is the same chip wherever it sits: in tables, callouts,
+ * headings, and links as in running text. */
+@media (forced-colors: none) {
+  .docs-prose :is(table, .docyard-callout, h1, h2, h3, h4, a) :not(pre) > code {
+    padding: var(--dy-code-inline-pad);
+    border: var(--dy-code-inline-border);
+    border-radius: var(--dy-code-inline-radius);
+    background: var(--dy-code-inline-bg);
+    color: var(--dy-code-inline-fg);
+    font-weight: var(--dy-code-inline-weight);
+  }
+}
+
+/* ── Code blocks: navy in both modes ──
+ * The box is drawn on the wrapper, with a bar across its top; the listing
+ * inside is a bare navy strip. Ground, sizes, padding, bar, and copy button
+ * colors come from the base variables. */
+.docs-prose .docyard-code-block {
+  background: var(--dy-code-bg);
+  border: 1px solid var(--sx-code-edge);
+  border-radius: var(--dy-block-radius);
+  padding-top: 2.25rem;
+  overflow: hidden;
+}
+.docs-prose .docyard-code-block::before,
+.docs-prose .docyard-code-block .docyard-code-block__title {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2.25rem;
+  padding: var(--dy-code-bar-pad);
+  display: flex;
+  align-items: center;
+  background: var(--dy-code-bar-bg);
+  border: 0;
+}
+/* Without a filename the bar shows the language as a small label. */
+.docs-prose .docyard-code-block::before {
+  content: attr(data-language);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sx-code-dim);
+}
+.docs-prose .docyard-code-block[data-filename]::before {
+  content: none;
+}
+.docs-prose .docyard-code-block .docyard-code-block__title {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.docs-prose .docyard-code-block > pre,
+.docs-prose :where(pre) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  /* Listings that bring their own ground (the citation box) are navy too. */
+  background: var(--dy-code-bg);
+  color: var(--shiki-foreground);
+  font-family: var(--font-mono);
+  line-height: var(--dy-leading);
+  font-weight: 400;
+}
+.docs-prose :where(pre) {
+  border-radius: var(--dy-block-radius);
+}
+.docs-prose .docyard-code-block > pre {
+  border-radius: 0;
+}
+/* Copy button: centered in the title bar, quiet until hovered. */
+.docs-prose .docyard-code-block .docyard-code-block__copy {
+  height: 1.625rem;
+  padding: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+/* On the navy ground the focus ring is white. */
+.docs-prose .docyard-code-block .docyard-code-block__copy:focus-visible,
+.docs-prose .ct .ct-tab:focus-visible {
+  outline-color: var(--sx-code-strong);
+  outline-offset: var(--dy-focus-inset);
+}
+
+/* Notebook outputs: a light panel joined to the navy cell above it. */
+.docs-prose .docyard-nb-output-wrap {
+  margin-block: 1.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0 0 var(--dy-block-radius) var(--dy-block-radius);
+}
+.docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) {
+  border-radius: var(--dy-block-radius) var(--dy-block-radius) 0 0;
+}
+.docs-prose .docyard-nb-output-wrap .docyard-nb-output-label {
+  font-weight: 700;
+  letter-spacing: var(--dy-label-tracking);
+  text-transform: uppercase;
+}
+.docs-prose .docyard-nb-output-wrap :where(pre) {
+  background: transparent;
+  color: var(--ui-text);
+}
+.dy-notebook-flag {
+  margin-block: 0.75rem 1.5rem;
+}
+/* The notebook rail sits in the article grid, below the breadcrumbs and
+ * the flag; lift it by their height so it starts level with the trail, as
+ * on every other page. */
+@media (min-width: 1024px) {
+  .dy-notebook-page > .dy-article > .dy-toc {
+    margin-top: calc(-3.5rem - 13px);
+  }
+}
+/* Embedded components (alerts, cards) keep clear of the text above. */
+.docs-prose :where(p) + :where(div[data-slot="root"]) {
+  margin-top: 1rem;
+}
+
+/* Code tabs: text tabs in the navy title bar. */
+.docs-prose .ct {
+  border: 1px solid var(--sx-code-edge);
+  background: var(--dy-code-bg);
+  overflow: hidden;
+}
+.docs-prose .ct .ct-strip {
+  border-bottom: 0;
+}
+.docs-prose .ct .ct-tab,
+.docs-prose .ct .ct-tab:is(.ct-tab--active, [aria-selected="true"]) {
+  font-weight: 500;
+}
+.docs-prose .ct .docyard-code-block {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+
+/* In-page tabs (Nuxt UI): accent text with an underline on a hairline. */
+.docs-prose [role="tablist"] {
+  background: transparent;
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
+  padding: 0;
+}
+.docs-prose [role="tab"]:not(.ct-tab) {
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  border-radius: 0;
+  padding: 0.625rem 1rem;
+}
+.docs-prose [role="tab"]:not(.ct-tab):hover {
+  color: var(--ui-text-highlighted);
+}
+.docs-prose
+  [role="tab"]:not(.ct-tab):is([aria-selected="true"], [data-state="active"]) {
+  color: var(--ui-primary);
+}
+.docs-prose [role="tablist"] [data-slot="indicator"] {
+  background: var(--ui-primary);
+  height: 2px;
+  bottom: -1px;
+  top: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ── Callouts: 3px bar, faint fill of the bar color, no icon ──
+ * Five tones: note (slate), important (accent), tip (green),
+ * warning (amber), and caution or danger (red). Bar, fill, padding, and
+ * the hidden icon come from the base variables; the title color is its own
+ * darker step of each tone. */
+.docyard-callout {
+  --sx-title: var(--sx-nav);
+}
+.docs-prose .docyard-callout {
+  margin-block: 1.25rem 1rem;
+}
+.docyard-callout[data-callout-type="warning"] {
+  --sx-title: var(--sx-warn-title);
+}
+.docyard-callout:is(
+  [data-callout-type="caution"],
+  [data-callout-type="danger"],
+  [data-callout-type="error"]
+) {
+  --sx-title: var(--sx-danger-title);
+}
+/* Danger and error are red here, while important stays accent. */
+.docyard-callout:is([data-callout-type="danger"], [data-callout-type="error"]) {
+  color: var(--sx-danger-bar);
+}
+.docyard-callout[data-callout-type="important"] {
+  --sx-title: var(--sx-important-title);
+}
+.docyard-callout:is([data-callout-type="tip"], [data-callout-type="success"]) {
+  --sx-title: var(--sx-tip-title);
+}
+.docyard-callout [data-slot="title"] {
+  line-height: 1.25rem;
+  /* The theme colors the title of warning, important, and caution callouts
+   * with a more specific rule, so this one is marked important. */
+  color: var(--sx-title);
+}
+.docyard-callout [data-slot="description"] {
+  margin-top: 0.125rem;
+  padding-left: 0;
+  opacity: 1;
+  color: var(--ui-text-toned);
+}
+.docyard-callout [data-slot="description"] :where(p, li) {
+  line-height: var(--dy-leading);
+  color: var(--ui-text-toned);
+}
+.docyard-callout [data-slot="description"] > :first-child {
+  margin-top: 0;
+}
+.docyard-callout [data-slot="description"] > :last-child {
+  margin-bottom: 0;
+}
+
+/* ── Tables: hairline rows under a tinted label row ──
+ * Frame, rules, head, hover, and cell padding come from the base
+ * variables. */
+.docs-prose table {
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-block: 1rem 0.5rem;
+}
+.docs-prose table thead {
+  border: 0;
+}
+.docs-prose table th {
+  padding: 0.5rem 0.75rem;
+  vertical-align: bottom;
+  line-height: 1rem;
+}
+.docs-prose table td {
+  line-height: 1.25rem;
+  color: var(--ui-text);
+}
+.docs-prose table tbody tr {
+  border: 0;
+}
+.docs-prose table tbody td:first-child {
+  color: var(--ui-text-highlighted);
+  font-weight: 500;
+}
+/* Table captions follow the figure caption look. */
+.docs-prose caption {
+  line-height: var(--dy-leading);
+  color: var(--dy-caption-fg);
+}
+
+/* ── Previous / next: one hairline-ruled row split in two ──
+ * Gap, margin, link box, labels, titles, and the hidden separator come from
+ * the base variables. */
+.dy-surround.dy-surround {
+  border-block: 1px solid var(--ui-border);
+}
+.dy-surround .dy-surround-link {
+  box-shadow: none;
+  transition: background-color var(--dy-duration) ease;
+}
+.dy-surround .dy-surround-link--prev {
+  padding-left: 0.5rem;
+}
+.dy-surround .dy-surround-link--next {
+  padding-right: 0.5rem;
+}
+@media (min-width: 640px) {
+  .dy-surround > :nth-child(2) {
+    border-left: 1px solid var(--ui-border);
+  }
+}
+@media (max-width: 639.98px) {
+  .dy-surround > .dy-surround-link + .dy-surround-link {
+    border-top: 1px solid var(--ui-border);
+  }
+}
+.dy-surround .dy-surround-arrow {
+  color: var(--ui-text-dimmed);
+  transition:
+    color var(--dy-duration) ease,
+    transform var(--dy-duration) ease;
+}
+.dy-surround .dy-surround-link--prev:hover .dy-surround-arrow {
+  transform: translateX(-2px);
+}
+.dy-surround .dy-surround-link--next:hover .dy-surround-arrow {
+  transform: translateX(2px);
+}
+
+/* ── Footer: tinted band on the same gutter as the header ──
+ * Fill, hairline, padding, and link sizes come from the base variables; the
+ * footer's own action links follow the nav links. */
+footer a {
+  color: var(--dy-footer-link-color);
+}
+footer a:hover {
+  color: var(--dy-footer-link-hover);
+  text-decoration: none;
+}
+
+/* ── Landing page ──
+ * The hero is a tinted band across the whole area right of the sidebar,
+ * closed by a hairline; the page body below it uses the same centered
+ * column and right-edge rail as every other page. */
+.dy-landing > div {
+  max-width: none;
+}
+.dy-landing .dy-hero.dy-hero {
+  padding-block: 0;
+}
+@media (max-width: 1023.98px) {
+  .dy-landing .dy-hero.dy-hero {
+    padding-block: 0.5rem 2rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--ui-border);
+  }
+  /* The body keeps clear of the collapsed outline bar above it. */
+  .dy-landing > .dy-article:has(> .dy-toc) .docs-prose {
+    margin-top: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .dy-shell .dy-main:has(.dy-landing) {
+    padding: 0;
+  }
+  .dy-landing > div:has(> .dy-hero) {
+    padding: 3.5rem var(--sx-pad);
+    background:
+      radial-gradient(
+        60rem 20rem at 85% 0%,
+        color-mix(in srgb, var(--ui-primary) 9%, transparent),
+        transparent 70%
+      ),
+      var(--ui-bg-muted);
+    border-bottom: 1px solid var(--ui-border);
+  }
+  .dy-landing .dy-hero.dy-hero {
+    max-width: 80rem;
+    margin-inline: auto;
+  }
+  .dy-landing > .dy-article {
+    max-width: none;
+    padding: 2rem var(--sx-gutter) 0 var(--sx-pad);
+  }
+  .dy-landing > .dy-article:not(:has(> .dy-toc)) {
+    padding-right: var(--sx-pad);
+  }
+  .dy-landing > .dy-article:has(> .dy-toc) {
+    background: linear-gradient(var(--ui-border), var(--ui-border)) no-repeat
+      right calc(var(--sx-gutter) + var(--dy-toc-width)) top / 1px 100%;
+  }
+  .dy-landing > .dy-article > .dy-toc [data-slot="container"] {
+    padding-top: 2rem;
+  }
+}
+.dy-hero.dy-hero .dy-hero-title.dy-hero-title {
+  font-family: var(--font-sans);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: normal;
+  color: var(--ui-text-highlighted);
+}
+.dy-hero.dy-hero .dy-hero-lead.dy-hero-lead {
+  margin-top: 1rem;
+  max-width: 36rem;
+  line-height: var(--dy-leading);
+  color: var(--ui-text-muted);
+}
+.dy-hero .dy-hero-specs {
+  font-family: var(--font-sans);
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  border-top-color: var(--ui-border);
+}
+/* Eyebrow labels: small uppercase sans, as in section labels. */
+.eyebrow.eyebrow {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  color: var(--ui-primary);
+}
+.dy-landing .dy-hero-badge {
+  border-radius: var(--ui-radius);
+  border-color: var(--ui-border-accented);
+  color: var(--ui-primary);
+  background: var(--ui-bg);
+  font-weight: 500;
+}
+.dy-landing .dy-hero-badge:hover {
+  border-color: var(--ui-primary);
+}
+.dy-landing .dy-hero-terminal {
+  background: var(--sx-code-bg);
+  border: 1px solid var(--sx-code-edge);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--sx-float);
+  color: var(--shiki-foreground);
+}
+.dy-landing .dy-hero-terminal-bar {
+  background: var(--sx-code-bar);
+  border-bottom: 0;
+}
+.dy-landing .dy-hero-terminal pre {
+  background: transparent;
+  color: var(--shiki-foreground);
+}
+.dy-landing .dy-hero-terminal .dy-hero-terminal-line {
+  font-size: inherit;
+}
+.dy-landing .dy-hero-terminal pre :is(span, em, i) {
+  color: inherit;
+}
+.dy-landing .dy-hero-terminal .dy-hero-terminal-line[data-comment] {
+  color: var(--shiki-token-comment);
+  opacity: 1;
+}
+.dy-landing
+  .dy-hero-terminal
+  .dy-hero-terminal-line:not([data-comment])::before {
+  color: var(--shiki-token-keyword);
+  opacity: 1;
+}
+
+/* ── Buttons ── */
+.dy-hero-actions a {
+  border-radius: var(--ui-radius);
+  font-weight: 600;
+  transition:
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.dy-hero-actions a:first-of-type,
+:where(.docs-prose) a.dy-variant-solid:where(.dy-color-primary),
+:where(.docs-prose) button.dy-variant-solid:where(.dy-color-primary) {
+  background: var(--ui-primary);
+  color: var(--ui-bg);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--sx-press);
+}
+.dy-hero-actions a:first-of-type:hover {
+  background: var(--sx-accent-hover);
+}
+.dy-hero-actions a:not(:first-of-type) {
+  background: var(--sx-field);
+  color: var(--ui-text-highlighted);
+  box-shadow:
+    var(--sx-lift),
+    0 0 0 1px var(--ui-border-accented);
+}
+.dy-hero-actions a:not(:first-of-type):hover {
+  box-shadow:
+    var(--sx-lift),
+    0 0 0 1px var(--ui-text-dimmed);
+}
+
+/* Text links get the small radius so their ring matches the controls. */
+:where(a, [role="tab"]):focus-visible {
+  border-radius: var(--dy-radius-sm);
+}
+/* Rows that fill their track keep the ring inside it. */
+:is(header [data-slot="center"], .dy-surround) :is(a, button):focus-visible {
+  outline-offset: var(--dy-focus-inset);
+}
+
+/* The landing hero is placed by the rules above, so the theme's default
+ * offset for it is switched off. Zero specificity keeps those rules in
+ * charge. */
+:where(.dy-landing--column > :first-child) {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+/* The page header shares the article grid here, so the theme's default
+ * offset for it is switched off. The notebook flag and breadcrumbs keep
+ * theirs. */
+:where(.dy-page-header) {
+  margin-left: 0;
+}
+
+/* Line length of running text, about 85 characters in this preset's body
+ * font. The base preset applies it. */
+:root {
+  --dy-line-length: 39em;
+}

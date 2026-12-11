@@ -1,0 +1,1530 @@
+/* Preset component styles */
+
+/* ── Tokens ─────────────────────────────────────────────────────────── */
+/* The one place this file writes color values. Surfaces, text, borders, and
+ * the link color are Nuxt UI variables (the ui: block of DESIGN.md); the
+ * colors below are the ones this preset needs beyond them. Each is one
+ * variable that follows the color mode through light-dark(). */
+:root {
+  /* The page is a soft gray canvas; navigation and content sit on it as
+   * cards filled with --ui-bg. */
+  --pt-canvas: light-dark(#f1f2f4, #0a0f10);
+  --pt-subtle: color-mix(in oklab, var(--ui-bg-muted) 57%, var(--ui-bg));
+
+  /* One accent. --pt-accent fills (markers, primary button, focus ring);
+   * --ui-primary is the same green at text contrast (links, labels) and
+   * --pt-accent-strong its hover step. */
+  --pt-accent: light-dark(#008060, #2fb891);
+  --pt-accent-strong: light-dark(#004c3a, #9aecd4);
+  --pt-on-accent: light-dark(#ffffff, #06100d);
+
+  --pt-raise: 0 1px 0 light-dark(rgb(22 29 37 / 0.08), rgb(0 0 0 / 0.6));
+  --pt-card-shadow:
+    0 1px 2px light-dark(rgb(22 29 37 / 0.06), rgb(0 0 0 / 0.5)),
+    0 6px 16px -6px light-dark(rgb(22 29 37 / 0.1), transparent),
+    0 8px 20px -8px light-dark(transparent, rgb(0 0 0 / 0.6));
+
+  /* Callouts: a mark color (icon, outline), a ground, and a text color per
+   * type. Notes take the neutral text and surface variables. */
+  --pt-tip: light-dark(#5a4fe6, #9d98ff);
+  --pt-tip-bg: light-dark(#edecff, #1e1a45);
+  --pt-tip-fg: light-dark(#3f3a94, #cdcbff);
+  --pt-caution: light-dark(#6b7223, #ebaf26);
+  --pt-caution-bg: light-dark(#f3f8cf, #2b1d04);
+  --pt-caution-fg: light-dark(#454a1c, #e6b040);
+  --pt-critical: light-dark(#c5280c, #ff6a52);
+  --pt-critical-bg: light-dark(#fee9e8, #330700);
+  --pt-critical-fg: light-dark(#8e1a05, #ff8a80);
+
+  /* Code is a dark teal card in both modes. */
+  --pt-code-card: light-dark(#2b4448, #1f3539);
+  --pt-code-border: light-dark(#2b4448, #2c484d);
+  --pt-code-bar: light-dark(#203336, #17282b);
+  --pt-code-bar-fg: #b4e4ec;
+  --pt-code-strong: #ffffff;
+  --pt-code-gutter: #8fbfc7;
+  --pt-code-hover: light-dark(#36565b, #2c464b);
+  --shiki-foreground: #eef1f1;
+  --shiki-token-comment: #9ccbd3;
+  --shiki-token-constant: #a3dffd;
+  --shiki-token-function: #f3f973;
+  --shiki-token-tag: #b6c3e6;
+  --shiki-token-keyword: #2ff5c1;
+  --shiki-token-string: #ffaba7;
+  --shiki-token-string-expression: #ffaba7;
+  --shiki-token-variable: #a9c1f9;
+  --shiki-token-invalid: #ffaba7;
+  --shiki-token-link: #a3dffd;
+  --shiki-token-punctuation: #eef1f1;
+  --shiki-token-inserted: #63f44c;
+  --shiki-token-deleted: #ffaba7;
+  --shiki-token-changed: #f3f973;
+
+  --pt-hero: linear-gradient(
+    135deg,
+    light-dark(#e3f6f1, #0f2a26) 0%,
+    light-dark(#ddf3f8, #0e2a30) 55%,
+    light-dark(#e9eefc, #171f38) 100%
+  );
+  --pt-hero-border: light-dark(#cfe6e6, #1f3a3d);
+}
+
+/* ── Settings for the shared rules ──────────────────────────────────── */
+/* The base preset draws focus rings, controls, sidebar rows, the outline,
+ * code, callouts, tables, and running text from these variables; the rules
+ * below only add what the variables cannot say. */
+:root {
+  /* Corners: controls take --ui-radius, chips three quarters of it, boxes
+   * five quarters; cards take one and a half (written where they are drawn). */
+  --dy-radius-sm: calc(var(--ui-radius) * 0.75);
+  --dy-radius-lg: calc(var(--ui-radius) * 1.25);
+
+  /* Layout: the canvas gap, the card padding, the reading column, and the
+   * rail. --dy-edge is the shared left edge of logo, navigation text, and
+   * footer: the gap, the card border, and the card's inner padding. */
+  --pt-gap: calc(var(--spacing) * 2);
+  --pt-pad: calc(var(--spacing) * 10);
+  --dy-edge: calc(var(--pt-gap) + 1px + var(--spacing) * 3);
+  --dy-sidebar-width: 284px;
+  --dy-toc-width: 15rem;
+  --pt-col: 44rem;
+  --dy-column-max: var(--pt-col);
+
+  --dy-focus-color: var(--pt-accent);
+  --dy-duration: 120ms;
+  --dy-ease: ease;
+  --dy-scrollbar-width: thin;
+  --dy-sticky-gap: 24px;
+
+  /* Header: edge to edge on the canvas, no fill change, no bottom edge. */
+  --dy-topbar-bg: var(--pt-canvas);
+  --dy-topbar-backdrop: none;
+  --dy-topbar-shadow: none;
+  --dy-topbar-border: none;
+
+  /* Controls are small white buttons with a hairline and a raised edge. The
+   * hairline is a 1px ring outside the box, so the control keeps its size. */
+  --dy-control-height: 32px;
+  --dy-control-color: var(--ui-text);
+  --dy-control-border: 0;
+  --dy-control-shadow: 0 0 0 1px var(--ui-border), var(--pt-raise);
+  --dy-control-hover-bg: var(--ui-bg);
+  --dy-control-hover-shadow:
+    0 0 0 1px var(--ui-border-accented), var(--pt-raise);
+  --dy-search-color: var(--ui-text);
+  --dy-search-width: clamp(12rem, 22vw, 26rem);
+  --dy-search-width-compact: clamp(12rem, 22vw, 26rem);
+  --dy-logo-weight: 600;
+
+  /* Section tabs: a raised white pill marks the current one. */
+  --dy-nav-pad: 0 12px;
+  --dy-nav-weight: 500;
+  --dy-nav-radius: var(--dy-radius);
+  --dy-nav-color: var(--ui-text-muted);
+  --dy-nav-hover-color: var(--ui-text-highlighted);
+  --dy-nav-hover-bg: color-mix(
+    in oklab,
+    var(--ui-text-highlighted) 6%,
+    transparent
+  );
+  --dy-nav-active-color: var(--ui-text-highlighted);
+  --dy-nav-active-weight: 600;
+  --dy-nav-active-bg: var(--ui-bg);
+  --dy-nav-active-shadow: 0 0 0 1px var(--ui-border), var(--pt-raise);
+
+  /* Page frame: the navigation is a floating card, the content another. */
+  --dy-shell-inset: var(--pt-gap);
+  --dy-shell-gap: var(--pt-gap);
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-padding: 8px 0 0;
+  --dy-rail-gap: var(--pt-pad);
+  --dy-header-gap: 20px;
+  --dy-header-pad: 0px;
+  --dy-header-rule: none;
+  --dy-sidebar-pad: 5px 8px 5px 28px;
+  --dy-sidebar-color: var(--ui-text);
+  --dy-sidebar-hover-bg: var(--ui-bg-muted);
+  --dy-sidebar-active-color: var(--ui-text-highlighted);
+  --dy-sidebar-active-weight: 600;
+  --dy-sidebar-active-bg: color-mix(
+    in oklab,
+    var(--ui-bg-accented) 56%,
+    var(--ui-bg-muted)
+  );
+  --dy-sidebar-pill-inset: 0;
+  --dy-sidebar-icon-display: none;
+  --dy-sidebar-section-gap: 4px;
+  --dy-toc-pad-block: 0px;
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  --dy-toc-active-color: var(--ui-text-muted);
+  --dy-toc-current-color: var(--ui-text-highlighted);
+  --dy-toc-current-weight: 600;
+  --dy-toc-rail: var(--ui-border);
+  --dy-toc-indicator-display: none;
+
+  /* Previous and next links are two bordered cards. */
+  --dy-surround-gap: 12px;
+  --dy-surround-min-height: 60px;
+  --dy-surround-pad: 10px 14px;
+  --dy-surround-border: 1px solid var(--ui-border);
+  --dy-surround-radius: var(--dy-radius-lg);
+  --dy-surround-hover-border: var(--ui-border-accented);
+  --dy-surround-hover-bg: var(--pt-subtle);
+  --dy-surround-hover-color: var(--ui-primary);
+  --dy-surround-title-weight: 600;
+  --dy-surround-title-leading: 1.25rem;
+
+  /* Blocks are separated by 16px below; headings carry their own space
+   * above. */
+  --dy-block-gap: 16px;
+  --dy-block-gap-start: 0px;
+  --dy-block-border: 1px solid var(--ui-border);
+
+  /* Code is a dark teal card in both modes, with line numbers. The listing
+   * has no start padding; each line carries its own 46px gutter (a 32px
+   * number column and a 14px gap). */
+  --dy-code-bg: var(--pt-code-card);
+  --dy-code-pad-block: 8px;
+  --dy-code-pad-inline: 0px;
+  --dy-code-copy-reserve: 14px;
+  --dy-code-lines: counter(dy-line);
+  --dy-code-gutter: 32px;
+  --dy-copy-inset: 6px;
+  --dy-copy-inset-titled: 6px;
+  --dy-copy-fg: var(--pt-code-bar-fg);
+  --dy-copy-fg-hover: var(--pt-code-strong);
+  --dy-copy-bg-hover: var(--pt-code-hover);
+  --dy-copy-border-hover: transparent;
+  --dy-copy-fg-done: var(--pt-code-strong);
+  --dy-tab-font: var(--font-sans);
+  --dy-tab-pad: 4px 12px;
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg-active: var(--ui-text-highlighted);
+  --dy-tab-strip-bg: var(--ui-bg-muted);
+  --dy-output-bg: var(--pt-subtle);
+  --dy-output-label-fg: var(--ui-text-muted);
+
+  /* Callouts: one hairline all round in place of the bar. The type color is
+   * the icon color. */
+  --dy-callout-note: var(--ui-text-muted);
+  --dy-callout-tip: var(--pt-tip);
+  --dy-callout-warning: var(--pt-caution);
+  --dy-callout-caution: var(--pt-caution);
+  --dy-callout-important: var(--pt-critical);
+  --dy-callout-bar-quiet: 1px;
+  --dy-callout-bar-strong: 1px;
+  --dy-callout-pad-block: calc(var(--spacing) * 3);
+  --dy-callout-pad-end: calc(var(--spacing) * 3.5);
+  --dy-callout-pad-start: calc(var(--spacing) * 3);
+  --dy-callout-radius: var(--dy-radius-lg);
+  --dy-callout-title-weight: 600;
+  --dy-callout-title-weight-strong: 600;
+
+  /* Running text. */
+  --dy-link-color: var(--ui-primary);
+  --dy-link-hover-color: var(--pt-accent-strong);
+  --dy-link-offset: 3px;
+  --dy-link-thickness-hover: 1px;
+  --dy-xref-color: var(--ui-primary);
+  --dy-code-inline-bg: var(--ui-bg-muted);
+  --dy-code-inline-border: 1px solid var(--ui-border-muted);
+  --dy-code-inline-pad: 1px 5px;
+  --dy-code-inline-weight: 400;
+  --dy-h2-weight: 600;
+  --dy-h2-space: 36px 12px;
+  --dy-h3-space: 28px 8px;
+  --dy-h4-space: 24px 8px;
+  --dy-h2-rule: 1px solid var(--ui-border-muted);
+  --dy-h2-rule-gap: 32px;
+  --dy-ul-marker: normal;
+  --dy-ul-indent: 24px;
+  --dy-quote-rule: 3px solid var(--ui-border);
+  --dy-quote-bg: transparent;
+  --dy-quote-fg: var(--ui-text-muted);
+  --dy-quote-radius: 0;
+  --dy-quote-pad: 0 0 0 2em;
+  --dy-page-title-leading: calc(36 / 28);
+  --dy-table-pad: 10px 14px;
+  --dy-table-rule: 1px solid var(--ui-border-muted);
+  --dy-table-edge: 0;
+  --dy-table-frame: 1px solid var(--ui-border);
+  --dy-table-head-bg: var(--ui-bg-muted);
+  --dy-table-head-fg: var(--ui-text-highlighted);
+  --dy-table-head-case: none;
+  --dy-table-head-tracking: 0;
+  --dy-table-head-rule: 1px solid var(--ui-border-muted);
+  --dy-table-hover-bg: var(--pt-subtle);
+}
+
+html,
+body {
+  background: var(--pt-canvas);
+}
+body {
+  font-feature-settings: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+/* A tab is one 32px pill; its hover and current fills cover all of it. */
+.dy-header-nav [data-slot="item"] {
+  padding-block: 0;
+}
+.dy-header-nav a {
+  display: inline-flex;
+  align-items: center;
+  height: var(--dy-control-height);
+  line-height: 20px;
+}
+.dy-header-nav a::before {
+  inset: 0;
+}
+/* Controls: search field, version switch, color-mode toggle, and design
+ * button share one height, radius, border, and hover. */
+header[data-slot="root"] [data-slot="right"] {
+  gap: 6px;
+}
+header[data-slot="root"] [data-slot="right"] > button {
+  margin: 0;
+  font-weight: 500;
+}
+@media (min-width: 1024px) {
+  :root {
+    --dy-control-pad-block: 0;
+  }
+  /* The search field is a control too; its own hover color is the muted
+   * one, so the shared hover color is stated for it. */
+  header[data-slot="root"] [data-slot="right"] > .dy-search-field:hover {
+    color: var(--dy-control-hover-color);
+  }
+}
+/* Phones and tablets: every header control is a plain icon until hovered. */
+@media (max-width: 1023.98px) {
+  header[data-slot="root"],
+  [role="dialog"] > [data-slot="header"] {
+    --dy-control-bg: transparent;
+    --dy-control-border: 0;
+    --dy-control-shadow: none;
+    --dy-control-hover-shadow: none;
+    --dy-control-hover-bg: color-mix(
+      in oklab,
+      var(--ui-text-highlighted) 8%,
+      transparent
+    );
+    --dy-control-hover-border: transparent;
+  }
+}
+header[data-slot="root"] .dy-search-field {
+  padding-inline: 10px;
+}
+header[data-slot="root"] .dy-search-field kbd {
+  border-radius: var(--dy-radius-sm);
+  background: var(--ui-bg-muted);
+  color: var(--ui-text-muted);
+  font-family: var(--font-sans);
+}
+
+/* Phones and tablets: the menu toggle sits at the far left, before the logo. */
+@media (max-width: 1023.98px) {
+  :is(
+    header[data-slot="root"] > [data-slot="container"],
+    [role="dialog"] > [data-slot="header"]
+  ) {
+    position: relative;
+    padding-left: 52px;
+    padding-right: 12px;
+  }
+  :is(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
+    [data-slot="right"]
+    > button:last-child {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
+
+/* Search dialog and dropdown menus: white panels with the card treatment. */
+[role="dialog"][data-slot="content"]:not(:has(> [data-slot="body"])) {
+  background: var(--ui-bg);
+  border-radius: calc(var(--ui-radius) * 1.5);
+  box-shadow:
+    0 0 0 1px var(--ui-border-muted),
+    var(--pt-card-shadow);
+}
+[role="listbox"][data-slot="content"][data-side] {
+  border-radius: var(--dy-radius-lg);
+  box-shadow:
+    0 0 0 1px var(--ui-border-muted),
+    var(--pt-card-shadow);
+}
+:is([role="dialog"], [role="listbox"]) [role="option"] {
+  border-radius: var(--dy-radius);
+}
+
+/* ── Page frame ─────────────────────────────────────────────────────── */
+/* Full viewport width at every size. The navigation is a floating card at
+ * the left edge; the content is one card that takes all remaining width. */
+@media (max-width: 1023.98px) {
+  div:has(> .dy-shell) {
+    padding-inline: var(--dy-shell-inset);
+  }
+}
+div.dy-main.dy-main {
+  width: auto;
+  max-width: none;
+  margin-inline: 0;
+  margin-bottom: var(--pt-gap);
+  padding: calc(var(--spacing) * 5) calc(var(--spacing) * 4)
+    calc(var(--spacing) * 10);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border-muted);
+  border-radius: calc(var(--ui-radius) * 1.5);
+  box-shadow: var(--shadow-2xs);
+}
+/* The content card supplies the space below the article. */
+.dy-main .docs-prose {
+  padding-bottom: 0;
+}
+@media (min-width: 1024px) {
+  .dy-shell.dy-shell--nav {
+    grid-template-columns:
+      calc(var(--dy-sidebar-width) - 2 * var(--pt-gap))
+      minmax(0, 1fr);
+  }
+  .dy-shell.dy-shell--nav::before {
+    display: none;
+  }
+  .dy-shell > aside[data-slot="left"] {
+    top: var(--ui-header-height);
+    height: calc(100vh - var(--ui-header-height) - var(--pt-gap));
+    max-height: none;
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border-muted);
+    border-radius: calc(var(--ui-radius) * 1.5);
+    box-shadow: var(--pt-card-shadow);
+    align-self: start;
+  }
+  .dy-shell > aside[data-slot="left"] > [data-slot="container"] {
+    padding: 0 12px 16px;
+  }
+  div.dy-main.dy-main {
+    min-height: calc(100vh - var(--ui-header-height) - var(--pt-gap));
+    padding: calc(var(--spacing) * 9) var(--pt-pad) calc(var(--spacing) * 14);
+  }
+  /* A page without a rail keeps the rail's space empty (see main.css). */
+  .dy-shell--rail div.dy-main.dy-main:not(:has(.dy-toc, .dy-landing)) {
+    padding-inline-end: calc(var(--pt-pad) + var(--dy-rail-reserve));
+  }
+}
+/* Narrow desktops: slimmer card and rail so the text column stays usable. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  :root {
+    --dy-sidebar-width: 240px;
+    --dy-toc-width: 11rem;
+    --pt-pad: calc(var(--spacing) * 6);
+  }
+}
+/* Wide screens: a slightly longer line. */
+@media (min-width: 1600px) {
+  :root {
+    --pt-col: 46rem;
+  }
+}
+/* Very wide screens: the frame grows with the viewport. */
+@media (min-width: 2200px) {
+  :root {
+    --dy-sidebar-width: 320px;
+    --dy-toc-width: 18rem;
+    --pt-pad: calc(var(--spacing) * 14);
+    --pt-col: 49rem;
+  }
+}
+
+/* ── Sidebar ────────────────────────────────────────────────────────── */
+/* Sticky top region (title, filter) painted with the card color. */
+.dy-shell > aside [data-slot="top"] {
+  top: -8px;
+  margin-top: -8px;
+}
+.dy-shell > aside :is([data-slot="topHeader"], [data-slot="topBody"]) {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  background: var(--ui-bg);
+}
+.dy-shell > aside [data-slot="topHeader"] {
+  height: 8px;
+}
+.dy-shell > aside [data-slot="topFooter"] {
+  height: 12px;
+  margin-inline: -12px;
+  background: linear-gradient(var(--ui-bg), transparent);
+}
+/* Phone drawer: the navigation sits in the same card on the canvas. */
+[role="dialog"][data-slot="content"]:has(> [data-slot="body"]) {
+  background: var(--pt-canvas);
+}
+[role="dialog"][data-slot="content"] > [data-slot="header"] {
+  border: 0;
+}
+[role="dialog"][data-slot="content"] > [data-slot="body"] {
+  margin: var(--pt-gap);
+  padding: 12px 12px 16px;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: calc(var(--ui-radius) * 1.5);
+  background: var(--ui-bg);
+  box-shadow: var(--pt-card-shadow);
+}
+[role="dialog"][data-slot="content"]:has(> [data-slot="body"])
+  > :not([data-slot="body"]) {
+  border-color: transparent !important;
+}
+[role="dialog"][data-slot="content"]
+  > [data-slot="body"]
+  button[data-slot="base"] {
+  border-radius: var(--dy-radius);
+}
+.dy-sidebar-top {
+  margin: 0 -12px 8px;
+  padding: 4px 12px 12px;
+  border-bottom: 1px solid var(--ui-border-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dy-sidebar-title {
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+/* The filter field is a control with a search glyph on the left. */
+input.dy-sidebar-filter {
+  padding: 4px 8px 4px 30px;
+  border: 1px solid var(--ui-border);
+  background: var(--pt-subtle)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237a828a' stroke-width='1.5'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3 3'/%3E%3C/svg%3E")
+    no-repeat 9px center / 14px;
+}
+input.dy-sidebar-filter::placeholder {
+  color: var(--ui-text-muted);
+  opacity: 1;
+}
+input.dy-sidebar-filter:hover {
+  border-color: var(--ui-border-accented);
+}
+input.dy-sidebar-filter:focus-visible {
+  background-color: var(--ui-bg);
+  border-color: var(--pt-accent);
+  outline: var(--dy-focus-width) solid var(--dy-focus-color);
+  outline-offset: 0;
+}
+
+.docs-sidebar-section-label {
+  line-height: 16px;
+}
+:is(aside, [role="dialog"]) nav ul {
+  margin-inline: 0;
+}
+:is(aside, [role="dialog"]) nav ul:not([data-slot]) > li + li,
+:is(aside, [role="dialog"]) nav [data-slot="root"] ul > li + li {
+  margin-top: 2px;
+}
+/* Links and group toggles. */
+:is(aside, [role="dialog"])
+  nav
+  :is(a[data-slot="link"], li[data-slot="itemWithChildren"] > button) {
+  position: relative;
+  min-height: 30px;
+  line-height: var(--dy-leading);
+}
+:is(aside, [role="dialog"]) nav li[data-slot="itemWithChildren"] > button {
+  color: var(--ui-text);
+  font-weight: 400;
+}
+:is(aside, [role="dialog"])
+  nav
+  li[data-slot="itemWithChildren"]
+  > button:hover {
+  color: var(--ui-text-highlighted);
+}
+:is(aside, [role="dialog"])
+  nav
+  li[data-slot="itemWithChildren"]
+  > button:hover::before {
+  background: var(--ui-bg-muted);
+}
+:is(aside, [role="dialog"])
+  nav
+  li[data-slot="itemWithChildren"]
+  > button[data-state="open"] {
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+/* The disclosure chevron sits on the left. */
+:is(aside, [role="dialog"]) nav [data-slot="linkTrailing"] {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  margin: 0;
+}
+:is(aside, [role="dialog"]) nav [data-slot="linkTrailingIcon"] {
+  width: 16px;
+  height: 16px;
+  rotate: -90deg;
+  transform: none;
+  color: var(--ui-text-muted);
+  transition: rotate 150ms ease;
+}
+:is(aside, [role="dialog"])
+  nav
+  [data-state="open"]
+  > [data-slot="linkTrailing"]
+  [data-slot="linkTrailingIcon"] {
+  rotate: 0deg;
+  transform: none;
+}
+/* Nested lists indent 12px per level, without guide lines. */
+:is(aside, [role="dialog"]) nav [data-slot="content"] ul {
+  margin: 0;
+  padding: 2px 0 0 12px;
+  border: 0;
+}
+:is(aside, [role="dialog"]) nav [data-slot="content"] ul::before {
+  display: none;
+}
+/* Current page: gray pill, bold, short accent bar. */
+:is(aside, [role="dialog"])
+  nav
+  a[data-slot="link"][aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  translate: 0 -50%;
+  border-radius: calc(var(--ui-radius) * 0.25);
+  background: var(--pt-accent);
+}
+
+/* ── Page header ────────────────────────────────────────────────────── */
+/* No hairline under the title block; the card edge is enough. */
+.dy-page-header {
+  box-shadow: none;
+}
+.dy-page-header .dh-eyebrow:empty {
+  display: none;
+}
+.dy-page-header .dh-eyebrow {
+  min-height: 0;
+  margin-bottom: 6px;
+}
+.dy-page-header .dh-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  text-wrap: balance;
+}
+.dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  margin: 0 0 16px;
+  font-family: var(--font-sans);
+  font-weight: var(--dy-page-title-weight);
+  line-height: var(--dy-page-title-leading);
+  letter-spacing: var(--dy-page-title-tracking);
+  color: var(--dy-page-title-color);
+  text-wrap: balance;
+}
+.dy-page-header .dh-description {
+  margin-top: 8px;
+}
+/* Small uppercase labels: one style everywhere. */
+.dy-main span.eyebrow.eyebrow {
+  font-family: var(--font-sans);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.dy-main .dy-hero span.eyebrow.eyebrow {
+  color: var(--ui-primary);
+}
+/* Notebook pages: the badge sits above the title, in the reading column. */
+.dy-main .dy-notebook-flag {
+  width: 100%;
+  max-width: var(--pt-col);
+  height: auto;
+  margin: 0 auto 10px;
+}
+.dy-main .dy-notebook-flag .dnb-badge {
+  padding: 2px 8px;
+  border-radius: var(--dy-radius-pill);
+  border-color: var(--ui-border-muted);
+  background: var(--ui-bg-muted);
+  font-family: var(--font-sans);
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-text);
+}
+
+/* ── Prose ──────────────────────────────────────────────────────────── */
+.docs-prose {
+  --dy-prose-measure: 100%;
+  color: var(--ui-text);
+}
+.docs-prose :where(p),
+.docs-prose :where(ul, ol) > li {
+  line-height: var(--dy-leading);
+  font-variation-settings: normal;
+}
+.docs-prose :where(p) {
+  margin-block: 0 1em;
+}
+.docs-prose :where(h2, h3, h4) {
+  font-family: var(--font-sans);
+  font-variation-settings: normal;
+  text-wrap: balance;
+}
+.docs-prose :where(h2) {
+  line-height: 28px;
+}
+.docs-prose :where(h3) {
+  line-height: var(--dy-leading);
+}
+.docs-prose :where(h4) {
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.docs-prose :where(h2, h3, h4) a {
+  color: inherit;
+}
+
+/* Links: accent text with a thin underline that darkens on hover. */
+.docs-prose :is(a.text-primary, a.docyard-xref) {
+  border-radius: calc(var(--ui-radius) * 0.5);
+}
+.docs-prose a.docyard-xref {
+  text-decoration: underline;
+  text-decoration-thickness: var(--dy-link-thickness);
+  text-underline-offset: var(--dy-link-offset);
+  text-decoration-color: var(--dy-link-decoration);
+}
+.docs-prose a.docyard-xref:hover {
+  color: var(--dy-link-hover-color);
+  text-decoration-color: var(--dy-link-decoration-hover);
+}
+
+.docs-prose :where(ul) {
+  list-style: disc;
+}
+.docs-prose :where(ul) > li {
+  padding-left: 2px;
+  margin-block: 0 6px;
+}
+.docs-prose :where(ol) > li {
+  margin-block: 0 6px;
+}
+.docs-prose :where(ol) > li::before {
+  font-family: var(--font-sans);
+}
+.docs-prose :where(strong) {
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+
+.docs-prose :where(blockquote) {
+  margin-block: 0 calc(var(--spacing) * 4);
+}
+
+/* Inline code: a quiet chip that keeps the line height of its paragraph. */
+.docs-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  line-height: var(--dy-leading);
+}
+.docs-prose :where(h2, h3, h4) code {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+/* ── Code blocks: dark teal card in both modes ──────────────────────── */
+/* Code is 13/20 everywhere: blocks, tabs, notebook cells and outputs, and
+ * the landing terminal sample. */
+.docs-prose .docyard-code-block {
+  position: relative;
+  width: auto;
+  padding: 3px;
+  background: var(--pt-code-card);
+  border: 1px solid var(--pt-code-border);
+  border-radius: var(--dy-radius-lg);
+  box-shadow: var(--pt-raise);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+/* Title bar: the filename when present, otherwise the language. */
+.docs-prose .docyard-code-block::before,
+.docs-prose .docyard-code-block > .docyard-code-block__title {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin: 0;
+  padding: 0 44px 0 10px;
+  border: 0;
+  border-radius: calc(var(--dy-radius-lg) - 3px) calc(var(--dy-radius-lg) - 3px)
+    calc(var(--ui-radius) * 0.5) calc(var(--ui-radius) * 0.5);
+  background: var(--pt-code-bar);
+  color: var(--pt-code-bar-fg);
+  font-family: var(--font-mono);
+  font-size: var(--dy-code-bar-size);
+  line-height: 16px;
+  font-weight: 400;
+}
+.docs-prose .docyard-code-block::before {
+  content: attr(data-language);
+}
+.docs-prose .docyard-code-block:has(> .docyard-code-block__title)::before {
+  display: none;
+}
+.docs-prose .docyard-code-block > .docyard-code-block__title {
+  color: var(--pt-code-strong);
+  font-weight: 500;
+}
+/* The copy button is a 24px icon square on the title bar. */
+.docs-prose .docyard-code-block > .docyard-code-block__copy {
+  width: 24px;
+  height: 24px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+/* On the dark title bar the focus ring is drawn in the bar's text color. */
+.docs-prose .docyard-code-block > .docyard-code-block__copy:focus-visible {
+  outline-color: var(--pt-code-bar-fg);
+  outline-offset: 1px;
+}
+/* The copy button's text label stays available to screen readers. */
+.docs-prose .docyard-code-block__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.docs-prose .docyard-code-block__icon {
+  width: 14px;
+  height: 14px;
+}
+.docs-prose .docyard-code-block > pre {
+  margin: 0;
+  color: var(--shiki-foreground);
+  border: 0;
+  border-radius: calc(var(--ui-radius) * 0.5) calc(var(--ui-radius) * 0.5)
+    calc(var(--dy-radius-lg) - 3px) calc(var(--dy-radius-lg) - 3px);
+  box-shadow: none;
+  scrollbar-color: var(--pt-code-gutter) transparent;
+}
+/* Line numbers sit in the fixed gutter in the gutter color, 14px before the
+ * text. */
+.docs-prose .docyard-code-block > pre .line::before {
+  margin-inline-end: 14px;
+  color: var(--pt-code-gutter);
+}
+/* Notebook cells: the code card joins the output box below it. */
+.docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.docs-prose .docyard-nb-output-wrap {
+  width: auto;
+}
+/* Code tabs: pill tabs above the card, no frame of their own. */
+.docs-prose div.ct.ct {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.docs-prose .ct .ct-strip {
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 6px;
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  border-radius: var(--dy-radius-lg);
+}
+.docs-prose .ct .ct-tab {
+  margin: 0;
+  border: 0;
+  border-radius: calc(var(--dy-radius-lg) - 3px);
+  font-weight: 500;
+}
+.docs-prose .ct .ct-tab:hover {
+  background: color-mix(in oklab, var(--ui-text-highlighted) 6%, transparent);
+}
+.docs-prose .ct .ct-tab:is(.ct-tab--active, [aria-selected="true"]) {
+  background: light-dark(var(--ui-bg), var(--ui-bg-accented));
+  box-shadow:
+    0 0 0 1px var(--ui-border),
+    var(--pt-raise);
+}
+.docs-prose .ct .ct-panel .docyard-code-block {
+  margin: 0;
+}
+
+/* ── Callouts: tinted boxes with a faint outline ────────────────────── */
+/* The base preset draws the box from the --dy-callout-* variables: the type
+ * color (set on :root above) marks the icon and, at 22 percent, the outline;
+ * the ground and the text color are set per type here. */
+.docyard-callout {
+  --pt-callout-line: color-mix(
+    in oklab,
+    var(--dy-callout-c, var(--ui-text-muted)) 22%,
+    transparent
+  );
+  --dy-callout-bg: var(--ui-bg-muted);
+  --dy-callout-fg: var(--ui-text);
+  --dy-callout-border: 1px solid var(--pt-callout-line);
+  --dy-callout-bar-color: var(--pt-callout-line);
+  color: var(--dy-callout-fg);
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  column-gap: calc(var(--spacing) * 2);
+  row-gap: var(--spacing);
+  align-items: center;
+}
+/* Warning, important, and caution keep a full-strength start edge. */
+.docyard-callout[data-dy-severity="strong"] {
+  --dy-callout-bar-color: currentColor;
+}
+.docyard-callout:is([data-callout-type="tip"], [data-callout-type="success"]) {
+  --dy-callout-bg: var(--pt-tip-bg);
+  --dy-callout-fg: var(--pt-tip-fg);
+}
+.docyard-callout:is(
+  [data-callout-type="warning"],
+  [data-callout-type="caution"]
+) {
+  --dy-callout-bg: var(--pt-caution-bg);
+  --dy-callout-fg: var(--pt-caution-fg);
+}
+.docyard-callout:is(
+  [data-callout-type="important"],
+  [data-callout-type="danger"],
+  [data-callout-type="error"]
+) {
+  --dy-callout-bg: var(--pt-critical-bg);
+  --dy-callout-fg: var(--pt-critical-fg);
+}
+.docyard-callout > [data-slot="icon"],
+.docyard-callout summary > .iconify:first-child {
+  width: 18px;
+  height: 18px;
+  /* The theme colors the icon of warning, important, and caution callouts
+   * with a more specific rule, so this one is marked important. */
+  color: var(--dy-callout-c, var(--ui-text-muted));
+}
+.docyard-callout > [data-slot="wrapper"] {
+  display: contents;
+}
+.docyard-callout [data-slot="title"] {
+  line-height: 20px;
+}
+/* The body lines up with the title, right of the icon. */
+.docyard-callout [data-slot="description"] {
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  line-height: var(--dy-leading);
+}
+.docyard-callout [data-slot="description"] :where(p, li) {
+  line-height: 1.45;
+  color: inherit;
+  margin-block: 0 calc(var(--spacing) * 2);
+}
+.docyard-callout [data-slot="description"] > :first-child {
+  margin-top: 0;
+}
+.docyard-callout [data-slot="description"] > :last-child {
+  margin-bottom: 0;
+}
+/* Links and code inside a callout take the callout's own color. */
+.docyard-callout a.text-primary,
+.docyard-callout a.text-primary:hover {
+  color: inherit !important;
+}
+.docyard-callout :not(pre) > code {
+  color: inherit;
+  background: color-mix(in oklab, var(--dy-callout-c) 12%, transparent);
+  border-color: var(--pt-callout-line);
+}
+/* Collapsible variant: summary spans the row. */
+details.docyard-callout {
+  display: block;
+}
+details.docyard-callout > summary {
+  gap: calc(var(--spacing) * 2);
+  cursor: pointer;
+  border-radius: var(--dy-radius-sm);
+}
+details.docyard-callout > summary:hover [data-slot="title"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+details.docyard-callout [data-slot="description"] {
+  margin-top: calc(var(--spacing) * 1.5);
+  padding-left: calc(var(--spacing) * 6.5);
+}
+'s teal, not a second accent. */
+.docs-prose [data-slot="root"].dy-variant-solid:where(.dy-color-primary) {
+  background: var(--pt-code-card);
+  color: var(--pt-code-strong);
+  border-radius: var(--dy-radius-lg);
+}
+.docs-prose
+  [data-slot="root"].dy-variant-solid:where(.dy-color-primary)
+  :is([data-slot="title"], [data-slot="description"], [data-slot="icon"]) {
+  color: var(--pt-code-strong);
+  opacity: 1;
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────── */
+/* The table scrolls inside its own box when it is wider than the column;
+ * the box itself is the white card. */
+.docs-prose div:has(> table) {
+  width: auto;
+  margin-block: var(--dy-block-gap-start) var(--dy-block-gap);
+  background: var(--ui-bg);
+  box-shadow: var(--pt-raise);
+}
+.docs-prose table {
+  border-collapse: separate;
+  border-spacing: 0;
+  line-height: 20px;
+  margin: 0;
+  width: 100%;
+}
+.docs-prose th {
+  padding: 8px 14px;
+  text-align: left;
+  line-height: var(--dy-leading);
+  font-family: var(--font-sans);
+  white-space: nowrap;
+}
+.docs-prose td {
+  color: var(--ui-text);
+  line-height: 20px;
+}
+
+/* ── Figures, captions, equations, diagrams, citations ──────────────── */
+.docs-prose .docyard-figure > img {
+  border: 1px solid var(--ui-border-muted);
+  border-radius: var(--dy-radius-lg);
+}
+.docs-prose :is(.docyard-figure, .docyard-table) > figcaption {
+  line-height: var(--dy-leading);
+}
+.docs-prose :is(.docyard-figure, .docyard-table) > figcaption strong {
+  font-weight: 600;
+}
+.docs-prose .docyard-table > div:has(> table) {
+  margin-block: 6px 0;
+}
+.docs-prose .docyard-equation > span:last-child {
+  color: var(--ui-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.docs-prose .mermaid-diagram {
+  margin-block: var(--dy-block-gap-start) var(--dy-block-gap);
+  padding: 16px;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: var(--dy-radius-lg);
+  background: var(--pt-subtle);
+}
+.docs-prose span.cite {
+  vertical-align: baseline;
+  line-height: inherit;
+}
+.docs-prose span.cite a.cite-link {
+  color: var(--ui-primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+.docs-prose span.cite a.cite-link:hover {
+  color: var(--pt-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.docs-prose section.bibliography li {
+  line-height: var(--dy-leading);
+  margin-bottom: 8px;
+}
+.docs-prose section.bibliography span.bib-key {
+  min-width: 7.5rem;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--ui-text-highlighted);
+}
+
+/* ── Steps: numbered markers on a connecting line ───────────────────── */
+.docs-prose div.steps {
+  margin-block: 0 16px;
+  border-top: 0;
+}
+.docs-prose div.steps > .step {
+  position: relative;
+  display: block;
+  padding: 0 0 20px 40px;
+  border-bottom: 0;
+}
+.docs-prose div.steps > .step::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  content: counter(dy-step);
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-highlighted);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.docs-prose div.steps > .step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 11.5px;
+  top: 30px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--ui-border);
+}
+.docs-prose div.steps > .step:last-child {
+  padding-bottom: 0;
+}
+.docs-prose div.steps .step-title {
+  margin: 0 0 6px;
+  font-family: var(--font-sans);
+  line-height: var(--dy-leading);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.docs-prose div.steps .step-body > p {
+  margin-block: 0 12px;
+}
+
+/* ── Table of contents ──────────────────────────────────────────────── */
+/* Phones and tablets: the collapsed rail is a gray rounded bar. */
+@media (max-width: 1023.98px) {
+  .dy-article > .dy-toc {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    background: var(--ui-bg);
+    backdrop-filter: none;
+  }
+  .dy-toc [data-slot="container"] {
+    border-bottom: 0;
+    padding-block: 8px;
+  }
+  .dy-toc button[data-slot="trigger"] {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--dy-radius);
+    border: 1px solid var(--ui-border-muted);
+    background: var(--ui-bg-muted);
+    color: var(--ui-text-highlighted);
+    transition: border-color 120ms ease;
+  }
+  .dy-toc button[data-slot="trigger"]:hover {
+    border-color: var(--ui-border-accented);
+  }
+  .dy-toc button[data-slot="trigger"] [data-slot="title"] {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: inherit;
+  }
+  .dy-toc [data-slot="content"] > ul {
+    margin: 8px 0 4px;
+  }
+}
+/* The reading column is centered in the content card. */
+.dy-main .dy-page-header.dy-page-header.dy-page-header,
+.dy-main .dy-column,
+.dy-article > :not(.dy-toc) {
+  width: 100%;
+  max-width: var(--pt-col);
+  margin-inline: auto;
+}
+/* Wide screens: the page header (or the notebook badge) and the article
+ * share one grid whose last track is the rail, pinned to the right edge of
+ * the content card. The reading column is centered in the first track. */
+@media (min-width: 1024px) {
+  :is(
+    div:has(> .dy-page-header + .dy-article > .dy-toc),
+    .dy-notebook-page:has(> .dy-article > .dy-toc)
+  ) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+    column-gap: var(--dy-rail-gap);
+    align-items: start;
+  }
+  :is(
+      div:has(> .dy-page-header + .dy-article > .dy-toc),
+      .dy-notebook-page:has(> .dy-article > .dy-toc)
+    )
+    > * {
+    grid-column: 1;
+  }
+  :is(
+      div:has(> .dy-page-header + .dy-article > .dy-toc),
+      .dy-notebook-page:has(> .dy-article > .dy-toc)
+    )
+    > .dy-article {
+    display: contents;
+  }
+  :is(.dy-page-header + .dy-article, .dy-notebook-page > .dy-article)
+    > :not(.dy-toc) {
+    grid-column: 1;
+  }
+  :is(.dy-page-header + .dy-article, .dy-notebook-page > .dy-article)
+    > .dy-toc {
+    grid-column: 2;
+    grid-row: 1 / span 40;
+  }
+  .dy-article > .dy-toc {
+    margin: 0;
+    padding-inline: 0;
+  }
+  .dy-toc [data-slot="container"] {
+    padding-block: 0;
+  }
+  /* Rail label, on the same edge as the entries. */
+  .dy-toc p[data-slot="trigger"] {
+    margin: 0 0 10px;
+    padding: 0 0 0 19px;
+  }
+  .dy-toc [data-slot="content"] > ul {
+    margin: 0;
+  }
+}
+.dy-toc [data-slot="content"] > ul {
+  padding: 0;
+  border-left: 1px solid var(--dy-toc-rail);
+}
+.dy-toc ul ul {
+  margin: 4px 0 0;
+  padding: 0 0 0 12px;
+  border: 0;
+}
+.dy-toc li {
+  position: relative;
+  margin: 0;
+  padding: 2px 4px 2px 16px;
+}
+.dy-toc ul ul li {
+  padding-left: 0;
+}
+.dy-toc li + li {
+  margin-top: 4px;
+}
+.dy-toc a[data-slot="link"] {
+  line-height: var(--dy-leading);
+  padding-inline: 2px;
+  border-radius: calc(var(--ui-radius) * 0.5);
+}
+/* Accent bar over the rail line, on the top-level entry holding the
+ * current heading. */
+.dy-toc
+  [data-slot="content"]
+  > ul
+  > li:has(a[data-slot="link"][data-current])::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 2px;
+  width: 3px;
+  height: 20px;
+  border-radius: calc(var(--ui-radius) * 0.25);
+  background: var(--pt-accent);
+}
+
+/* ── Previous / next: two cards at the end of the article ───────────── */
+.docs-prose [role="separator"]:has(+ .dy-surround) {
+  margin-block: 40px 20px;
+  border-color: var(--ui-border-muted);
+}
+.dy-main .dy-surround {
+  max-width: none;
+}
+.dy-main .dy-surround .dy-surround-link {
+  box-shadow: var(--pt-raise);
+}
+/* The label is plain sentence case here, not a capitalized label. */
+.dy-main .dy-surround .dy-surround-label {
+  line-height: 16px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.dy-main .dy-surround .dy-surround-link:hover .dy-surround-title {
+  color: var(--ui-text-highlighted);
+}
+
+/* ── Footer: an edge-to-edge band on the canvas ─────────────────────── */
+footer.dy-footer-band {
+  --dy-footer-bg: transparent;
+  --dy-footer-pad-block: 10px 18px;
+  --dy-footer-link-hover: var(--ui-text-highlighted);
+  --dy-footer-link-decoration-hover: underline;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+footer.dy-footer-band .dy-footer-band-nav .dy-footer-nav-link,
+footer.dy-footer-band .dy-footer-poweredby {
+  font-weight: 500;
+  border-radius: calc(var(--ui-radius) * 0.5);
+}
+footer.dy-footer-band
+  :is(.dy-footer-band-nav .dy-footer-nav-link, .dy-footer-credits a):hover {
+  text-underline-offset: 3px;
+}
+
+/* ── Listing pages: cards in a grid that fills the content card ─────── */
+.dy-main .dy-standalone {
+  max-width: none;
+  padding: 0;
+}
+.dy-main :is(.blog-list, .papers-list) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 16px;
+}
+.dy-main .blog-list > .blog-card,
+.dy-main .papers-list .papers-link,
+.dy-main :is(.team-card, .contact-card) {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius-lg);
+  box-shadow: var(--pt-raise);
+}
+.dy-main :is(.team-card, .contact-card) {
+  padding: 14px 16px;
+}
+.dy-main .blog-list > .blog-card,
+.dy-main .papers-list .papers-link {
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 18px 20px;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+.dy-main .blog-list > .blog-card:hover,
+.dy-main .papers-list .papers-link:hover {
+  border-color: var(--ui-border-accented);
+  background: var(--pt-subtle);
+}
+.dy-main :is(.blog-card-title, .papers-item-title) {
+  font-family: var(--font-sans);
+  line-height: var(--dy-leading);
+  font-weight: 600;
+}
+.dy-main :is(.blog-card-excerpt, .papers-authors) {
+  line-height: var(--dy-leading);
+  color: var(--ui-text-muted);
+}
+.dy-main .papers-meta {
+  color: var(--ui-text-muted);
+}
+.dy-main .blog-tag {
+  padding: 2px 8px;
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-bg-muted);
+  font-family: var(--font-sans);
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ui-text);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.dy-main .blog-tag:hover {
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-highlighted);
+}
+/* Blog pagination: small numbered buttons; the current page is filled
+ * with the accent like a primary button. */
+.dy-main nav.blog-pagination {
+  gap: 6px;
+  margin-top: 24px;
+}
+.dy-main nav.blog-pagination a.blog-page-link {
+  min-width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius);
+  background: var(--ui-bg);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--ui-text);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.dy-main nav.blog-pagination a.blog-page-link:hover {
+  border-color: var(--ui-border-accented);
+  background: var(--ui-bg-muted);
+  color: var(--ui-text-highlighted);
+}
+.dy-main nav.blog-pagination a.blog-page-link.blog-page-active {
+  border-color: var(--pt-accent);
+  background: var(--pt-accent);
+  color: var(--pt-on-accent);
+  font-weight: 600;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────── */
+/* Rounded controls; the primary button is filled with the accent. */
+.dy-main :is(a, button)[data-slot="base"] {
+  border-radius: var(--dy-radius);
+}
+.dy-main :is(a, button)[data-slot="base"].dy-variant-solid:where(.dy-color-primary) {
+  background: var(--pt-accent);
+  color: var(--pt-on-accent);
+  box-shadow: inset 0 -2px 0
+    color-mix(in oklab, var(--ui-color-neutral-950) 25%, transparent);
+  transition: background-color 120ms ease;
+}
+.dy-main :is(a, button)[data-slot="base"].dy-variant-solid:where(.dy-color-primary):hover {
+  background: var(--ui-primary);
+}
+
+/* ── Landing hero: a tinted panel across the content card ───────────── */
+/* The hero fills the card's
+  width,
+so
+  the
+  theme's own offset for it is
+ * switched off (zero specificity keeps the rules below in charge). */
+:where(.dy-landing--column > :first-child) {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+.dy-landing > div:has(> .dy-hero) {
+  max-width: none;
+  padding: 0;
+  margin-bottom: 40px;
+}
+.dy-main section.dy-hero.dy-hero {
+  padding: 44px 48px;
+  align-items: center;
+  background: var(--pt-hero);
+  border: 1px solid var(--pt-hero-border);
+  border-radius: calc(var(--ui-radius) * 1.5);
+}
+.docs-prose section.dy-hero.dy-hero {
+  margin-block: 0 16px;
+}
+@media (max-width: 639.98px) {
+  .dy-main section.dy-hero.dy-hero {
+    padding: 24px 20px;
+  }
+}
+.dy-main .dy-hero .dy-hero-title {
+  font-family: var(--font-sans);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: normal;
+  color: var(--ui-text-highlighted);
+}
+.dy-main .dy-hero .dy-hero-lead {
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+.dy-main .dy-hero .dy-hero-badge {
+  border-radius: var(--dy-radius-pill);
+  color: var(--ui-primary);
+  border-color: var(--pt-hero-border);
+  background: var(--ui-bg);
+  transition: border-color 120ms ease;
+}
+.dy-main .dy-hero .dy-hero-badge:hover {
+  border-color: var(--pt-accent);
+  color: var(--pt-accent-strong);
+}
+.dy-main .dy-hero .dy-hero-specs {
+  color: var(--ui-text-muted);
+}
+/* The terminal sample is a teal code card. */
+.dy-main .dy-hero .dy-hero-terminal {
+  border: 1px solid var(--pt-code-border);
+  border-radius: var(--dy-radius-lg);
+  background: var(--pt-code-card);
+  box-shadow: var(--pt-card-shadow);
+}
+.dy-main .dy-hero .dy-hero-terminal-bar {
+  border-bottom: 0;
+  background: var(--pt-code-bar);
+}
+.dy-main .dy-hero .dy-hero-terminal-bar span {
+  background: color-mix(in oklab, var(--pt-code-bar-fg) 30%, var(--pt-code-bar));
+}
+.dy-main .dy-hero .dy-hero-terminal pre {
+  line-height: var(--dy-leading);
+  color: var(--shiki-foreground);
+}
+.dy-main .dy-hero .dy-hero-terminal-line:not([data-comment])::before {
+  color: var(--shiki-token-keyword);
+}
+.dy-main .dy-hero .dy-hero-terminal-line[data-comment] {
+  color: var(--shiki-token-comment);
+}
+
+/* ── Phones ─────────────────────────────────────────────────────────── */
+@media (max-width: 639.98px) {
+  :root {
+    --dy-page-title-leading: calc(4 / 3);
+    --dy-h2-space: 28px 12px;
+    --dy-h2-rule-gap: 24px;
+  }
+}
+
+/* Bylines on blog cards and posts use the 13px step. */
+.dy-main .byline {
+  line-height: var(--dy-leading);
+}
+/* The version switch in the phone drawer matches the filter field below it. */
+[role="dialog"][data-slot="content"]
+  > [data-slot="body"]
+  button[aria-haspopup="listbox"] {
+  height: var(--dy-control-height);
+}
+
+/* Line length of running text, about 85 characters in this preset's
+  body
+  *
+  font.
+  The
+  base
+  preset
+  applies
+  it.
+  */
+  :root {
+  --dy-line-length: 41em;
+}

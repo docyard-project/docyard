@@ -1,0 +1,627 @@
+{
+  "docyard": "2",
+  "language": "rust",
+  "name": "docyard_demo_rs",
+  "version": "0.2.0",
+  "format": "markdown",
+  "root": "docyard_demo_rs",
+  "generator": {
+    "name": "docyard-rust",
+    "version": "dev",
+    "tool": "rustdoc-json",
+    "toolVersion": "61"
+  },
+  "items": [
+    {
+      "id": "docyard_demo_rs",
+      "kind": "module",
+      "subkind": "crate",
+      "name": "docyard_demo_rs",
+      "path": [
+        "docyard_demo_rs"
+      ],
+      "order": 0,
+      "summary": "Geometry helpers.",
+      "description": "See [`Point`](docyard:docyard_demo_rs.Point) and [`Shape`](docyard:docyard_demo_rs.Shape).",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Point",
+      "kind": "struct",
+      "name": "Point",
+      "path": [
+        "docyard_demo_rs",
+        "Point"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 0,
+      "signature": "pub struct Point",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Debug",
+          "relation": "implements"
+        },
+        {
+          "text": "Shape",
+          "id": "docyard_demo_rs.Shape",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A point in the plane.",
+      "refs": [
+        {
+          "text": "Shape",
+          "id": "docyard_demo_rs.Shape"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 10
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Point.x",
+      "kind": "field",
+      "name": "x",
+      "path": [
+        "docyard_demo_rs",
+        "Point",
+        "x"
+      ],
+      "parent": "docyard_demo_rs.Point",
+      "order": 0,
+      "signature": "pub x: f64",
+      "type": "f64",
+      "summary": "Horizontal coordinate.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 11
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Point.y",
+      "kind": "field",
+      "name": "y",
+      "path": [
+        "docyard_demo_rs",
+        "Point",
+        "y"
+      ],
+      "parent": "docyard_demo_rs.Point",
+      "order": 1,
+      "signature": "pub y: f64",
+      "type": "f64",
+      "summary": "Vertical coordinate.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 12
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Point.new",
+      "kind": "method",
+      "name": "new",
+      "path": [
+        "docyard_demo_rs",
+        "Point",
+        "new"
+      ],
+      "parent": "docyard_demo_rs.Point",
+      "order": 2,
+      "modifiers": [
+        "const",
+        "static"
+      ],
+      "signature": "pub const fn new(x: f64, y: f64) -> Point",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "y",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Create a point.",
+      "examples": [
+        {
+          "code": "let p = Point::new(1.0, 2.0);\nassert_eq!(p.x, 1.0);",
+          "language": "rust",
+          "flags": [
+            "no-run"
+          ]
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.Point"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 16
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Shape",
+      "kind": "trait",
+      "name": "Shape",
+      "path": [
+        "docyard_demo_rs",
+        "Shape"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 1,
+      "signature": "pub trait Shape: Debug",
+      "bases": [
+        {
+          "text": "Debug",
+          "relation": "extends"
+        }
+      ],
+      "summary": "Something with an area.",
+      "source": {
+        "file": "src/shape.rs",
+        "line": 3
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Shape.area",
+      "kind": "method",
+      "name": "area",
+      "path": [
+        "docyard_demo_rs",
+        "Shape",
+        "area"
+      ],
+      "parent": "docyard_demo_rs.Shape",
+      "order": 0,
+      "signature": "fn area(&self) -> f64",
+      "returns": {
+        "type": "f64",
+        "doc": "The area."
+      },
+      "summary": "Area of the shape.",
+      "sections": [
+        {
+          "kind": "panics",
+          "markdown": "Panics if the shape is degenerate."
+        },
+        {
+          "kind": "errors",
+          "markdown": "Never fails."
+        }
+      ],
+      "source": {
+        "file": "src/shape.rs",
+        "line": 5
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Shape.describe",
+      "kind": "method",
+      "name": "describe",
+      "path": [
+        "docyard_demo_rs",
+        "Shape",
+        "describe"
+      ],
+      "parent": "docyard_demo_rs.Shape",
+      "order": 1,
+      "modifiers": [
+        "default"
+      ],
+      "signature": "fn describe(&self) -> String",
+      "returns": {
+        "type": "String"
+      },
+      "summary": "Describe the shape.",
+      "source": {
+        "file": "src/shape.rs",
+        "line": 8
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Quadrant",
+      "kind": "enum",
+      "name": "Quadrant",
+      "path": [
+        "docyard_demo_rs",
+        "Quadrant"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 2,
+      "modifiers": [
+        "non-exhaustive"
+      ],
+      "signature": "pub enum Quadrant",
+      "decorators": [
+        {
+          "name": "repr",
+          "text": "#[repr(u8)]"
+        }
+      ],
+      "summary": "A quadrant.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 30
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Quadrant.First",
+      "kind": "variant",
+      "name": "First",
+      "path": [
+        "docyard_demo_rs",
+        "Quadrant",
+        "First"
+      ],
+      "parent": "docyard_demo_rs.Quadrant",
+      "order": 0,
+      "signature": "First = 1",
+      "value": "1",
+      "summary": "Upper right.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 31
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Quadrant.Second",
+      "kind": "variant",
+      "name": "Second",
+      "path": [
+        "docyard_demo_rs",
+        "Quadrant",
+        "Second"
+      ],
+      "parent": "docyard_demo_rs.Quadrant",
+      "order": 1,
+      "signature": "Second = 2",
+      "value": "2",
+      "summary": "Upper left.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 32
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Matrix",
+      "kind": "struct",
+      "name": "Matrix",
+      "path": [
+        "docyard_demo_rs",
+        "Matrix"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 3,
+      "signature": "pub struct Matrix<const R: usize, const C: usize>",
+      "typeParams": [
+        {
+          "name": "R",
+          "kind": "const",
+          "bound": "usize"
+        },
+        {
+          "name": "C",
+          "kind": "const",
+          "bound": "usize"
+        }
+      ],
+      "summary": "A fixed-size matrix.",
+      "source": {
+        "file": "src/matrix.rs",
+        "line": 2
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops",
+      "kind": "module",
+      "name": "ops",
+      "path": [
+        "docyard_demo_rs",
+        "ops"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 4,
+      "summary": "Operations.",
+      "source": {
+        "file": "src/ops.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.sum",
+      "kind": "function",
+      "name": "sum",
+      "path": [
+        "docyard_demo_rs",
+        "ops",
+        "sum"
+      ],
+      "parent": "docyard_demo_rs.ops",
+      "order": 0,
+      "signature": "pub fn sum<T: Scalar>(values: &[T]) -> T",
+      "typeParams": [
+        {
+          "name": "T",
+          "bound": "Scalar"
+        }
+      ],
+      "params": [
+        {
+          "name": "values",
+          "kind": "positional",
+          "type": "&[T]"
+        }
+      ],
+      "returns": {
+        "type": "T"
+      },
+      "summary": "Add up the values.",
+      "refs": [
+        {
+          "text": "Scalar",
+          "id": "docyard_demo_rs.ops.Scalar"
+        }
+      ],
+      "source": {
+        "file": "src/ops.rs",
+        "line": 9
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.Scalar",
+      "kind": "trait",
+      "name": "Scalar",
+      "path": [
+        "docyard_demo_rs",
+        "ops",
+        "Scalar"
+      ],
+      "parent": "docyard_demo_rs.ops",
+      "order": 1,
+      "signature": "pub trait Scalar",
+      "summary": "A number.",
+      "source": {
+        "file": "src/ops.rs",
+        "line": 4
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.dist",
+      "kind": "function",
+      "name": "dist",
+      "path": [
+        "docyard_demo_rs",
+        "ops",
+        "dist"
+      ],
+      "parent": "docyard_demo_rs.ops",
+      "order": 2,
+      "signature": "pub fn dist(a: Point, b: Point) -> f64",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "Point"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "deprecated": {
+        "since": "0.2.0",
+        "message": "Use `distance`.",
+        "replacement": "docyard_demo_rs.ops.distance"
+      },
+      "summary": "Old name of `distance`.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.Point"
+        }
+      ],
+      "source": {
+        "file": "src/ops.rs",
+        "line": 20
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.distance",
+      "kind": "function",
+      "name": "distance",
+      "path": [
+        "docyard_demo_rs",
+        "ops",
+        "distance"
+      ],
+      "parent": "docyard_demo_rs.ops",
+      "order": 3,
+      "signature": "pub fn distance(a: Point, b: Point) -> f64",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "Point"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Distance between two points.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.Point"
+        }
+      ],
+      "source": {
+        "file": "src/ops.rs",
+        "line": 26
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.read_raw",
+      "kind": "function",
+      "name": "read_raw",
+      "path": [
+        "docyard_demo_rs",
+        "ops",
+        "read_raw"
+      ],
+      "parent": "docyard_demo_rs.ops",
+      "order": 4,
+      "modifiers": [
+        "unsafe"
+      ],
+      "signature": "pub unsafe fn read_raw(ptr: *const u8) -> u8",
+      "params": [
+        {
+          "name": "ptr",
+          "kind": "positional",
+          "type": "*const u8"
+        }
+      ],
+      "returns": {
+        "type": "u8"
+      },
+      "summary": "Read a byte.",
+      "sections": [
+        {
+          "kind": "safety",
+          "markdown": "`ptr` must be valid for reads."
+        }
+      ],
+      "source": {
+        "file": "src/ops.rs",
+        "line": 40
+      }
+    },
+    {
+      "id": "docyard_demo_rs.batch",
+      "kind": "module",
+      "name": "batch",
+      "path": [
+        "docyard_demo_rs",
+        "batch"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 5,
+      "features": [
+        "batch"
+      ],
+      "summary": "Batch operations (needs the `batch` feature).",
+      "source": {
+        "file": "src/batch.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.point",
+      "kind": "function",
+      "name": "point",
+      "path": [
+        "docyard_demo_rs",
+        "point"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 6,
+      "signature": "pub fn point(x: f64, y: f64) -> Point",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "y",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Build a point.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.Point"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 50
+      }
+    },
+    {
+      "id": "docyard_demo_rs.point~macro",
+      "kind": "macro",
+      "name": "point",
+      "path": [
+        "docyard_demo_rs",
+        "point"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 7,
+      "signature": "macro_rules! point",
+      "summary": "Build a point from literals.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 55
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ORIGIN",
+      "kind": "constant",
+      "name": "ORIGIN",
+      "path": [
+        "docyard_demo_rs",
+        "ORIGIN"
+      ],
+      "parent": "docyard_demo_rs",
+      "order": 8,
+      "signature": "pub const ORIGIN: Point = Point { x: 0.0, y: 0.0 }",
+      "type": "Point",
+      "value": "Point { x: 0.0, y: 0.0 }",
+      "summary": "The origin.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.Point"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 60
+      }
+    }
+  ]
+}

@@ -1,0 +1,749 @@
+/* Chart: component styles beyond the color, font, and radius tokens.
+ *
+ * A quiet technical sheet on a grid-paper ground: neutral grays, 1px
+ * hairline rules only, near-square corners, small uppercase mono labels,
+ * and one red (--ui-primary) used sparingly: links, the active page and
+ * heading, the focus ring, the bar above a section heading, and the
+ * primary button. */
+
+/* ── Tokens ── */
+/* The only color values written out in this file. Every rule below takes
+ * its colors from these variables or from the Nuxt UI variables of the
+ * design file. */
+:root {
+  /* The red glow under the hero terminal. */
+  --ch-glow: light-dark(
+    color-mix(in oklab, var(--ui-primary) 22%, transparent),
+    color-mix(in oklab, var(--ui-primary) 28%, transparent)
+  );
+  /* Grid paper: fine lines and the stronger line every fifth. */
+  --ch-grid: light-dark(
+    color-mix(in oklab, var(--ui-text-toned) 5.5%, transparent),
+    color-mix(in oklab, var(--ui-text-muted) 4.5%, transparent)
+  );
+  --ch-grid-major: light-dark(
+    color-mix(in oklab, var(--ui-text-toned) 11%, transparent),
+    color-mix(in oklab, var(--ui-text-muted) 9%, transparent)
+  );
+  /* The outline panel's shadow: a tight contact shadow and a deep, narrow
+   * drop, which no step of the shared shadow scale gives. */
+  --ch-panel-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06), 0 0.625rem 1.5rem -0.75rem rgb(0 0 0 / 0.22);
+  /* Code token colors that stay readable on the gray panel (used when the
+   * site builds code with syntax variables). */
+  --shiki-token-keyword: light-dark(oklch(48% 0.2 28), oklch(74% 0.15 28));
+  --shiki-token-comment: light-dark(oklch(47% 0.016 286), var(--ui-text-muted));
+}
+
+/* ── Settings ── */
+:root {
+  /* The sidebar width is a multiple of the 8px grid, so its hairline
+   * falls on a grid line instead of beside one. */
+  --dy-sidebar-width: 240px;
+  /* The rail track holds the outline panel plus the canvas around it. */
+  --dy-toc-width: clamp(13rem, 17vw, 17.5rem);
+  --ch-rail-inset: 1rem;
+  /* The one rounder corner in the design, kept for the floating panel and
+   * the block quote. */
+  --ch-panel-radius: calc(var(--ui-radius) * 4);
+  --dy-column-max: 50rem;
+  --ch-gutter: clamp(1.5rem, 2.5vw, 2.5rem);
+
+  /* Base preset variables: this design's values for the shared rules. */
+  --dy-edge: 1.25rem;
+  --dy-focus-offset: 1px;
+  --dy-selection-bg: light-dark(
+    color-mix(in oklab, var(--ui-primary) 18%, transparent),
+    color-mix(in oklab, var(--ui-primary) 40%, transparent)
+  );
+  /* Near-square corners: every corner step is the design's radius, both the
+   * theme's own steps and the steps of the utility scale that Nuxt UI
+   * components ask for. */
+  --dy-radius-sm: var(--dy-radius);
+  --dy-radius-lg: var(--dy-radius);
+  --dy-callout-radius: var(--dy-radius);
+  --radius-xs: var(--ui-radius);
+  --radius-sm: var(--ui-radius);
+  --radius-md: var(--ui-radius);
+  --radius-lg: var(--ui-radius);
+  --radius-xl: var(--ui-radius);
+  --radius-2xl: var(--ui-radius);
+  --radius-3xl: var(--ui-radius);
+  --radius-4xl: var(--ui-radius);
+  /* The header closes with a border, so it draws no hairline of its own. */
+  --dy-topbar-shadow: none;
+  --dy-footer-bg: var(--ui-bg);
+  --dy-footer-link-hover: var(--ui-text-highlighted);
+  /* Header controls: a hairline ring drawn inside the box, so the control
+   * keeps its width. The search field's text is a step darker than the
+   * default placeholder. */
+  --dy-control-border: 0;
+  --dy-control-shadow: inset 0 0 0 1px var(--ui-border-accented);
+  --dy-search-color: var(--ui-text-toned);
+  /* The sidebar filter keeps its own frame; it is not a ringed control. */
+  --dy-filter-border: 1px solid var(--ui-border-accented);
+  --dy-shell-inset: 0px;
+  --dy-shell-gap: 0px;
+  --dy-sidebar-padding: 1.5rem 1rem 2rem 1.25rem;
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-fill: var(--ui-bg);
+  --dy-sidebar-active-bg: transparent;
+  --dy-sidebar-title-wrap: normal;
+  --dy-rail-gap: var(--ch-gutter);
+  --dy-label-tracking: 0.12em;
+  --dy-toc-hover-color: var(--ui-text-highlighted);
+  /* The outline starts level with the page title and its title is a
+   * sentence-case heading, not a capitalized label. */
+  --dy-toc-sticky-gap: 2.5rem;
+  --dy-toc-title-weight: 600;
+  --dy-toc-title-case: none;
+  --dy-toc-title-tracking: normal;
+  --dy-toc-title-color: var(--ui-text-highlighted);
+  --dy-page-title-leading: 1.02;
+  --dy-link-color: var(--ui-primary);
+  --dy-link-decoration: transparent;
+  --dy-link-thickness-hover: 1px;
+  --dy-h2-space: 3rem 1rem;
+  --dy-h3-space: 2.25rem 0.75rem;
+  --dy-code-inline-weight: 500;
+  --dy-code-inline-pad: 0.125rem 0.375rem;
+  --dy-code-inline-border: 1px solid var(--ui-border-muted);
+  --dy-code-inline-bg: var(--ui-bg-muted);
+  --dy-quote-radius: 0 var(--ch-panel-radius) var(--ch-panel-radius) 0;
+  /* Only the listing is lifted by a shadow; tabbed frames and notebook
+   * outputs lie flat, and the tab frame is the lighter hairline. */
+  --dy-block-shadow: var(--shadow-xs);
+  --dy-tab-shadow: none;
+  --dy-tab-border: 1px solid var(--ui-border);
+  --dy-output-shadow: none;
+  --dy-code-bar-bg: var(--ui-bg-accented);
+  --dy-code-bar-pad: 0.5rem 1.15rem;
+  --dy-copy-fg: var(--ui-text-muted);
+  --dy-copy-fg-hover: var(--ui-text-highlighted);
+  --dy-tab-fg: var(--ui-text-muted);
+  --dy-tab-fg-hover: var(--ui-text-highlighted);
+  --dy-output-bg: var(--ui-bg);
+  --dy-callout-title-weight: 700;
+  --dy-callout-title-case: uppercase;
+  --dy-callout-title-tracking: 0.12em;
+  --dy-table-pad: 0.75rem 1rem;
+  --dy-table-rule: 1px solid var(--ui-border-muted);
+  --dy-table-head-rule: 1px solid var(--ui-border-muted);
+  --dy-table-head-bg: var(--ui-bg-muted);
+  --dy-table-hover-bg: var(--ui-bg-muted);
+  /* Line length of running text, about 85 characters in this preset's
+   * body font. */
+  --dy-line-length: 39em;
+}
+
+/* Wide screens get a wider sidebar. Very wide screens also scale every
+ * rem-based size up one step, so a 2560px window shows a larger sheet
+ * instead of the same sheet in wider margins. */
+@media (min-width: 1600px) {
+  :root {
+    --dy-sidebar-width: 288px;
+  }
+}
+@media (min-width: 2200px) {
+  html {
+    font-size: 112.5%;
+  }
+  :root {
+    --dy-sidebar-width: 312px;
+  }
+}
+
+/* ── Ground ── */
+/* Every surface that carries text is solid: the header, the navigation
+ * panel, the sheet behind the article, the outline panel, and the footer.
+ * The grid paper (fine lines every 8px, stronger every 40px) shows only
+ * on the open canvas between and around those panels on wide screens. */
+body {
+  background-color: var(--ui-bg);
+  color: var(--ui-text);
+}
+@media (min-width: 1024px) {
+  .dy-shell {
+    background-color: var(--ui-bg-muted);
+    background-image:
+      linear-gradient(var(--ch-grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--ch-grid-major) 1px, transparent 1px),
+      linear-gradient(var(--ch-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--ch-grid) 1px, transparent 1px);
+    background-size:
+      40px 40px,
+      40px 40px,
+      8px 8px,
+      8px 8px;
+    background-position: -1px -1px;
+  }
+}
+
+/* ── Near-square corners ── */
+/* The corner steps are set with the variables above. The controls that
+ * Nuxt UI draws fully round (switch, radio button, slider, progress bar)
+ * take the same corner. */
+:where([role="switch"], [role="radio"], [role="slider"], [role="progressbar"]),
+:where([role="switch"], [role="radio"], [role="progressbar"])
+  > :where([data-slot="thumb"], [data-slot="indicator"]),
+:where([data-slot="track"], [data-slot="range"]) {
+  border-radius: var(--ui-radius);
+}
+
+/* ── Logo ── */
+.dy-logo .dy-logo-text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Shell: full width, sidebar on the left edge, outline on the right ──
+ * The navigation panel (solid fill and hairline from header to footer) comes
+ * from the base shell variables set on :root. */
+@media (min-width: 1024px) {
+  .dy-shell aside[data-slot="left"] {
+    z-index: 1;
+  }
+  .dy-shell > [data-slot="center"] {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .dy-main {
+    flex: 1;
+    position: relative;
+    isolation: isolate;
+    padding: 2.5rem var(--ch-gutter) 0;
+  }
+
+  /* Without a rail the main area is itself the sheet: solid, with a
+   * hairline drawn just outside each side, so its left hairline lies over
+   * the navigation's when the two touch. */
+  .dy-main:not(:has(.dy-toc)) {
+    background: var(--ui-bg);
+    box-shadow:
+      -1px 0 0 var(--ui-border),
+      1px 0 0 var(--ui-border);
+  }
+
+  /* With a rail: the rail track touches the right edge, and header and
+   * column share one centered position in the space left of it. The sheet
+   * (text column plus one gutter on each side) is painted behind them;
+   * where sheet and navigation touch, their hairlines coincide. The rail
+   * track stays open canvas, and the outline floats on it as a panel. */
+  .dy-main:has(.dy-toc) {
+    padding-inline-end: 0;
+    --ch-col: min(
+      var(--dy-column-max),
+      100% - var(--dy-toc-width) - 2 * var(--ch-gutter)
+    );
+    --ch-sheet-left: calc(
+      (100% - var(--dy-toc-width) - 2 * var(--ch-gutter) - var(--ch-col)) / 2
+    );
+  }
+  .dy-main:has(.dy-toc)::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    left: calc(var(--ch-sheet-left) - 1px);
+    width: calc(var(--ch-col) + 2 * var(--ch-gutter) + 2px);
+    box-sizing: border-box;
+    background: var(--ui-bg);
+    border-inline: 1px solid var(--ui-border);
+  }
+  .dy-article > * > .dy-column {
+    margin-inline: auto;
+  }
+
+  /* Landing page with a rail: hero and body share one grid with the rail,
+   * so the rail starts at the top of the sheet, level with the hero, and
+   * the hero takes the same centered position as the column below it. */
+  .dy-main .dy-landing:has(> .dy-article > .dy-toc) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+    column-gap: var(--dy-rail-gap);
+    align-items: start;
+  }
+  .dy-main .dy-landing:has(> .dy-article > .dy-toc) > div:has(> .dy-hero) {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    max-width: var(--dy-column-max);
+    padding-inline: 0;
+    margin-inline: 0;
+    justify-self: center;
+  }
+  .dy-main .dy-landing > .dy-article:has(> .dy-toc) {
+    display: contents;
+  }
+  .dy-main .dy-landing > .dy-article:has(> .dy-toc) > :not(.dy-toc) {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+  }
+  .dy-main .dy-landing > .dy-article > .dy-toc {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    position: sticky;
+  }
+
+  /* Standard pages: header and body share one grid with the rail, so the
+   * rail starts at the top of the sheet, level with the title. */
+  .dy-main div:has(> .dy-page-header + .dy-article > .dy-toc) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+    column-gap: var(--dy-rail-gap);
+    align-items: start;
+  }
+  .dy-main div > .dy-page-header:has(+ .dy-article > .dy-toc) {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    max-width: var(--dy-column-max);
+    margin-inline: 0;
+    justify-self: center;
+  }
+  .dy-main div > .dy-page-header + .dy-article:has(> .dy-toc) {
+    display: contents;
+  }
+  .dy-main div > .dy-page-header + .dy-article:has(> .dy-toc) > :not(.dy-toc) {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+  }
+  .dy-main div > .dy-page-header + .dy-article > .dy-toc {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    position: sticky;
+  }
+
+  /* Without a rail (listings, about, legal): the column is centered in the
+   * area right of the sidebar at every desktop width. */
+  .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    width: 100%;
+    max-width: calc(var(--dy-column-max) + 2 * var(--ch-gutter));
+    margin-inline: auto;
+  }
+  /* On a site that shows the rail, such a page keeps the rail track as
+   * open canvas instead: its sheet takes the position and width of the
+   * sheet on a page with a rail, so nothing moves between the two. */
+  .dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    max-width: min(
+      var(--dy-column-max) + 2 * var(--ch-gutter),
+      100% - var(--dy-toc-width)
+    );
+    margin-inline: max(
+        0px,
+        (
+            100% - var(--dy-toc-width) - var(--dy-column-max) - 2 *
+              var(--ch-gutter)
+          ) /
+          2
+      )
+      auto;
+    padding-inline-end: var(--ch-gutter);
+  }
+}
+.dy-main {
+  padding-bottom: 4rem;
+}
+
+/* ── Sidebar: muted links under small uppercase group labels ──
+ * Rows, labels, and the current-page mark come from the base variables. */
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  [data-slot="itemWithChildren"]
+  > button {
+  font-weight: 600;
+  color: var(--ui-text-toned);
+}
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  [data-slot="itemWithChildren"]
+  > button:hover {
+  color: var(--ui-text-highlighted);
+}
+/* The group label reads as the darkest label and starts on the same edge
+ * as the rows below it. */
+.docs-sidebar-section-label {
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-highlighted);
+}
+/* The current page is red text with no tinted box, icon included. */
+:is(
+    .docs-sidebar-nav,
+    nav[aria-label="Section navigation"],
+    nav[aria-label="Mobile navigation"]
+  )
+  a[data-slot="link"][aria-current="page"]
+  [data-slot="linkLeadingIcon"] {
+  color: var(--dy-sidebar-active-color);
+}
+
+/* ── "On this page": a panel floating on the grid paper ──
+ * The navigation is a flat column fixed to the viewport edge; the outline
+ * is a separate card with a border, a rounder corner, and a soft shadow,
+ * with open canvas on every side. */
+@media (min-width: 1024px) {
+  .dy-toc {
+    margin: 0 var(--ch-rail-inset);
+    padding: 1rem;
+    max-height: calc(100vh - var(--dy-sticky-top) - 1.5rem);
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ch-panel-radius);
+    box-shadow: var(--ch-panel-shadow);
+  }
+  .dy-toc > [data-slot="container"] {
+    padding-block: 0;
+  }
+  /* A long identifier wraps inside the panel instead of leaving it. */
+  .dy-toc [data-slot="linkText"] {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ── Page header ── */
+.dh.dy-page-header .dh-title {
+  font-family: var(--font-display);
+}
+.dh-eyebrow,
+.eyebrow,
+.label {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: var(--ui-text-muted);
+}
+/* Captions are capitalized labels too; their size and color come from the
+ * base caption variables. */
+figcaption {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+/* A notebook page has no title block; its badge sits on its own row above
+ * the notebook title instead of overlapping it. */
+.dy-notebook-page .dy-notebook-flag {
+  height: auto;
+  margin-bottom: 0.75rem;
+}
+.dy-notebook-page .dnb-badge {
+  border-radius: var(--dy-radius);
+  border-color: var(--ui-border);
+  background: var(--ui-bg-muted);
+}
+.dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  font-family: var(--font-display);
+  font-weight: var(--dy-page-title-weight);
+  letter-spacing: var(--dy-page-title-tracking);
+  line-height: var(--dy-page-title-leading);
+}
+
+/* ── Prose ── */
+.docs-prose {
+  --dy-prose-measure: 46rem;
+}
+/* Paragraphs and list items share one size, leading, and gray. */
+.docs-prose p,
+.docs-prose li {
+  line-height: var(--dy-leading);
+  color: var(--ui-text-muted);
+}
+.docs-prose :is(strong, b) {
+  color: var(--ui-text-highlighted);
+}
+/* Section heading: a short red bar above; size, weight, and spacing come
+ * from the base heading variables. */
+.docs-prose h2 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+}
+.docs-prose h2::before {
+  content: "";
+  display: block;
+  width: 1.5rem;
+  height: 2px;
+  margin-bottom: 0.9rem;
+  background: var(--ui-primary);
+}
+.docs-prose h3 {
+  font-family: var(--font-display);
+  line-height: 1.25;
+}
+.docs-prose h4 {
+  font-family: var(--font-display);
+  line-height: 1.3;
+}
+.docs-prose :where(ol) > li::before {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-primary);
+}
+
+/* ── Tables: a solid sheet in a hairline frame ── */
+.docs-prose table,
+.docs-prose div.docyard-nb-output-wrap table {
+  margin-block: 1.25rem;
+  border-inline: 1px solid var(--dy-rule-strong);
+  background: var(--ui-bg);
+}
+.docs-prose :where(table) :where(th, td) {
+  vertical-align: top;
+  text-align: start;
+}
+.docs-prose table th {
+  font-family: var(--font-display);
+}
+.docs-prose :is(.docyard-table, .docyard-nb-output-wrap) table {
+  margin-block: 0;
+}
+
+/* ── Code blocks: a solid gray panel with a hairline frame ── */
+/* The listing and its ground stay chart's even when a site's syntax theme
+ * writes its own ground inline. */
+.docs-prose .docyard-code-block pre {
+  margin: 0;
+  background: var(--dy-code-bg);
+}
+.docs-prose :is(.docyard-code-block, .docyard-nb-output-wrap) pre {
+  line-height: var(--dy-leading);
+}
+/* A file name shows as a gray title strip joined to the panel. */
+.docs-prose .docyard-code-block .docyard-code-block__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+/* Low-contrast defaults raised to the muted text color: terminal comments
+ * and the diagram placeholder. */
+.dy-hero-terminal-line[data-comment="true"],
+.prose-pre-mermaid-fallback {
+  color: var(--ui-text-muted);
+}
+/* Page numbers darken to the heading color on hover, like sidebar and
+ * outline links. */
+.blog-page-link:hover {
+  color: var(--ui-text-highlighted);
+}
+
+/* Inline code is the same chip wherever it sits: in tables, callouts,
+ * headings, and links as in running text. */
+@media (forced-colors: none) {
+  .docs-prose :is(table, .docyard-callout, h1, h2, h3, h4, a) :not(pre) > code {
+    padding: var(--dy-code-inline-pad);
+    border: var(--dy-code-inline-border);
+    background: var(--dy-code-inline-bg);
+    color: var(--dy-code-inline-fg);
+    font-weight: var(--dy-code-inline-weight);
+  }
+}
+
+/* ── Callouts: a solid surface with a thin coded left bar ── */
+.docyard-callout [data-slot="title"] {
+  line-height: var(--dy-leading);
+}
+.docyard-callout [data-slot="description"] {
+  opacity: 1;
+  color: var(--ui-text);
+}
+.docyard-callout [data-slot="description"] p {
+  color: var(--ui-text);
+  margin-block: 0.25em;
+}
+
+/* Generic alerts and cards placed in content: a neutral solid box, never
+ * a solid color block. */
+.docs-prose
+  [data-slot="root"][data-orientation]:not(
+    .docyard-callout,
+    [role="separator"]
+  ) {
+  background: var(--ui-bg-muted);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-left: 3px solid var(--ui-primary);
+  box-shadow: none;
+}
+.docs-prose
+  [data-slot="root"][data-orientation]:not(.docyard-callout)
+  :is([data-slot="title"], [data-slot="description"], [data-slot="icon"]) {
+  color: inherit;
+  opacity: 1;
+}
+.docs-prose [data-slot="root"]:has(> [data-slot="header"]) {
+  border: 1px solid var(--ui-border);
+  box-shadow: none;
+  background: var(--ui-bg);
+}
+.docs-prose
+  [data-slot="root"]:has(> [data-slot="header"])
+  > [data-slot="header"] {
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-bg-muted);
+}
+
+/* ── Cards (blog, team, contact): solid surfaces in a hairline frame ── */
+:root :is(.blog-card, .team-card, .contact-card) {
+  position: relative;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--dy-radius);
+  background-color: var(--ui-bg);
+}
+/* The cards are unframed by default, so they carry no side padding; the
+ * frame needs it so the text never touches the border. The contact page
+ * sets the contact card's top padding to zero, hence the forced value. */
+:root .blog-card,
+:root .blog-list > .blog-card {
+  padding: 1.25rem 1.5rem;
+}
+.blog-card + .blog-card {
+  margin-top: 1rem;
+}
+.blog-card-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+/* Card titles and tags respond like links: the title turns red and the
+ * tag gains an underline. */
+.blog-card-title-link:hover {
+  color: var(--ui-primary);
+}
+.blog-tag:hover {
+  text-decoration: underline;
+}
+.team-card {
+  padding: 1.25rem 1.5rem;
+}
+/* Two classes: the card's own padding is a scoped rule. */
+.dy-contact .contact-card {
+  padding-inline: 1.5rem;
+  padding-top: 1.25rem;
+}
+
+/* ── Previous / next ── */
+.dy-surround-label {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Footer ── */
+footer.dy-footer-band {
+  position: relative;
+}
+
+/* ── Landing hero ── */
+.dy-hero .dy-hero-title {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: normal;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ui-text-highlighted);
+}
+.dy-hero-lead {
+  color: var(--ui-text-muted);
+}
+/* The eyebrow opens with a red section mark. */
+.dy-hero-eyebrow::before {
+  content: "§";
+  color: var(--ui-primary);
+  margin-right: 0.75em;
+  font-weight: 700;
+}
+html .dy-hero .dy-hero-badge {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ui-text-toned);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border-accented);
+  border-radius: var(--dy-radius);
+}
+/* The badge keeps its solid ground when hovered. */
+html .dy-hero .dy-hero-badge:not(.dy-hero-badge--static):hover {
+  background: var(--ui-bg);
+}
+/* Square buttons with small uppercase mono labels. */
+.dy-hero-actions a {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.9rem 1.2rem;
+}
+.dy-hero-actions a:not(.dy-variant-solid:where(.dy-color-primary)) {
+  background: var(--ui-bg);
+}
+.dy-hero-actions a:not(.dy-variant-solid:where(.dy-color-primary)):hover {
+  color: var(--ui-text-highlighted);
+  background: var(--ui-bg-elevated);
+}
+.dy-hero-specs {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+/* Terminal: gray title strip with three dots (the first red), a solid
+ * gray body, and a soft red glow below. */
+.dy-hero .dy-hero-terminal {
+  border: 1px solid var(--ui-border-accented);
+  border-radius: var(--dy-radius);
+  background: var(--ui-bg-elevated);
+  box-shadow: 0 1.75rem 3rem -1.75rem var(--ch-glow);
+}
+.dy-hero-terminal-bar {
+  background: var(--ui-bg-accented);
+  border-bottom: 1px solid var(--ui-border-accented);
+}
+.dy-hero .dy-hero-terminal-bar span {
+  background: var(--ui-border-accented);
+}
+.dy-hero .dy-hero-terminal-bar span:nth-child(1) {
+  background: var(--ui-primary);
+}
+.dy-hero-terminal pre {
+  background: transparent;
+}
+/* Phones: the collapsed "On this page" bar keeps clear of the text that
+ * follows it on the landing page. */
+@media (max-width: 1023.98px) {
+  .dy-landing .dy-toc {
+    margin-bottom: 1rem;
+  }
+}
+
+/* ── Motion ── */
+/* Micro-interactions are fast and small; the lift on hover is dropped under
+ * a reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  button:hover,
+  .dy-hero-actions a:hover,
+  button:active,
+  .dy-hero-actions a:active {
+    transform: none !important;
+  }
+}
+
+/* Captions are capitalized labels at weight 700, so their "Figure 1" and
+ * "Table 1" prefixes take a heavier weight to stay distinct. */
+html .docs-prose figcaption :is(strong, b) {
+  font-weight: 800;
+}

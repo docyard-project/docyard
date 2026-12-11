@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "ryzen-9-7950x",
+    "machine_type": "workstation",
+    "cpu_brand": "AMD Ryzen 9 7950X",
+    "gpu_brand": "NVIDIA RTX 4090",
+    "ram_gb": 64,
+    "run_count": 8,
+    "latest_run": "20260615T090000Z",
+    "raw": {}
+  },
+  {
+    "slug": "apple-m3-max",
+    "machine_type": "laptop",
+    "cpu_brand": "Apple M3 Max",
+    "gpu_brand": "Apple M3 Max GPU",
+    "ram_gb": 36,
+    "run_count": 8,
+    "latest_run": "20260610T140000Z",
+    "raw": {}
+  }
+]

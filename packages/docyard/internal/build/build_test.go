@@ -1,0 +1,282 @@
+package build
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+)
+
+// fakeNuxt records how it was run, then writes the tree Nitro would for the
+// render settings in its environment.
+const fakeNuxt = `#!/bin/sh
+echo "nuxt $* base=$NUXT_APP_BASE_URL mode=$DOCYARD_RENDER_MODE" >> "$FAKE_LOG"
+[ -n "$FAKE_NUXT_FAILS" ] && exit 3
+case "$1" in
+  generate) mkdir -p .output/public && ls public/docyard > .output/public/apis.txt 2>/dev/null; echo ok > .output/public/index.html ;;
+  build)
+    if [ "$DOCYARD_RENDER_TARGET" = cloudflare-pages ]; then mkdir -p dist/_worker.js; echo ok > dist/index.html
+    else mkdir -p .output/server .output/public; echo ok > .output/server/index.mjs; fi ;;
+esac
+`
+
+const fakeBun = `#!/bin/sh
+echo "bun $*" >> "$FAKE_LOG"
+mkdir -p node_modules/.bin && cp "$FAKE_NUXT" node_modules/.bin/nuxt && chmod +x node_modules/.bin/nuxt
+`
+
+type fixture struct {
+	p   *config.Project
+	log string
+	out bytes.Buffer
+}
+
+func newFixture(t *testing.T, toml string, files ...string) *fixture {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("stand-in tools are shell scripts")
+	}
+	root := t.TempDir()
+	write := func(path, body string, mode os.FileMode) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(root, "docyard.toml"), toml, 0o644)
+	write(filepath.Join(root, "docs", "index.md"), "# Hi", 0o644)
+	for i := 0; i+1 < len(files); i += 2 {
+		write(filepath.Join(root, files[i]), files[i+1], 0o644)
+	}
+
+	tools := t.TempDir()
+	write(filepath.Join(tools, "bun"), fakeBun, 0o755)
+	write(filepath.Join(tools, "nuxt"), fakeNuxt, 0o755)
+	log := filepath.Join(tools, "log")
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FAKE_LOG", log)
+	t.Setenv("FAKE_NUXT", filepath.Join(tools, "nuxt"))
+	t.Setenv("NODE_OPTIONS", "")
+
+	p, err := config.Resolve(config.Source{Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{p: p, log: log}
+}
+
+func (f *fixture) options() Options { return Options{Stdout: &f.out, Stderr: &f.out} }
+
+func (f *fixture) calls(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(f.log)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func (f *fixture) path(parts ...string) string {
+	return filepath.Join(append([]string{f.p.Root}, parts...)...)
+}
+
+const pets = `openapi: "3.0.0"
+info: { title: Pets, version: "1.0.0" }
+paths: {}
+`
+
+func TestBuildStaticSite(t *testing.T) {
+	f := newFixture(t, `[site]
+url = "https://example.org/pets"
+[[api]]
+language = "openapi"
+name = "pets"
+src = "pets.yaml"
+[hooks]
+before_build = "echo hook-ran > hook.txt"
+`, "pets.yaml", pets, "dist/stale.html", "old")
+
+	if err := Build(f.p, f.options()); err != nil {
+		t.Fatalf("Build: %v\n%s", err, f.out.String())
+	}
+	calls := f.calls(t)
+	if !strings.Contains(calls, "bun install --frozen-lockfile") {
+		t.Errorf("dependencies must come from the shipped lockfile:\n%s", calls)
+	}
+	if !strings.Contains(calls, "nuxt generate base=/pets/ mode=static") {
+		t.Errorf("nuxt calls:\n%s", calls)
+	}
+	if _, err := os.Stat(f.path("hook.txt")); err != nil {
+		t.Error("before_build did not run in the project root")
+	}
+	apis, err := os.ReadFile(f.path("dist", "apis.txt"))
+	if err != nil || !strings.Contains(string(apis), "pets.docs.json") || !strings.Contains(string(apis), "pets.openapi.yaml") {
+		t.Errorf("API files were not in place for the build: %v %q", err, apis)
+	}
+	if _, err := os.Stat(f.path("dist", "stale.html")); err == nil {
+		t.Error("a file from an earlier build survived in the output")
+	}
+}
+
+func TestBuildKeepsThePreviousOutputWhenNuxtFails(t *testing.T) {
+	f := newFixture(t, "", "dist/index.html", "last good build")
+	t.Setenv("FAKE_NUXT_FAILS", "1")
+	if err := Build(f.p, f.options()); err == nil {
+		t.Fatal("want the nuxt failure")
+	}
+	if b, err := os.ReadFile(f.path("dist", "index.html")); err != nil || string(b) != "last good build" {
+		t.Errorf("previous output lost: %q %v", b, err)
+	}
+}
+
+func TestBuildServerSites(t *testing.T) {
+	for _, c := range []struct{ name, toml, want string }{
+		{"node", "[render]\nmode = \"hybrid\"", "server/index.mjs"},
+		{"pages", "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"", "_worker.js"},
+		{"workers", "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-workers\"\n[deploy]\nproject_name = \"p\"", "wrangler.toml"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, c.toml)
+			if err := Build(f.p, f.options()); err != nil {
+				t.Fatalf("Build: %v\n%s", err, f.out.String())
+			}
+			if !strings.Contains(f.calls(t), "nuxt build") {
+				t.Errorf("server rendering needs nuxt build:\n%s", f.calls(t))
+			}
+			if _, err := os.Stat(f.path("dist", c.want)); err != nil {
+				t.Errorf("output lacks %s: %v", c.want, err)
+			}
+		})
+	}
+}
+
+// Nix installs the dependencies and extracts the APIs itself, offline.
+func TestBuildFromPreparedInputs(t *testing.T) {
+	f := newFixture(t, "[[api]]\nlanguage = \"python\"\nsrc = \"nowhere\"\n[hooks]\nbefore_build = \"exit 9\"")
+	apis := t.TempDir()
+	if err := os.WriteFile(filepath.Join(apis, "ready.docs.json"), []byte("{}"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	workspace := filepath.Join(t.TempDir(), "export")
+	opts := f.options()
+	opts.Workspace, opts.APIDir, opts.NoHooks = workspace, apis, true
+
+	if _, err := Export(f.p, opts); err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	if f.calls(t) != "" {
+		t.Fatalf("export must not run tools:\n%s", f.calls(t))
+	}
+	// Whoever installs the dependencies puts nuxt here.
+	if err := os.MkdirAll(filepath.Join(workspace, "node_modules", ".bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(os.Getenv("FAKE_NUXT"), filepath.Join(workspace, "node_modules", ".bin", "nuxt")); err != nil {
+		t.Fatal(err)
+	}
+	opts.NoInstall = true
+	if err := Build(f.p, opts); err != nil {
+		t.Fatalf("Build: %v\n%s", err, f.out.String())
+	}
+	if strings.Contains(f.calls(t), "bun") {
+		t.Errorf("--no-install ran bun:\n%s", f.calls(t))
+	}
+	got, err := os.ReadFile(f.path("dist", "apis.txt"))
+	if err != nil || strings.TrimSpace(string(got)) != "ready.docs.json" {
+		t.Errorf("provided API JSON not used: %q %v", got, err)
+	}
+}
+
+func TestBuildOwnNuxtProject(t *testing.T) {
+	f := newFixture(t, "[site]\nnuxt_project = \"web\"", "web/nuxt.config.ts", "export default {}")
+	if err := Build(f.p, f.options()); err != nil {
+		t.Fatalf("Build: %v\n%s", err, f.out.String())
+	}
+	if !strings.Contains(f.calls(t), "bun install\n") {
+		t.Errorf("the project's own lockfile decides its dependencies:\n%s", f.calls(t))
+	}
+	if _, err := os.Stat(f.path(".docyard", "site")); err == nil {
+		t.Error("wrote a managed application for a project with its own")
+	}
+	if _, err := os.Stat(f.path("web", "nuxt.config.ts")); err != nil {
+		t.Error("the project's application was touched")
+	}
+	if _, err := os.Stat(f.path("dist", "index.html")); err != nil {
+		t.Errorf("no output: %v", err)
+	}
+}
+
+func TestDevRunsTheDevelopmentServer(t *testing.T) {
+	f := newFixture(t, "[dev]\nport = 4321")
+	if err := Dev(f.p, f.options(), []string{"--host", "0.0.0.0"}); err != nil {
+		t.Fatalf("Dev: %v\n%s", err, f.out.String())
+	}
+	if !strings.Contains(f.calls(t), "nuxt dev --port 4321 --host 0.0.0.0") {
+		t.Errorf("calls:\n%s", f.calls(t))
+	}
+}
+
+// A machine with Node and npm but no Bun still installs from the shipped
+// lockfile: npm fetches the pinned Bun and runs the same install with it.
+func TestBuildInstallsThroughNpmWhenBunIsMissing(t *testing.T) {
+	f := newFixture(t, "")
+	tools := filepath.Dir(f.log)
+	if err := os.Remove(filepath.Join(tools, "bun")); err != nil {
+		t.Fatal(err)
+	}
+	// The stand-in installs into the directory after --cwd, as Bun does, and
+	// records where npm itself ran.
+	npm := "#!/bin/sh\necho \"npm $* (in $(pwd))\" >> \"$FAKE_LOG\"\n" +
+		"for last; do :; done\n" +
+		"mkdir -p \"$last/node_modules/.bin\" && cp \"$FAKE_NUXT\" \"$last/node_modules/.bin/nuxt\" && chmod +x \"$last/node_modules/.bin/nuxt\"\n"
+	if err := os.WriteFile(filepath.Join(tools, "npm"), []byte(npm), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Only the stand-in tools and the system shell: no real Bun.
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+"/bin"+string(os.PathListSeparator)+"/usr/bin")
+	if _, err := exec.LookPath("bun"); err == nil {
+		t.Skip("a real bun is on the system path")
+	}
+
+	if err := Build(f.p, f.options()); err != nil {
+		t.Fatalf("Build: %v\n%s", err, f.out.String())
+	}
+	app := ApplicationDir(f.p)
+	want := "npm exec --yes --package=bun@" + BunVersion + " -- bun install --frozen-lockfile --cwd " + app
+	calls := f.calls(t)
+	if !strings.Contains(calls, want) {
+		t.Errorf("want %q in:\n%s", want, calls)
+	}
+	// npm refuses the application's package.json, so it must run elsewhere.
+	if strings.Contains(calls, "(in "+app+")") {
+		t.Errorf("npm ran inside the application directory:\n%s", calls)
+	}
+}
+
+func TestInstallerNeedsBunOrNpm(t *testing.T) {
+	none := func(string) (string, error) { return "", exec.ErrNotFound }
+	if _, _, err := Installer(none); err == nil || !strings.Contains(err.Error(), "bun") || !strings.Contains(err.Error(), "npm") {
+		t.Errorf("want an error naming bun and npm, got %v", err)
+	}
+	only := func(have string) func(string) (string, error) {
+		return func(name string) (string, error) {
+			if name == have {
+				return "/x/" + name, nil
+			}
+			return "", exec.ErrNotFound
+		}
+	}
+	if name, args, err := Installer(only("bun")); err != nil || name != "bun" || len(args) != 1 || args[0] != "install" {
+		t.Errorf("bun: %q %v %v", name, args, err)
+	}
+	if name, _, err := Installer(only("npm")); err != nil || name != "npm" {
+		t.Errorf("npm: %q %v", name, err)
+	}
+}

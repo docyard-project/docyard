@@ -1,0 +1,12 @@
+# `docyard dev` serves this site; `docyard build` writes it to dist/.
+[site]
+title = "My Project"
+description = "Documentation for my project."
+# repo = "https://github.com/me/my-project"
+# url = "https://me.github.io/my-project"
+content = "docs"
+
+[[api]]
+language = "typescript"
+name = "mylib"
+src = "src/index.js"

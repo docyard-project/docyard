@@ -1,0 +1,15 @@
+# Exercises what the template does not: extraction in its own derivation, and a
+# design given as a file with its extra.css.
+[site]
+title = "Fixture"
+design = "brand/DESIGN.md"
+
+[[api]]
+language = "typescript"
+name = "lib"
+src = "src/index.ts"
+
+[[api]]
+language = "openapi"
+name = "pets"
+src = "api/pets.yaml"

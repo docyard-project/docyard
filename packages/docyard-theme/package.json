@@ -1,0 +1,89 @@
+{
+  "name": "@docyard/theme",
+  "version": "1.0.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Nuxt layer for Docyard documentation sites",
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "types": "./index.d.ts",
+  "files": [
+    "index.d.ts",
+    "app",
+    "modules",
+    "nitro",
+    "server",
+    "remark",
+    "public",
+    "nuxt.config.ts",
+    "tsconfig.json",
+    "DESIGN.md",
+    "designs/*/DESIGN.md",
+    "designs/*/extra.css",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "nuxi prepare --silent && vue-tsc --noEmit -p tsconfig.typecheck.json && vue-tsc --noEmit -p .nuxt/tsconfig.server.json",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@docsearch/css": "^3.8.0",
+    "@docsearch/js": "^3.8.0",
+    "@nuxt/content": "^3.5.0",
+    "@nuxt/fonts": "^0.14.0",
+    "@nuxt/icon": "^1.12.0",
+    "@nuxt/image": "^1.9.0",
+    "@nuxt/ui": "^4.7.1",
+    "dayjs": "^1.11.0",
+    "echarts": "^6.1.0",
+    "katex": "^0.16.47",
+    "@scalar/api-reference": "^1.25.0",
+    "mermaid": "^11.0.0",
+    "nuxt": "^4.4.6",
+    "nuxt-llms": "^0.2.0",
+    "nuxt-og-image": "^6.6.0",
+    "satori": "^0.26.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0",
+    "yaml": "^2.7.0",
+    "defu": "^6.1.4"
+  },
+  "devDependencies": {
+    "@markdoc/markdoc": "^0.5.0",
+    "@nuxt/eslint": "^1.2.0",
+    "@nuxtjs/mdc": "^0.22.0",
+    "@nuxt/kit": "^3.16.0",
+    "@vitest/coverage-v8": "^3.2.6",
+    "eslint": "^10.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.6",
+    "vue": "^3.5.0",
+    "vue-router": "^5.1.0",
+    "vue-tsc": "^2.1.10"
+  },
+  "peerDependencies": {
+    "@nuxt/kit": "^3.16.0 || ^4.0.0",
+    "@markdoc/markdoc": "^0.5.0",
+    "@nuxtjs/mdc": "^0.22.0"
+  },
+  "peerDependenciesMeta": {
+    "@markdoc/markdoc": {
+      "optional": true
+    },
+    "@nuxtjs/mdc": {
+      "optional": true
+    }
+  },
+  "homepage": "https://docyard-project.github.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/docyard-project/docyard.git",
+    "directory": "packages/docyard-theme"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,57 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/versions"
+)
+
+func newVersionsCmd() *cobra.Command {
+	var o versions.Options
+	var extract bool
+	var out, content string
+	cmd := &cobra.Command{
+		Use:   "versions",
+		Short: "Discover versioned documentation slots from git tags",
+		Long: `Reads git tags from the current repository, applies a filter regex,
+groups by granularity, and picks the highest patch release per group.
+With --extract, archives content from each tag into --out/<slug>/ and
+emits each slot's contentDir. Without it, emits only each slot's slug and tag.
+
+docyard dev and docyard build do this themselves from [versions].`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			wd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			o.Dir = wd
+			slots, err := versions.Discover(o)
+			if err != nil {
+				return err
+			}
+			if extract {
+				if out == "" {
+					return fmt.Errorf("--out is required when --extract is set")
+				}
+				if slots, err = versions.Extract(wd, slots, content, out, cmd.ErrOrStderr()); err != nil {
+					return err
+				}
+			}
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(slots)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&o.Filter, "filter", config.DefaultVersionFilter, "Regex applied to git tags (default excludes pre-releases)")
+	f.StringVar(&o.Granularity, "granularity", "minor", "Group tags by major, minor, or patch release")
+	f.BoolVar(&extract, "extract", false, "Extract each tag's content with git archive into --out/<slug>/")
+	f.StringVar(&out, "out", "", "Parent directory for extracted content trees (required with --extract)")
+	f.StringVar(&content, "content", "docs", "Path of the content directory within the tagged tree")
+	f.StringArrayVar(&o.Exclude, "disable", nil, "Version slugs to exclude from output (repeatable)")
+	return cmd
+}

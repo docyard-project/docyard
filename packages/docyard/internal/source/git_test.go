@@ -1,0 +1,276 @@
+package source
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
+)
+
+// upstream makes a repository with a lightweight tag v1.0.0, an annotated
+// tag v2.0.0, and branches main and dev.
+func upstream(t *testing.T) (dir, c1, c2, c3 string) {
+	dir = newRepo(t)
+	c1 = commit(t, dir, map[string]string{"lib/a.py": "one"}, "one")
+	gitRun(t, dir, "tag", "v1.0.0")
+	c2 = commit(t, dir, map[string]string{"lib/a.py": "two"}, "two")
+	gitRun(t, dir, "tag", "-a", "-m", "release", "v2.0.0")
+	gitRun(t, dir, "checkout", "-q", "-b", "dev")
+	c3 = commit(t, dir, map[string]string{"lib/a.py": "three"}, "three")
+	gitRun(t, dir, "checkout", "-q", "main")
+	return
+}
+
+func wantRefs(t *testing.T, got []Ref, want []Ref) {
+	t.Helper()
+	slices.SortFunc(got, func(a, b Ref) int { return cmpRef(a, b) })
+	if !slices.Equal(got, want) {
+		t.Errorf("refs:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func cmpRef(a, b Ref) int {
+	if a.Name < b.Name {
+		return -1
+	}
+	if a.Name > b.Name {
+		return 1
+	}
+	return 0
+}
+
+func TestRefsGitRemote(t *testing.T) {
+	dir, c1, c2, c3 := upstream(t)
+	got, err := Refs(Spec{Kind: KindGit, URL: "file://" + dir}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRefs(t, got, []Ref{
+		{Name: "dev", Commit: c3, Branch: true},
+		{Name: "main", Commit: c2, Branch: true},
+		{Name: "v1.0.0", Commit: c1},
+		{Name: "v2.0.0", Commit: c2},
+	})
+}
+
+func TestRefsLocalPath(t *testing.T) {
+	dir, c1, c2, c3 := upstream(t)
+	got, err := Refs(Spec{Kind: KindPath, Path: "lib"}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRefs(t, got, []Ref{
+		{Name: "dev", Commit: c3, Branch: true},
+		{Name: "main", Commit: c2, Branch: true},
+		{Name: "v1.0.0", Commit: c1},
+		{Name: "v2.0.0", Commit: c2},
+	})
+}
+
+func TestRefsHTTPS(t *testing.T) {
+	_, err := Refs(Spec{Kind: KindHTTPS, URL: "https://example.com/a.json"}, "")
+	wantErr(t, err, "https", "no versions")
+}
+
+func TestFetchGit(t *testing.T) {
+	dir, c1, c2, c3 := upstream(t)
+	url := "file://" + dir
+	cache := t.TempDir()
+	for _, tc := range []struct{ version, commit, body string }{
+		{"v1.0.0", c1, "one"},
+		{"v2.0.0", c2, "two"},
+		{"dev", c3, "three"},
+		{c1, c1, "one"},
+	} {
+		f, err := Fetch(Spec{Kind: KindGit, URL: url, Sub: "lib"}, tc.version, "python", "", cache)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.version, err)
+		}
+		if f.Rev != tc.commit {
+			t.Errorf("%s: Rev %s, want %s", tc.version, f.Rev, tc.commit)
+		}
+		if f.Path != filepath.Join(f.Root, "lib") {
+			t.Errorf("%s: Path %s, want Root/lib", tc.version, f.Path)
+		}
+		if got := read(t, filepath.Join(f.Path, "a.py")); got != tc.body {
+			t.Errorf("%s: a.py %q, want %q", tc.version, got, tc.body)
+		}
+		if _, err := os.Stat(filepath.Join(f.Root, ".git")); err == nil {
+			t.Errorf("%s: the fetched tree holds .git", tc.version)
+		}
+	}
+	noTemp(t, cache)
+
+	// A pinned version in the spec stands in for an empty version.
+	f, err := Fetch(Spec{Kind: KindGit, URL: url, Version: "v1.0.0"}, "", "python", "", cache)
+	if err != nil || f.Rev != c1 {
+		t.Errorf("spec version: got %+v, %v", f, err)
+	}
+
+	// The branch moves: the next fetch has its new commit.
+	gitRun(t, dir, "checkout", "-q", "dev")
+	c4 := commit(t, dir, map[string]string{"lib/a.py": "four"}, "four")
+	f, err = Fetch(Spec{Kind: KindGit, URL: url, Sub: "lib"}, "dev", "python", "", cache)
+	if err != nil || f.Rev != c4 || read(t, filepath.Join(f.Path, "a.py")) != "four" {
+		t.Errorf("moved branch: got %+v, %v", f, err)
+	}
+}
+
+func TestFetchGitErrors(t *testing.T) {
+	dir, c1, _, _ := upstream(t)
+	url := "file://" + dir
+	cache := t.TempDir()
+	_, err := Fetch(Spec{Kind: KindGit, URL: url}, "v9", "python", "", cache)
+	wantErr(t, err, url, "v9", "no tag or branch")
+	_, err = Fetch(Spec{Kind: KindGit, URL: url}, c1[:10], "python", "", cache)
+	wantErr(t, err, c1[:10], "40")
+	_, err = Fetch(Spec{Kind: KindGit, URL: url, Sub: "missing"}, "v1.0.0", "python", "", cache)
+	wantErr(t, err, url, "v1.0.0", "missing")
+	_, err = Fetch(Spec{Kind: KindGit, URL: url}, "", "python", "", cache)
+	wantErr(t, err, url, "version")
+}
+
+func TestFetchLocalPath(t *testing.T) {
+	dir, c1, _, _ := upstream(t)
+	// The project root is a subdirectory of the repository.
+	commit(t, dir, map[string]string{"docs/docyard.toml": ""}, "docs")
+	project := filepath.Join(dir, "docs")
+	cache := t.TempDir()
+
+	f, err := Fetch(Spec{Kind: KindPath, Path: "../lib"}, "", "python", project, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Root != project || f.Path != filepath.Join(dir, "lib") || f.Rev != "" {
+		t.Errorf("unversioned: got %+v", f)
+	}
+
+	f, err = Fetch(Spec{Kind: KindPath, Path: "../lib"}, "v1.0.0", "python", project, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Rev != c1 || read(t, filepath.Join(f.Path, "a.py")) != "one" {
+		t.Errorf("at v1.0.0: got %+v", f)
+	}
+	if filepath.Base(f.Root) != "docs" || f.Path != filepath.Join(filepath.Dir(f.Root), "lib") {
+		t.Errorf("at v1.0.0: Root %s, Path %s; want the tree's docs and lib", f.Root, f.Path)
+	}
+
+	_, err = Fetch(Spec{Kind: KindPath, Path: "../lib"}, "nope", "python", project, cache)
+	wantErr(t, err, "nope")
+	_, err = Fetch(Spec{Kind: KindPath, Path: "../../outside"}, "v1.0.0", "python", project, cache)
+	wantErr(t, err, "outside")
+}
+
+// fakeGit makes git a script that records the GIT_SSH_COMMAND it sees and its
+// arguments, one invocation per line, in the returned file, and prints
+// nothing.
+func fakeGit(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	script := filepath.Join(dir, "git")
+	// `git config --get core.sshCommand` answers FAKE_SSH_COMMAND; every
+	// other call is logged with the ssh command it was given.
+	body := "#!/bin/sh\nif [ \"$1\" = config ]; then [ -n \"$FAKE_SSH_COMMAND\" ] || exit 1; echo \"$FAKE_SSH_COMMAND\"; exit 0; fi\n" +
+		"printf '%s|%s\\n' \"${GIT_SSH_COMMAND-unset}\" \"$*\" >> " + log + "\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH"))
+	if err := tools.Use("git", script); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tools.Reset)
+	return log
+}
+
+func TestGitNeverPromptsOverSSH(t *testing.T) {
+	log := fakeGit(t)
+	t.Setenv("GIT_SSH_COMMAND", "")
+	os.Unsetenv("GIT_SSH_COMMAND")
+	t.Setenv("GIT_SSH", "")
+	os.Unsetenv("GIT_SSH")
+	if _, err := git("", "version"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_SSH_COMMAND", "ssh -i key")
+	if _, err := git("", "version"); err != nil {
+		t.Fatal(err)
+	}
+	os.Unsetenv("GIT_SSH_COMMAND")
+	t.Setenv("GIT_SSH", "/usr/bin/myssh")
+	if _, err := git("", "version"); err != nil {
+		t.Fatal(err)
+	}
+	os.Unsetenv("GIT_SSH")
+	// A core.sshCommand in the git configuration is the user's choice too.
+	t.Setenv("FAKE_SSH_COMMAND", "ssh -i configured")
+	if _, err := git("", "version"); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Split(strings.TrimSpace(read(t, log)), "\n")
+	want := []string{"ssh -o BatchMode=yes|version", "ssh -i key|version", "unset|version", "unset|version"}
+	if !slices.Equal(got, want) {
+		t.Errorf("git saw\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestGitTakesRevisionsAfterEndOfOptions(t *testing.T) {
+	log := fakeGit(t)
+	_, err := Fetch(Spec{Kind: KindPath, Path: "lib"}, "--output=x", "python", t.TempDir(), t.TempDir())
+	wantErr(t, err, "--output=x")
+	if !strings.Contains(read(t, log), "--end-of-options --output=x^{commit}") {
+		t.Errorf("git rev-parse read the version as an option:\n%s", read(t, log))
+	}
+}
+
+func TestPinnedGitTagBuildsOffline(t *testing.T) {
+	dir, c1, c2, _ := upstream(t)
+	url := "file://" + dir
+	cache := t.TempDir()
+	for _, version := range []string{"v1.0.0", "v2.0.0", "dev", c1} {
+		if _, err := Fetch(Spec{Kind: KindGit, URL: url}, version, "python", "", cache); err != nil {
+			t.Fatalf("%s: %v", version, err)
+		}
+	}
+	// The repository is out of reach.
+	if err := os.Rename(dir, dir+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	for version, want := range map[string]string{"v1.0.0": c1, "v2.0.0": c2, c1: c1} {
+		f, err := Fetch(Spec{Kind: KindGit, URL: url}, version, "python", "", cache)
+		if err != nil || f.Rev != want || read(t, filepath.Join(f.Path, "lib/a.py")) == "" {
+			t.Errorf("%s offline: got %+v, %v; want commit %s from the cache", version, f, err, want)
+		}
+	}
+	_, err := Fetch(Spec{Kind: KindGit, URL: url}, "dev", "python", "", cache)
+	wantErr(t, err, url)
+	noTemp(t, cache)
+}
+
+func TestTagRecordIsTrustedOnlyForACachedCommit(t *testing.T) {
+	dir, c1, _, _ := upstream(t)
+	url := "file://" + dir
+	cache := t.TempDir()
+	if _, err := Fetch(Spec{Kind: KindGit, URL: url}, "v1.0.0", "python", "", cache); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(cache, "git", shortHash(url))
+	// The tree of the recorded commit is gone, so the tag is looked up again.
+	if err := os.RemoveAll(filepath.Join(base, c1)); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Fetch(Spec{Kind: KindGit, URL: url}, "v1.0.0", "python", "", cache)
+	if err != nil || f.Rev != c1 {
+		t.Errorf("got %+v, %v", f, err)
+	}
+	// A record that does not name a commit is ignored.
+	writeTagRecord(base, "v1.0.0", "../../escape")
+	if c, ok := readTagRecord(base, "v1.0.0"); ok {
+		t.Errorf("a record of %q was trusted", c)
+	}
+}

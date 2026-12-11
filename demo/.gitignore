@@ -1,0 +1,28 @@
+.nuxt/
+.output/
+.data/
+docyard/
+dist
+eslint.config.mjs
+node_modules/
+.playwright-cli
+
+# Notebook (.ipynb) image outputs extracted at build time
+public/_nb/
+
+# Nix build symlink
+result
+result-*
+
+# Pre-commit
+.pre-commit-config.yaml
+.prek.yml
+
+# Direnv
+.direnv
+
+# Secrets
+.env
+.env.*
+!.env.example
+.docyard/

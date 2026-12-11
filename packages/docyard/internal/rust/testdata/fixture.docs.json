@@ -1,0 +1,2294 @@
+{
+  "docyard": "2",
+  "language": "rust",
+  "name": "docyard-rust-fixture",
+  "version": "0.4.2",
+  "format": "markdown",
+  "root": "docyard_rust_fixture",
+  "generator": {
+    "name": "docyard-rust",
+    "version": "dev",
+    "tool": "rustdoc-json",
+    "toolVersion": "61"
+  },
+  "items": [
+    {
+      "id": "docyard_rust_fixture",
+      "kind": "module",
+      "subkind": "crate",
+      "name": "docyard_rust_fixture",
+      "path": [
+        "docyard_rust_fixture"
+      ],
+      "order": 0,
+      "summary": "A small crate that exercises the Rust extractor.",
+      "description": "The data types live in [`geometry`](docyard:docyard_rust_fixture.geometry), and [`MathError`](docyard:docyard_rust_fixture.MathError) is the error type\nof the free functions.\n\n#### Feature flags\n\n| Feature | Effect                   |\n| ------- | ------------------------ |\n| `extra` | Enables the extra module. |",
+      "examples": [
+        {
+          "code": "use docyard_rust_fixture::prelude::*;\n\nassert_eq!(add(1, 2), 3);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry",
+      "kind": "module",
+      "name": "geometry",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 0,
+      "summary": "Points, shapes, and the traits they share.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point",
+      "kind": "struct",
+      "name": "Point",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 0,
+      "signature": "pub struct Point",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "FromStr",
+          "relation": "implements"
+        },
+        {
+          "text": "Shape",
+          "id": "docyard_rust_fixture.geometry.Shape",
+          "relation": "implements"
+        },
+        {
+          "text": "Zeroable",
+          "id": "docyard_rust_fixture.geometry.Zeroable",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A location in the plane.",
+      "description": "See also [`Point::new`](docyard:docyard_rust_fixture.geometry.Point.new), [the unit](docyard:docyard_rust_fixture.geometry.Meters), and the [reference link](docyard:docyard_rust_fixture.geometry.Point).",
+      "refs": [
+        {
+          "text": "FromStr",
+          "url": "https://doc.rust-lang.org/1.99.0/core/str/traits/trait.FromStr.html"
+        },
+        {
+          "text": "Shape",
+          "id": "docyard_rust_fixture.geometry.Shape"
+        },
+        {
+          "text": "Zeroable",
+          "id": "docyard_rust_fixture.geometry.Zeroable"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 13
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.x",
+      "kind": "field",
+      "name": "x",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "x"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 0,
+      "signature": "pub x: f64",
+      "type": "f64",
+      "summary": "Horizontal coordinate.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 15
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.y",
+      "kind": "field",
+      "name": "y",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "y"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 1,
+      "signature": "pub y: f64",
+      "type": "f64",
+      "summary": "Vertical coordinate.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 17
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.ORIGIN",
+      "kind": "constant",
+      "name": "ORIGIN",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "ORIGIN"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 2,
+      "signature": "pub const ORIGIN: Point",
+      "type": "Point",
+      "summary": "The point at the origin.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_rust_fixture.geometry.Point"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 22
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.new",
+      "kind": "method",
+      "name": "new",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "new"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 3,
+      "modifiers": [
+        "const",
+        "static"
+      ],
+      "signature": "pub const fn new(x: f64, y: f64) -> Point",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "y",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Creates a point.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_rust_fixture.geometry.Point"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 25
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.shifted",
+      "kind": "method",
+      "name": "shifted",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "shifted"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 4,
+      "signature": "pub fn shifted(&self, dx: f64, dy: f64) -> Point",
+      "params": [
+        {
+          "name": "dx",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "dy",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Moves the point by an offset.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_rust_fixture.geometry.Point"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 30
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.shift",
+      "kind": "method",
+      "name": "shift",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "shift"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 5,
+      "signature": "pub fn shift(&mut self, dx: f64, dy: f64)",
+      "params": [
+        {
+          "name": "dx",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "dy",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "summary": "Moves the point in place.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 35
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Point.from_str",
+      "kind": "method",
+      "name": "from_str",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Point",
+        "from_str"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Point",
+      "order": 6,
+      "modifiers": [
+        "override",
+        "static"
+      ],
+      "signature": "fn from_str(s: &str) -> Result<Self, Self::Err>",
+      "params": [
+        {
+          "name": "s",
+          "kind": "positional",
+          "type": "&str"
+        }
+      ],
+      "returns": {
+        "type": "Result<Self, Self::Err>"
+      },
+      "raises": [
+        {
+          "type": "MathError::DivideByZero",
+          "id": "docyard_rust_fixture.MathError.DivideByZero"
+        }
+      ],
+      "summary": "Parses `x,y`.",
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns [`MathError::DivideByZero`](docyard:docyard_rust_fixture.MathError.DivideByZero) for no good reason."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/1.99.0/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 49
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Meters",
+      "kind": "struct",
+      "subkind": "tuple",
+      "name": "Meters",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Meters"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 1,
+      "signature": "pub struct Meters",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy)]"
+        }
+      ],
+      "summary": "A length in meters.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 57
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Meters.0",
+      "kind": "field",
+      "name": "0",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Meters",
+        "0"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Meters",
+      "order": 0,
+      "signature": "pub 0: f64",
+      "type": "f64",
+      "summary": "The number of meters.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 59
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Marker",
+      "kind": "struct",
+      "subkind": "unit",
+      "name": "Marker",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Marker"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 2,
+      "signature": "pub struct Marker",
+      "summary": "A marker without data.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 63
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Grid",
+      "kind": "struct",
+      "name": "Grid",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Grid"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 3,
+      "signature": "pub struct Grid<T, const N: usize = 4> where T: Copy",
+      "typeParams": [
+        {
+          "name": "T",
+          "bound": "Copy"
+        },
+        {
+          "name": "N",
+          "kind": "const",
+          "bound": "usize",
+          "default": "4"
+        }
+      ],
+      "summary": "A fixed-size grid of values.",
+      "refs": [
+        {
+          "text": "Copy",
+          "url": "https://doc.rust-lang.org/1.99.0/core/marker/trait.Copy.html"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 66
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Grid.cells",
+      "kind": "field",
+      "name": "cells",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Grid",
+        "cells"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Grid",
+      "order": 0,
+      "signature": "pub cells: [T; N]",
+      "type": "[T; N]",
+      "summary": "The cells.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 71
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Grid.LEN",
+      "kind": "constant",
+      "name": "LEN",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Grid",
+        "LEN"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Grid",
+      "order": 1,
+      "signature": "pub const LEN: usize",
+      "type": "usize",
+      "value": "N",
+      "summary": "The number of cells.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 76
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Grid.get",
+      "kind": "method",
+      "name": "get",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Grid",
+        "get"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Grid",
+      "order": 2,
+      "signature": "pub fn get(&self, index: usize) -> Option<&T>",
+      "params": [
+        {
+          "name": "index",
+          "kind": "positional",
+          "type": "usize"
+        }
+      ],
+      "returns": {
+        "type": "Option<&T>"
+      },
+      "summary": "Returns the cell at an index.",
+      "refs": [
+        {
+          "text": "Option",
+          "url": "https://doc.rust-lang.org/1.99.0/core/option/enum.Option.html"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 79
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Window",
+      "kind": "struct",
+      "name": "Window",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Window"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 4,
+      "signature": "pub struct Window<'a>",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "summary": "A view into a slice.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 85
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Window.values",
+      "kind": "field",
+      "name": "values",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Window",
+        "values"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Window",
+      "order": 0,
+      "signature": "pub values: &'a [f64]",
+      "type": "&'a [f64]",
+      "summary": "The viewed values.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 87
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Kind",
+      "kind": "enum",
+      "name": "Kind",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Kind"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 5,
+      "signature": "pub enum Kind",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        },
+        {
+          "name": "repr",
+          "text": "#[repr(u8)]"
+        }
+      ],
+      "summary": "The kind of a shape.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 93
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Kind.Point",
+      "kind": "variant",
+      "name": "Point",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Kind",
+        "Point"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Kind",
+      "order": 0,
+      "signature": "Point = 1",
+      "value": "1",
+      "summary": "A point.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 95
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Kind.Line",
+      "kind": "variant",
+      "name": "Line",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Kind",
+        "Line"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Kind",
+      "order": 1,
+      "signature": "Line = 2",
+      "value": "2",
+      "summary": "A line.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 97
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Bits",
+      "kind": "struct",
+      "subkind": "union",
+      "name": "Bits",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Bits"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 6,
+      "signature": "pub union Bits",
+      "decorators": [
+        {
+          "name": "repr",
+          "text": "#[repr(C)]"
+        }
+      ],
+      "summary": "Two views of the same bytes.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 102
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Bits.number",
+      "kind": "field",
+      "name": "number",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Bits",
+        "number"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Bits",
+      "order": 0,
+      "signature": "pub number: u32",
+      "type": "u32",
+      "summary": "As a number.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 104
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Bits.bytes",
+      "kind": "field",
+      "name": "bytes",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Bits",
+        "bytes"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Bits",
+      "order": 1,
+      "signature": "pub bytes: [u8; 4]",
+      "type": "[u8; 4]",
+      "summary": "As bytes.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 106
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Shape",
+      "kind": "trait",
+      "name": "Shape",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Shape"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 7,
+      "signature": "pub trait Shape",
+      "summary": "A shape with an area.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 110
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Shape.Bounds",
+      "kind": "typealias",
+      "subkind": "associated",
+      "name": "Bounds",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Shape",
+        "Bounds"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Shape",
+      "order": 0,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "type Bounds: Copy",
+      "summary": "The kind of bounds the shape has.",
+      "refs": [
+        {
+          "text": "Copy",
+          "url": "https://doc.rust-lang.org/1.99.0/core/marker/trait.Copy.html"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 112
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Shape.DIMENSIONS",
+      "kind": "constant",
+      "name": "DIMENSIONS",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Shape",
+        "DIMENSIONS"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Shape",
+      "order": 1,
+      "modifiers": [
+        "default"
+      ],
+      "signature": "const DIMENSIONS: usize",
+      "type": "usize",
+      "value": "2",
+      "summary": "The number of dimensions.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 115
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Shape.area",
+      "kind": "method",
+      "name": "area",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Shape",
+        "area"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Shape",
+      "order": 2,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "fn area(&self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the area.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 118
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Shape.bounds",
+      "kind": "method",
+      "name": "bounds",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Shape",
+        "bounds"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Shape",
+      "order": 3,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "fn bounds(&self) -> Self::Bounds",
+      "returns": {
+        "type": "Self::Bounds"
+      },
+      "summary": "Returns the bounds.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 121
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Shape.is_empty",
+      "kind": "method",
+      "name": "is_empty",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Shape",
+        "is_empty"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Shape",
+      "order": 4,
+      "modifiers": [
+        "default"
+      ],
+      "signature": "fn is_empty(&self) -> bool",
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Returns whether the area is zero.",
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 124
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Describe",
+      "kind": "trait",
+      "name": "Describe",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Describe"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 8,
+      "signature": "pub trait Describe",
+      "summary": "A one-line description, implemented for every shape.",
+      "sections": [
+        {
+          "kind": "other",
+          "title": "Other implementors",
+          "markdown": "- `impl<T: Shape + ?Sized> Describe for T`"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 142
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Describe.describe",
+      "kind": "method",
+      "name": "describe",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Describe",
+        "describe"
+      ],
+      "parent": "docyard_rust_fixture.geometry.Describe",
+      "order": 0,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "fn describe(&self) -> String",
+      "returns": {
+        "type": "String"
+      },
+      "summary": "Returns the description.",
+      "refs": [
+        {
+          "text": "String",
+          "url": "https://doc.rust-lang.org/1.99.0/alloc/string/struct.String.html"
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 144
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.geometry.Zeroable",
+      "kind": "trait",
+      "name": "Zeroable",
+      "path": [
+        "docyard_rust_fixture",
+        "geometry",
+        "Zeroable"
+      ],
+      "parent": "docyard_rust_fixture.geometry",
+      "order": 9,
+      "modifiers": [
+        "unsafe"
+      ],
+      "signature": "pub unsafe trait Zeroable",
+      "summary": "A type whose all-zero bytes are valid.",
+      "sections": [
+        {
+          "kind": "safety",
+          "markdown": "Implementors must accept the all-zero bit pattern."
+        }
+      ],
+      "source": {
+        "file": "src/geometry.rs",
+        "line": 158
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.extra",
+      "kind": "module",
+      "name": "extra",
+      "path": [
+        "docyard_rust_fixture",
+        "extra"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 1,
+      "features": [
+        "extra"
+      ],
+      "summary": "Extra functions, compiled only with the `extra` feature.",
+      "source": {
+        "file": "src/extra.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.extra.bonus",
+      "kind": "function",
+      "name": "bonus",
+      "path": [
+        "docyard_rust_fixture",
+        "extra",
+        "bonus"
+      ],
+      "parent": "docyard_rust_fixture.extra",
+      "order": 0,
+      "signature": "pub fn bonus() -> u32",
+      "returns": {
+        "type": "u32"
+      },
+      "features": [
+        "extra"
+      ],
+      "summary": "Returns a bonus.",
+      "source": {
+        "file": "src/extra.rs",
+        "line": 4
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Limits",
+      "kind": "struct",
+      "name": "Limits",
+      "path": [
+        "docyard_rust_fixture",
+        "Limits"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 2,
+      "signature": "pub struct Limits",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy)]"
+        }
+      ],
+      "summary": "Bounds for the functions of this crate.",
+      "description": "Defined in a private module and re-exported from the crate root.",
+      "source": {
+        "file": "src/internal.rs",
+        "line": 5
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Limits.min",
+      "kind": "field",
+      "name": "min",
+      "path": [
+        "docyard_rust_fixture",
+        "Limits",
+        "min"
+      ],
+      "parent": "docyard_rust_fixture.Limits",
+      "order": 0,
+      "signature": "pub min: u32",
+      "type": "u32",
+      "summary": "The smallest accepted value.",
+      "source": {
+        "file": "src/internal.rs",
+        "line": 7
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Limits.max",
+      "kind": "field",
+      "name": "max",
+      "path": [
+        "docyard_rust_fixture",
+        "Limits",
+        "max"
+      ],
+      "parent": "docyard_rust_fixture.Limits",
+      "order": 1,
+      "signature": "pub max: u32",
+      "type": "u32",
+      "summary": "The largest accepted value.",
+      "source": {
+        "file": "src/internal.rs",
+        "line": 9
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Limits.contains",
+      "kind": "method",
+      "name": "contains",
+      "path": [
+        "docyard_rust_fixture",
+        "Limits",
+        "contains"
+      ],
+      "parent": "docyard_rust_fixture.Limits",
+      "order": 2,
+      "signature": "pub fn contains(&self, value: u32) -> bool",
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "u32"
+        }
+      ],
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Reports whether a value is within the limits.",
+      "source": {
+        "file": "src/internal.rs",
+        "line": 14
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude",
+      "kind": "module",
+      "name": "prelude",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 3,
+      "summary": "The names most programs need.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 36
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.add",
+      "kind": "function",
+      "name": "add",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "add"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 0,
+      "signature": "pub use crate::add",
+      "aliasOf": "docyard_rust_fixture.add",
+      "summary": "Adds two numbers.",
+      "refs": [
+        {
+          "text": "add",
+          "id": "docyard_rust_fixture.add"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 37
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Point",
+      "kind": "struct",
+      "name": "Point",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Point"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 1,
+      "signature": "pub use crate::geometry::Point",
+      "aliasOf": "docyard_rust_fixture.geometry.Point",
+      "summary": "A location in the plane.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_rust_fixture.geometry.Point"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Meters",
+      "kind": "struct",
+      "name": "Meters",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Meters"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 2,
+      "signature": "pub use crate::geometry::Meters",
+      "aliasOf": "docyard_rust_fixture.geometry.Meters",
+      "summary": "A length in meters.",
+      "refs": [
+        {
+          "text": "Meters",
+          "id": "docyard_rust_fixture.geometry.Meters"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Marker",
+      "kind": "struct",
+      "name": "Marker",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Marker"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 3,
+      "signature": "pub use crate::geometry::Marker",
+      "aliasOf": "docyard_rust_fixture.geometry.Marker",
+      "summary": "A marker without data.",
+      "refs": [
+        {
+          "text": "Marker",
+          "id": "docyard_rust_fixture.geometry.Marker"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Grid",
+      "kind": "struct",
+      "name": "Grid",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Grid"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 4,
+      "signature": "pub use crate::geometry::Grid",
+      "aliasOf": "docyard_rust_fixture.geometry.Grid",
+      "summary": "A fixed-size grid of values.",
+      "refs": [
+        {
+          "text": "Grid",
+          "id": "docyard_rust_fixture.geometry.Grid"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Window",
+      "kind": "struct",
+      "name": "Window",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Window"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 5,
+      "signature": "pub use crate::geometry::Window",
+      "aliasOf": "docyard_rust_fixture.geometry.Window",
+      "summary": "A view into a slice.",
+      "refs": [
+        {
+          "text": "Window",
+          "id": "docyard_rust_fixture.geometry.Window"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Kind",
+      "kind": "enum",
+      "name": "Kind",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Kind"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 6,
+      "signature": "pub use crate::geometry::Kind",
+      "aliasOf": "docyard_rust_fixture.geometry.Kind",
+      "summary": "The kind of a shape.",
+      "refs": [
+        {
+          "text": "Kind",
+          "id": "docyard_rust_fixture.geometry.Kind"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Bits",
+      "kind": "struct",
+      "name": "Bits",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Bits"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 7,
+      "signature": "pub use crate::geometry::Bits",
+      "aliasOf": "docyard_rust_fixture.geometry.Bits",
+      "summary": "Two views of the same bytes.",
+      "refs": [
+        {
+          "text": "Bits",
+          "id": "docyard_rust_fixture.geometry.Bits"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Shape",
+      "kind": "trait",
+      "name": "Shape",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Shape"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 8,
+      "signature": "pub use crate::geometry::Shape",
+      "aliasOf": "docyard_rust_fixture.geometry.Shape",
+      "summary": "A shape with an area.",
+      "refs": [
+        {
+          "text": "Shape",
+          "id": "docyard_rust_fixture.geometry.Shape"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Describe",
+      "kind": "trait",
+      "name": "Describe",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Describe"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 9,
+      "signature": "pub use crate::geometry::Describe",
+      "aliasOf": "docyard_rust_fixture.geometry.Describe",
+      "summary": "A one-line description, implemented for every shape.",
+      "refs": [
+        {
+          "text": "Describe",
+          "id": "docyard_rust_fixture.geometry.Describe"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.prelude.Zeroable",
+      "kind": "trait",
+      "name": "Zeroable",
+      "path": [
+        "docyard_rust_fixture",
+        "prelude",
+        "Zeroable"
+      ],
+      "parent": "docyard_rust_fixture.prelude",
+      "order": 10,
+      "signature": "pub use crate::geometry::Zeroable",
+      "aliasOf": "docyard_rust_fixture.geometry.Zeroable",
+      "summary": "A type whose all-zero bytes are valid.",
+      "refs": [
+        {
+          "text": "Zeroable",
+          "id": "docyard_rust_fixture.geometry.Zeroable"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MAX",
+      "kind": "constant",
+      "name": "MAX",
+      "path": [
+        "docyard_rust_fixture",
+        "MAX"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 4,
+      "signature": "pub const MAX: u32",
+      "type": "u32",
+      "value": "10",
+      "summary": "The largest value the functions accept.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 42
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.DOUBLE_MAX",
+      "kind": "constant",
+      "name": "DOUBLE_MAX",
+      "path": [
+        "docyard_rust_fixture",
+        "DOUBLE_MAX"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 5,
+      "signature": "pub const DOUBLE_MAX: u32",
+      "type": "u32",
+      "value": "20u32",
+      "summary": "Twice [`MAX`](docyard:docyard_rust_fixture.MAX).",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 45
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.NAME",
+      "kind": "variable",
+      "name": "NAME",
+      "path": [
+        "docyard_rust_fixture",
+        "NAME"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 6,
+      "signature": "pub static NAME: &str",
+      "type": "&str",
+      "value": "\"fixture\"",
+      "summary": "The name of the crate.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 48
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.COUNTER",
+      "kind": "variable",
+      "name": "COUNTER",
+      "path": [
+        "docyard_rust_fixture",
+        "COUNTER"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 7,
+      "signature": "pub static COUNTER: AtomicU32",
+      "type": "AtomicU32",
+      "summary": "How often something happened.",
+      "refs": [
+        {
+          "text": "AtomicU32",
+          "url": "https://doc.rust-lang.org/1.99.0/core/sync/atomic/type.AtomicU32.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 51
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Res",
+      "kind": "typealias",
+      "name": "Res",
+      "path": [
+        "docyard_rust_fixture",
+        "Res"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 8,
+      "signature": "pub type Res<T, E = MathError> = Result<T, E>",
+      "type": "Result<T, E>",
+      "typeParams": [
+        {
+          "name": "T"
+        },
+        {
+          "name": "E",
+          "default": "MathError"
+        }
+      ],
+      "summary": "A result with the error type of this crate by default.",
+      "refs": [
+        {
+          "text": "MathError",
+          "id": "docyard_rust_fixture.MathError"
+        },
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/1.99.0/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 54
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.add",
+      "kind": "function",
+      "name": "add",
+      "path": [
+        "docyard_rust_fixture",
+        "add"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 9,
+      "signature": "pub fn add(left: u64, right: u64) -> u64",
+      "params": [
+        {
+          "name": "left",
+          "kind": "positional",
+          "type": "u64"
+        },
+        {
+          "name": "right",
+          "kind": "positional",
+          "type": "u64"
+        }
+      ],
+      "returns": {
+        "type": "u64"
+      },
+      "summary": "Adds two numbers.",
+      "description": "Longer description used to check summary and description splitting.",
+      "examples": [
+        {
+          "code": "assert_eq!(docyard_rust_fixture::add(1, 2), 3);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 65
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.old_add",
+      "kind": "function",
+      "name": "old_add",
+      "path": [
+        "docyard_rust_fixture",
+        "old_add"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 10,
+      "signature": "pub fn old_add(left: u64, right: u64) -> u64",
+      "params": [
+        {
+          "name": "left",
+          "kind": "positional",
+          "type": "u64"
+        },
+        {
+          "name": "right",
+          "kind": "positional",
+          "type": "u64"
+        }
+      ],
+      "returns": {
+        "type": "u64"
+      },
+      "deprecated": {
+        "since": "0.2.0",
+        "message": "use [`add`](docyard:docyard_rust_fixture.add) instead",
+        "replacement": "docyard_rust_fixture.add"
+      },
+      "summary": "Adds two numbers.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 71
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.checked_div",
+      "kind": "function",
+      "name": "checked_div",
+      "path": [
+        "docyard_rust_fixture",
+        "checked_div"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 11,
+      "signature": "pub fn checked_div(dividend: u32, divisor: u32) -> Res<u32>",
+      "params": [
+        {
+          "name": "dividend",
+          "kind": "positional",
+          "type": "u32"
+        },
+        {
+          "name": "divisor",
+          "kind": "positional",
+          "type": "u32"
+        }
+      ],
+      "returns": {
+        "type": "Res<u32>"
+      },
+      "raises": [
+        {
+          "type": "MathError::DivideByZero",
+          "id": "docyard_rust_fixture.MathError.DivideByZero"
+        },
+        {
+          "type": "MathError::Overflow",
+          "id": "docyard_rust_fixture.MathError.Overflow"
+        }
+      ],
+      "summary": "Divides one number by another.",
+      "examples": [
+        {
+          "text": "Divides evenly:",
+          "code": "assert_eq!(docyard_rust_fixture::checked_div(6, 3)?, 2);",
+          "language": "rust"
+        },
+        {
+          "title": "Division by zero",
+          "code": "docyard_rust_fixture::checked_div(1, 0).unwrap();",
+          "language": "rust",
+          "flags": [
+            "should-panic"
+          ]
+        },
+        {
+          "code": "not rust",
+          "language": "text"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns [`MathError::DivideByZero`](docyard:docyard_rust_fixture.MathError.DivideByZero) if `divisor` is zero, and\n[`MathError::Overflow`](docyard:docyard_rust_fixture.MathError.Overflow) if the result does not fit."
+        },
+        {
+          "kind": "panics",
+          "markdown": "Never panics. This section exists to check that it is split off."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Res",
+          "id": "docyard_rust_fixture.Res"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 106
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.parse",
+      "kind": "function",
+      "name": "parse",
+      "path": [
+        "docyard_rust_fixture",
+        "parse"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 12,
+      "signature": "pub fn parse(text: &str) -> Result<u32, MathError>",
+      "params": [
+        {
+          "name": "text",
+          "kind": "positional",
+          "type": "&str"
+        }
+      ],
+      "returns": {
+        "type": "Result<u32, MathError>"
+      },
+      "raises": [
+        {
+          "type": "MathError",
+          "id": "docyard_rust_fixture.MathError"
+        }
+      ],
+      "summary": "Parses a number.",
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns an [error](docyard:docyard_rust_fixture.MathError) when the text is not a number. The\n[`Point::new`](docyard:docyard_rust_fixture.geometry.Point.new) constructor never fails, and is\nmentioned only to check that it is not listed as an error."
+        }
+      ],
+      "refs": [
+        {
+          "text": "MathError",
+          "id": "docyard_rust_fixture.MathError"
+        },
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/1.99.0/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 120
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.longest",
+      "kind": "function",
+      "name": "longest",
+      "path": [
+        "docyard_rust_fixture",
+        "longest"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 13,
+      "signature": "pub fn longest<'a>(a: &'a str, b: &'a str) -> &'a str",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "&'a str"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "&'a str"
+        }
+      ],
+      "returns": {
+        "type": "&'a str"
+      },
+      "summary": "Returns the longer of two strings.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 125
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.total",
+      "kind": "function",
+      "name": "total",
+      "path": [
+        "docyard_rust_fixture",
+        "total"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 14,
+      "signature": "pub fn total<I>(items: I) -> u32 where I: IntoIterator<Item = u32>",
+      "typeParams": [
+        {
+          "name": "I",
+          "bound": "IntoIterator<Item = u32>"
+        }
+      ],
+      "params": [
+        {
+          "name": "items",
+          "kind": "positional",
+          "type": "I"
+        }
+      ],
+      "returns": {
+        "type": "u32"
+      },
+      "summary": "Sums the items of an iterator.",
+      "refs": [
+        {
+          "text": "IntoIterator",
+          "url": "https://doc.rust-lang.org/1.99.0/core/iter/traits/collect/trait.IntoIterator.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 134
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.square",
+      "kind": "function",
+      "name": "square",
+      "path": [
+        "docyard_rust_fixture",
+        "square"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 15,
+      "modifiers": [
+        "const"
+      ],
+      "signature": "pub const fn square(x: u32) -> u32",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "u32"
+        }
+      ],
+      "returns": {
+        "type": "u32"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        }
+      ],
+      "summary": "Returns the square of a value, usable in constants.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 143
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.fetch",
+      "kind": "function",
+      "name": "fetch",
+      "path": [
+        "docyard_rust_fixture",
+        "fetch"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 16,
+      "modifiers": [
+        "async"
+      ],
+      "signature": "pub async fn fetch(url: impl AsRef<str>) -> Res<String>",
+      "params": [
+        {
+          "name": "url",
+          "kind": "positional",
+          "type": "impl AsRef<str>"
+        }
+      ],
+      "returns": {
+        "type": "Res<String>"
+      },
+      "summary": "Downloads a resource.",
+      "refs": [
+        {
+          "text": "AsRef",
+          "url": "https://doc.rust-lang.org/1.99.0/core/convert/trait.AsRef.html"
+        },
+        {
+          "text": "Res",
+          "id": "docyard_rust_fixture.Res"
+        },
+        {
+          "text": "String",
+          "url": "https://doc.rust-lang.org/1.99.0/alloc/string/struct.String.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 148
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.read",
+      "kind": "function",
+      "name": "read",
+      "path": [
+        "docyard_rust_fixture",
+        "read"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 17,
+      "modifiers": [
+        "unsafe"
+      ],
+      "signature": "pub unsafe fn read(ptr: *const u8) -> u8",
+      "params": [
+        {
+          "name": "ptr",
+          "kind": "positional",
+          "type": "*const u8"
+        }
+      ],
+      "returns": {
+        "type": "u8"
+      },
+      "summary": "Reads a byte through a raw pointer.",
+      "sections": [
+        {
+          "kind": "safety",
+          "markdown": "`ptr` must be valid for reads."
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 157
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.c_add",
+      "kind": "function",
+      "name": "c_add",
+      "path": [
+        "docyard_rust_fixture",
+        "c_add"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 18,
+      "modifiers": [
+        "extern"
+      ],
+      "signature": "pub extern \"C\" fn c_add(a: i32, b: i32) -> i32",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "i32"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "i32"
+        }
+      ],
+      "returns": {
+        "type": "i32"
+      },
+      "summary": "Adds two C integers.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 162
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.twice",
+      "kind": "function",
+      "name": "twice",
+      "path": [
+        "docyard_rust_fixture",
+        "twice"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 19,
+      "signature": "pub fn twice<F>(x: u32, f: F) -> u32 where F: Fn(u32) -> u32",
+      "typeParams": [
+        {
+          "name": "F",
+          "bound": "Fn(u32) -> u32"
+        }
+      ],
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "u32"
+        },
+        {
+          "name": "f",
+          "kind": "positional",
+          "type": "F"
+        }
+      ],
+      "returns": {
+        "type": "u32"
+      },
+      "summary": "Applies a function twice.",
+      "refs": [
+        {
+          "text": "Fn",
+          "url": "https://doc.rust-lang.org/1.99.0/core/ops/function/trait.Fn.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 167
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.pair",
+      "kind": "macro",
+      "subkind": "declarative",
+      "name": "pair",
+      "path": [
+        "docyard_rust_fixture",
+        "pair"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 20,
+      "signature": "macro_rules! pair",
+      "overloads": [
+        {
+          "signature": "pair!()"
+        },
+        {
+          "signature": "pair!($a:expr, $b:expr)"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "macro_export",
+          "text": "#[macro_export]"
+        }
+      ],
+      "summary": "Builds a pair, or the default pair with no arguments.",
+      "examples": [
+        {
+          "code": "use docyard_rust_fixture::pair;\n\nassert_eq!(pair!(1, 2), (1, 2));",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 191
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.unit",
+      "kind": "macro",
+      "subkind": "declarative",
+      "name": "unit",
+      "path": [
+        "docyard_rust_fixture",
+        "unit"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 21,
+      "signature": "macro_rules! unit { () => { ... } }",
+      "decorators": [
+        {
+          "name": "macro_export",
+          "text": "#[macro_export]"
+        }
+      ],
+      "summary": "Builds the unit value.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 202
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError",
+      "kind": "enum",
+      "name": "MathError",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 22,
+      "modifiers": [
+        "non-exhaustive"
+      ],
+      "signature": "pub enum MathError",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Display",
+          "relation": "implements"
+        },
+        {
+          "text": "Error",
+          "relation": "implements"
+        }
+      ],
+      "summary": "The error of the free functions.",
+      "description": "Matches need a wildcard arm.",
+      "refs": [
+        {
+          "text": "Display",
+          "url": "https://doc.rust-lang.org/1.99.0/core/fmt/trait.Display.html"
+        },
+        {
+          "text": "Error",
+          "url": "https://doc.rust-lang.org/1.99.0/core/error/trait.Error.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 213
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.DivideByZero",
+      "kind": "variant",
+      "name": "DivideByZero",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "DivideByZero"
+      ],
+      "parent": "docyard_rust_fixture.MathError",
+      "order": 0,
+      "signature": "DivideByZero",
+      "summary": "The divisor was zero.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 215
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.Overflow",
+      "kind": "variant",
+      "name": "Overflow",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "Overflow"
+      ],
+      "parent": "docyard_rust_fixture.MathError",
+      "order": 1,
+      "signature": "Overflow(u32, u32)",
+      "summary": "A result was too large. Holds the operands.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 217
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.Overflow.0",
+      "kind": "field",
+      "name": "0",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "Overflow",
+        "0"
+      ],
+      "parent": "docyard_rust_fixture.MathError.Overflow",
+      "order": 0,
+      "signature": "0: u32",
+      "type": "u32",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 217
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.Overflow.1",
+      "kind": "field",
+      "name": "1",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "Overflow",
+        "1"
+      ],
+      "parent": "docyard_rust_fixture.MathError.Overflow",
+      "order": 1,
+      "signature": "1: u32",
+      "type": "u32",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 217
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.OutOfRange",
+      "kind": "variant",
+      "name": "OutOfRange",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "OutOfRange"
+      ],
+      "parent": "docyard_rust_fixture.MathError",
+      "order": 2,
+      "signature": "OutOfRange { value: u32, max: u32 }",
+      "summary": "An argument was out of range.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 219
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.OutOfRange.value",
+      "kind": "field",
+      "name": "value",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "OutOfRange",
+        "value"
+      ],
+      "parent": "docyard_rust_fixture.MathError.OutOfRange",
+      "order": 0,
+      "signature": "value: u32",
+      "type": "u32",
+      "summary": "The offending value.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 221
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.MathError.OutOfRange.max",
+      "kind": "field",
+      "name": "max",
+      "path": [
+        "docyard_rust_fixture",
+        "MathError",
+        "OutOfRange",
+        "max"
+      ],
+      "parent": "docyard_rust_fixture.MathError.OutOfRange",
+      "order": 1,
+      "signature": "max: u32",
+      "type": "u32",
+      "summary": "The largest accepted value.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 223
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Scalar",
+      "kind": "trait",
+      "name": "Scalar",
+      "path": [
+        "docyard_rust_fixture",
+        "Scalar"
+      ],
+      "parent": "docyard_rust_fixture",
+      "order": 23,
+      "signature": "pub trait Scalar: Copy + PartialOrd",
+      "bases": [
+        {
+          "text": "Copy",
+          "relation": "extends"
+        },
+        {
+          "text": "PartialOrd",
+          "relation": "extends"
+        }
+      ],
+      "summary": "A number with an additive identity.",
+      "sections": [
+        {
+          "kind": "other",
+          "title": "Other implementors",
+          "markdown": "- `impl Scalar for u32`\n- `impl Scalar for u8`"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Copy",
+          "url": "https://doc.rust-lang.org/1.99.0/core/marker/trait.Copy.html"
+        },
+        {
+          "text": "PartialOrd",
+          "url": "https://doc.rust-lang.org/1.99.0/core/cmp/trait.PartialOrd.html"
+        }
+      ],
+      "source": {
+        "file": "src/lib.rs",
+        "line": 236
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Scalar.ZERO",
+      "kind": "constant",
+      "name": "ZERO",
+      "path": [
+        "docyard_rust_fixture",
+        "Scalar",
+        "ZERO"
+      ],
+      "parent": "docyard_rust_fixture.Scalar",
+      "order": 0,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "const ZERO: Self",
+      "type": "Self",
+      "summary": "The additive identity.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 238
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Scalar.to_u64",
+      "kind": "method",
+      "name": "to_u64",
+      "path": [
+        "docyard_rust_fixture",
+        "Scalar",
+        "to_u64"
+      ],
+      "parent": "docyard_rust_fixture.Scalar",
+      "order": 1,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "fn to_u64(self) -> u64",
+      "returns": {
+        "type": "u64"
+      },
+      "summary": "Returns the value as a `u64`.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 241
+      }
+    },
+    {
+      "id": "docyard_rust_fixture.Scalar.doubled",
+      "kind": "method",
+      "name": "doubled",
+      "path": [
+        "docyard_rust_fixture",
+        "Scalar",
+        "doubled"
+      ],
+      "parent": "docyard_rust_fixture.Scalar",
+      "order": 2,
+      "modifiers": [
+        "default"
+      ],
+      "signature": "fn doubled(self) -> u64",
+      "returns": {
+        "type": "u64"
+      },
+      "summary": "Returns the value doubled.",
+      "source": {
+        "file": "src/lib.rs",
+        "line": 244
+      }
+    }
+  ]
+}

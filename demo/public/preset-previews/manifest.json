@@ -1,0 +1,48 @@
+{
+  "presets": {
+    "almanac": {
+      "label": "Almanac",
+      "hash": "73664d68c766431b"
+    },
+    "beacon": {
+      "label": "Beacon",
+      "hash": "59c94942f07484e9"
+    },
+    "buoy": {
+      "label": "Buoy",
+      "hash": "13e26bd7cf4cf305"
+    },
+    "chart": {
+      "label": "Chart",
+      "hash": "86233411959fc15d"
+    },
+    "drydock": {
+      "label": "Drydock",
+      "hash": "204f1ffa96d4fe51"
+    },
+    "horizon": {
+      "label": "Horizon",
+      "hash": "b12fb192ccdc8015"
+    },
+    "logbook": {
+      "label": "Logbook",
+      "hash": "75be04faeab7f4b0"
+    },
+    "pontoon": {
+      "label": "Pontoon",
+      "hash": "317f6854ff00bd6a"
+    },
+    "semaphore": {
+      "label": "Semaphore",
+      "hash": "5cc7977cf1878c60"
+    },
+    "sextant": {
+      "label": "Sextant",
+      "hash": "920f6a2dcf8a3d68"
+    },
+    "skiff": {
+      "label": "Skiff",
+      "hash": "41b302878b137f1f"
+    }
+  }
+}

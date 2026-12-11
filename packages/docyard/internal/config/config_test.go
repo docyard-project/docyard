@@ -1,0 +1,446 @@
+package config_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+)
+
+func write(t *testing.T, dir, name, body string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func load(t *testing.T, body string) (*config.Config, error) {
+	t.Helper()
+	return config.Load(write(t, t.TempDir(), "docyard.toml", body))
+}
+
+func TestLoadAppliesDefaults(t *testing.T) {
+	cfg, err := load(t, "")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	for _, c := range []struct{ name, got, want string }{
+		{"site.title", cfg.Site.Title, "Docs"},
+		{"site.content", cfg.Site.Content, "docs"},
+		{"site.output", cfg.Site.Output, "dist"},
+		{"site.navigation", cfg.Site.Navigation, ""},
+		{"site.og_image.template", cfg.Site.OGImage.Template, "DocyardCard"},
+		{"search.backend", cfg.Search.Backend, "content"},
+		{"render.mode", cfg.Render.Mode, "static"},
+		{"render.target", cfg.Render.Target, "node"},
+		{"render.content_runtime", cfg.Render.ContentRuntime, "build"},
+		{"deploy.provider", cfg.Deploy.Provider, "none"},
+		{"python.index_path", cfg.Python.IndexPath, "simple"},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %q, want %q", c.name, c.got, c.want)
+		}
+	}
+	if !cfg.Site.OGImage.IsEnabled() {
+		t.Error("og_image should be enabled by default")
+	}
+	if cfg.Dev.Port != 3000 {
+		t.Errorf("dev.port = %d, want 3000", cfg.Dev.Port)
+	}
+	if cfg.Versions != nil {
+		t.Error("versions should stay unset when the table is absent")
+	}
+}
+
+func TestLoadReadsEveryTable(t *testing.T) {
+	cfg, err := load(t, `
+[site]
+title = "My Project"
+url = "https://example.github.io/my-project"
+logo = { light = "/l.svg", dark = "/d.svg" }
+og_image = { enabled = false }
+
+[[footer.columns]]
+title = "Docs"
+links = [{ label = "Guide", to = "/docs" }]
+
+[search]
+backend = "algolia"
+algolia = { app_id = "A", api_key = "K", index_name = "I" }
+
+[[api]]
+language = "python"
+name = "mypkg"
+src = "src/mypkg"
+
+[[api]]
+language = "rust"
+src = "crates/core"
+
+[python]
+packages = [{ name = "mylib", src = "." }]
+
+[versions]
+exclude = ["v1.0"]
+
+[render]
+route_rules = { "/admin/**" = { ssr = false } }
+prerender = ["/extra"]
+
+[env]
+MY_FLAG = "1"
+`)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Site.Logo.Dark != "/d.svg" || cfg.Site.OGImage.IsEnabled() {
+		t.Errorf("site tables not read: %+v", cfg.Site)
+	}
+	if len(cfg.Footer.Columns) != 1 || cfg.Footer.Columns[0].Links[0].To != "/docs" {
+		t.Errorf("footer not read: %+v", cfg.Footer)
+	}
+	if cfg.Search.Algolia.IndexName != "I" {
+		t.Errorf("algolia not read: %+v", cfg.Search)
+	}
+	if len(cfg.APIs) != 2 || cfg.APIs[1].Src != "crates/core" {
+		t.Errorf("apis not read: %+v", cfg.APIs)
+	}
+	if cfg.Versions == nil || cfg.Versions.Granularity != "minor" || cfg.Versions.Exclude[0] != "v1.0" {
+		t.Errorf("versions not read or not defaulted: %+v", cfg.Versions)
+	}
+	if cfg.Render.RouteRules["/admin/**"]["ssr"] != false {
+		t.Errorf("route_rules not read: %+v", cfg.Render.RouteRules)
+	}
+	if cfg.Env["MY_FLAG"] != "1" {
+		t.Errorf("env not read: %+v", cfg.Env)
+	}
+}
+
+func TestLoadRejectsUnknownKeys(t *testing.T) {
+	_, err := load(t, "[site]\ntitel = \"typo\"\n")
+	if err == nil || !strings.Contains(err.Error(), "site.titel") {
+		t.Fatalf("want an error naming site.titel, got %v", err)
+	}
+}
+
+// Every rule below was an evaluation-time assertion in the Nix module the CLI
+// replaces; each case names the key a user has to change.
+func TestValidateRejects(t *testing.T) {
+	cf := "[render]\ntarget = \"cloudflare-pages\"\n"
+	sha := strings.Repeat("a", 64)
+	cases := []struct{ name, body, want string }{
+		{"bad render mode", "[render]\nmode = \"spa\"", "render.mode"},
+		{"bad render target", "[render]\ntarget = \"deno\"", "render.target"},
+		{"bad search backend", "[search]\nbackend = \"lunr\"", "search.backend"},
+		{"bad navigation", "[site]\nnavigation = \"top\"", "site.navigation"},
+		{"bad deploy provider", "[deploy]\nprovider = \"s3\"", "deploy.provider"},
+		{"bad api language", "[[api]]\nlanguage = \"cobol\"\nsrc = \"a\"", "api[0].language"},
+		{"api without source", "[[api]]\nlanguage = \"python\"", "api[0].src"},
+		{"rust api without src", "[[api]]\nlanguage = \"rust\"", "api[0].src"},
+		{"legal keys were renamed", "[legal]\nlicense_page = true", "legal.license_page"},
+		{"legal flat license key", "[legal]\nsoftware_license = \"MIT\"", "legal.software_license"},
+		{"legal software license is unknown", "[legal.license]\nsoftware = \"MIT OR FOO\"", "legal.license.software"},
+		{"legal software license has parentheses", "[legal.license]\nsoftware = \"(MIT OR Apache-2.0)\"", "parentheses"},
+		{"legal documentation license is unknown", "[legal.license]\ndocumentation = \"WTFPL\"", "legal.license.documentation"},
+		{"legal documentation license is a combination", "[legal.license]\ndocumentation = \"MIT OR Apache-2.0\"", "legal.license.documentation"},
+		{"legal file for a license not declared", "[legal.license]\nsoftware = \"MIT\"\n[legal.license.files]\nISC = \"LICENSE-ISC\"", "legal.license.files.ISC"},
+		{"legal file outside the project", "[legal.license]\nsoftware = \"MIT\"\n[legal.license.files]\nMIT = \"../LICENSE\"", "legal.license.files.MIT"},
+		{"legal file absolute", "[legal.license]\nsoftware = \"MIT\"\n[legal.license.files]\nMIT = \"/etc/LICENSE\"", "legal.license.files.MIT"},
+		{"legal contact spans lines", "[legal.cookies]\ncontact = \"a\\nb\"", "legal.cookies.contact"},
+		{"legal policy without a contact", "[legal.cookies]\npolicy = true", "legal.cookies.contact"},
+		{"crate is replaced by src", "[[api]]\nlanguage = \"rust\"\ncrate = \"a\"", "api[0].crate: replaced by src"},
+		{"malformed source", "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:a b@1\"", "api[0].src"},
+		{"registry of another language", "[[api]]\nlanguage = \"python\"\nsrc = \"npm:widgets@1.0.0\"", "npm sources hold typescript"},
+		{"https for python", "[[api]]\nlanguage = \"python\"\nsrc = \"https://h/a.py\"", "https sources hold openapi"},
+		{"remote source without a version", "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torch\"", "needs a version"},
+		{"version in src and versions", "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torch@2.0\"\nversions = [\"*.*.+\"]", "api[0].versions"},
+		{"versions on an https source", "[[api]]\nlanguage = \"openapi\"\nsrc = \"https://h/a.yaml\"\nversions = [\"*.+.+\"]", "api[0].versions"},
+		{"branch on a registry", "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torch\"\nversions = [\"main\"]", "branch"},
+		{"bad version pattern", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nversions = [\"*.+.*\"]", "api[0].versions"},
+		{"duplicate version entry", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nversions = [\"main\", \"main\"]", "twice"},
+		{"name starting with @", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nname = \"@a\"", "api[0].name"},
+		{"bad docstring style", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\ndocstring_style = \"rest\"", "docstring_style"},
+		{"docstring style on rust", "[[api]]\nlanguage = \"rust\"\nsrc = \"a\"\ndocstring_style = \"google\"", "only used by python"},
+		{"features on python", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nfeatures = [\"x\"]", "api[0].features"},
+		{"all_features on typescript", "[[api]]\nlanguage = \"typescript\"\nsrc = \"a\"\nall_features = true", "api[0].all_features"},
+		{"features with all_features", "[[api]]\nlanguage = \"rust\"\nsrc = \"a\"\nfeatures = [\"x\"]\nall_features = true", "all_features"},
+		{"feature name with a comma", "[[api]]\nlanguage = \"rust\"\nsrc = \"a\"\nfeatures = [\"x,y\"]", "feature name"},
+		{"tsconfig on python", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\ntsconfig = \"t.json\"", "api[0].tsconfig"},
+		{"entry on rust", "[[api]]\nlanguage = \"rust\"\nsrc = \"a\"\nentry = \"b\"", "api[0].entry"},
+		{"python entry that is a dotted module", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nentry = \"pkg.sub\"", "importable"},
+		{"python entry that is not a module", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nentry = \"a-b\"", "importable"},
+		{"typescript entry that escapes", "[[api]]\nlanguage = \"typescript\"\nsrc = \"a\"\nentry = \"../x.ts\"", "api[0].entry"},
+		{"source_url without a path", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nsource_url = \"https://h/x\"", "api[0].source_url"},
+		{"source_url with an unknown placeholder", "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nsource_url = \"https://h/{branch}/{path}\"", "placeholder"},
+		{"d1 needs a cloudflare target", "[render]\nmode = \"hybrid\"\ncontent_runtime = \"d1\"\n[deploy]\nd1_database_id = \"x\"", "content_runtime"},
+		{"d1 needs a database id", "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\ncontent_runtime = \"d1\"", "d1_database_id"},
+		{"static cannot use d1", cf + "content_runtime = \"d1\"\n[deploy]\nd1_database_id = \"x\"", "content_runtime"},
+		{"ssr on cloudflare needs d1", cf + "mode = \"ssr\"", "content_runtime"},
+		{"ssr cannot use pagefind", "[render]\nmode = \"ssr\"\n[search]\nbackend = \"pagefind\"", "pagefind"},
+		{"deploy provider must match target", "[render]\nmode = \"hybrid\"\ntarget = \"node\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"", "deploy.provider"},
+		{"github pages is static only", "[render]\nmode = \"ssr\"\n[deploy]\nprovider = \"github-pages\"", "static"},
+		{"cloudflare needs a project name", "[deploy]\nprovider = \"cloudflare-pages\"", "project_name"},
+		{"another repository needs a branch", "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"", "deploy.branch"},
+		{"keep needs a repository", "[deploy]\nprovider = \"github-pages\"\nkeep = [\"demo\"]", "deploy.keep"},
+		{"keep must stay inside", "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"../x\"]", "deploy.keep"},
+		{"publish path must stay inside", "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"/abs\"", "deploy.path"},
+		{"empty index path", "[python]\nindex_path = \"\"\npackages = [{name=\"a\", src=\".\"}]", "python.index_path"},
+		{"traversing index path", "[python]\nindex_path = \"../x\"\npackages = [{name=\"a\", src=\".\"}]", "python.index_path"},
+		{"traversing package index path", "[python]\npackages = [{name=\"a\", src=\".\", index_path=\"a/../..\"}]", "index_path"},
+		{"package with src and prebuilt", "[python]\npackages = [{name=\"a\", src=\".\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]", "exactly one"},
+		{"package with neither", "[python]\npackages = [{name=\"a\"}]", "exactly one"},
+		{"sri hash", "[python]\npackages = [{name=\"a\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"sha256-abc=\"}]}]", "sha256"},
+		{"absolute output", "[site]\noutput = \"/tmp/x\"", "site.output"},
+		{"output outside the project", "[site]\noutput = \"../x\"", "site.output"},
+		{"output is the project", "[site]\noutput = \".\"", "site.output"},
+		{"output contains content", "[site]\ncontent = \"docs/pages\"\noutput = \"docs\"", "site.output"},
+		{"output contains assets", "[site]\nassets = \"web/public\"\noutput = \"web\"", "site.output"},
+		{"output is inside the workspace", "[site]\noutput = \".docyard/site\"", "site.output"},
+		{"content outside the project", "[site]\ncontent = \"../docs\"", "site.content"},
+		{"reserved env key", "[env]\nDOCYARD_RENDER_MODE = \"ssr\"", "DOCYARD_RENDER_MODE"},
+		{"bad version granularity", "[versions]\ngranularity = \"week\"", "versions.granularity"},
+		{"bad version filter", "[versions]\nfilter = \"(\"", "versions.filter"},
+		{"port out of range", "[dev]\nport = 70000", "dev.port"},
+		{"url without scheme", "[site]\nurl = \"example.com/docs\"", "site.url"},
+		{"nuxt project outside", "[site]\nnuxt_project = \"..\"", "site.nuxt_project"},
+		// Nitro writes these itself; replacing them would delete the build.
+		{"output over nitro's", "[site]\nnuxt_project = \".\"\noutput = \".output/public\"", "site.output"},
+		{"output over a nested app's nitro tree", "[site]\nnuxt_project = \"web\"\noutput = \"web/.output\"", "site.output"},
+		{"output over the pages bundle", "[site]\nnuxt_project = \".\"\n[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"", "site.output"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := load(t, c.body)
+			if err == nil {
+				t.Fatalf("accepted:\n%s", c.body)
+			}
+			if !strings.Contains(err.Error(), c.want) {
+				t.Errorf("error %q does not mention %q", err, c.want)
+			}
+		})
+	}
+}
+
+func TestAPIOptionsAreRead(t *testing.T) {
+	cfg, err := load(t, `
+[[api]]
+language = "python"
+src = "src"
+entry = "pkg"
+docstring_style = "numpy"
+source_url = "https://h/{rev}/{path}"
+
+[[api]]
+language = "python"
+src = "other"
+
+[[api]]
+language = "rust"
+src = "c"
+features = ["a", "b"]
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	py, plain, rs := cfg.APIs[0], cfg.APIs[1], cfg.APIs[2]
+	if py.Entry != "pkg" || py.Style() != "numpy" || py.SourceURL != "https://h/{rev}/{path}" {
+		t.Errorf("python options not read: %+v", py)
+	}
+	if plain.Style() != "auto" {
+		t.Errorf("default docstring style: got %q, want auto", plain.Style())
+	}
+	if len(rs.Features) != 2 || rs.Features[1] != "b" {
+		t.Errorf("features not read: %+v", rs)
+	}
+}
+
+func TestValidateAccepts(t *testing.T) {
+	sha := strings.Repeat("A1", 32)
+	cases := map[string]string{
+		"output beside content": "[site]\ncontent = \"docs\"\noutput = \"docs/dist\"",
+		"every api option": "[[api]]\nlanguage = \"python\"\nsrc = \"a\"\nentry = \"pkg\"\ndocstring_style = \"google\"\nsource_url = \"https://h/{rev}/{path}#L{line}\"\n" +
+			"[[api]]\nlanguage = \"rust\"\nsrc = \"c\"\nfeatures = [\"a\", \"b\"]\n" +
+			"[[api]]\nlanguage = \"typescript\"\nsrc = \"s\"\nentry = \"src/index.ts\"\ntsconfig = \"../tsconfig.json\"\n" +
+			"[[api]]\nlanguage = \"rust\"\nsrc = \"d\"\nall_features = true",
+		"nuxt app at the root":       "[site]\nnuxt_project = \".\"",
+		"legal license declarations": "[legal.license]\nsoftware = \"MIT AND Apache-2.0\"\ndocumentation = \"CC0-1.0\"\n[legal.cookies]\ncontact = \"privacy@example.org\"",
+		"remote sources": "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torchmatch@1.4.2\"\n" +
+			"[[api]]\nlanguage = \"typescript\"\nsrc = \"npm:@acme/widgets\"\nversions = [\"*.+.+\", \"2.1.0\"]\n" +
+			"[[api]]\nlanguage = \"rust\"\nsrc = \"git+https://github.com/org/repo@v2.0.0#crates/core\"\n" +
+			"[[api]]\nlanguage = \"openapi\"\nsrc = \"https://example.com/pets.yaml\"\n" +
+			"[[api]]\nlanguage = \"python\"\nname = \"local\"\nsrc = \"src/local\"\nversions = [\"v*.*.+\", \"main\", \"release/2.x\"]",
+		"nested app, output inside it": "[site]\nnuxt_project = \"web\"\noutput = \"web/dist\"",
+		"ssr on cloudflare with d1":    "[render]\nmode = \"ssr\"\ntarget = \"cloudflare-workers\"\ncontent_runtime = \"d1\"\n[deploy]\nd1_database_id = \"x\"",
+		"static on a cloudflare host":  "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"",
+		"push to another repository":   "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"demo/\"]",
+		"publish into a subdirectory":  "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"demo\"",
+		"prebuilt with uppercase hash": "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(t, body); err != nil {
+				t.Errorf("rejected: %v", err)
+			}
+		})
+	}
+}
+
+func TestBasePath(t *testing.T) {
+	for url, want := range map[string]string{
+		"":                               "/",
+		"https://example.org":            "/",
+		"https://example.org/":           "/",
+		"https://example.github.io/demo": "/demo/",
+		"https://example.github.io/a/b/": "/a/b/",
+	} {
+		if got := (config.Site{URL: url}).BasePath(); got != want {
+			t.Errorf("BasePath(%q) = %q, want %q", url, got, want)
+		}
+	}
+}
+
+func TestFindWalksUpAndAcceptsBothNames(t *testing.T) {
+	for _, name := range []string{"docyard.toml", ".docyard.toml"} {
+		root := t.TempDir()
+		want := write(t, root, name, "")
+		deep := filepath.Join(root, "a", "b")
+		if err := os.MkdirAll(deep, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		got, err := config.Find(deep)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got != want {
+			t.Errorf("Find = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestFindRejectsBothNames(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "docyard.toml", "")
+	write(t, root, ".docyard.toml", "")
+	_, err := config.Find(root)
+	if err == nil || !strings.Contains(err.Error(), "both") {
+		t.Fatalf("want an error about both files, got %v", err)
+	}
+}
+
+func TestResolve(t *testing.T) {
+	project := t.TempDir()
+	write(t, project, "docyard.toml", "[site]\ntitle = \"found\"\n")
+	generated := write(t, t.TempDir(), "settings.toml", "[site]\ntitle = \"generated\"\n")
+
+	t.Run("discovered file sets the root", func(t *testing.T) {
+		p, err := config.Resolve(config.Source{Dir: project})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Root != project || p.Config.Site.Title != "found" {
+			t.Errorf("got root %q title %q", p.Root, p.Config.Site.Title)
+		}
+	})
+	t.Run("explicit file sets the root to its directory", func(t *testing.T) {
+		p, err := config.Resolve(config.Source{ConfigPath: generated, Dir: project})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Root != filepath.Dir(generated) || p.Config.Site.Title != "generated" {
+			t.Errorf("got root %q title %q", p.Root, p.Config.Site.Title)
+		}
+	})
+	// A generated settings file lives in the Nix store while its paths refer
+	// to the project, so the two are set separately.
+	t.Run("explicit root is kept apart from the file", func(t *testing.T) {
+		p, err := config.Resolve(config.Source{ConfigPath: generated, Root: project, Dir: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Root != project || p.ConfigPath != generated {
+			t.Errorf("got root %q config %q", p.Root, p.ConfigPath)
+		}
+	})
+	t.Run("explicit root alone finds its file", func(t *testing.T) {
+		p, err := config.Resolve(config.Source{Root: project, Dir: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Config.Site.Title != "found" {
+			t.Errorf("title %q", p.Config.Site.Title)
+		}
+	})
+	t.Run("no file", func(t *testing.T) {
+		_, err := config.Resolve(config.Source{Dir: t.TempDir()})
+		if err == nil || !strings.Contains(err.Error(), "docyard.toml") {
+			t.Fatalf("want a not-found error, got %v", err)
+		}
+	})
+}
+
+func TestExtractStrictOption(t *testing.T) {
+	cfg, err := load(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Extract.Strict {
+		t.Error("extract.strict should be off by default")
+	}
+	cfg, err = load(t, "[extract]\nstrict = true\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Extract.Strict {
+		t.Error("extract.strict = true was not read")
+	}
+	if _, err := load(t, "[extract]\nstrictly = true\n"); err == nil || !strings.Contains(err.Error(), "extract.strictly") {
+		t.Errorf("an unknown key in [extract] must be rejected, got %v", err)
+	}
+}
+
+func TestLegalDefaultsAndOptions(t *testing.T) {
+	cfg, err := load(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Legal.License.Page || cfg.Legal.Cookies.Policy || cfg.Legal.Cookies.Contact != "" ||
+		cfg.Legal.License.Software != "" || cfg.Legal.License.Documentation != "" || len(cfg.Legal.License.Files) != 0 {
+		t.Errorf("defaults: %+v, want the license page on and everything else empty or off", cfg.Legal)
+	}
+	cfg, err = load(t, `
+[legal.license]
+software = "MIT OR Apache-2.0"
+documentation = "CC-BY-4.0"
+
+[legal.license.files]
+MIT = "legal/MIT.txt"
+"Apache-2.0" = "LICENSE-APACHE"
+
+[legal.cookies]
+policy = true
+contact = "privacy@example.org"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := cfg.Legal
+	if !l.License.Page || l.License.Software != "MIT OR Apache-2.0" || l.License.Documentation != "CC-BY-4.0" ||
+		l.License.Files["MIT"] != "legal/MIT.txt" || l.License.Files["Apache-2.0"] != "LICENSE-APACHE" ||
+		!l.Cookies.Policy || l.Cookies.Contact != "privacy@example.org" {
+		t.Errorf("options not read: %+v", l)
+	}
+	cfg, err = load(t, "[legal.license]\npage = false\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Legal.License.Page {
+		t.Error("page = false must turn the license page off")
+	}
+}

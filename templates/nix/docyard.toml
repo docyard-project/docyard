@@ -1,0 +1,5 @@
+# Documentation settings. `docyard schema` lists every key.
+[site]
+title = "My Project"
+content = "docs"
+output = "dist"

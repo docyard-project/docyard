@@ -1,0 +1,4 @@
+[[api]]
+language = "openapi"
+src = "petstore.yaml"
+name = "petstore"

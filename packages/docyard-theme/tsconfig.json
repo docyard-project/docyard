@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "jsx": "preserve",
+    "skipLibCheck": true,
+    "allowJs": true,
+    "resolveJsonModule": true
+  }
+}

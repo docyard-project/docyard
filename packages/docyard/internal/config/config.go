@@ -1,0 +1,522 @@
+// Package config reads docyard.toml, the one description of a Docyard project
+// shared by the command line, the language bindings, and the Nix module.
+package config
+
+import (
+	"fmt"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+)
+
+// Filenames lists the names a project's configuration file may have. A
+// directory holding more than one of them is an error.
+var Filenames = []string{"docyard.toml", ".docyard.toml"}
+
+// WorkspaceDir is the directory, relative to the project root, that holds
+// everything the command line generates.
+const WorkspaceDir = ".docyard"
+
+// IgnoreWorkspace keeps the workspace directory out of version control even
+// when the project's own .gitignore does not mention it, by writing a
+// .gitignore inside it that ignores everything.
+func IgnoreWorkspace(root string) error {
+	dir := filepath.Join(root, WorkspaceDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o644)
+}
+
+// Config is a parsed docyard.toml with its defaults applied.
+type Config struct {
+	Site     Site              `toml:"site"`
+	Footer   Footer            `toml:"footer"`
+	Search   Search            `toml:"search"`
+	Extract  Extract           `toml:"extract"`
+	APIs     []API             `toml:"api"`
+	Python   Python            `toml:"python"`
+	Versions *Versions         `toml:"versions"`
+	Render   Render            `toml:"render"`
+	Deploy   Deploy            `toml:"deploy"`
+	Dev      Dev               `toml:"dev"`
+	Hooks    Hooks             `toml:"hooks"`
+	Legal    Legal             `toml:"legal"`
+	Env      map[string]string `toml:"env"`
+}
+
+// Legal is the [legal] table: the license page and the cookie policy the
+// command writes. A page the project has at the same path, such as
+// legal/privacy.md, is never replaced.
+type Legal struct {
+	License LegalLicense `toml:"license"`
+	Cookies LegalCookies `toml:"cookies"`
+}
+
+// LegalLicense is [legal.license]: the license page at /legal/license, with a
+// card for the software license and one for the documentation license.
+type LegalLicense struct {
+	// Page writes the license page.
+	Page bool `toml:"page"`
+	// Software is the license of the software, as an SPDX expression: one
+	// identifier, or identifiers joined by one OR or one AND. Empty reads the
+	// license files at the project root and names each one by its text.
+	Software string `toml:"software"`
+	// Documentation is the license of the documentation text: one identifier.
+	// Empty leaves the documentation section out.
+	Documentation string `toml:"documentation"`
+	// Files gives the file that holds the text of each software license, by
+	// identifier, relative to the project root. An identifier not given here
+	// is looked for by the names its license usually has.
+	Files map[string]string `toml:"files"`
+}
+
+// LegalCookies is [legal.cookies]: the generated cookie policy.
+type LegalCookies struct {
+	// Policy writes the cookie policy at /legal/cookies.
+	Policy bool `toml:"policy"`
+	// Contact is how readers reach the operator about the policy: an email
+	// address, an https URL, or one line of text, at most 200 characters.
+	// It is required when Policy is set.
+	Contact string `toml:"contact"`
+}
+
+// Site holds the site's identity and the project directories it is built from.
+type Site struct {
+	Title       string `toml:"title"`
+	Description string `toml:"description"`
+	// URL is the address the site is published at. Its path is the base path
+	// every asset URL is built with.
+	URL  string `toml:"url"`
+	Repo string `toml:"repo"`
+
+	Content    string `toml:"content"`
+	Assets     string `toml:"assets"`
+	Components string `toml:"components"`
+	Output     string `toml:"output"`
+
+	// Design is a built-in preset name, a path to a DESIGN.md file, "none",
+	// or empty: the project's DESIGN.md if it has one, else the default preset.
+	Design string `toml:"design"`
+	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
+	Navigation string  `toml:"navigation"`
+	Favicon    string  `toml:"favicon"`
+	Logo       Logo    `toml:"logo"`
+	OGImage    OGImage `toml:"og_image"`
+
+	// NuxtProject is the directory of a Nuxt application the project maintains
+	// itself. Empty means the command line manages the application.
+	NuxtProject string `toml:"nuxt_project"`
+}
+
+// BasePath is the path part of the site URL, with a leading and trailing slash.
+func (s Site) BasePath() string {
+	u, err := url.Parse(s.URL)
+	if err != nil {
+		return "/"
+	}
+	trimmed := strings.Trim(u.Path, "/")
+	if trimmed == "" {
+		return "/"
+	}
+	return "/" + trimmed + "/"
+}
+
+// Logo is the header image for each color mode.
+type Logo struct {
+	Light string `toml:"light"`
+	Dark  string `toml:"dark"`
+	Alt   string `toml:"alt"`
+}
+
+// OGImage controls the generated social cards.
+type OGImage struct {
+	Enabled  *bool  `toml:"enabled"`
+	Template string `toml:"template"`
+}
+
+// IsEnabled reports whether social cards are generated; they are by default.
+func (o OGImage) IsEnabled() bool { return o.Enabled == nil || *o.Enabled }
+
+// Footer replaces the footer columns the theme derives from the content.
+type Footer struct {
+	Columns []FooterColumn `toml:"columns"`
+}
+
+// FooterColumn is one headed list of links.
+type FooterColumn struct {
+	Title string       `toml:"title" json:"title"`
+	Links []FooterLink `toml:"links" json:"links"`
+}
+
+// FooterLink is one footer link.
+type FooterLink struct {
+	Label string `toml:"label" json:"label"`
+	To    string `toml:"to" json:"to"`
+}
+
+// Search selects the search backend.
+type Search struct {
+	Backend string  `toml:"backend"`
+	Algolia Algolia `toml:"algolia"`
+}
+
+// Algolia holds the public DocSearch identifiers.
+type Algolia struct {
+	AppID     string `toml:"app_id"`
+	APIKey    string `toml:"api_key"`
+	IndexName string `toml:"index_name"`
+}
+
+// Extract holds the options that apply to every API's extraction.
+type Extract struct {
+	// Strict makes an API fail when its extraction reports a warning, as the
+	// --strict flag does. An error diagnostic fails an API either way.
+	Strict bool `toml:"strict"`
+}
+
+// API describes one extraction target. Options that belong to one language are
+// rejected on the others (see Validate).
+type API struct {
+	Language string `toml:"language"` // "python" | "rust" | "typescript" | "openapi"
+	// Src is where the API's code comes from (see source.Parse): a local path
+	// (Python: the package directory or its parent; Rust: the crate
+	// directory; TypeScript: the entry file or its directory; OpenAPI: the
+	// spec file), or a git repository or registry release.
+	Src  string `toml:"src"`
+	Name string `toml:"name"` // override for output filename stem
+	// Versions makes the API versioned: version patterns, exact versions, and
+	// branch names (see apiversion). Empty leaves the API unversioned.
+	Versions []string `toml:"versions"`
+
+	// Entry names what to document inside Src. Python: the importable
+	// top-level package name, a single identifier (default: the base name of
+	// Src). TypeScript: the entry file relative to Src when Src is a directory
+	// (default: index.ts, then src/index.ts).
+	Entry string `toml:"entry"`
+	// DocstringStyle is the Python docstring convention: "auto" (also when
+	// empty), "google", "numpy", or "sphinx".
+	DocstringStyle string `toml:"docstring_style"`
+	// Features lists cargo features enabled while documenting a Rust crate;
+	// AllFeatures enables every one. They are exclusive.
+	Features    []string `toml:"features"`
+	AllFeatures bool     `toml:"all_features"`
+	// Tsconfig is the tsconfig.json a TypeScript API is compiled with
+	// (default: the closest one above the entry).
+	Tsconfig string `toml:"tsconfig"`
+	// SourceURL links each item's source: a URL template with {path} (the
+	// file relative to the project root), {line}, and {rev} (the commit the
+	// documentation was extracted at). Empty leaves sources unlinked.
+	SourceURL string `toml:"source_url"`
+}
+
+// Languages of an [[api]] table.
+const (
+	LangPython     = "python"
+	LangRust       = "rust"
+	LangTypeScript = "typescript"
+	LangOpenAPI    = "openapi"
+)
+
+// DocstringStyles lists the values of API.DocstringStyle.
+var DocstringStyles = []string{"auto", "google", "numpy", "sphinx"}
+
+// Style returns the Python docstring style with the default applied.
+func (a API) Style() string {
+	if a.DocstringStyle == "" {
+		return "auto"
+	}
+	return a.DocstringStyle
+}
+
+// Python lists the distributions hosted at the site's package index.
+type Python struct {
+	IndexPath string    `toml:"index_path"`
+	Packages  []Package `toml:"packages"`
+}
+
+// Package describes one Python distribution hosted at a PEP 503 "simple"
+// index alongside the documentation site: exactly one of Src (build with
+// `uv build`) or Prebuilt (already-built artifacts hosted by reference,
+// e.g. built by a separate CI matrix and uploaded elsewhere) must be set.
+type Package struct {
+	Name string `toml:"name"` // display / index name
+
+	// Src builds the project with `uv build`. Project root containing
+	// pyproject.toml.
+	Src string `toml:"src"`
+
+	// Prebuilt hosts already-built artifacts as-is: no build step, and no
+	// local copy of the file. Each entry's URL is what pip downloads from.
+	Prebuilt []PrebuiltArtifact `toml:"prebuilt"`
+
+	// IndexPath is a subpath under the index root (e.g. "cu128"), giving
+	// this package its own index tree instead of the shared root one. Set
+	// it when the same project name needs several independently-installed
+	// variants (e.g. one per accelerator build) that pip cannot otherwise
+	// distinguish within a single index. "" (the default) writes to the
+	// index root.
+	//
+	// It must be a relative path that stays inside the index root, and must
+	// not collide with a project's normalized name at the same level: both
+	// are rejected by pypi.BuildAll rather than silently written out.
+	IndexPath string `toml:"index_path"`
+}
+
+// PrebuiltArtifact is one already-built distribution file (wheel or sdist)
+// hosted by reference rather than built locally.
+type PrebuiltArtifact struct {
+	Filename string `toml:"filename"` // e.g. mylib-1.0.0+cu128-cp313-cp313-manylinux_2_28_x86_64.whl
+	URL      string `toml:"url"`      // where pip downloads the file from
+	// SHA256 is a bare 64-character hex digest (either case; normalized to
+	// lowercase, the form pip compares against). A Nix SRI string
+	// ("sha256-<base64>=") is rejected: it is the same hash in an encoding
+	// pip does not read.
+	SHA256 string `toml:"sha256"`
+}
+
+// Versions builds past releases, found from git tags, beside the current one.
+type Versions struct {
+	Granularity string   `toml:"granularity"` // "major" | "minor" | "patch"
+	Filter      string   `toml:"filter"`      // regular expression applied to tags
+	ContentPath string   `toml:"content_path"`
+	Exclude     []string `toml:"exclude"` // version slugs left out
+}
+
+// DefaultVersionFilter matches release tags and leaves out pre-releases.
+const DefaultVersionFilter = `^v[0-9]+\.[0-9]+\.[0-9]+$`
+
+// Render selects when pages are rendered and what runs them.
+type Render struct {
+	Mode           string                    `toml:"mode"`
+	Target         string                    `toml:"target"`
+	Prerender      []string                  `toml:"prerender"`
+	RouteRules     map[string]map[string]any `toml:"route_rules"`
+	ContentRuntime string                    `toml:"content_runtime"`
+}
+
+// IsCloudflare reports whether the render target is a Cloudflare runtime.
+func (r Render) IsCloudflare() bool {
+	return r.Target == "cloudflare-pages" || r.Target == "cloudflare-workers"
+}
+
+// Deploy describes where `docyard deploy` publishes the site.
+type Deploy struct {
+	Provider     string `toml:"provider"`
+	ProjectName  string `toml:"project_name"`
+	Branch       string `toml:"branch"`
+	D1DatabaseID string `toml:"d1_database_id"`
+
+	// Repository pushes the built files to a branch of another repository:
+	// "owner/name" on GitHub, or any git URL.
+	Repository string   `toml:"repository"`
+	Path       string   `toml:"path"` // directory within that branch
+	Keep       []string `toml:"keep"` // directories other projects publish there
+}
+
+// Dev configures the development server.
+type Dev struct {
+	Port int `toml:"port"`
+}
+
+// Hooks are shell commands run in the project root.
+type Hooks struct {
+	BeforeBuild string `toml:"before_build"`
+}
+
+// ReservedEnv lists the variables that decide what is being built. Setting them
+// under [env] would make the environment disagree with the output, so the keys
+// that control them are used instead.
+var ReservedEnv = []string{
+	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_RENDER_MODE",
+	"DOCYARD_RENDER_TARGET",
+	"DOCYARD_SKIP",
+	"DOCYARD_THEME_PATH",
+	"DOCYARD_VERSIONS",
+	"NUXT_APP_BASE_URL",
+}
+
+func defaults() Config {
+	return Config{
+		Site: Site{
+			Title:   "Docs",
+			Content: "docs",
+			Output:  "dist",
+			OGImage: OGImage{Template: "DocyardCard"},
+		},
+		Search: Search{Backend: "content"},
+		Python: Python{IndexPath: "simple"},
+		Render: Render{Mode: "static", Target: "node", ContentRuntime: "build"},
+		Deploy: Deploy{Provider: "none"},
+		Dev:    Dev{Port: 3000},
+		Legal:  Legal{License: LegalLicense{Page: true}},
+	}
+}
+
+// replacedAPIKeys names every [[api]] table that still uses crate, which src
+// replaced. The decoder reports unknown keys without the table's index, so the
+// file is read again as plain tables.
+func replacedAPIKeys(path string) []string {
+	var raw struct {
+		API []map[string]any `toml:"api"`
+	}
+	if _, err := toml.DecodeFile(path, &raw); err != nil {
+		return []string{"api.crate: replaced by src"}
+	}
+	var out []string
+	for i, table := range raw.API {
+		if _, ok := table["crate"]; ok {
+			out = append(out, fmt.Sprintf("api[%d].crate: replaced by src", i))
+		}
+	}
+	return out
+}
+
+// Load reads, defaults, and validates the configuration file at path.
+func Load(path string) (*Config, error) {
+	cfg := defaults()
+	meta, err := toml.DecodeFile(path, &cfg)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if undecoded := meta.Undecoded(); len(undecoded) > 0 {
+		var keys, replaced []string
+		for _, k := range undecoded {
+			// [[api]] crate became src.
+			if len(k) == 2 && k[0] == "api" && k[1] == "crate" {
+				continue
+			}
+			keys = append(keys, k.String())
+		}
+		if len(keys) < len(undecoded) {
+			replaced = replacedAPIKeys(path)
+		}
+		sort.Strings(keys)
+		var problems []string
+		if len(keys) > 0 {
+			problems = append(problems, "unknown keys: "+strings.Join(keys, ", "))
+		}
+		problems = append(problems, replaced...)
+		if len(problems) > 0 {
+			return nil, fmt.Errorf("%s: %s", path, strings.Join(problems, "\n"))
+		}
+	}
+	if v := cfg.Versions; v != nil {
+		if !meta.IsDefined("versions", "granularity") {
+			v.Granularity = "minor"
+		}
+		if !meta.IsDefined("versions", "filter") {
+			v.Filter = DefaultVersionFilter
+		}
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("%s:\n%w", path, err)
+	}
+	return &cfg, nil
+}
+
+// Source says where a project's configuration comes from. Empty fields are
+// derived: the file is searched for from Root, or else from Dir upwards, and
+// the root is the file's directory.
+type Source struct {
+	ConfigPath string
+	Root       string
+	Dir        string // the working directory
+}
+
+// Project is a loaded configuration and the directory its paths refer to.
+type Project struct {
+	Config     *Config
+	ConfigPath string
+	Root       string
+}
+
+// Resolve locates and loads a project's configuration.
+func Resolve(src Source) (*Project, error) {
+	abs := func(p string) string {
+		if filepath.IsAbs(p) {
+			return filepath.Clean(p)
+		}
+		return filepath.Join(src.Dir, p)
+	}
+
+	var root, path string
+	if src.Root != "" {
+		root = abs(src.Root)
+	}
+	switch {
+	case src.ConfigPath != "":
+		path = abs(src.ConfigPath)
+	case root != "":
+		found, err := inDir(root)
+		if err != nil {
+			return nil, err
+		}
+		if found == "" {
+			return nil, fmt.Errorf("no %s in %s", Filenames[0], root)
+		}
+		path = found
+	default:
+		found, err := Find(src.Dir)
+		if err != nil {
+			return nil, err
+		}
+		path = found
+	}
+	if root == "" {
+		root = filepath.Dir(path)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		return nil, err
+	}
+	return &Project{Config: cfg, ConfigPath: path, Root: root}, nil
+}
+
+// Find returns the configuration file in dir or its closest parent that has one.
+func Find(dir string) (string, error) {
+	start, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	for current := start; ; current = filepath.Dir(current) {
+		found, err := inDir(current)
+		if err != nil || found != "" {
+			return found, err
+		}
+		if filepath.Dir(current) == current {
+			return "", fmt.Errorf("%s not found (searched up from %s); run `docyard init` to create one", Filenames[0], start)
+		}
+	}
+}
+
+func inDir(dir string) (string, error) {
+	var found []string
+	for _, name := range Filenames {
+		path := filepath.Join(dir, name)
+		info, err := os.Stat(path)
+		switch {
+		case err == nil && !info.IsDir():
+			found = append(found, path)
+		case err != nil && !isNotExist(err):
+			return "", err
+		}
+	}
+	switch len(found) {
+	case 0:
+		return "", nil
+	case 1:
+		return found[0], nil
+	default:
+		return "", fmt.Errorf("%s has both %s and %s; keep one", dir, Filenames[0], Filenames[1])
+	}
+}
+
+func isNotExist(err error) bool { return os.IsNotExist(err) || err == fs.ErrNotExist }

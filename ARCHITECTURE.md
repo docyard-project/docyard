@@ -1,0 +1,113 @@
+# Architecture
+
+| Concern                        | Where it lives                     | Interface                          |
+| ------------------------------ | ---------------------------------- | ---------------------------------- |
+| Configuration                  | `packages/docyard/internal/config` | `docyard.toml`                     |
+| API extraction and diffing     | `packages/docyard`                 | `<name>.docs.json`                 |
+| Site generation and publishing | `packages/docyard`                 | the application in `.docyard/site` |
+| Rendering                      | `packages/docyard-theme`           | a Nuxt layer                       |
+| Nix                            | `nix/`                             | wraps the command                  |
+
+## The command
+
+`docyard build` runs, in order:
+the `before_build` hook,
+writing the application (template, theme, generated `app.config.ts`, components, assets),
+API extraction into the application's `public/docyard/`,
+past versions from git tags,
+the Python package index,
+installing dependencies from the lockfile (with Bun, or through npm when Bun is missing),
+and `nuxt generate` or `nuxt build`.
+The command copies the output to `site.output` only after a successful build.
+
+`go generate ./internal/site` packs the theme
+(exactly the files its `package.json` publishes)
+and `templates/site` into the binary.
+The module does not compile without that step.
+
+Everything the application reads from the environment
+comes from one function (`site.Env`),
+so `dev`, `build`, and tools that use `site export` see the same values.
+
+`site export` writes the application without network access,
+so Nix can install the dependencies itself
+and then run `build --no-install`.
+
+Every extraction backend runs an external program,
+always through `internal/proc`,
+which stops each run after a deadline
+(`DOCYARD_SUBPROCESS_TIMEOUT`, in seconds).
+`internal/tools` resolves those programs,
+from a command-line flag, a `DOCYARD_<NAME>` environment variable, or `PATH`.
+Rust extraction also needs `bash` and a nightly toolchain;
+on Windows it needs Git Bash, MSYS2, or WSL.
+
+## The theme
+
+`packages/docyard-theme` is a Nuxt layer that every site application extends.
+
+- `remark/` holds the Quarto transforms,
+  plain functions with no Nuxt dependency:
+  - `qmd.ts` turns `.qmd` into `.md`
+    (the Nuxt Content database accepts only a fixed set of extensions)
+    and strips Quarto front matter,
+  - `cite.ts` turns `@key` and `[@a; @b]` into `DocyardCite` nodes,
+  - `callout.ts` turns `::: {.callout-*}` blocks into `DocyardCallout` blocks,
+  - `table.ts` and `equation.ts` turn labeled tables and display math into numbered floats,
+  - `crossref.ts` and `crossref-floats.ts` find `@fig-`, `@tbl-`, and `@eq-` references
+    and the floats they point to.
+- `modules/qmd.ts` registers the `content:file:beforeParse` and `afterParse` hooks
+  that run the text transforms.
+- `app/composables/useCrossrefs.ts` numbers every float.
+  It reads all documents through `queryCollection`
+  and assigns per-page, per-kind numbers,
+  which both the floats and the references use,
+  so links between documents resolve through it too.
+- Components used from Markdown carry the `Docyard` prefix
+  (`DocyardCite`, `DocyardCallout`, `DocyardCrossRef`).
+  A single-word tag such as `cite` renders the native HTML element, not the component.
+
+The command copies the theme into the application without a `node_modules` of its own.
+Module resolution walks up from the importing file,
+so its npm dependencies come from the application's `node_modules`.
+Its configuration therefore imports only theme-relative files and `@nuxt/kit`,
+and `templates/site` declares the remark plugins it names
+(`remark-math`, `rehype-katex`).
+
+## Nix
+
+`flake.nix` exposes the command as a package
+and `nix/module.nix` as a flake-parts module.
+The module only calls the command:
+extraction, `site export`, an offline install from `templates/site/bun.nix`,
+and `build --no-install`.
+It takes either a project's `docyard.toml` or settings it writes out as that file,
+and the command validates the configuration;
+the module refuses only what a sandboxed build cannot honor.
+
+Inputs that only development needs are locked in `nix/dev`,
+so projects using the module do not lock them.
+
+## Packages
+
+The command is published to npm (prebuilt binaries in `packages/docyard-js-*`,
+started by `packages/docyard-npm`),
+to PyPI (`packages/docyard-python`, which bundles the binary
+and a `ctypes` binding to the shared library),
+and to crates.io (`packages/docyard-rs`,
+which compiles the Go sources and links them in).
+All three share one version.
+
+## Trust boundaries
+
+The theme renders one kind of content as HTML without sanitizing:
+saved `text/html` outputs of Jupyter notebooks (`DocyardNotebookOutput`),
+which get the same trust as raw HTML in Markdown.
+API item descriptions render through a reduced component tree, never as HTML.
+
+This assumes that the people who own the site also wrote the documented notebooks,
+as when a project documents itself.
+That assumption fails for docs built from third-party code
+or from pull requests by forks.
+There, a docs build runs with the trust of its content
+and needs the same gating as running that code.

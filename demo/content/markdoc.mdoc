@@ -1,0 +1,118 @@
+---
+title: Markdoc showcase
+description: The Markdoc features Docyard supports.
+navigation:
+  icon: i-lucide-braces
+---
+
+Each section below uses one Markdoc feature.
+
+## 1. Variables
+
+Frontmatter keys are available as `$`-prefixed variables.
+This page's title comes from `{% $title %}` in the source,
+which renders as "{% $title %}".
+
+The description field: "{% $description %}".
+
+The site's version from `$docyard.version`: `{% $docyard.version %}`
+(the name of the site's first version, and empty on a site without `[versions]`).
+
+## 2. Conditionals
+
+This page's frontmatter has no `draft` key,
+so `$draft` resolves to `undefined`, which is falsy.
+The conditional block below produces no output,
+and the rendered HTML omits the paragraph between `{% if %}` and `{% /if %}`.
+
+{% if $draft %}
+This paragraph does not render because $draft is falsy.
+{% /if %}
+
+Set `draft: true` in the frontmatter to see the block.
+
+## 3. Callout
+
+The `{% callout %}` tag renders all five callout types:
+
+{% callout type="note" %}
+A `note` callout.
+Use it for supplementary information the reader can skip.
+{% /callout %}
+
+{% callout type="tip" title="Shortcut" %}
+A `tip` callout with a custom title.
+Use it for shortcuts and recommended practice.
+{% /callout %}
+
+{% callout type="warning" title="Watch out" %}
+A `warning` callout.
+Use it for content that could cause problems if ignored.
+{% /callout %}
+
+{% callout type="caution" collapse="true" %}
+A `caution` callout that starts collapsed.
+Use it for steps with consequences that are hard to undo.
+{% /callout %}
+
+{% callout type="important" %}
+An `important` callout.
+Use it for information the reader must not skip.
+{% /callout %}
+
+## 4. Procedural steps
+
+{% steps %}
+{% step title="Install the dependency" %}
+Add `@markdoc/markdoc` to your site's dependencies:
+
+```bash
+bun add @markdoc/markdoc
+```
+
+{% /step %}
+{% step title="Create a .mdoc file" %}
+Add a file with a `.mdoc` extension to your content directory.
+Docyard runs the Markdoc pipeline on every file with that extension.
+{% /step %}
+{% step title="Use Markdoc syntax" %}
+Write variables, conditionals, and tags.
+The build processes them before the remark pipeline runs,
+so citations and cross-references work as they do in Markdown files.
+{% /step %}
+{% /steps %}
+
+## 5. Figure
+
+{% figure src="/image.svg" alt="Placeholder image" caption="A figure inserted with the Markdoc figure tag." id="fig-markdoc" /%}
+
+See @fig-markdoc for the rendered figure above.
+
+## 6. Table
+
+{% table caption="A table inserted with the Markdoc table tag." id="tbl-markdoc" %}
+| Language | Paradigm |
+| ---------- | -------------------- |
+| TypeScript | Typed JavaScript |
+| Go | Compiled, concurrent |
+| Python | Dynamic, interpreted |
+{% /table %}
+
+See @tbl-markdoc for the rendered table above.
+
+## 7. Equation
+
+{% equation src="E = mc^2" id="eq-markdoc" /%}
+
+See @eq-markdoc for Einstein's mass-energy equivalence.
+
+## 8. Built-in functions
+
+Built-in functions can be called inline.
+The title of this page in uppercase: **{% upper($title) %}**.
+
+The description has {% length($description) %} characters.
+
+This page's frontmatter defines no `$subtitle` variable,
+so the `default` function supplies a fallback:
+**{% default($subtitle, "No subtitle set") %}**.

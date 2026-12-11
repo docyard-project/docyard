@@ -1,0 +1,189 @@
+/* Styles shared by the parts of an API page (see pages/api/[...slug].vue). */
+
+/* Shared by the tables of an API page (parameters, type parameters, typed
+ * rows). They carry a class, so the docs prose's own table styling does not
+ * apply, and the page's tokens do. */
+.api-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 0.75rem 1.25rem;
+}
+.api-scroll:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.api-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.api-scroll .api-grid th,
+.api-scroll .api-grid td {
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--ui-border-muted, var(--ui-border));
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.api-scroll .api-grid thead th {
+  white-space: nowrap;
+  border-bottom-color: var(--ui-border);
+  color: var(--ui-text-muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.api-grid-name code,
+.api-grid code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.api-grid-name code {
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+}
+.api-grid-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-inline-start: 0.4rem;
+  vertical-align: middle;
+}
+.api-grid-default {
+  margin-inline-start: 0.4rem;
+  white-space: nowrap;
+  color: var(--ui-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+/* Below 600px a row stacks: name, type, then description. */
+@media (max-width: 599.98px) {
+  .api-scroll {
+    overflow-x: visible;
+  }
+  .api-grid,
+  .api-grid tbody,
+  .api-grid tr,
+  .api-grid th,
+  .api-grid td {
+    display: block;
+    width: 100%;
+  }
+  .api-grid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .api-grid tr {
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--ui-border-muted, var(--ui-border));
+  }
+  .api-scroll .api-grid th,
+  .api-scroll .api-grid td {
+    padding: 0.1rem 0.9rem;
+    border: 0;
+  }
+  .api-grid td:empty {
+    display: none;
+  }
+}
+
+/* The docs prose limits list items to a reading measure; the rows of a card
+ * list and a link list use the full column, like the page's other blocks. */
+html:root .dy-main .docs-prose :is(.api-cards, .api-links) > li {
+  max-width: none;
+}
+
+/* Signature tokens */
+.api-tok-kw {
+  color: var(--shiki-token-keyword, var(--ui-text-highlighted));
+}
+.api-tok-decl {
+  color: var(--shiki-token-function, var(--ui-text-highlighted));
+  font-weight: 600;
+}
+.api-tok-str {
+  color: var(--shiki-token-string, var(--ui-text));
+}
+.api-tok-num {
+  color: var(--shiki-token-constant, var(--ui-text));
+}
+.api-tok-punct {
+  color: var(--shiki-token-punctuation, var(--ui-text-muted));
+}
+.api-sig-link {
+  color: var(--shiki-token-constant, var(--ui-primary));
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+.api-sig-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Links in prose, type text, and lists */
+.api-link {
+  color: var(--ui-primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+.api-link:hover {
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+.api-link code {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+/* Page frame
+ * ----------
+ * A declaration or qualified name has no break opportunities, so the title
+ * wraps anywhere instead of widening the page. The column keeps its width
+ * under every design preset because the page uses the shared header and
+ * article shell; nothing here sets a negative margin or a width of its own. */
+.dy-api-page .dh .dh-title {
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+.dy-api-page .api-page {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.dy-api-page .api-page :where(h2, h3) {
+  overflow-wrap: anywhere;
+}
+.dy-api-page .api-page :where(h2) {
+  margin-top: 3rem;
+}
+
+/* The summary under the title. The page header styles its own description
+ * with scoped rules that do not reach slot content, so the base declarations
+ * are repeated here; presets restyle `.dh-description` and reach this
+ * element through the shared class. */
+.dy-api-page .api-lead {
+  margin: 1.1rem 0 0;
+  max-width: var(--dy-measure);
+  font-family: var(--font-sans);
+  font-size: 1.06rem;
+  line-height: 1.45;
+  color: var(--ui-text-muted);
+  text-wrap: pretty;
+  font-variation-settings: var(--fvs-body);
+}
+.dy-api-page .api-lead + * {
+  margin-top: 1rem;
+}

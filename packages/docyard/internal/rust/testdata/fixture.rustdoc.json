@@ -1,0 +1,3696 @@
+{
+  "crate_version": "0.4.2",
+  "external_crates": {
+    "2": {
+      "html_root_url": "https://doc.rust-lang.org/1.99.0/",
+      "name": "core"
+    },
+    "3": {
+      "html_root_url": "https://doc.rust-lang.org/1.99.0/",
+      "name": "alloc"
+    }
+  },
+  "format_version": 61,
+  "includes_private": false,
+  "index": {
+    "0": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Horizontal coordinate.",
+      "id": 0,
+      "inner": { "struct_field": { "primitive": "f64" } },
+      "links": {},
+      "name": "x",
+      "span": {
+        "begin": [15, 5],
+        "end": [15, 15],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "1": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Vertical coordinate.",
+      "id": 1,
+      "inner": { "struct_field": { "primitive": "f64" } },
+      "links": {},
+      "name": "y",
+      "span": {
+        "begin": [17, 5],
+        "end": [17, 15],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "111": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 111,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 3, "path": "Meters" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 68, "path": "Debug" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [56, 10],
+        "end": [56, 15],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "113": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 113,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 3, "path": "Meters" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["clone_from"],
+          "trait": { "args": null, "id": 37, "path": "Clone" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [56, 17],
+        "end": [56, 22],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "114": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 114,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 3, "path": "Meters" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 72, "path": "Copy" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [56, 24],
+        "end": [56, 28],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "115": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A marker without data.",
+      "id": 115,
+      "inner": {
+        "struct": {
+          "generics": { "params": [], "where_predicates": [] },
+          "impls": null,
+          "kind": "unit"
+        }
+      },
+      "links": {},
+      "name": "Marker",
+      "span": {
+        "begin": [63, 1],
+        "end": [63, 19],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "130": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The cells.",
+      "id": 130,
+      "inner": {
+        "struct_field": { "array": { "len": "N", "type": { "generic": "T" } } }
+      },
+      "links": {},
+      "name": "cells",
+      "span": {
+        "begin": [71, 5],
+        "end": [71, 22],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "131": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A fixed-size grid of values.",
+      "id": 131,
+      "inner": {
+        "struct": {
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "T"
+              },
+              {
+                "kind": {
+                  "const": { "default": "4", "type": { "primitive": "usize" } }
+                },
+                "name": "N"
+              }
+            ],
+            "where_predicates": [
+              {
+                "bound_predicate": {
+                  "bounds": [
+                    {
+                      "trait_bound": {
+                        "generic_params": [],
+                        "modifier": "none",
+                        "trait": { "args": null, "id": 72, "path": "Copy" }
+                      }
+                    }
+                  ],
+                  "generic_params": [],
+                  "type": { "generic": "T" }
+                }
+              }
+            ]
+          },
+          "impls": [135],
+          "kind": { "plain": { "fields": [130], "has_stripped_fields": false } }
+        }
+      },
+      "links": {},
+      "name": "Grid",
+      "span": {
+        "begin": [66, 1],
+        "end": [72, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "132": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The number of cells.",
+      "id": 132,
+      "inner": {
+        "assoc_const": {
+          "default_unstable": null,
+          "type": { "primitive": "usize" },
+          "value": "N"
+        }
+      },
+      "links": {},
+      "name": "LEN",
+      "span": {
+        "begin": [76, 5],
+        "end": [76, 30],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "133": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the cell at an index.",
+      "id": 133,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ],
+              ["index", { "primitive": "usize" }]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": {
+                "args": {
+                  "angle_bracketed": {
+                    "args": [
+                      {
+                        "type": {
+                          "borrowed_ref": {
+                            "is_mutable": false,
+                            "lifetime": null,
+                            "type": { "generic": "T" }
+                          }
+                        }
+                      }
+                    ],
+                    "constraints": []
+                  }
+                },
+                "id": 134,
+                "path": "Option"
+              }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "get",
+      "span": {
+        "begin": [79, 5],
+        "end": [81, 6],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "135": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 135,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": {
+              "args": {
+                "angle_bracketed": {
+                  "args": [
+                    { "type": { "generic": "T" } },
+                    {
+                      "const": {
+                        "expr": "N",
+                        "is_literal": false,
+                        "value": null
+                      }
+                    }
+                  ],
+                  "constraints": []
+                }
+              },
+              "id": 131,
+              "path": "Grid"
+            }
+          },
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [
+                      {
+                        "trait_bound": {
+                          "generic_params": [],
+                          "modifier": "none",
+                          "trait": { "args": null, "id": 72, "path": "Copy" }
+                        }
+                      }
+                    ],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "T"
+              },
+              {
+                "kind": {
+                  "const": { "default": null, "type": { "primitive": "usize" } }
+                },
+                "name": "N"
+              }
+            ],
+            "where_predicates": []
+          },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": [132, 133],
+          "provided_trait_methods": [],
+          "trait": null
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [74, 1],
+        "end": [82, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "150": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The viewed values.",
+      "id": 150,
+      "inner": {
+        "struct_field": {
+          "borrowed_ref": {
+            "is_mutable": false,
+            "lifetime": "'a",
+            "type": { "slice": { "primitive": "f64" } }
+          }
+        }
+      },
+      "links": {},
+      "name": "values",
+      "span": {
+        "begin": [87, 5],
+        "end": [87, 26],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "151": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A view into a slice.",
+      "id": 151,
+      "inner": {
+        "struct": {
+          "generics": {
+            "params": [
+              { "kind": { "lifetime": { "outlives": [] } }, "name": "'a" }
+            ],
+            "where_predicates": []
+          },
+          "impls": null,
+          "kind": { "plain": { "fields": [150], "has_stripped_fields": false } }
+        }
+      },
+      "links": {},
+      "name": "Window",
+      "span": {
+        "begin": [85, 1],
+        "end": [88, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "166": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A point.",
+      "id": 166,
+      "inner": {
+        "variant": {
+          "discriminant": { "expr": "1", "value": "1" },
+          "kind": "plain"
+        }
+      },
+      "links": {},
+      "name": "Point",
+      "span": {
+        "begin": [95, 5],
+        "end": [95, 14],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "167": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A line.",
+      "id": 167,
+      "inner": {
+        "variant": {
+          "discriminant": { "expr": "2", "value": "2" },
+          "kind": "plain"
+        }
+      },
+      "links": {},
+      "name": "Line",
+      "span": {
+        "begin": [97, 5],
+        "end": [97, 13],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "168": {
+      "attrs": [
+        {
+          "repr": { "align": null, "int": "u8", "kind": "rust", "packed": null }
+        }
+      ],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The kind of a shape.",
+      "id": 168,
+      "inner": {
+        "enum": {
+          "generics": { "params": [], "where_predicates": [] },
+          "has_stripped_variants": false,
+          "impls": [186, 188, 189, 190, 192],
+          "variants": [166, 167]
+        }
+      },
+      "links": {},
+      "name": "Kind",
+      "span": {
+        "begin": [93, 1],
+        "end": [98, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "186": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 186,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 168, "path": "Kind" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 68, "path": "Debug" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [91, 10],
+        "end": [91, 15],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "188": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 188,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 168, "path": "Kind" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["clone_from"],
+          "trait": { "args": null, "id": 37, "path": "Clone" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [91, 17],
+        "end": [91, 22],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "189": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 189,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 168, "path": "Kind" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 72, "path": "Copy" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [91, 24],
+        "end": [91, 28],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "190": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 190,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 168, "path": "Kind" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 74, "path": "StructuralPartialEq" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [91, 30],
+        "end": [91, 39],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "192": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 192,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 168, "path": "Kind" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["ne"],
+          "trait": { "args": null, "id": 77, "path": "PartialEq" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [91, 30],
+        "end": [91, 39],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "193": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "As a number.",
+      "id": 193,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "number",
+      "span": {
+        "begin": [104, 5],
+        "end": [104, 20],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "194": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "As bytes.",
+      "id": 194,
+      "inner": {
+        "struct_field": {
+          "array": { "len": "4", "type": { "primitive": "u8" } }
+        }
+      },
+      "links": {},
+      "name": "bytes",
+      "span": {
+        "begin": [106, 5],
+        "end": [106, 23],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "195": {
+      "attrs": [
+        { "repr": { "align": null, "int": null, "kind": "c", "packed": null } }
+      ],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Two views of the same bytes.",
+      "id": 195,
+      "inner": {
+        "union": {
+          "fields": [193, 194],
+          "generics": { "params": [], "where_predicates": [] },
+          "has_stripped_fields": false,
+          "impls": null
+        }
+      },
+      "links": {},
+      "name": "Bits",
+      "span": {
+        "begin": [102, 1],
+        "end": [107, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "2": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Creates a point.",
+      "id": 2,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": true,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              ["x", { "primitive": "f64" }],
+              ["y", { "primitive": "f64" }]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": { "args": null, "id": 4, "path": "Point" }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "new",
+      "span": {
+        "begin": [25, 5],
+        "end": [27, 6],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "210": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The kind of bounds the shape has.",
+      "id": 210,
+      "inner": {
+        "assoc_type": {
+          "bounds": [
+            {
+              "trait_bound": {
+                "generic_params": [],
+                "modifier": "none",
+                "trait": { "args": null, "id": 72, "path": "Copy" }
+              }
+            }
+          ],
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "type": null
+        }
+      },
+      "links": {},
+      "name": "Bounds",
+      "span": {
+        "begin": [112, 5],
+        "end": [112, 23],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "211": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The number of dimensions.",
+      "id": 211,
+      "inner": {
+        "assoc_const": {
+          "default_unstable": null,
+          "type": { "primitive": "usize" },
+          "value": "2"
+        }
+      },
+      "links": {},
+      "name": "DIMENSIONS",
+      "span": {
+        "begin": [115, 5],
+        "end": [115, 33],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "212": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the area.",
+      "id": 212,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": false,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "f64" }
+          }
+        }
+      },
+      "links": {},
+      "name": "area",
+      "span": {
+        "begin": [118, 5],
+        "end": [118, 27],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "213": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the bounds.",
+      "id": 213,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": false,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "qualified_path": {
+                "args": null,
+                "name": "Bounds",
+                "self_type": { "generic": "Self" },
+                "trait": { "args": null, "id": 26, "path": "" }
+              }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "bounds",
+      "span": {
+        "begin": [121, 5],
+        "end": [121, 38],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "214": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns whether the area is zero.",
+      "id": 214,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "bool" }
+          }
+        }
+      },
+      "links": {},
+      "name": "is_empty",
+      "span": {
+        "begin": [124, 5],
+        "end": [126, 6],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "215": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the description.",
+      "id": 215,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": false,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": { "args": null, "id": 24, "path": "String" }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "describe",
+      "span": {
+        "begin": [144, 5],
+        "end": [144, 34],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "216": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 216,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": { "generic": "T" },
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [
+                      {
+                        "trait_bound": {
+                          "generic_params": [],
+                          "modifier": "none",
+                          "trait": { "args": null, "id": 26, "path": "Shape" }
+                        }
+                      },
+                      {
+                        "trait_bound": {
+                          "generic_params": [],
+                          "modifier": "maybe",
+                          "trait": { "args": null, "id": 27, "path": "Sized" }
+                        }
+                      }
+                    ],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "T"
+              }
+            ],
+            "where_predicates": []
+          },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 28, "path": "Describe" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [147, 1],
+        "end": [151, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "217": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Points, shapes, and the traits they share.",
+      "id": 217,
+      "inner": {
+        "module": {
+          "is_crate": false,
+          "is_stripped": false,
+          "items": [4, 3, 115, 131, 151, 168, 195, 26, 28, 92]
+        }
+      },
+      "links": {},
+      "name": "geometry",
+      "span": {
+        "begin": [1, 1],
+        "end": [161, 34],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "218": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns a bonus.",
+      "id": 218,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [],
+            "is_c_variadic": false,
+            "output": { "primitive": "u32" }
+          }
+        }
+      },
+      "links": {},
+      "name": "bonus",
+      "span": { "begin": [4, 1], "end": [6, 2], "filename": "src/extra.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "219": {
+      "attrs": [
+        {
+          "other": "#[attr = CfgTrace([NameValue { name: \"feature\", value: Some(\"extra\"), span: src/lib.rs:28:7: 28:24 (#0) }])]"
+        }
+      ],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Extra functions, compiled only with the `extra` feature.",
+      "id": 219,
+      "inner": {
+        "module": { "is_crate": false, "is_stripped": false, "items": [218] }
+      },
+      "links": {},
+      "name": "extra",
+      "span": { "begin": [1, 1], "end": [6, 2], "filename": "src/extra.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "220": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The smallest accepted value.",
+      "id": 220,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "min",
+      "span": {
+        "begin": [7, 5],
+        "end": [7, 17],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "221": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The largest accepted value.",
+      "id": 221,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "max",
+      "span": {
+        "begin": [9, 5],
+        "end": [9, 17],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "222": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Bounds for the functions of this crate.\n\nDefined in a private module and re-exported from the crate root.",
+      "id": 222,
+      "inner": {
+        "struct": {
+          "generics": { "params": [], "where_predicates": [] },
+          "impls": [224, 242, 244, 245],
+          "kind": {
+            "plain": { "fields": [220, 221], "has_stripped_fields": false }
+          }
+        }
+      },
+      "links": {},
+      "name": "Limits",
+      "span": {
+        "begin": [5, 1],
+        "end": [10, 2],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "223": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Reports whether a value is within the limits.",
+      "id": 223,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ],
+              ["value", { "primitive": "u32" }]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "bool" }
+          }
+        }
+      },
+      "links": {},
+      "name": "contains",
+      "span": {
+        "begin": [14, 5],
+        "end": [16, 6],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "224": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 224,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 222, "path": "Limits" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": [223],
+          "provided_trait_methods": [],
+          "trait": null
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 1],
+        "end": [17, 2],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "242": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 242,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 222, "path": "Limits" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 68, "path": "Debug" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [4, 10],
+        "end": [4, 15],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "244": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 244,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 222, "path": "Limits" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["clone_from"],
+          "trait": { "args": null, "id": 37, "path": "Clone" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [4, 17],
+        "end": [4, 22],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "245": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 245,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 222, "path": "Limits" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 72, "path": "Copy" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [4, 24],
+        "end": [4, 28],
+        "filename": "src/internal.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "247": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 247,
+      "inner": {
+        "use": {
+          "id": 248,
+          "is_glob": false,
+          "name": "add",
+          "source": "crate::add"
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [37, 5], "end": [37, 24], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "248": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Adds two numbers.\n\nLonger description used to check summary and description splitting.\n\n# Examples\n\n```\nassert_eq!(docyard_rust_fixture::add(1, 2), 3);\n```",
+      "id": 248,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              ["left", { "primitive": "u64" }],
+              ["right", { "primitive": "u64" }]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "u64" }
+          }
+        }
+      },
+      "links": {},
+      "name": "add",
+      "span": { "begin": [65, 1], "end": [67, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "249": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 249,
+      "inner": {
+        "use": {
+          "id": 217,
+          "is_glob": true,
+          "name": "geometry",
+          "source": "crate::geometry"
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [38, 5], "end": [38, 32], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "25": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 25,
+      "inner": {
+        "impl": {
+          "blanket_impl": { "generic": "T" },
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "T"
+              }
+            ],
+            "where_predicates": [
+              {
+                "bound_predicate": {
+                  "bounds": [
+                    {
+                      "trait_bound": {
+                        "generic_params": [],
+                        "modifier": "none",
+                        "trait": { "args": null, "id": 26, "path": "Shape" }
+                      }
+                    },
+                    {
+                      "trait_bound": {
+                        "generic_params": [],
+                        "modifier": "maybe",
+                        "trait": { "args": null, "id": 27, "path": "Sized" }
+                      }
+                    }
+                  ],
+                  "generic_params": [],
+                  "type": { "generic": "T" }
+                }
+              }
+            ]
+          },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 28, "path": "Describe" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [147, 1],
+        "end": [151, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "250": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The names most programs need.",
+      "id": 250,
+      "inner": {
+        "module": {
+          "is_crate": false,
+          "is_stripped": false,
+          "items": [247, 249]
+        }
+      },
+      "links": {},
+      "name": "prelude",
+      "span": { "begin": [36, 1], "end": [36, 16], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "251": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 251,
+      "inner": {
+        "use": {
+          "id": 222,
+          "is_glob": false,
+          "name": "Limits",
+          "source": "internal::Limits"
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [33, 1], "end": [33, 26], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "252": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The largest value the functions accept.",
+      "id": 252,
+      "inner": {
+        "constant": {
+          "const": { "expr": "10", "is_literal": true, "value": "10u32" },
+          "type": { "primitive": "u32" }
+        }
+      },
+      "links": {},
+      "name": "MAX",
+      "span": { "begin": [42, 1], "end": [42, 25], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "253": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Twice [`MAX`].",
+      "id": 253,
+      "inner": {
+        "constant": {
+          "const": { "expr": "_", "is_literal": false, "value": "20u32" },
+          "type": { "primitive": "u32" }
+        }
+      },
+      "links": { "`MAX`": 252 },
+      "name": "DOUBLE_MAX",
+      "span": { "begin": [45, 1], "end": [45, 37], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "254": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The name of the crate.",
+      "id": 254,
+      "inner": {
+        "static": {
+          "expr": "\"fixture\"",
+          "is_mutable": false,
+          "is_unsafe": false,
+          "type": {
+            "borrowed_ref": {
+              "is_mutable": false,
+              "lifetime": null,
+              "type": { "primitive": "str" }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "NAME",
+      "span": { "begin": [48, 1], "end": [48, 35], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "255": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "How often something happened.",
+      "id": 255,
+      "inner": {
+        "static": {
+          "expr": "_",
+          "is_mutable": false,
+          "is_unsafe": false,
+          "type": {
+            "resolved_path": {
+              "args": null,
+              "id": 256,
+              "path": "std::sync::atomic::AtomicU32"
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "COUNTER",
+      "span": { "begin": [51, 1], "end": [51, 51], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "257": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A result with the error type of this crate by default.",
+      "id": 257,
+      "inner": {
+        "type_alias": {
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "T"
+              },
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [],
+                    "default": {
+                      "resolved_path": {
+                        "args": null,
+                        "id": 82,
+                        "path": "MathError"
+                      }
+                    },
+                    "is_synthetic": false
+                  }
+                },
+                "name": "E"
+              }
+            ],
+            "where_predicates": []
+          },
+          "type": {
+            "resolved_path": {
+              "args": {
+                "angle_bracketed": {
+                  "args": [
+                    { "type": { "generic": "T" } },
+                    { "type": { "generic": "E" } }
+                  ],
+                  "constraints": []
+                }
+              },
+              "id": 48,
+              "path": "Result"
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "Res",
+      "span": { "begin": [54, 1], "end": [54, 47], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "258": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": { "note": "use `add` instead", "since": "0.2.0" },
+      "docs": "Adds two numbers.",
+      "id": 258,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              ["left", { "primitive": "u64" }],
+              ["right", { "primitive": "u64" }]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "u64" }
+          }
+        }
+      },
+      "links": {},
+      "name": "old_add",
+      "span": { "begin": [71, 1], "end": [73, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "259": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A result was too large. Holds the operands.",
+      "id": 259,
+      "inner": {
+        "variant": { "discriminant": null, "kind": { "tuple": [272, 273] } }
+      },
+      "links": {},
+      "name": "Overflow",
+      "span": { "begin": [217, 5], "end": [217, 23], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "26": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A shape with an area.",
+      "id": 26,
+      "inner": {
+        "trait": {
+          "bounds": [],
+          "generics": { "params": [], "where_predicates": [] },
+          "implementations": [90],
+          "is_auto": false,
+          "is_dyn_compatible": false,
+          "is_unsafe": false,
+          "items": [210, 211, 212, 213, 214]
+        }
+      },
+      "links": {},
+      "name": "Shape",
+      "span": {
+        "begin": [110, 1],
+        "end": [127, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "260": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Divides one number by another.\n\n# Errors\n\nReturns [`MathError::DivideByZero`] if `divisor` is zero, and\n[`MathError::Overflow`] if the result does not fit.\n\n# Panics\n\nNever panics. This section exists to check that it is split off.\n\n# Examples\n\nDivides evenly:\n\n```\n# fn main() -\u003e Result\u003c(), docyard_rust_fixture::MathError\u003e {\nassert_eq!(docyard_rust_fixture::checked_div(6, 3)?, 2);\n# Ok(())\n# }\n```\n\n## Division by zero\n\n```should_panic\ndocyard_rust_fixture::checked_div(1, 0).unwrap();\n```\n\n```text\nnot rust\n```",
+      "id": 260,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              ["dividend", { "primitive": "u32" }],
+              ["divisor", { "primitive": "u32" }]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": {
+                "args": {
+                  "angle_bracketed": {
+                    "args": [{ "type": { "primitive": "u32" } }],
+                    "constraints": []
+                  }
+                },
+                "id": 257,
+                "path": "Res"
+              }
+            }
+          }
+        }
+      },
+      "links": {
+        "`MathError::DivideByZero`": 83,
+        "`MathError::Overflow`": 259
+      },
+      "name": "checked_div",
+      "span": { "begin": [106, 1], "end": [111, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "261": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Parses a number.\n\n# Errors\n\nReturns an [error](MathError) when the text is not a number. The\n[`Point::new`](geometry::Point::new) constructor never fails, and is\nmentioned only to check that it is not listed as an error.",
+      "id": 261,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "text",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "primitive": "str" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": {
+                "args": {
+                  "angle_bracketed": {
+                    "args": [
+                      { "type": { "primitive": "u32" } },
+                      {
+                        "type": {
+                          "resolved_path": {
+                            "args": null,
+                            "id": 82,
+                            "path": "MathError"
+                          }
+                        }
+                      }
+                    ],
+                    "constraints": []
+                  }
+                },
+                "id": 48,
+                "path": "Result"
+              }
+            }
+          }
+        }
+      },
+      "links": { "MathError": 82, "geometry::Point::new": 2 },
+      "name": "parse",
+      "span": { "begin": [120, 1], "end": [122, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "262": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the longer of two strings.",
+      "id": 262,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": {
+            "params": [
+              { "kind": { "lifetime": { "outlives": [] } }, "name": "'a" }
+            ],
+            "where_predicates": []
+          },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "a",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": "'a",
+                    "type": { "primitive": "str" }
+                  }
+                }
+              ],
+              [
+                "b",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": "'a",
+                    "type": { "primitive": "str" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "borrowed_ref": {
+                "is_mutable": false,
+                "lifetime": "'a",
+                "type": { "primitive": "str" }
+              }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "longest",
+      "span": { "begin": [125, 1], "end": [131, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "263": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Sums the items of an iterator.",
+      "id": 263,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "I"
+              }
+            ],
+            "where_predicates": [
+              {
+                "bound_predicate": {
+                  "bounds": [
+                    {
+                      "trait_bound": {
+                        "generic_params": [],
+                        "modifier": "none",
+                        "trait": {
+                          "args": {
+                            "angle_bracketed": {
+                              "args": [],
+                              "constraints": [
+                                {
+                                  "args": null,
+                                  "binding": {
+                                    "equality": {
+                                      "type": { "primitive": "u32" }
+                                    }
+                                  },
+                                  "name": "Item"
+                                }
+                              ]
+                            }
+                          },
+                          "id": 264,
+                          "path": "IntoIterator"
+                        }
+                      }
+                    }
+                  ],
+                  "generic_params": [],
+                  "type": { "generic": "I" }
+                }
+              }
+            ]
+          },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [["items", { "generic": "I" }]],
+            "is_c_variadic": false,
+            "output": { "primitive": "u32" }
+          }
+        }
+      },
+      "links": {},
+      "name": "total",
+      "span": { "begin": [134, 1], "end": [139, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "265": {
+      "attrs": [{ "must_use": { "reason": null } }],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the square of a value, usable in constants.",
+      "id": 265,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": true,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [["x", { "primitive": "u32" }]],
+            "is_c_variadic": false,
+            "output": { "primitive": "u32" }
+          }
+        }
+      },
+      "links": {},
+      "name": "square",
+      "span": { "begin": [143, 1], "end": [145, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "266": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Downloads a resource.",
+      "id": 266,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [
+                      {
+                        "trait_bound": {
+                          "generic_params": [],
+                          "modifier": "none",
+                          "trait": {
+                            "args": {
+                              "angle_bracketed": {
+                                "args": [{ "type": { "primitive": "str" } }],
+                                "constraints": []
+                              }
+                            },
+                            "id": 267,
+                            "path": "AsRef"
+                          }
+                        }
+                      }
+                    ],
+                    "default": null,
+                    "is_synthetic": true
+                  }
+                },
+                "name": "impl AsRef\u003cstr\u003e"
+              }
+            ],
+            "where_predicates": []
+          },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": true,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "url",
+                {
+                  "impl_trait": [
+                    {
+                      "trait_bound": {
+                        "generic_params": [],
+                        "modifier": "none",
+                        "trait": {
+                          "args": {
+                            "angle_bracketed": {
+                              "args": [{ "type": { "primitive": "str" } }],
+                              "constraints": []
+                            }
+                          },
+                          "id": 267,
+                          "path": "AsRef"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": {
+                "args": {
+                  "angle_bracketed": {
+                    "args": [
+                      {
+                        "type": {
+                          "resolved_path": {
+                            "args": null,
+                            "id": 24,
+                            "path": "String"
+                          }
+                        }
+                      }
+                    ],
+                    "constraints": []
+                  }
+                },
+                "id": 257,
+                "path": "Res"
+              }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "fetch",
+      "span": { "begin": [148, 1], "end": [150, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "268": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Reads a byte through a raw pointer.\n\n# Safety\n\n`ptr` must be valid for reads.",
+      "id": 268,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": true
+          },
+          "sig": {
+            "inputs": [
+              [
+                "ptr",
+                {
+                  "raw_pointer": {
+                    "is_mutable": false,
+                    "type": { "primitive": "u8" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "u8" }
+          }
+        }
+      },
+      "links": {},
+      "name": "read",
+      "span": { "begin": [157, 1], "end": [159, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "269": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Adds two C integers.",
+      "id": 269,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": { "C": { "unwind": false } },
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              ["a", { "primitive": "i32" }],
+              ["b", { "primitive": "i32" }]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "i32" }
+          }
+        }
+      },
+      "links": {},
+      "name": "c_add",
+      "span": { "begin": [162, 1], "end": [164, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "270": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Applies a function twice.",
+      "id": 270,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": {
+            "params": [
+              {
+                "kind": {
+                  "type": {
+                    "bounds": [],
+                    "default": null,
+                    "is_synthetic": false
+                  }
+                },
+                "name": "F"
+              }
+            ],
+            "where_predicates": [
+              {
+                "bound_predicate": {
+                  "bounds": [
+                    {
+                      "trait_bound": {
+                        "generic_params": [],
+                        "modifier": "none",
+                        "trait": {
+                          "args": {
+                            "parenthesized": {
+                              "inputs": [{ "primitive": "u32" }],
+                              "output": { "primitive": "u32" }
+                            }
+                          },
+                          "id": 271,
+                          "path": "Fn"
+                        }
+                      }
+                    }
+                  ],
+                  "generic_params": [],
+                  "type": { "generic": "F" }
+                }
+              }
+            ]
+          },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              ["x", { "primitive": "u32" }],
+              ["f", { "generic": "F" }]
+            ],
+            "is_c_variadic": false,
+            "output": { "primitive": "u32" }
+          }
+        }
+      },
+      "links": {},
+      "name": "twice",
+      "span": { "begin": [167, 1], "end": [172, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "272": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 272,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "0",
+      "span": {
+        "begin": [217, 14],
+        "end": [217, 17],
+        "filename": "src/lib.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "273": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 273,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "1",
+      "span": {
+        "begin": [217, 19],
+        "end": [217, 22],
+        "filename": "src/lib.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "274": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The offending value.",
+      "id": 274,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "value",
+      "span": { "begin": [221, 9], "end": [221, 19], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "275": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The largest accepted value.",
+      "id": 275,
+      "inner": { "struct_field": { "primitive": "u32" } },
+      "links": {},
+      "name": "max",
+      "span": { "begin": [223, 9], "end": [223, 17], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "276": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "An argument was out of range.",
+      "id": 276,
+      "inner": {
+        "variant": {
+          "discriminant": null,
+          "kind": {
+            "struct": { "fields": [274, 275], "has_stripped_fields": false }
+          }
+        }
+      },
+      "links": {},
+      "name": "OutOfRange",
+      "span": { "begin": [219, 5], "end": [224, 6], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "28": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A one-line description, implemented for every shape.",
+      "id": 28,
+      "inner": {
+        "trait": {
+          "bounds": [],
+          "generics": { "params": [], "where_predicates": [] },
+          "implementations": [216],
+          "is_auto": false,
+          "is_dyn_compatible": true,
+          "is_unsafe": false,
+          "items": [215]
+        }
+      },
+      "links": {},
+      "name": "Describe",
+      "span": {
+        "begin": [142, 1],
+        "end": [145, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "298": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 298,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 82, "path": "MathError" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 68, "path": "Debug" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [211, 10],
+        "end": [211, 15],
+        "filename": "src/lib.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "3": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A length in meters.",
+      "id": 3,
+      "inner": {
+        "struct": {
+          "generics": { "params": [], "where_predicates": [] },
+          "impls": [111, 113, 114],
+          "kind": { "tuple": [93] }
+        }
+      },
+      "links": {},
+      "name": "Meters",
+      "span": {
+        "begin": [57, 1],
+        "end": [60, 3],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "300": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 300,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 82, "path": "MathError" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["clone_from"],
+          "trait": { "args": null, "id": 37, "path": "Clone" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [211, 17],
+        "end": [211, 22],
+        "filename": "src/lib.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "301": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 301,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 82, "path": "MathError" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 74, "path": "StructuralPartialEq" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [211, 24],
+        "end": [211, 33],
+        "filename": "src/lib.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "303": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 303,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 82, "path": "MathError" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["ne"],
+          "trait": { "args": null, "id": 77, "path": "PartialEq" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [211, 24],
+        "end": [211, 33],
+        "filename": "src/lib.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "305": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 305,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 82, "path": "MathError" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 295, "path": "Display" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [227, 1], "end": [231, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "306": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 306,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 82, "path": "MathError" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [
+            "source",
+            "type_id",
+            "description",
+            "cause",
+            "provide"
+          ],
+          "trait": { "args": null, "id": 307, "path": "Error" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [233, 1], "end": [233, 40], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "308": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The additive identity.",
+      "id": 308,
+      "inner": {
+        "assoc_const": {
+          "default_unstable": null,
+          "type": { "generic": "Self" },
+          "value": null
+        }
+      },
+      "links": {},
+      "name": "ZERO",
+      "span": { "begin": [238, 5], "end": [238, 22], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "309": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the value as a `u64`.",
+      "id": 309,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": false,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [["self", { "generic": "Self" }]],
+            "is_c_variadic": false,
+            "output": { "primitive": "u64" }
+          }
+        }
+      },
+      "links": {},
+      "name": "to_u64",
+      "span": { "begin": [241, 5], "end": [241, 28], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "310": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Returns the value doubled.",
+      "id": 310,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [["self", { "generic": "Self" }]],
+            "is_c_variadic": false,
+            "output": { "primitive": "u64" }
+          }
+        }
+      },
+      "links": {},
+      "name": "doubled",
+      "span": { "begin": [244, 5], "end": [246, 6], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "311": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A number with an additive identity.",
+      "id": 311,
+      "inner": {
+        "trait": {
+          "bounds": [
+            {
+              "trait_bound": {
+                "generic_params": [],
+                "modifier": "none",
+                "trait": { "args": null, "id": 72, "path": "Copy" }
+              }
+            },
+            {
+              "trait_bound": {
+                "generic_params": [],
+                "modifier": "none",
+                "trait": { "args": null, "id": 312, "path": "PartialOrd" }
+              }
+            }
+          ],
+          "generics": { "params": [], "where_predicates": [] },
+          "implementations": [315, 318],
+          "is_auto": false,
+          "is_dyn_compatible": false,
+          "is_unsafe": false,
+          "items": [308, 309, 310]
+        }
+      },
+      "links": {},
+      "name": "Scalar",
+      "span": { "begin": [236, 1], "end": [247, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "315": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 315,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": { "primitive": "u32" },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["doubled"],
+          "trait": { "args": null, "id": 311, "path": "Scalar" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [249, 1], "end": [255, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "318": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 318,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": { "primitive": "u8" },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["doubled"],
+          "trait": { "args": null, "id": 311, "path": "Scalar" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": { "begin": [257, 1], "end": [263, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "319": {
+      "attrs": ["macro_export"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Builds a pair, or the default pair with no arguments.\n\n# Examples\n\n```\nuse docyard_rust_fixture::pair;\n\nassert_eq!(pair!(1, 2), (1, 2));\n```",
+      "id": 319,
+      "inner": {
+        "macro": "macro_rules! pair {\n    () =\u003e { ... };\n    ($a:expr, $b:expr) =\u003e { ... };\n}"
+      },
+      "links": {},
+      "name": "pair",
+      "span": { "begin": [191, 1], "end": [198, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "320": {
+      "attrs": ["macro_export"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Builds the unit value.",
+      "id": 320,
+      "inner": { "macro": "macro_rules! unit {\n    () =\u003e { ... };\n}" },
+      "links": {},
+      "name": "unit",
+      "span": { "begin": [202, 1], "end": [206, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "321": {
+      "attrs": [{ "other": "#[warn(missing_docs)]" }],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A small crate that exercises the Rust extractor.\n\nThe data types live in [`geometry`], and [`MathError`] is the error type\nof the free functions.\n\n# Examples\n\n```\nuse docyard_rust_fixture::prelude::*;\n# let _hidden = 1;\n\nassert_eq!(add(1, 2), 3);\n```\n\n# Feature flags\n\n| Feature | Effect                   |\n| ------- | ------------------------ |\n| `extra` | Enables the extra module. |",
+      "id": 321,
+      "inner": {
+        "module": {
+          "is_crate": true,
+          "is_stripped": false,
+          "items": [
+            217, 219, 250, 251, 252, 253, 254, 255, 257, 248, 258, 260, 261,
+            262, 263, 265, 266, 268, 269, 270, 82, 311, 319, 320
+          ]
+        }
+      },
+      "links": { "`MathError`": 82, "`geometry`": 217 },
+      "name": "docyard_rust_fixture",
+      "span": { "begin": [1, 1], "end": [263, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "4": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A location in the plane.\n\nSee also [`Point::new`], [the unit](Meters), and the [reference link][pt].\n\n[pt]: Point",
+      "id": 4,
+      "inner": {
+        "struct": {
+          "generics": { "params": [], "where_predicates": [] },
+          "impls": [8, 9, 25, 67, 70, 71, 73, 76, 79, 86, 90, 91],
+          "kind": {
+            "plain": { "fields": [0, 1], "has_stripped_fields": false }
+          }
+        }
+      },
+      "links": { "Meters": 3, "Point": 4, "`Point::new`": 2 },
+      "name": "Point",
+      "span": {
+        "begin": [13, 1],
+        "end": [18, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "5": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The point at the origin.",
+      "id": 5,
+      "inner": {
+        "assoc_const": {
+          "default_unstable": null,
+          "type": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "value": "_"
+        }
+      },
+      "links": {},
+      "name": "ORIGIN",
+      "span": {
+        "begin": [22, 5],
+        "end": [22, 56],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "6": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Moves the point by an offset.",
+      "id": 6,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ],
+              ["dx", { "primitive": "f64" }],
+              ["dy", { "primitive": "f64" }]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": { "args": null, "id": 4, "path": "Point" }
+            }
+          }
+        }
+      },
+      "links": {},
+      "name": "shifted",
+      "span": {
+        "begin": [30, 5],
+        "end": [32, 6],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "67": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 67,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 68, "path": "Debug" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 10],
+        "end": [12, 15],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "7": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Moves the point in place.",
+      "id": 7,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "self",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": true,
+                    "lifetime": null,
+                    "type": { "generic": "Self" }
+                  }
+                }
+              ],
+              ["dx", { "primitive": "f64" }],
+              ["dy", { "primitive": "f64" }]
+            ],
+            "is_c_variadic": false,
+            "output": null
+          }
+        }
+      },
+      "links": {},
+      "name": "shift",
+      "span": {
+        "begin": [35, 5],
+        "end": [38, 6],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "70": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 70,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["clone_from"],
+          "trait": { "args": null, "id": 37, "path": "Clone" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 17],
+        "end": [12, 22],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "71": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 71,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 72, "path": "Copy" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 24],
+        "end": [12, 28],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "73": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 73,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 74, "path": "StructuralPartialEq" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 30],
+        "end": [12, 39],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "76": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 76,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["ne"],
+          "trait": { "args": null, "id": 77, "path": "PartialEq" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 30],
+        "end": [12, 39],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "79": {
+      "attrs": ["automatically_derived"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 79,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 80, "path": "Default" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [12, 41],
+        "end": [12, 48],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "8": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 8,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": [5, 2, 6, 7],
+          "provided_trait_methods": [],
+          "trait": null
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [20, 1],
+        "end": [39, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "82": {
+      "attrs": ["non_exhaustive"],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The error of the free functions.\n\nMatches need a wildcard arm.",
+      "id": 82,
+      "inner": {
+        "enum": {
+          "generics": { "params": [], "where_predicates": [] },
+          "has_stripped_variants": false,
+          "impls": [298, 300, 301, 303, 305, 306],
+          "variants": [83, 259, 276]
+        }
+      },
+      "links": {},
+      "name": "MathError",
+      "span": { "begin": [213, 1], "end": [225, 2], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "public"
+    },
+    "83": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The divisor was zero.",
+      "id": 83,
+      "inner": { "variant": { "discriminant": null, "kind": "plain" } },
+      "links": {},
+      "name": "DivideByZero",
+      "span": { "begin": [215, 5], "end": [215, 17], "filename": "src/lib.rs" },
+      "stability": null,
+      "visibility": "default"
+    },
+    "84": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "Parses `x,y`.\n\n# Errors\n\nReturns [`MathError::DivideByZero`] for no good reason.",
+      "id": 84,
+      "inner": {
+        "function": {
+          "default_unstable": null,
+          "generics": { "params": [], "where_predicates": [] },
+          "has_body": true,
+          "header": {
+            "abi": "Rust",
+            "is_async": false,
+            "is_const": false,
+            "is_unsafe": false
+          },
+          "sig": {
+            "inputs": [
+              [
+                "s",
+                {
+                  "borrowed_ref": {
+                    "is_mutable": false,
+                    "lifetime": null,
+                    "type": { "primitive": "str" }
+                  }
+                }
+              ]
+            ],
+            "is_c_variadic": false,
+            "output": {
+              "resolved_path": {
+                "args": {
+                  "angle_bracketed": {
+                    "args": [
+                      { "type": { "generic": "Self" } },
+                      {
+                        "type": {
+                          "qualified_path": {
+                            "args": null,
+                            "name": "Err",
+                            "self_type": { "generic": "Self" },
+                            "trait": { "args": null, "id": 85, "path": "" }
+                          }
+                        }
+                      }
+                    ],
+                    "constraints": []
+                  }
+                },
+                "id": 48,
+                "path": "Result"
+              }
+            }
+          }
+        }
+      },
+      "links": { "`MathError::DivideByZero`": 83 },
+      "name": "from_str",
+      "span": {
+        "begin": [49, 5],
+        "end": [52, 6],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "86": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 86,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": [84],
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 85, "path": "FromStr" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [41, 1],
+        "end": [53, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "9": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 9,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": true,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 10, "path": "Send" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": null,
+      "stability": null,
+      "visibility": "default"
+    },
+    "90": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 90,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": ["is_empty"],
+          "trait": { "args": null, "id": 26, "path": "Shape" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [129, 1],
+        "end": [139, 2],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "91": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": null,
+      "id": 91,
+      "inner": {
+        "impl": {
+          "blanket_impl": null,
+          "for": {
+            "resolved_path": { "args": null, "id": 4, "path": "Point" }
+          },
+          "generics": { "params": [], "where_predicates": [] },
+          "is_negative": false,
+          "is_synthetic": false,
+          "is_unsafe": false,
+          "items": null,
+          "provided_trait_methods": [],
+          "trait": { "args": null, "id": 92, "path": "Zeroable" }
+        }
+      },
+      "links": {},
+      "name": null,
+      "span": {
+        "begin": [161, 1],
+        "end": [161, 34],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "default"
+    },
+    "92": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "A type whose all-zero bytes are valid.\n\n# Safety\n\nImplementors must accept the all-zero bit pattern.",
+      "id": 92,
+      "inner": {
+        "trait": {
+          "bounds": [],
+          "generics": { "params": [], "where_predicates": [] },
+          "implementations": [91],
+          "is_auto": false,
+          "is_dyn_compatible": true,
+          "is_unsafe": true,
+          "items": []
+        }
+      },
+      "links": {},
+      "name": "Zeroable",
+      "span": {
+        "begin": [158, 1],
+        "end": [158, 29],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    },
+    "93": {
+      "attrs": [],
+      "const_stability": null,
+      "crate_id": 0,
+      "deprecation": null,
+      "docs": "The number of meters.",
+      "id": 93,
+      "inner": { "struct_field": { "primitive": "f64" } },
+      "links": {},
+      "name": "0",
+      "span": {
+        "begin": [59, 5],
+        "end": [59, 12],
+        "filename": "src/geometry.rs"
+      },
+      "stability": null,
+      "visibility": "public"
+    }
+  },
+  "paths": {
+    "10": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "marker", "Send"]
+    },
+    "134": {
+      "crate_id": 2,
+      "kind": "enum",
+      "path": ["core", "option", "Option"]
+    },
+    "24": {
+      "crate_id": 3,
+      "kind": "struct",
+      "path": ["alloc", "string", "String"]
+    },
+    "256": {
+      "crate_id": 2,
+      "kind": "type_alias",
+      "path": ["core", "sync", "atomic", "AtomicU32"]
+    },
+    "264": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "iter", "traits", "collect", "IntoIterator"]
+    },
+    "267": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "convert", "AsRef"]
+    },
+    "27": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "marker", "Sized"]
+    },
+    "271": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "ops", "function", "Fn"]
+    },
+    "295": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "fmt", "Display"]
+    },
+    "307": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "error", "Error"]
+    },
+    "312": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "cmp", "PartialOrd"]
+    },
+    "37": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "clone", "Clone"]
+    },
+    "48": {
+      "crate_id": 2,
+      "kind": "enum",
+      "path": ["core", "result", "Result"]
+    },
+    "68": { "crate_id": 2, "kind": "trait", "path": ["core", "fmt", "Debug"] },
+    "72": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "marker", "Copy"]
+    },
+    "74": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "marker", "StructuralPartialEq"]
+    },
+    "77": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "cmp", "PartialEq"]
+    },
+    "80": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "default", "Default"]
+    },
+    "85": {
+      "crate_id": 2,
+      "kind": "trait",
+      "path": ["core", "str", "traits", "FromStr"]
+    }
+  },
+  "root": 321
+}

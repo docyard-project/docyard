@@ -1,0 +1,863 @@
+{
+  "docyard": "2",
+  "language": "typescript",
+  "name": "edgelib",
+  "version": "3.0.0",
+  "format": "markdown",
+  "root": "edgelib",
+  "generator": {
+    "name": "docyard-typescript",
+    "version": "",
+    "tool": "typescript"
+  },
+  "items": [
+    {
+      "id": "edgelib",
+      "kind": "module",
+      "subkind": "library",
+      "name": "edgelib",
+      "path": ["edgelib"],
+      "order": 0,
+      "summary": "Declarations that stress the extractor.",
+      "source": {
+        "file": "index.ts",
+        "line": 1
+      }
+    },
+    {
+      "id": "edgelib.Original",
+      "kind": "class",
+      "name": "Original",
+      "path": ["edgelib", "Original"],
+      "parent": "edgelib",
+      "order": 0,
+      "signature": "class Original",
+      "summary": "The original class, also exported under another name.",
+      "source": {
+        "file": "star.ts",
+        "line": 2
+      }
+    },
+    {
+      "id": "edgelib.Original.value",
+      "kind": "field",
+      "name": "value",
+      "path": ["edgelib", "Original", "value"],
+      "parent": "edgelib.Original",
+      "order": 0,
+      "signature": "value: number = 1",
+      "type": "number",
+      "value": "1",
+      "summary": "A value.",
+      "source": {
+        "file": "star.ts",
+        "line": 4
+      }
+    },
+    {
+      "id": "edgelib.starFn",
+      "kind": "function",
+      "name": "starFn",
+      "path": ["edgelib", "starFn"],
+      "parent": "edgelib",
+      "order": 1,
+      "signature": "function starFn(): void",
+      "summary": "Exported through a star re-export.",
+      "source": {
+        "file": "star.ts",
+        "line": 8
+      }
+    },
+    {
+      "id": "edgelib.starConst",
+      "kind": "constant",
+      "name": "starConst",
+      "path": ["edgelib", "starConst"],
+      "parent": "edgelib",
+      "order": 2,
+      "signature": "const starConst: number = 42",
+      "type": "number",
+      "value": "42",
+      "see": [
+        {
+          "text": "for the format",
+          "url": "https://example.com/spec"
+        },
+        {
+          "text": "Original",
+          "id": "edgelib.Original"
+        }
+      ],
+      "summary": "Exported through a star re-export, declared before [`starFn`](docyard:edgelib.starFn)'s sibling.",
+      "source": {
+        "file": "star.ts",
+        "line": 17
+      }
+    },
+    {
+      "id": "edgelib.oldFn",
+      "kind": "function",
+      "name": "oldFn",
+      "path": ["edgelib", "oldFn"],
+      "parent": "edgelib",
+      "order": 3,
+      "signature": "function oldFn(): void",
+      "deprecated": {
+        "since": "2.1.0",
+        "message": "use [`starFn`](docyard:edgelib.starFn) instead.",
+        "replacement": "edgelib.starFn"
+      },
+      "source": {
+        "file": "star.ts",
+        "line": 20
+      }
+    },
+    {
+      "id": "edgelib.oldBare",
+      "kind": "function",
+      "name": "oldBare",
+      "path": ["edgelib", "oldBare"],
+      "parent": "edgelib",
+      "order": 4,
+      "signature": "function oldBare(): void",
+      "deprecated": {},
+      "source": {
+        "file": "star.ts",
+        "line": 23
+      }
+    },
+    {
+      "id": "edgelib.Renamed",
+      "kind": "class",
+      "name": "Renamed",
+      "path": ["edgelib", "Renamed"],
+      "parent": "edgelib",
+      "order": 5,
+      "signature": "export { Original as Renamed }",
+      "aliasOf": "edgelib.Original"
+    },
+    {
+      "id": "edgelib.geometry",
+      "kind": "namespace",
+      "name": "geometry",
+      "path": ["edgelib", "geometry"],
+      "parent": "edgelib",
+      "order": 6,
+      "signature": "namespace geometry",
+      "source": {
+        "file": "geometry.ts",
+        "line": 1
+      }
+    },
+    {
+      "id": "edgelib.geometry.Shape",
+      "kind": "interface",
+      "name": "Shape",
+      "path": ["edgelib", "geometry", "Shape"],
+      "parent": "edgelib.geometry",
+      "order": 0,
+      "signature": "export { Shape }",
+      "aliasOf": "edgelib.Shape"
+    },
+    {
+      "id": "edgelib.geometry.Circle",
+      "kind": "class",
+      "name": "Circle",
+      "path": ["edgelib", "geometry", "Circle"],
+      "parent": "edgelib.geometry",
+      "order": 1,
+      "signature": "export { Circle }",
+      "aliasOf": "edgelib.Circle"
+    },
+    {
+      "id": "edgelib.geometry.Callable",
+      "kind": "interface",
+      "name": "Callable",
+      "path": ["edgelib", "geometry", "Callable"],
+      "parent": "edgelib.geometry",
+      "order": 2,
+      "signature": "interface Callable",
+      "summary": "Calls and constructs.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 72
+      }
+    },
+    {
+      "id": "edgelib.geometry.Callable.%28%29",
+      "kind": "method",
+      "name": "()",
+      "path": ["edgelib", "geometry", "Callable", "()"],
+      "parent": "edgelib.geometry.Callable",
+      "order": 0,
+      "signature": "(value: string): number",
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "string"
+        }
+      ],
+      "returns": {
+        "type": "number"
+      },
+      "summary": "Call it.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 74
+      }
+    },
+    {
+      "id": "edgelib.geometry.Callable.new%28%29",
+      "kind": "method",
+      "name": "new()",
+      "path": ["edgelib", "geometry", "Callable", "new()"],
+      "parent": "edgelib.geometry.Callable",
+      "order": 1,
+      "signature": "new (value: string): Callable",
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "string"
+        }
+      ],
+      "returns": {
+        "type": "Callable"
+      },
+      "summary": "Construct it.",
+      "refs": [
+        {
+          "text": "Callable",
+          "id": "edgelib.geometry.Callable"
+        }
+      ],
+      "source": {
+        "file": "geometry.ts",
+        "line": 76
+      }
+    },
+    {
+      "id": "edgelib.geometry.area",
+      "kind": "function",
+      "name": "area",
+      "path": ["edgelib", "geometry", "area"],
+      "parent": "edgelib.geometry",
+      "order": 3,
+      "signature": "function area(shape: Shape): number",
+      "params": [
+        {
+          "name": "shape",
+          "kind": "positional",
+          "type": "Shape"
+        }
+      ],
+      "returns": {
+        "type": "number"
+      },
+      "summary": "The area of any shape.",
+      "refs": [
+        {
+          "text": "Shape",
+          "id": "edgelib.Shape"
+        }
+      ],
+      "source": {
+        "file": "geometry.ts",
+        "line": 80
+      }
+    },
+    {
+      "id": "edgelib.Shape",
+      "kind": "interface",
+      "name": "Shape",
+      "path": ["edgelib", "Shape"],
+      "parent": "edgelib",
+      "order": 7,
+      "signature": "interface Shape",
+      "summary": "A drawable shape.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 4
+      }
+    },
+    {
+      "id": "edgelib.Shape.area",
+      "kind": "method",
+      "name": "area",
+      "path": ["edgelib", "Shape", "area"],
+      "parent": "edgelib.Shape",
+      "order": 0,
+      "signature": "area(): number",
+      "returns": {
+        "type": "number"
+      },
+      "summary": "Area of the shape.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 6
+      }
+    },
+    {
+      "id": "edgelib.Shape.label",
+      "kind": "field",
+      "name": "label",
+      "path": ["edgelib", "Shape", "label"],
+      "parent": "edgelib.Shape",
+      "order": 1,
+      "modifiers": ["optional"],
+      "signature": "label?: string",
+      "type": "string",
+      "summary": "Optional label.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 8
+      }
+    },
+    {
+      "id": "edgelib.Shape.%5Bkey%3A%20string%5D",
+      "kind": "field",
+      "name": "[key: string]",
+      "path": ["edgelib", "Shape", "[key: string]"],
+      "parent": "edgelib.Shape",
+      "order": 2,
+      "modifiers": ["readonly"],
+      "signature": "readonly [key: string]: unknown",
+      "type": "unknown",
+      "source": {
+        "file": "geometry.ts",
+        "line": 9
+      }
+    },
+    {
+      "id": "edgelib.Circle",
+      "kind": "class",
+      "name": "Circle",
+      "path": ["edgelib", "Circle"],
+      "parent": "edgelib",
+      "order": 8,
+      "signature": "class Circle<U extends string = \"m\"> implements Shape",
+      "typeParams": [
+        {
+          "name": "U",
+          "bound": "string",
+          "default": "\"m\"",
+          "doc": "Unit of the radius."
+        }
+      ],
+      "decorators": [
+        {
+          "name": "sealed",
+          "text": "@sealed"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Shape",
+          "id": "edgelib.Shape",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A circle.",
+      "refs": [
+        {
+          "text": "Shape",
+          "id": "edgelib.Shape"
+        }
+      ],
+      "source": {
+        "file": "geometry.ts",
+        "line": 17
+      }
+    },
+    {
+      "id": "edgelib.Circle.constructor",
+      "kind": "constructor",
+      "name": "constructor",
+      "path": ["edgelib", "Circle", "constructor"],
+      "parent": "edgelib.Circle",
+      "order": 0,
+      "signature": "constructor(readonly radius: number, protected id: number = 1)",
+      "params": [
+        {
+          "name": "radius",
+          "kind": "positional",
+          "type": "number",
+          "doc": "The radius."
+        },
+        {
+          "name": "id",
+          "kind": "positional",
+          "type": "number",
+          "default": "1",
+          "optional": true,
+          "doc": "Identifier; defaults to 1."
+        }
+      ],
+      "source": {
+        "file": "geometry.ts",
+        "line": 23
+      }
+    },
+    {
+      "id": "edgelib.Circle.radius",
+      "kind": "field",
+      "name": "radius",
+      "path": ["edgelib", "Circle", "radius"],
+      "parent": "edgelib.Circle",
+      "order": 1,
+      "modifiers": ["readonly"],
+      "signature": "readonly radius: number",
+      "type": "number",
+      "summary": "The radius.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 24
+      }
+    },
+    {
+      "id": "edgelib.Circle.id",
+      "kind": "field",
+      "name": "id",
+      "path": ["edgelib", "Circle", "id"],
+      "parent": "edgelib.Circle",
+      "order": 2,
+      "visibility": "protected",
+      "signature": "protected id: number = 1",
+      "type": "number",
+      "value": "1",
+      "summary": "Identifier; defaults to 1.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 25
+      }
+    },
+    {
+      "id": "edgelib.Circle.diameter",
+      "kind": "property",
+      "name": "diameter",
+      "path": ["edgelib", "Circle", "diameter"],
+      "parent": "edgelib.Circle",
+      "order": 3,
+      "signature": "get diameter(): number; set diameter(value: number)",
+      "type": "number",
+      "summary": "The diameter; can be set.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 29
+      }
+    },
+    {
+      "id": "edgelib.Circle.unit",
+      "kind": "property",
+      "name": "unit",
+      "path": ["edgelib", "Circle", "unit"],
+      "parent": "edgelib.Circle",
+      "order": 4,
+      "modifiers": ["readonly"],
+      "signature": "get unit(): U",
+      "type": "U",
+      "summary": "The unit label (read only).",
+      "source": {
+        "file": "geometry.ts",
+        "line": 35
+      }
+    },
+    {
+      "id": "edgelib.Circle.area",
+      "kind": "method",
+      "name": "area",
+      "path": ["edgelib", "Circle", "area"],
+      "parent": "edgelib.Circle",
+      "order": 5,
+      "signature": "area(): number",
+      "returns": {
+        "type": "number"
+      },
+      "summary": "Area of the circle.",
+      "source": {
+        "file": "geometry.ts",
+        "line": 40
+      }
+    },
+    {
+      "id": "edgelib.Circle.scale",
+      "kind": "method",
+      "name": "scale",
+      "path": ["edgelib", "Circle", "scale"],
+      "parent": "edgelib.Circle",
+      "order": 6,
+      "signature": "scale(factor: number): Circle<U>",
+      "params": [
+        {
+          "name": "factor",
+          "kind": "positional",
+          "type": "number",
+          "doc": "The factor."
+        }
+      ],
+      "returns": {
+        "type": "Circle<U>"
+      },
+      "overloads": [
+        {
+          "signature": "scale(factor: number): Circle<U>",
+          "params": [
+            {
+              "name": "factor",
+              "kind": "positional",
+              "type": "number",
+              "doc": "The factor."
+            }
+          ],
+          "returns": {
+            "type": "Circle<U>"
+          },
+          "doc": "Scale by a factor."
+        },
+        {
+          "signature": "scale(x: number, y: number): Circle<U>",
+          "params": [
+            {
+              "name": "x",
+              "kind": "positional",
+              "type": "number",
+              "doc": "Horizontal factor."
+            },
+            {
+              "name": "y",
+              "kind": "positional",
+              "type": "number",
+              "doc": "Vertical factor."
+            }
+          ],
+          "returns": {
+            "type": "Circle<U>"
+          },
+          "doc": "Scale by separate factors; the second is ignored for circles."
+        }
+      ],
+      "summary": "Scale by a factor.",
+      "refs": [
+        {
+          "text": "Circle",
+          "id": "edgelib.Circle"
+        }
+      ],
+      "source": {
+        "file": "geometry.ts",
+        "line": 49
+      }
+    },
+    {
+      "id": "edgelib.Circle.%5BSymbol%2Eiterator%5D",
+      "kind": "method",
+      "name": "[Symbol.iterator]",
+      "path": ["edgelib", "Circle", "[Symbol.iterator]"],
+      "parent": "edgelib.Circle",
+      "order": 7,
+      "modifiers": ["generator"],
+      "signature": "[Symbol.iterator](): Generator<number>",
+      "returns": {
+        "type": "Generator<number>"
+      },
+      "summary": "Iterate over the points.",
+      "refs": [
+        {
+          "text": "Symbol",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol"
+        }
+      ],
+      "source": {
+        "file": "geometry.ts",
+        "line": 62
+      }
+    },
+    {
+      "id": "edgelib.default",
+      "kind": "constant",
+      "name": "default",
+      "path": ["edgelib", "default"],
+      "parent": "edgelib",
+      "order": 9,
+      "signature": "export default { retries: 3, verbose: false } as const",
+      "type": "{ readonly retries: 3; readonly verbose: false }",
+      "value": "{ retries: 3, verbose: false } as const",
+      "summary": "Default options.",
+      "source": {
+        "file": "defaults.ts",
+        "line": 2
+      }
+    },
+    {
+      "id": "edgelib.Mode",
+      "kind": "constant",
+      "name": "Mode",
+      "path": ["edgelib", "Mode"],
+      "parent": "edgelib",
+      "order": 10,
+      "signature": "const Mode: { readonly Fast: \"fast\"; readonly Slow: \"slow\" } = { Fast: \"fast\", Slow: \"slow\" } as const",
+      "type": "{ readonly Fast: \"fast\"; readonly Slow: \"slow\" }",
+      "value": "{ Fast: \"fast\", Slow: \"slow\" } as const",
+      "summary": "Modes, as a value.",
+      "source": {
+        "file": "merged.ts",
+        "line": 2
+      }
+    },
+    {
+      "id": "edgelib.Mode~typealias",
+      "kind": "typealias",
+      "name": "Mode",
+      "path": ["edgelib", "Mode"],
+      "parent": "edgelib",
+      "order": 11,
+      "signature": "type Mode = (typeof Mode)[keyof typeof Mode]",
+      "type": "(typeof Mode)[keyof typeof Mode]",
+      "summary": "Modes, as a type.",
+      "source": {
+        "file": "merged.ts",
+        "line": 4
+      }
+    },
+    {
+      "id": "edgelib.convert",
+      "kind": "function",
+      "name": "convert",
+      "path": ["edgelib", "convert"],
+      "parent": "edgelib",
+      "order": 12,
+      "signature": "function convert(value: number): string",
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "number"
+        }
+      ],
+      "returns": {
+        "type": "string"
+      },
+      "overloads": [
+        {
+          "signature": "function convert(value: number): string",
+          "params": [
+            {
+              "name": "value",
+              "kind": "positional",
+              "type": "number"
+            }
+          ],
+          "returns": {
+            "type": "string"
+          },
+          "doc": "Convert a number to a string."
+        },
+        {
+          "signature": "function convert(value: string): number",
+          "params": [
+            {
+              "name": "value",
+              "kind": "positional",
+              "type": "string"
+            }
+          ],
+          "returns": {
+            "type": "number"
+          },
+          "doc": "A function with a namespace of its own."
+        }
+      ],
+      "summary": "Convert a number to a string.",
+      "source": {
+        "file": "merged.ts",
+        "line": 7
+      }
+    },
+    {
+      "id": "edgelib.convert~namespace",
+      "kind": "namespace",
+      "name": "convert",
+      "path": ["edgelib", "convert"],
+      "parent": "edgelib",
+      "order": 13,
+      "signature": "namespace convert",
+      "summary": "Settings of [`convert`](docyard:edgelib.convert).",
+      "source": {
+        "file": "merged.ts",
+        "line": 14
+      }
+    },
+    {
+      "id": "edgelib.convert~namespace.precision",
+      "kind": "variable",
+      "name": "precision",
+      "path": ["edgelib", "convert", "precision"],
+      "parent": "edgelib.convert~namespace",
+      "order": 0,
+      "signature": "let precision: number = 2",
+      "type": "number",
+      "value": "2",
+      "summary": "Default precision.",
+      "source": {
+        "file": "merged.ts",
+        "line": 16
+      }
+    },
+    {
+      "id": "edgelib.Counter",
+      "kind": "class",
+      "name": "Counter",
+      "path": ["edgelib", "Counter"],
+      "parent": "edgelib",
+      "order": 14,
+      "modifiers": ["sealed"],
+      "signature": "class Counter",
+      "summary": "A counter.",
+      "source": {
+        "file": "merged.ts",
+        "line": 24
+      }
+    },
+    {
+      "id": "edgelib.Counter.count",
+      "kind": "field",
+      "name": "count",
+      "path": ["edgelib", "Counter", "count"],
+      "parent": "edgelib.Counter",
+      "order": 0,
+      "modifiers": ["static"],
+      "signature": "static count: number = 0",
+      "type": "number",
+      "value": "0",
+      "summary": "Current count.",
+      "source": {
+        "file": "merged.ts",
+        "line": 26
+      }
+    },
+    {
+      "id": "edgelib.Counter.increment",
+      "kind": "method",
+      "name": "increment",
+      "path": ["edgelib", "Counter", "increment"],
+      "parent": "edgelib.Counter",
+      "order": 1,
+      "signature": "increment(): void",
+      "decorators": [
+        {
+          "name": "bump",
+          "text": "@bump"
+        }
+      ],
+      "summary": "Bump the counter.",
+      "source": {
+        "file": "merged.ts",
+        "line": 28
+      }
+    },
+    {
+      "id": "edgelib.first",
+      "kind": "constant",
+      "name": "first",
+      "path": ["edgelib", "first"],
+      "parent": "edgelib",
+      "order": 15,
+      "signature": "const first: number",
+      "type": "number",
+      "summary": "Exported by destructuring.",
+      "source": {
+        "file": "merged.ts",
+        "line": 55
+      }
+    },
+    {
+      "id": "edgelib.second",
+      "kind": "constant",
+      "name": "second",
+      "path": ["edgelib", "second"],
+      "parent": "edgelib",
+      "order": 16,
+      "signature": "const second: string",
+      "type": "string",
+      "summary": "Exported by destructuring.",
+      "source": {
+        "file": "merged.ts",
+        "line": 55
+      }
+    },
+    {
+      "id": "edgelib.Callback",
+      "kind": "typealias",
+      "name": "Callback",
+      "path": ["edgelib", "Callback"],
+      "parent": "edgelib",
+      "order": 17,
+      "signature": "type Callback<E extends Error = Error> = (error: E | null, value?: string) => void",
+      "type": "(error: E | null, value?: string) => void",
+      "typeParams": [
+        {
+          "name": "E",
+          "bound": "Error",
+          "default": "Error"
+        }
+      ],
+      "summary": "A callback type taking a typed error.",
+      "refs": [
+        {
+          "text": "Error",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error"
+        }
+      ],
+      "source": {
+        "file": "merged.ts",
+        "line": 33
+      }
+    },
+    {
+      "id": "edgelib.Ctor",
+      "kind": "typealias",
+      "name": "Ctor",
+      "path": ["edgelib", "Ctor"],
+      "parent": "edgelib",
+      "order": 18,
+      "signature": "type Ctor<T> = new (...args: any[]) => T",
+      "type": "new (...args: any[]) => T",
+      "typeParams": [
+        {
+          "name": "T"
+        }
+      ],
+      "summary": "A constructor type.",
+      "source": {
+        "file": "merged.ts",
+        "line": 39
+      }
+    },
+    {
+      "id": "edgelib.Matrix",
+      "kind": "typealias",
+      "name": "Matrix",
+      "path": ["edgelib", "Matrix"],
+      "parent": "edgelib",
+      "order": 19,
+      "signature": "type Matrix<Rows extends number, Cols extends number> = { [K in `${Rows}x${Cols}`]: number[][] }",
+      "type": "{ [K in `${Rows}x${Cols}`]: number[][] }",
+      "typeParams": [
+        {
+          "name": "Rows",
+          "bound": "number"
+        },
+        {
+          "name": "Cols",
+          "bound": "number"
+        }
+      ],
+      "summary": "A matrix type with a template literal key.",
+      "source": {
+        "file": "merged.ts",
+        "line": 42
+      }
+    }
+  ]
+}

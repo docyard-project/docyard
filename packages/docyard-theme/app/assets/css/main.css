@@ -1,0 +1,1622 @@
+/* docyard base stylesheet — Tailwind + Nuxt UI + design system.
+ *
+ * The theme registers this file itself (see nuxt.config.ts), so every
+ * consumer site is styled without providing its own CSS entry. Sites can
+ * still add their own entries for brand overrides (@theme blocks etc.).
+ *
+ * Aesthetic: editorial / modern — Source Serif 4 serif headings paired with
+ * DM Sans body text, a forest-green accent, softened radii, and genuine
+ * drop shadows. Full-width content-first layout with a persistent left nav.
+ */
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* Scan the theme's own source for utility classes: when the theme is loaded
+ * from outside the app root (e.g. the Nix store), Tailwind's automatic
+ * content detection does not see these files. Paths are relative to this
+ * file (app/assets/css/). */
+@source "../../components/**/*";
+@source "../../layouts/**/*";
+@source "../../pages/**/*";
+@source "../../app.vue";
+@source "../../error.vue";
+
+/* Type system
+ * -----------
+ * Display      : Source Serif 4 (variable serif). A text-optimized serif
+ *                with `opsz` (8–60) and `wght` (200–900) axes. Reads crisply
+ *                at large display sizes and warmly at heading sizes — the
+ *                same Markdoc / Tiempos editorial feel available on Google
+ *                Fonts. Used exclusively for headings.
+ * Body         : DM Sans (variable sans-serif). Clean geometric grotesque
+ *                with `opsz` (9–40) and `wght` (100–1000) axes. Provides a
+ *                neutral, readable contrast to Source Serif 4 in body copy,
+ *                navigation, and UI elements.
+ * Mono         : JetBrains Mono (variable). Sharp terminals, slashed zero,
+ *                hooked l; used for code, eyebrows, and numeric stamps.
+ *
+ * Fonts are delivered as variable fonts via a <link> in nuxt.config
+ * (app.head), which is what makes the axis control below possible. */
+@theme static {
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans:
+    "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Font variation presets. wght is intentionally omitted from these tuples
+ * so it stays under the control of the `font-weight` property.
+ * Source Serif 4 presets (display/headings):
+ *   display — maximum opsz (60) for hero headings: open, refined letterforms
+ *   heading — mid opsz (36) for section and sub-section headings
+ * DM Sans presets (body/UI): only opsz axis is meaningful.
+ *   body    — text optical size for body copy
+ *   ui      — small optical size for labels, nav, captions */
+:root {
+  --fvs-display: "opsz" 60;
+  --fvs-heading: "opsz" 36;
+  --fvs-body: "opsz" 18;
+  --fvs-ui: "opsz" 12;
+}
+
+/* Modern editorial aesthetic.
+ * Softened radii, genuine drop shadows instead of hairline rings. */
+@theme static {
+  /* Steps of --ui-radius (ui.radius in a design file), so one value sets
+   * the corners of every Nuxt UI component and utility. At the default
+   * 0.375rem they are 2, 4, 6, 8, 10, 12, and 16px. */
+  --radius-xs: calc(var(--ui-radius) / 3);
+  --radius-sm: calc(var(--ui-radius) * 2 / 3);
+  --radius-md: var(--ui-radius);
+  --radius-lg: calc(var(--ui-radius) * 4 / 3);
+  --radius-xl: calc(var(--ui-radius) * 5 / 3);
+  --radius-2xl: calc(var(--ui-radius) * 2);
+  --radius-3xl: calc(var(--ui-radius) * 8 / 3);
+
+  --shadow-2xs: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-xs: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-sm: 0 2px 4px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-md: 0 4px 8px rgb(0 0 0 / 0.06), 0 2px 4px rgb(0 0 0 / 0.04);
+  --shadow-lg: 0 8px 16px rgb(0 0 0 / 0.07), 0 4px 8px rgb(0 0 0 / 0.04);
+  --shadow-xl: 0 16px 24px rgb(0 0 0 / 0.08), 0 8px 12px rgb(0 0 0 / 0.04);
+  --shadow-2xl: 0 24px 48px rgb(0 0 0 / 0.1), 0 12px 24px rgb(0 0 0 / 0.06);
+}
+
+/* Shared lightness+chroma ramp for every color scale below (primary,
+ * secondary/tertiary/quaternary, and the info/success/warning/error status
+ * colors): 97% → 19% lightness, chroma peaking at the 500 step and easing
+ * toward the dark steps to stay in gamut. Each step packs lightness and
+ * chroma into one custom property (oklch() accepts "L C" as a single
+ * whitespace-separated value); each scale below only supplies its own hue
+ * via oklch(var(--ramp-N) hue) — keeping the ramp shape in one place
+ * instead of repeating these 11 pairs per color. */
+:root {
+  --chroma-scale: 1;
+  --ramp-50: 97% calc(0.012 * var(--chroma-scale, 0));
+  --ramp-100: 94% calc(0.027 * var(--chroma-scale, 0));
+  --ramp-200: 87% calc(0.062 * var(--chroma-scale, 0));
+  --ramp-300: 78% calc(0.11 * var(--chroma-scale, 0));
+  --ramp-400: 68% calc(0.155 * var(--chroma-scale, 0));
+  --ramp-500: 57% calc(0.18 * var(--chroma-scale, 0));
+  --ramp-600: 49% calc(0.17 * var(--chroma-scale, 0));
+  --ramp-700: 41% calc(0.15 * var(--chroma-scale, 0));
+  --ramp-800: 34% calc(0.11 * var(--chroma-scale, 0));
+  --ramp-900: 27% calc(0.08 * var(--chroma-scale, 0));
+  --ramp-950: 19% calc(0.05 * var(--chroma-scale, 0));
+}
+
+/* Primary palette: forest green (oklch hue 155). The 500 step is a vibrant
+ * emerald that reads as fresh and editorial without being neon.
+ *
+ * The hue is hoisted into its own custom property so a project's DESIGN.md
+ * can override it (`colors.primary.docyardHue`, see modules/design-md.ts)
+ * instead of a second copy of this ramp.
+ *
+ * Alternative palettes (swap hue, keep L / C ramp):
+ *   - Cobalt blue    : hue 264
+ *   - Indigo-violet  : hue 288 (former default)
+ *   - Warm amber     : hue  75
+ *   - Signal magenta : hue 340 */
+@theme static {
+  --color-primary-hue: 155;
+  --color-primary-50: oklch(var(--ramp-50) var(--color-primary-hue));
+  --color-primary-100: oklch(var(--ramp-100) var(--color-primary-hue));
+  --color-primary-200: oklch(var(--ramp-200) var(--color-primary-hue));
+  --color-primary-300: oklch(var(--ramp-300) var(--color-primary-hue));
+  --color-primary-400: oklch(var(--ramp-400) var(--color-primary-hue));
+  --color-primary-500: oklch(var(--ramp-500) var(--color-primary-hue));
+  --color-primary-600: oklch(var(--ramp-600) var(--color-primary-hue));
+  --color-primary-700: oklch(var(--ramp-700) var(--color-primary-hue));
+  --color-primary-800: oklch(var(--ramp-800) var(--color-primary-hue));
+  --color-primary-900: oklch(var(--ramp-900) var(--color-primary-hue));
+  --color-primary-950: oklch(var(--ramp-950) var(--color-primary-hue));
+}
+
+/* Secondary/tertiary/quaternary: same ramp shape as primary (only the hue
+ * differs), so a project's DESIGN.md can override
+ * `colors.{secondary,tertiary,quaternary}.docyardHue` (see
+ * modules/design-md.ts) to repaint a matching accent ramp. Each ramp has a
+ * functional job in the theme, so this visibly paints the whole site:
+ *   secondary  — cross-reference machinery (float labels, @-references)
+ *   tertiary   — code chrome (inline-code tint, code-block language label)
+ *   quaternary — citations and bibliography keys
+ * Defaults are Sanzo Wada dictionary colors that sit well with the forest
+ * green primary: Antwarp Blue (225), Maple (75), Lilac (333). */
+@theme static {
+  --color-secondary-hue: 225;
+  --color-secondary-50: oklch(var(--ramp-50) var(--color-secondary-hue));
+  --color-secondary-100: oklch(var(--ramp-100) var(--color-secondary-hue));
+  --color-secondary-200: oklch(var(--ramp-200) var(--color-secondary-hue));
+  --color-secondary-300: oklch(var(--ramp-300) var(--color-secondary-hue));
+  --color-secondary-400: oklch(var(--ramp-400) var(--color-secondary-hue));
+  --color-secondary-500: oklch(var(--ramp-500) var(--color-secondary-hue));
+  --color-secondary-600: oklch(var(--ramp-600) var(--color-secondary-hue));
+  --color-secondary-700: oklch(var(--ramp-700) var(--color-secondary-hue));
+  --color-secondary-800: oklch(var(--ramp-800) var(--color-secondary-hue));
+  --color-secondary-900: oklch(var(--ramp-900) var(--color-secondary-hue));
+  --color-secondary-950: oklch(var(--ramp-950) var(--color-secondary-hue));
+}
+
+@theme static {
+  --color-tertiary-hue: 75;
+  --color-tertiary-50: oklch(var(--ramp-50) var(--color-tertiary-hue));
+  --color-tertiary-100: oklch(var(--ramp-100) var(--color-tertiary-hue));
+  --color-tertiary-200: oklch(var(--ramp-200) var(--color-tertiary-hue));
+  --color-tertiary-300: oklch(var(--ramp-300) var(--color-tertiary-hue));
+  --color-tertiary-400: oklch(var(--ramp-400) var(--color-tertiary-hue));
+  --color-tertiary-500: oklch(var(--ramp-500) var(--color-tertiary-hue));
+  --color-tertiary-600: oklch(var(--ramp-600) var(--color-tertiary-hue));
+  --color-tertiary-700: oklch(var(--ramp-700) var(--color-tertiary-hue));
+  --color-tertiary-800: oklch(var(--ramp-800) var(--color-tertiary-hue));
+  --color-tertiary-900: oklch(var(--ramp-900) var(--color-tertiary-hue));
+  --color-tertiary-950: oklch(var(--ramp-950) var(--color-tertiary-hue));
+}
+
+@theme static {
+  --color-quaternary-hue: 333;
+  --color-quaternary-50: oklch(var(--ramp-50) var(--color-quaternary-hue));
+  --color-quaternary-100: oklch(var(--ramp-100) var(--color-quaternary-hue));
+  --color-quaternary-200: oklch(var(--ramp-200) var(--color-quaternary-hue));
+  --color-quaternary-300: oklch(var(--ramp-300) var(--color-quaternary-hue));
+  --color-quaternary-400: oklch(var(--ramp-400) var(--color-quaternary-hue));
+  --color-quaternary-500: oklch(var(--ramp-500) var(--color-quaternary-hue));
+  --color-quaternary-600: oklch(var(--ramp-600) var(--color-quaternary-hue));
+  --color-quaternary-700: oklch(var(--ramp-700) var(--color-quaternary-hue));
+  --color-quaternary-800: oklch(var(--ramp-800) var(--color-quaternary-hue));
+  --color-quaternary-900: oklch(var(--ramp-900) var(--color-quaternary-hue));
+  --color-quaternary-950: oklch(var(--ramp-950) var(--color-quaternary-hue));
+}
+
+/* Status palette (callouts, alerts, form states): the same L/C ramp shape at
+ * fixed semantic hues, replacing Nuxt UI's stock Tailwind blue/green/yellow/
+ * red — those are noticeably more saturated than the editorial ramps and were
+ * the only colors the theme didn't control. Hues stay conventional (blue =
+ * info, green = success, ochre = warning, red = error); only saturation and
+ * lightness join the system. app.config.ts points Nuxt UI's info/success/
+ * warning/error aliases at these ramps. */
+@theme static {
+  --color-info-hue: 245;
+  --color-info-50: oklch(var(--ramp-50) var(--color-info-hue));
+  --color-info-100: oklch(var(--ramp-100) var(--color-info-hue));
+  --color-info-200: oklch(var(--ramp-200) var(--color-info-hue));
+  --color-info-300: oklch(var(--ramp-300) var(--color-info-hue));
+  --color-info-400: oklch(var(--ramp-400) var(--color-info-hue));
+  --color-info-500: oklch(var(--ramp-500) var(--color-info-hue));
+  --color-info-600: oklch(var(--ramp-600) var(--color-info-hue));
+  --color-info-700: oklch(var(--ramp-700) var(--color-info-hue));
+  --color-info-800: oklch(var(--ramp-800) var(--color-info-hue));
+  --color-info-900: oklch(var(--ramp-900) var(--color-info-hue));
+  --color-info-950: oklch(var(--ramp-950) var(--color-info-hue));
+}
+
+@theme static {
+  --color-success-hue: 170;
+  --color-success-50: oklch(var(--ramp-50) var(--color-success-hue));
+  --color-success-100: oklch(var(--ramp-100) var(--color-success-hue));
+  --color-success-200: oklch(var(--ramp-200) var(--color-success-hue));
+  --color-success-300: oklch(var(--ramp-300) var(--color-success-hue));
+  --color-success-400: oklch(var(--ramp-400) var(--color-success-hue));
+  --color-success-500: oklch(var(--ramp-500) var(--color-success-hue));
+  --color-success-600: oklch(var(--ramp-600) var(--color-success-hue));
+  --color-success-700: oklch(var(--ramp-700) var(--color-success-hue));
+  --color-success-800: oklch(var(--ramp-800) var(--color-success-hue));
+  --color-success-900: oklch(var(--ramp-900) var(--color-success-hue));
+  --color-success-950: oklch(var(--ramp-950) var(--color-success-hue));
+}
+
+@theme static {
+  --color-warning-hue: 80;
+  --color-warning-50: oklch(var(--ramp-50) var(--color-warning-hue));
+  --color-warning-100: oklch(var(--ramp-100) var(--color-warning-hue));
+  --color-warning-200: oklch(var(--ramp-200) var(--color-warning-hue));
+  --color-warning-300: oklch(var(--ramp-300) var(--color-warning-hue));
+  --color-warning-400: oklch(var(--ramp-400) var(--color-warning-hue));
+  --color-warning-500: oklch(var(--ramp-500) var(--color-warning-hue));
+  --color-warning-600: oklch(var(--ramp-600) var(--color-warning-hue));
+  --color-warning-700: oklch(var(--ramp-700) var(--color-warning-hue));
+  --color-warning-800: oklch(var(--ramp-800) var(--color-warning-hue));
+  --color-warning-900: oklch(var(--ramp-900) var(--color-warning-hue));
+  --color-warning-950: oklch(var(--ramp-950) var(--color-warning-hue));
+}
+
+@theme static {
+  --color-error-hue: 25;
+  --color-error-50: oklch(var(--ramp-50) var(--color-error-hue));
+  --color-error-100: oklch(var(--ramp-100) var(--color-error-hue));
+  --color-error-200: oklch(var(--ramp-200) var(--color-error-hue));
+  --color-error-300: oklch(var(--ramp-300) var(--color-error-hue));
+  --color-error-400: oklch(var(--ramp-400) var(--color-error-hue));
+  --color-error-500: oklch(var(--ramp-500) var(--color-error-hue));
+  --color-error-600: oklch(var(--ramp-600) var(--color-error-hue));
+  --color-error-700: oklch(var(--ramp-700) var(--color-error-hue));
+  --color-error-800: oklch(var(--ramp-800) var(--color-error-hue));
+  --color-error-900: oklch(var(--ramp-900) var(--color-error-hue));
+  --color-error-950: oklch(var(--ramp-950) var(--color-error-hue));
+}
+
+/* Nuxt UI token overrides
+ * ------------------------
+ * Deliberately UNLAYERED: Nuxt UI declares its token defaults in
+ * `@layer theme`, and CSS layer priority is fixed by whichever `@layer`
+ * order-declaration the browser parses first — which depends on stylesheet
+ * load order and differs between site apps (the application the command
+ * writes and a project's own Nuxt application bundle CSS in different orders). Unlayered declarations always beat
+ * layered ones, so these overrides win everywhere. Do not move them into
+ * `@layer base`. */
+:root {
+  /* primary-600 (oklch 49%) gives ≥4.5:1 on white for WCAG AA; primary-500
+   * (oklch 57%) only reaches 4.0:1 and fails for text and active links.
+   *
+   * --dy-mono is 1 when the palette is fully monochrome (--chroma-scale 0)
+   * and 0 for any chroma above 0.001, a step rather than a blend, so presets
+   * with color keep their exact primary. In the monochrome case the 49% gray
+   * reads as a disabled control, so primary is pushed toward black here and
+   * toward white in dark mode (see .dark below). */
+  --dy-mono: calc(1 - clamp(0, var(--chroma-scale, 1) * 1000, 1));
+  --ui-primary: color-mix(
+    in oklab,
+    var(--ui-color-primary-600),
+    black calc(70% * var(--dy-mono))
+  );
+  --ui-secondary: var(--ui-color-secondary-600);
+  --ui-tertiary: var(--ui-color-tertiary-600);
+  --ui-quaternary: var(--ui-color-quaternary-600);
+  /* Same AA reasoning for the status colors used as text in callouts. */
+  --ui-info: var(--ui-color-info-600);
+  --ui-success: var(--ui-color-success-600);
+  --ui-warning: var(--ui-color-warning-600);
+  --ui-error: var(--ui-color-error-600);
+  /* Soften Nuxt UI's component radius to match the editorial aesthetic. */
+  --ui-radius: 0.375rem;
+
+  /* Section rhythm scale. These reuse the clamp() values already used across
+   * the landing and docs surfaces, so vertical gaps relate by one scale
+   * instead of a dozen independent clamp()s. Fluid: min near a 360px
+   * viewport, max near 1200px. */
+  --space-3xs: 0.4rem;
+  --space-2xs: clamp(0.5rem, 1.2vw, 0.75rem);
+  --space-xs: clamp(1rem, 2vw, 1.5rem);
+  --space-sm: clamp(1.4rem, 3vw, 2.1rem);
+  --space-md: clamp(1.75rem, 3vw, 2.5rem);
+  --space-lg: clamp(2.75rem, 7vw, 5.5rem);
+  --space-xl: clamp(3rem, 8vw, 6rem);
+  --space-2xl: clamp(4rem, 12vw, 9rem);
+
+  /* Shared page geometry. Every page type (docs, about, contact, legal,
+   * blog, papers, a site's own pages) lays out against these, so the
+   * content's left edge and the title's position match from page to page.
+   *   --dy-sidebar-width : left navigation column on wide screens.
+   *   --dy-toc-width     : "On this page" column on wide screens.
+ *                        Both rails narrow between 1024px and 1280px so
+ *                        the body keeps a usable width there.
+   *   --dy-column-max    : widest the main content column grows.
+   *   --dy-measure       : running-text line length (paragraphs, lists),
+   *                        in em so it follows each preset's body size;
+   *                        about 75 characters of the default body face.
+   *   --dy-page-title-size / --dy-paper-title-size : h1 of a page / of a
+   *                        paper title block.
+   *   --dy-header-gap    : space between the page header's bottom rule
+   *                        and the first content block, on every page type. */
+  --dy-header-gap: clamp(1.5rem, 1rem + 1.5vw, 2.25rem);
+  --dy-sidebar-width: clamp(14rem, 17.8vw, 16rem);
+  --dy-toc-width: clamp(11rem, 17.2vw, 15.5rem);
+  --dy-column-max: 48rem;
+  --dy-measure: 34em;
+  --dy-page-title-size: clamp(2rem, 1.35rem + 1.6vw, 2.5rem);
+  --dy-paper-title-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.75rem);
+}
+
+/* The page container (header, main area, footer) spans the whole window
+ * once the sidebar is shown: the header runs edge to edge, the navigation
+ * sits at the left edge and the "On this page" rail at the right edge, and
+ * the text column is centered between them. On wide screens the column,
+ * the running-text measure, and both side columns grow, so the extra room
+ * goes to content instead of margins. Kept in the theme layer so an
+ * unlayered preset or site value still takes precedence. */
+@layer theme {
+  @media (min-width: 1024px) {
+    :root {
+      --ui-container: 100%;
+    }
+  }
+}
+@media (min-width: 1600px) {
+  :root {
+    --dy-sidebar-width: 18rem;
+    --dy-toc-width: 17rem;
+    --dy-column-max: 56rem;
+  }
+}
+@media (min-width: 2200px) {
+  :root {
+    --dy-sidebar-width: 20rem;
+    --dy-toc-width: 19rem;
+    --dy-column-max: 64rem;
+  }
+}
+
+/* Main content column: centered in the layout's center area, between the
+ * navigation and the "On this page" rail (or the right edge on a page
+ * without a rail). The page header above it takes the same offset. */
+.dy-column {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--dy-column-max);
+  margin-inline: auto;
+}
+.dy-column--wide {
+  max-width: none;
+}
+
+/* Pages without an explicit layout (blog and papers listings) render bare
+ * in top-menu mode, so they wrap themselves in a container that supplies
+ * the gutter and the same top spacing the docs layout uses. Inside the
+ * docs shell (sidebar mode) the shell already provides both. */
+.dy-standalone {
+  padding-top: 1.5rem;
+  padding-bottom: var(--space-lg);
+}
+@media (min-width: 640px) {
+  .dy-standalone {
+    padding-top: 2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .dy-standalone {
+    padding-top: 2.5rem;
+  }
+}
+.dy-shell .dy-standalone {
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: 0;
+  padding-top: 0;
+}
+
+/* Page shell (layouts/docs.vue): the left navigation column at a fixed
+ * width, the rest for the page. The hairline between them is drawn on the
+ * shell rather than on the sticky <aside>, which is only as tall as the
+ * navigation list, so it runs from header to footer on short pages too. */
+@media (min-width: 1024px) {
+  .dy-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dy-shell.dy-shell--nav {
+    position: relative;
+    grid-template-columns: var(--dy-sidebar-width) minmax(0, 1fr);
+  }
+  .dy-shell > * {
+    grid-column: auto / span 1;
+  }
+  .dy-shell.dy-shell--nav::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: var(--dy-sidebar-width);
+    width: 1px;
+    background: var(--ui-border);
+    pointer-events: none;
+  }
+}
+
+/* A page body with an optional "On this page" rail (.dy-toc). The page
+ * header sits above this grid, outside it, so on phones the collapsed TOC
+ * bar follows the title and lead paragraph instead of preceding them. */
+@media (min-width: 1024px) {
+  .dy-article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dy-article:has(> .dy-toc) {
+    grid-template-columns: minmax(0, 1fr) var(--dy-toc-width);
+  }
+  .dy-article > * {
+    grid-column: auto / span 1;
+  }
+  /* The rail is only as tall as its list, starts level with the first
+   * line of body text (the negative margin cancels the list's own top
+   * padding, which still keeps it clear of the site header once stuck),
+   * and drops the phone bar's backdrop blur, which otherwise smears the
+   * footer rule beneath the rail at the end of the page. */
+  .dy-toc {
+    align-self: start;
+    margin-top: -2rem;
+    backdrop-filter: none;
+  }
+  /* With a rail beside the body, the header's rule ends where the text
+   * column ends (2.5rem is the grid gap between column and rail). */
+  .dy-page-header:has(+ .dy-article > .dy-toc) {
+    max-width: min(
+      var(--dy-column-max),
+      calc(100% - var(--dy-toc-width) - 2.5rem)
+    );
+  }
+  /* Everything that sits above the article grid (page header, notebook
+   * marker and its breadcrumbs, the landing hero) starts on the centered
+   * column's left edge. :where() keeps these at zero specificity so a
+   * preset that positions them itself needs no override. */
+  :where(.dy-page-header, .dy-notebook-flag, .dy-notebook-breadcrumbs):where(
+    :has(~ .dy-article > .dy-toc)
+  ),
+  :where(.dy-landing--column:has(> .dy-article > .dy-toc) > :first-child) {
+    margin-left: max(
+      0px,
+      calc((100% - var(--dy-toc-width) - 2.5rem - var(--dy-column-max)) / 2)
+    );
+  }
+  :where(
+    .dy-landing--column:not(:has(> .dy-article > .dy-toc)) > :first-child
+  ) {
+    margin-left: max(0px, calc((100% - var(--dy-column-max)) / 2));
+  }
+  /* The hero keeps its right edge at the area's right edge. */
+  :where(.dy-landing--column > :first-child) {
+    width: auto;
+    max-width: none;
+    margin-right: 0;
+  }
+}
+
+/* The page header's rule is as wide as the text column on every page
+ * type, so it reads the same with or without a rail beside the body. */
+.dy-page-header {
+  max-width: var(--dy-column-max);
+}
+
+/* The header's bottom margin (--dy-header-gap) is the only space above the
+ * first content block, so the blocks that can come first start flush. On
+ * phones and tablets a page with a rail shows the collapsed "On this page"
+ * bar between header and body, so the body keeps some room below it.
+ * (The article grid wraps its center slot in one element, hence "> *".) */
+.dy-article > * > .dy-column > .docs-prose,
+.dy-page-header + .docs-prose {
+  margin-top: 0;
+}
+@media (max-width: 1023.98px) {
+  .dy-article:has(> .dy-toc:not(.dy-toc--empty))
+    > *
+    > .dy-column
+    > .docs-prose {
+    margin-top: 1.5rem;
+  }
+}
+:is(.dy-article > * > .dy-column > .docs-prose, .dy-page-header + .docs-prose)
+  > :first-child
+  > :first-child {
+  margin-top: 0;
+}
+
+/* Rail space. When the site shows the "On this page" rail
+ * (.dy-shell--rail, set by layouts/docs.vue), a page without one keeps the
+ * rail's space empty on its right, so its column sits exactly where a page
+ * with a rail puts it, in the room left of the rail. The same holds while a
+ * long page is still loading and its rail is not yet in the document, so
+ * the column does not move when the rail arrives. The reserved width is the
+ * rail plus the gap before it; a preset with its own gap sets
+ * --dy-rail-gap to match, and a preset that pads .dy-main itself adds the
+ * reserve to its own end padding. Landing pages use the whole area.
+ *
+ * On a site without a rail, a page centers its column in the area right of
+ * the sidebar instead of leaving the right side of that area empty. Wide
+ * pages that use the full area are left alone. */
+@media (min-width: 1024px) {
+  .dy-shell--rail {
+    --dy-rail-reserve: calc(var(--dy-toc-width) + var(--dy-rail-gap, 2.5rem));
+  }
+  .dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-landing)) {
+    padding-inline-end: var(--dy-rail-reserve);
+  }
+  :where(.dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-landing)))
+    :where(.dy-page-header) {
+    margin-inline: auto;
+  }
+  .dy-shell:not(.dy-shell--rail)
+    .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing)) {
+    width: 100%;
+    max-width: var(--dy-column-max);
+    margin-inline: auto;
+  }
+}
+
+/* A page without headings keeps the rail's place with an empty element
+ * (.dy-toc--empty) in the article grid, so every preset lays the page out
+ * exactly as it does a page with a rail. It shows nothing, and it is absent
+ * below lg, where the rail is a bar above the body. */
+.dy-toc--empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 1023.98px) {
+  .dy-toc--empty {
+    display: none;
+  }
+}
+
+/* TOC entries wrap instead of being cut off with an ellipsis. */
+.dy-toc [data-slot="linkText"] {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
+/* Dark mode lifts every accent to the 400 step (68% lightness) — the same
+ * convention Nuxt UI's stock themes follow. Solid buttons paint their label
+ * with the surface color (near-black in dark mode), so keeping the light
+ * mode 600 step (49%) puts dark text on a mid-tone background and fails
+ * contrast badly for low-chroma palettes (chroma-scale 0 renders it as
+ * gray-on-gray, reading as disabled). 68% against both the ~17% surface and
+ * a near-black label clears WCAG AA in every preset. */
+/* The color scheme is declared in both modes: light-dark() values (the
+ * design tokens of the ui: block) resolve against it, and the build's CSS
+ * minifier rewrites them into a form that works only where it is declared. */
+:root,
+.light {
+  color-scheme: light;
+}
+.dark {
+  /* Native controls, scrollbars, and light-dark() follow the active mode. */
+  color-scheme: dark;
+  --ui-primary: color-mix(
+    in oklab,
+    var(--ui-color-primary-400),
+    white calc(75% * var(--dy-mono))
+  );
+  --ui-secondary: var(--ui-color-secondary-400);
+  --ui-tertiary: var(--ui-color-tertiary-400);
+  --ui-quaternary: var(--ui-color-quaternary-400);
+  --ui-info: var(--ui-color-info-400);
+  --ui-success: var(--ui-color-success-400);
+  --ui-warning: var(--ui-color-warning-400);
+  --ui-error: var(--ui-color-error-400);
+}
+
+/* The page ground is painted by <html> (see the base html rule below); Nuxt
+ * UI also paints <body> with the same token. Keep <body> transparent instead:
+ * body's background would paint on top of negative z-index fixed overlays
+ * (CSS paint order puts in-flow descendant backgrounds after negative
+ * stacking contexts), and design presets hang page textures off
+ * body::before / body::after at z-index -1 so they show on the ground but
+ * never over content. Unlayered so it beats Nuxt UI's layered body rule. */
+body {
+  background-color: transparent;
+}
+
+/* Surfaces are a true neutral (zero chroma) by default, independent of
+ * whatever hue the palette's quaternary slot resolves to — a clean,
+ * minimal ground is the baseline every consumer gets with zero
+ * configuration. Lightness steps mirror Nuxt UI's neutral defaults. Sites
+ * that want a tinted ground as part of their own identity can opt in through
+ * DESIGN.md's `colors.surface` (light/dark/slate, emitted as
+ * --color-surface-* by modules/design-md.ts and read through the var()
+ * fallbacks below) or by overriding these variables directly. */
+:root {
+  --ui-bg: var(
+    --color-surface-light,
+    oklch(97.6% 0 var(--color-quaternary-hue))
+  );
+  --ui-bg-muted: oklch(95.8% 0 var(--color-quaternary-hue));
+  --ui-bg-elevated: oklch(94.6% 0 var(--color-quaternary-hue));
+  --ui-bg-accented: oklch(92.2% 0 var(--color-quaternary-hue));
+  --ui-border: oklch(89.2% 0 var(--color-quaternary-hue));
+  --ui-border-muted: oklch(91.2% 0 var(--color-quaternary-hue));
+  --ui-border-accented: oklch(84.8% 0 var(--color-quaternary-hue));
+}
+.dark {
+  --ui-bg: var(--color-surface-dark, oklch(17% 0 var(--color-quaternary-hue)));
+  --ui-bg-muted: var(
+    --color-surface-slate,
+    oklch(20% 0 var(--color-quaternary-hue))
+  );
+  --ui-bg-elevated: oklch(22.5% 0 var(--color-quaternary-hue));
+  --ui-bg-accented: oklch(26% 0 var(--color-quaternary-hue));
+  --ui-border: oklch(28% 0 var(--color-quaternary-hue));
+  --ui-border-muted: oklch(25% 0 var(--color-quaternary-hue));
+  --ui-border-accented: oklch(33% 0 var(--color-quaternary-hue));
+}
+
+@layer base {
+  /* Text selection joins the ramp instead of the browser default blue. */
+  ::selection {
+    background-color: light-dark(
+      var(--ui-color-primary-100),
+      var(--ui-color-primary-800)
+    );
+  }
+
+  html {
+    font-family: var(--font-sans);
+    /* Follow the scheme-derived surface token above (light and dark), so
+     * overscroll never flashes a mismatched color. */
+    background-color: var(--ui-bg);
+    /* Let the browser pick opsz from font-size where we do not set it. */
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "kern", "liga", "calt";
+  }
+
+  body {
+    line-height: 1.45;
+    font-variation-settings: var(--fvs-body);
+  }
+
+  /* Headings: Source Serif 4 display face. text-wrap: balance keeps
+   * multi-line headings honest. h1 gets the maximum display optical size;
+   * h2–h6 use the calmer heading preset with slightly negative tracking. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    color: var(--ui-text-highlighted, inherit);
+    text-wrap: balance;
+    font-feature-settings: "kern";
+    font-variation-settings: var(--fvs-heading);
+  }
+
+  h1,
+  .u-page-hero :where(h1) {
+    font-weight: 700;
+    letter-spacing: normal;
+    line-height: 1.1;
+    font-variation-settings: var(--fvs-display);
+  }
+
+  .u-page-hero :where(h2) {
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.25;
+    color: var(--ui-text-muted, inherit);
+    font-variation-settings: var(--fvs-heading);
+  }
+
+  h2,
+  .u-page-section :where(h2) {
+    font-weight: 700;
+    letter-spacing: normal;
+    line-height: 1.2;
+    font-variation-settings: var(--fvs-heading);
+  }
+
+  h3 {
+    font-weight: 600;
+    line-height: 1.3;
+    font-variation-settings: var(--fvs-heading);
+  }
+
+  h4 {
+    font-weight: 600;
+    line-height: 1.35;
+    font-variation-settings: var(--fvs-heading);
+  }
+
+  h5,
+  h6 {
+    font-weight: 500;
+    line-height: 1.4;
+    font-variation-settings: var(--fvs-heading);
+  }
+
+  strong,
+  b {
+    font-weight: 650;
+    color: var(--ui-text-highlighted);
+  }
+
+  em,
+  i,
+  cite,
+  dfn {
+    font-style: italic;
+  }
+
+  /* Monospaced text: JetBrains Mono. Ligatures off; operator boundaries
+   * (`->`, `>>=`, `!=`, `>>`) matter in technical code. */
+  code,
+  kbd,
+  samp,
+  pre,
+  var,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+    font-feature-settings:
+      "calt" off,
+      "liga" off;
+  }
+
+  /* Inline code: tinted background + subtle border so it reads as distinct
+   * from surrounding prose rather than blending in. The tint carries the
+   * tertiary accent (code chrome's ramp) — a warm parchment wash under the
+   * default Maple hue — instead of a flat neutral gray. */
+  :not(pre) > code {
+    font-size: 0.875em;
+    padding-inline: 0.35em;
+    padding-block: 0.1em;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--ui-tertiary) 7%, var(--ui-bg));
+    border: 1px solid color-mix(in oklab, var(--ui-tertiary) 16%, transparent);
+    color: var(--ui-text-highlighted, inherit);
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) :where(code, kbd, samp, var) {
+    font-style: normal;
+    font-weight: inherit;
+    font-size: 0.85em;
+  }
+
+  small,
+  .text-xs,
+  .text-2xs,
+  caption,
+  figcaption {
+  }
+
+  /* Tabular figures wherever numerals appear in tables; numeric tables
+   * stay aligned. */
+  table,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Wireframe table styling: hard 1px outer frame, hairline horizontal
+   * rows only. Reads as datasheet, not card.
+   * Scoped via :not(.not-prose) so component-level tables keep their
+   * own chrome. */
+  :where(:not(.not-prose, .not-prose *)) > table,
+  :where(:not(.not-prose, .not-prose *)) table:not([class]) {
+    border-collapse: collapse;
+    width: 100%;
+    margin-block: 1.5rem;
+    border-block: 1px solid
+      var(
+        --ui-border-accented,
+        color-mix(in oklab, currentColor 22%, transparent)
+      );
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(:not(.not-prose, .not-prose *)) > table :where(th, td),
+  :where(:not(.not-prose, .not-prose *)) table:not([class]) :where(th, td) {
+    padding-block: 0.6rem;
+    padding-inline: 1rem;
+    vertical-align: top;
+    border: 0;
+  }
+
+  :where(:not(.not-prose, .not-prose *)) > table :where(thead),
+  :where(:not(.not-prose, .not-prose *)) table:not([class]) :where(thead) {
+    border-bottom: 1px solid
+      var(
+        --ui-border-accented,
+        color-mix(in oklab, currentColor 22%, transparent)
+      );
+  }
+
+  :where(:not(.not-prose, .not-prose *)) > table :where(tbody tr + tr),
+  :where(:not(.not-prose, .not-prose *))
+    table:not([class])
+    :where(tbody tr + tr) {
+    border-top: 1px solid
+      var(--ui-border, color-mix(in oklab, currentColor 10%, transparent));
+  }
+
+  :where(:not(.not-prose, .not-prose *)) > table :where(th),
+  :where(:not(.not-prose, .not-prose *)) table:not([class]) :where(th) {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ui-text-muted, inherit);
+    font-variation-settings: var(--fvs-ui);
+  }
+
+  :where(:not(.not-prose, .not-prose *)) > table :not(pre) > code,
+  :where(:not(.not-prose, .not-prose *)) table:not([class]) :not(pre) > code {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.92em;
+  }
+
+  /* Let the page's main content column shrink below its content's intrinsic
+   * width. UPage lays the body out in a CSS grid track whose default
+   * `min-width: auto` is sized by the widest child — a long, unbroken line in
+   * a code block or notebook cell would otherwise stretch the track and force
+   * the whole page to scroll sideways. With min-width: 0 the track stays put
+   * and wide blocks scroll inside their own `overflow-x: auto` box instead. */
+  :where([data-slot="center"]) {
+    min-width: 0;
+  }
+
+  /* Horizontal rules are 1px hairlines. */
+  :where(:not(.not-prose, .not-prose *)) > hr {
+    border: 0;
+    border-top: 1px solid
+      var(--ui-border, color-mix(in oklab, currentColor 14%, transparent));
+    margin-block: 2rem;
+  }
+}
+
+/* Docs body prose
+ * ---------------
+ * Aligns ContentRenderer output with the editorial aesthetic: Source Serif 4
+ * headings with accent rules, rounded code blocks, clean lists, accent links.
+ * Scoped to the `.docs-prose` wrapper on UPageBody so it never bleeds into
+ * Nuxt UI shells or landing components that already own their chrome. */
+/* DocsPageHeader already renders the page title above UPageBody. Hide any h1
+ * that the ContentRenderer emits so it doesn't appear twice. */
+.docs-prose > :first-child > h1:first-child {
+  display: none;
+}
+
+/* Notebook pages are the one exception: pages/[...slug].vue skips
+ * DocsPageHeader for them entirely (isNotebook), since the notebook's own
+ * first cell already supplies the title. Without this override the rule
+ * above hides that heading too, leaving the page with no title at all. */
+.dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  display: block;
+}
+
+/* Line the notebook's own title up with every other page's title: the
+ * notebook badge takes the eyebrow row's place (see DocsPageHeader) and
+ * the heading takes the shared page-title size. */
+.dy-notebook-page .docs-prose {
+  margin-top: 0;
+}
+.dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  margin-top: 0.65rem;
+  font-size: var(--dy-page-title-size);
+}
+
+.docs-prose :where(h2, h3, h4) {
+  position: relative;
+  scroll-margin-top: 5rem;
+}
+.docs-prose :where(h2) {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 2.6vw, 2.05rem);
+  letter-spacing: normal;
+  line-height: 1.18;
+  margin-top: 4rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0;
+  font-variation-settings: var(--fvs-heading);
+}
+.docs-prose :where(h3) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.18rem, 1.6vw, 1.35rem);
+  line-height: 1.3;
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  font-variation-settings: var(--fvs-heading);
+}
+.docs-prose :where(h4) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  font-variation-settings: var(--fvs-heading);
+}
+
+/* Body copy uses --font-sans (DM Sans), not --font-display (Source Serif 4,
+ * headings only) -- --fvs-body was written for DM Sans's own opsz range
+ * (see the preset comment above); paired with the serif it landed on a cut
+ * close enough to the heading face that extended reading felt headline-y
+ * rather than body-optimized. */
+.docs-prose :where(p) {
+  font-family: var(--font-sans);
+  font-size: var(--dy-text-size, 1.06rem);
+  line-height: 1.45;
+  color: var(--ui-text);
+  margin-block: 1em;
+  font-variation-settings: var(--fvs-body);
+  text-wrap: pretty;
+}
+
+/* One right edge for the article body.
+ *   --dy-prose-measure : where running text and ordinary blocks stop. It is
+ *                        --dy-measure (34em) at the 1.06rem body size,
+ *                        written in rem so a callout, a code block, and a
+ *                        paragraph resolve it to the same length despite
+ *                        their different font sizes.
+ *   --dy-prose-wide    : the one wider limit, the full content column, for
+ *                        blocks whose content needs the room.
+ * Text, callouts, code tabs, and steps stop at the measure. Code blocks,
+ * tables, figures, and notebook outputs fill the measure at least and grow
+ * toward the wide limit only as far as their content is wider (long code
+ * lines, many-column tables, large images); past that they scroll. */
+.docs-prose {
+  --dy-prose-measure: 36rem;
+  --dy-prose-wide: 100%;
+}
+@media (min-width: 1600px) {
+  .docs-prose {
+    --dy-prose-measure: 42rem;
+  }
+}
+@media (min-width: 2200px) {
+  .docs-prose {
+    --dy-prose-measure: 46rem;
+  }
+}
+.docs-prose :where(p, ul, ol, blockquote, .docyard-callout, .ct, .steps) {
+  max-width: min(100%, var(--dy-prose-measure));
+}
+.docs-prose
+  :where(
+    .docyard-code-block,
+    .docyard-figure,
+    .docyard-table,
+    .docyard-nb-output-wrap,
+    div:not(.docyard-nb-output):has(> table)
+  ) {
+  width: fit-content;
+  min-width: min(100%, var(--dy-prose-measure));
+  max-width: var(--dy-prose-wide);
+}
+
+.docs-prose :where(a):not([class]) {
+  color: var(--ui-primary);
+  /* Same faint-at-rest underline as MDC links (see layouts/docs.vue). */
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+  transition:
+    text-decoration-color 120ms ease,
+    text-decoration-thickness 120ms ease;
+}
+.docs-prose :where(a):not([class]):hover {
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+
+/* Cross-reference machinery wears the secondary accent — distinct from the
+ * primary of ordinary links, so readers learn "this color = a numbered
+ * internal reference". Dotted underline firms up on hover. */
+.docs-prose .docyard-xref {
+  color: var(--ui-secondary);
+  font-weight: 500;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 3px;
+}
+.docs-prose .docyard-xref:hover {
+  text-decoration-style: solid;
+}
+
+.docs-prose :where(ul, ol) {
+  margin-block: 0.9em;
+}
+/* En-dash markers via the real ::marker pseudo-element (not a synthetic
+ * absolutely-positioned bar) -- the convention print/academic typesetting
+ * uses for list items, in muted ink rather than the accent color, matching
+ * this theme's existing editorial register (citations, floats, xrefs). */
+.docs-prose :where(ul) {
+  padding-left: 1.1em;
+}
+.docs-prose :where(ul) > li {
+  padding-left: 0.35em;
+  margin-block: 0.4em;
+  font-family: var(--font-sans);
+  font-size: var(--dy-text-size, 1.06rem);
+  line-height: 1.45;
+  font-variation-settings: var(--fvs-body);
+}
+.docs-prose :where(ul) > li::marker {
+  content: "–  ";
+  color: var(--ui-text-muted);
+  font-family: var(--font-display);
+}
+/* Plain serif numerals ("1.", "2.", ...) instead of a zero-padded mono
+ * counter -- reads like a numbered procedure in a paper, not a generated
+ * "01 / 02 / 03" feature-card grid. Numbering itself stays: these lists are
+ * genuinely sequential steps, only the rendering changes. */
+.docs-prose :where(ol) {
+  list-style: none;
+  counter-reset: docs-ol;
+  padding-left: 0;
+}
+.docs-prose :where(ol) > li {
+  counter-increment: docs-ol;
+  position: relative;
+  padding-left: 1.85rem;
+  margin-block: 0.4em;
+  font-family: var(--font-sans);
+  font-size: var(--dy-text-size, 1.06rem);
+  line-height: 1.45;
+  font-variation-settings: var(--fvs-body);
+}
+.docs-prose :where(ol) > li::before {
+  content: counter(docs-ol) ".";
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font-display);
+  font-size: 0.95em;
+  color: var(--ui-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.docs-prose :where(blockquote) {
+  margin-block: 1.5rem;
+  padding: 0.9rem 1.25rem 0.9rem 2em;
+  border: 0;
+  border-left: 3px solid var(--ui-primary);
+  border-radius: 0 8px 8px 0;
+  /* Opaque for the same reason as .docyard-callout below: preset ground
+   * textures must not show through. */
+  background: color-mix(in oklab, var(--ui-primary) 5%, var(--ui-bg));
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.94em;
+  font-variation-settings: var(--fvs-body);
+  color: var(--ui-text);
+}
+.docs-prose :where(blockquote) :where(p):first-child {
+  margin-top: 0;
+}
+.docs-prose :where(blockquote) :where(p):last-child {
+  margin-bottom: 0;
+}
+
+.docs-prose :where(pre) {
+  margin-block: 1.5rem;
+  padding: 1.1rem 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.83rem;
+  line-height: 1.45;
+  border: 1px solid
+    var(
+      --ui-border-accented,
+      color-mix(in oklab, currentColor 18%, transparent)
+    );
+  border-radius: 10px;
+  background: var(--ui-bg-elevated, white);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.04);
+  overflow-x: auto;
+  tab-size: 4;
+  color: var(--ui-text);
+}
+.docs-prose :where(pre) > code {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.docs-prose :where(pre) .line {
+  display: block;
+}
+
+/* Notebook cells
+ * --------------
+ * A notebook code cell is an ordinary code block; each output that follows
+ * it is a box with the same border and radius (DocyardNotebookOutput).
+ * Adjacent pieces join into one block: the seam loses its radius and gap,
+ * the shared border is drawn once, and consecutive outputs are separated by
+ * a dashed rule. An output with no code above it (hidden source) keeps its
+ * full box. */
+.docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) {
+  margin-bottom: 0;
+}
+.docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) > pre {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+.docs-prose
+  :is(.docyard-code-block, .docyard-nb-output-wrap)
+  + .docyard-nb-output-wrap {
+  margin-top: 0;
+  border-top-width: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.docs-prose .docyard-nb-output-wrap:has(+ .docyard-nb-output-wrap) {
+  margin-bottom: 0;
+  border-bottom-style: dashed;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Callout blocks: refined left-accent design replaces the generic
+ * UAlert colored-background default. `currentColor` picks up text-info /
+ * text-success / text-warning / text-error so each variant stays themed.
+ * The ring (box-shadow) is removed; only the 3px left border signals the type. */
+.docyard-callout {
+  /* Mixed over --ui-bg (not transparent): an opaque wash reads identically
+   * on the page ground but keeps preset ground textures (dot grids, hatch
+   * patterns on body::before) from showing through the callout body. */
+  background-color: color-mix(
+    in oklab,
+    currentColor var(--dy-callout-tint, 5%),
+    var(--ui-bg)
+  ) !important;
+  box-shadow: var(--dy-callout-shadow, none) !important;
+  border-radius: 0 8px 8px 0 !important;
+  border-left: var(--dy-callout-bar, 3px) solid currentColor !important;
+  /* Shrinks by however much the bar exceeds 3px, so the icon and text line
+   * up across callouts with different bar widths. */
+  padding-left: calc(1.25rem + 3px - var(--dy-callout-bar, 3px)) !important;
+}
+
+/* Callout severity in shape as well as hue (the component sets
+ * data-dy-severity). Warning, important, and caution get a heavier bar,
+ * a stronger wash, and a bold title; note and tip stay quiet. The bar and
+ * wash go through variables so a preset that sets its own border keeps it
+ * (and can read --dy-callout-bar to keep the distinction). The title weight
+ * sits in :where() so preset title rules win. In a fully monochrome palette
+ * (--dy-mono 1), where every status color is the same gray, the strong
+ * group's bar, icon, and title also darken to the highlighted text color;
+ * with any chroma the mix is 0% and the status color is kept exactly. */
+.docyard-callout[data-dy-severity="strong"] {
+  --dy-callout-bar: 5px;
+  --dy-callout-tint: 8%;
+  border-left-color: color-mix(
+    in oklab,
+    currentColor,
+    var(--ui-text-highlighted) calc(100% * var(--dy-mono, 0))
+  ) !important;
+}
+.docyard-callout[data-dy-severity="strong"]
+  :is([data-slot="title"], [data-slot="icon"], summary > .iconify) {
+  color: color-mix(
+    in oklab,
+    currentColor,
+    var(--ui-text-highlighted) calc(100% * var(--dy-mono, 0))
+  );
+}
+:where(.docyard-callout[data-dy-severity="strong"])
+  :where([data-slot="title"]) {
+  font-weight: 700;
+}
+:where(.docyard-callout[data-dy-severity="quiet"]) :where([data-slot="title"]) {
+  font-weight: 500;
+}
+/* The body's paragraph margins would otherwise leave a wide gap under the
+ * title and an empty band at the bottom of the box. */
+.docyard-callout [data-slot="description"] > :first-child {
+  margin-top: 0.35rem;
+}
+.docyard-callout [data-slot="description"] > :last-child {
+  margin-bottom: 0;
+}
+
+/* Prev/next surround cards: lift on hover for a tactile "clickable card" feel. */
+.docs-prose [data-slot="root"].grid a[data-slot="link"] {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.docs-prose [data-slot="root"].grid a[data-slot="link"]:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 16px rgb(0 0 0 / 0.08),
+    0 2px 6px rgb(0 0 0 / 0.05);
+}
+
+/* a11y: color-contrast for nav text
+ * --ui-text-muted / --ui-text-dimmed resolve to warm grays that fail the
+ * 4.5:1 WCAG AA threshold at small sizes. Override the two contexts where
+ * this surfaces: header nav links (UNavigationMenu) and the active sidebar
+ * page link which inherits --ui-primary (4.0:1 on light backgrounds). */
+header nav [data-slot="linkTitle"] {
+  color: light-dark(oklch(44% 0.004 80), oklch(73% 0.004 80));
+}
+
+/* Page-load reveal
+ * ---------------
+ * One restrained, staggered entrance. Global (not page-scoped) so any
+ * surface can use it: add `class="reveal"` and stagger with an inline
+ * `--d` delay. Honors reduced-motion. */
+@keyframes dy-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.reveal {
+  animation: dy-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+}
+
+/* Forced-colors (Windows High Contrast & equivalent)
+ * ---------------------------------------------------
+ * Let the OS palette take over for all elements that carry custom colors.
+ * System color keywords: Canvas/CanvasText (page bg/text), ButtonBorder
+ * (interactive borders), LinkText (links), Highlight/HighlightText (selection).
+ * Shiki injects per-token inline color styles; `forced-color-adjust: none` on
+ * the pre keeps our border/radius but `forced-color-adjust: auto` on the code
+ * restores readable system text inside it. */
+@media (forced-colors: active) {
+  /* Restore OS-managed text inside Shiki code blocks */
+  .docs-prose :where(pre) {
+    forced-color-adjust: none;
+    border: 1px solid ButtonBorder;
+    background: Canvas;
+    box-shadow: none;
+  }
+  .docs-prose :where(pre) > code,
+  .docs-prose :where(pre) .line,
+  .docs-prose :where(pre) span {
+    forced-color-adjust: auto;
+    color: CanvasText !important;
+    background: transparent !important;
+  }
+
+  /* Inline code: system border so it remains distinct from prose */
+  .docs-prose :not(pre) > code {
+    background: Canvas;
+    border: 1px solid ButtonBorder;
+    color: CanvasText;
+  }
+
+  /* Blockquote: solid border, no background tint */
+  .docs-prose :where(blockquote) {
+    background: Canvas;
+    border-left-color: Highlight;
+  }
+
+  /* Callout: remove tinted background, keep border signal */
+  .docyard-callout {
+    background-color: Canvas !important;
+    border-left-color: Highlight !important;
+  }
+
+  /* Surround prev/next cards: ensure border is visible */
+  .docs-prose [data-slot="root"].grid a[data-slot="link"] {
+    border: 1px solid ButtonBorder !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  /* Nav section label buttons: remove underline that bleeds from link reset */
+  aside nav li > button {
+    text-decoration: none !important;
+  }
+}
+
+/* Syntax token variables
+ * ----------------------
+ * Used only when the site is built with DOCYARD_SYNTAX=variables: code tokens
+ * are then colored with these properties instead of fixed theme colors, and a
+ * preset recolors code by overriding them. The defaults reproduce the GitHub
+ * light and dark palettes. --shiki-background is the listing's background in
+ * that mode and defaults to the regular code block surface. */
+:root {
+  --shiki-foreground: #24292e;
+  --shiki-background: var(--ui-bg-elevated, white);
+  --shiki-token-comment: #6a737d;
+  --shiki-token-constant: #005cc5;
+  --shiki-token-function: #6f42c1;
+  --shiki-token-tag: #22863a;
+  --shiki-token-keyword: #d73a49;
+  --shiki-token-string: #032f62;
+  --shiki-token-string-expression: #032f62;
+  --shiki-token-variable: #e36209;
+  --shiki-token-invalid: #b31d28;
+  --shiki-token-link: #032f62;
+  --shiki-token-punctuation: #586069;
+  --shiki-token-inserted: #22863a;
+  --shiki-token-deleted: #b31d28;
+  --shiki-token-changed: #e36209;
+}
+.dark {
+  --shiki-foreground: #e1e4e8;
+  --shiki-token-comment: #6a737d;
+  --shiki-token-constant: #79b8ff;
+  --shiki-token-function: #b392f0;
+  --shiki-token-tag: #85e89d;
+  --shiki-token-keyword: #f97583;
+  --shiki-token-string: #9ecbff;
+  --shiki-token-string-expression: #dbedff;
+  --shiki-token-variable: #ffab70;
+  --shiki-token-invalid: #fdaeb7;
+  --shiki-token-link: #dbedff;
+  --shiki-token-punctuation: #d1d5da;
+  --shiki-token-inserted: #85e89d;
+  --shiki-token-deleted: #fdaeb7;
+  --shiki-token-changed: #ffab70;
+}
+.docs-prose pre.docyard-syntax-variables {
+  background: var(--shiki-background);
+  color: var(--shiki-foreground);
+}
+
+/* Breadcrumbs, article footer (docyard.breadcrumbs, toc.bottom.placement)
+ * ------------------------------------------------------------------------
+ * --dy-breadcrumbs-height is the breadcrumb bar's height while the bar is
+ * on the page and 0px otherwise; sticky offsets below the site header add
+ * it so the sidebar, the rail, and heading anchors clear the bar. */
+:root {
+  --dy-breadcrumbs-height: 0px;
+}
+:root:has(.dy-breadcrumbs-bar) {
+  --dy-breadcrumbs-height: 2.5rem;
+}
+
+/* Second navigation row (navigation "header", see DocsSubnav)
+ * ------------------------------------------------------------------------
+ * A full-width band stuck under the site header on large screens. Its
+ * height, --dy-subnav-height, is 0px while the row is absent, and counts
+ * toward every sticky offset below the header (--dy-chrome-height). */
+:root {
+  --dy-subnav-height: 0px;
+}
+.dy-subnav {
+  display: none;
+}
+@media (min-width: 1024px) {
+  :root:has(.dy-subnav) {
+    --dy-subnav-height: 3rem;
+  }
+  .dy-subnav {
+    display: block;
+    position: sticky;
+    top: var(--ui-header-height);
+    z-index: 40;
+    height: var(--dy-subnav-height);
+    border-bottom: 1px solid var(--ui-border);
+    background: color-mix(in oklab, var(--ui-bg) 85%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .dy-subnav-inner {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    max-width: var(--ui-container);
+    margin-inline: auto;
+    padding-inline: var(--dy-edge, 2rem);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /* The row's entries start at the header's content edge. The entry of
+   * the current group is marked by its color and a rule on the band's
+   * bottom edge, whatever a preset does to other navigation links. */
+  .dy-subnav-menu {
+    height: 100%;
+    margin-inline-start: -0.625rem;
+  }
+  .dy-subnav-menu :is([data-slot="list"], [data-slot="item"]) {
+    height: 100%;
+  }
+  .dy-subnav-menu a[data-slot="link"] {
+    position: relative;
+    height: 100%;
+    padding-block: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: var(--dy-nav-size, 0.875rem);
+    font-weight: 500;
+    color: var(--ui-text-muted);
+    white-space: nowrap;
+  }
+  .dy-subnav-menu a[data-slot="link"]::before {
+    content: none;
+  }
+  .dy-subnav-menu a[data-slot="link"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0.625rem 0;
+    height: 2px;
+    background: transparent;
+  }
+  .dy-subnav-menu a[data-slot="link"]:hover {
+    color: var(--ui-text-highlighted);
+  }
+  .dy-subnav-menu a[data-slot="link"]:is([data-active], [aria-current="page"]) {
+    color: var(--ui-text-highlighted);
+  }
+  .dy-subnav-menu
+    a[data-slot="link"]:is([data-active], [aria-current="page"])::after {
+    background: var(--ui-primary);
+  }
+}
+
+.dy-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ui-text-muted);
+}
+.dy-breadcrumbs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dy-breadcrumbs-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.dy-breadcrumbs-item a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+.dy-breadcrumbs-item a:hover {
+  color: var(--ui-text-highlighted);
+}
+.dy-breadcrumbs-item [aria-current="page"] {
+  color: var(--ui-text-highlighted);
+  font-weight: 500;
+}
+.dy-breadcrumbs-sep {
+  color: var(--ui-text-dimmed);
+}
+.dy-breadcrumbs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+:is(.dy-breadcrumbs-action, .dy-article-footer-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ui-text-muted);
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+:is(.dy-breadcrumbs-action, .dy-article-footer-link):hover {
+  color: var(--ui-text-highlighted);
+}
+
+/* Inline trail: sits in the page header's eyebrow row, centered on
+ * centered headers (paper title pages). */
+.dy-page-header[data-align="center"] .dy-breadcrumbs {
+  justify-content: center;
+}
+.dy-notebook-breadcrumbs {
+  max-width: var(--dy-column-max);
+  margin-bottom: 0.75rem;
+}
+@media (min-width: 1024px) {
+  .dy-notebook-breadcrumbs:has(~ .dy-article > .dy-toc) {
+    max-width: min(
+      var(--dy-column-max),
+      calc(100% - var(--dy-toc-width) - 2.5rem)
+    );
+  }
+}
+
+/* Bar: a full-width band stuck under the site header. A long trail
+ * scrolls sideways instead of growing the band. */
+.dy-breadcrumbs-bar {
+  position: sticky;
+  top: calc(var(--ui-header-height) + var(--dy-subnav-height));
+  z-index: 40;
+  height: var(--dy-breadcrumbs-height);
+  border-bottom: 1px solid var(--ui-border);
+  background: color-mix(in oklab, var(--ui-bg) 85%, transparent);
+  backdrop-filter: blur(8px);
+}
+.dy-breadcrumbs-bar-inner {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  max-width: var(--ui-container);
+  margin-inline: auto;
+  padding-inline: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.dy-breadcrumbs-bar
+  :is(.dy-breadcrumbs, .dy-breadcrumbs-list, .dy-breadcrumbs-actions) {
+  flex-wrap: nowrap;
+}
+@media (min-width: 640px) {
+  .dy-breadcrumbs-bar-inner {
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .dy-breadcrumbs-bar-inner {
+    padding-inline: 2rem;
+  }
+}
+@media (min-width: 1280px) {
+  .dy-breadcrumbs-bar-inner {
+    padding-inline: 3rem;
+  }
+}
+
+:root:has(.dy-breadcrumbs-bar) .dy-toc {
+  top: calc(var(--ui-header-height) + var(--dy-breadcrumbs-height));
+  max-height: calc(
+    100vh - var(--ui-header-height) - var(--dy-breadcrumbs-height)
+  );
+}
+@media (min-width: 1024px) {
+  :root:has(.dy-breadcrumbs-bar) .dy-shell aside {
+    top: calc(var(--ui-header-height) + var(--dy-breadcrumbs-height));
+    max-height: calc(
+      100vh - var(--ui-header-height) - var(--dy-breadcrumbs-height)
+    );
+  }
+}
+:root:has(.dy-breadcrumbs-bar) .docs-prose :where(h2, h3, h4) {
+  scroll-margin-top: calc(5rem + var(--dy-breadcrumbs-height));
+}
+
+/* Article footer: edit link and extra links after the body. */
+.dy-article-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--ui-border);
+  font-size: 0.875rem;
+}
+
+/* Keyboard hints are set in capitals, so they take the letter-spacing that
+ * capitals need (5 to 12 percent of the type size). */
+html kbd,
+html [data-slot="kbd"] {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+/* Numbers in table columns line up digit under digit. */
+.docs-prose :where(table) :where(td, th) {
+  font-variant-numeric: tabular-nums;
+}

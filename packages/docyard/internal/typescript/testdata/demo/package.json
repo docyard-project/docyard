@@ -1,0 +1,9 @@
+{
+  "name": "docyard-demo-ts",
+  "version": "0.2.0",
+  "description": "A small widget toolkit used to demonstrate TypeScript API extraction.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

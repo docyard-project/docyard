@@ -1,0 +1,18 @@
+[package]
+name = "docyard_demo_rs"
+version = "0.2.0"
+edition = "2021"
+description = "A small 2D geometry toolkit used to demonstrate Rust API extraction."
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "docyard_demo_rs"
+
+[features]
+default = ["wkt"]
+# Text output and parsing in the well-known text format.
+wkt = []
+# Experimental batch operations. Disabled by default, so the items it
+# gates are absent from the generated documentation.
+batch = []

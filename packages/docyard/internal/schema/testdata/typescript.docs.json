@@ -1,0 +1,537 @@
+{
+  "docyard": "2",
+  "language": "typescript",
+  "name": "docyard-demo-ts",
+  "version": "0.2.0",
+  "format": "markdown",
+  "root": "docyard-demo-ts",
+  "generator": {
+    "name": "docyard-typescript",
+    "version": "dev",
+    "tool": "typescript",
+    "toolVersion": "5.6.3"
+  },
+  "items": [
+    {
+      "id": "docyard-demo-ts",
+      "kind": "module",
+      "subkind": "library",
+      "name": "docyard-demo-ts",
+      "path": [
+        "docyard-demo-ts"
+      ],
+      "order": 0,
+      "summary": "Widgets for the Docyard demo.",
+      "source": {
+        "file": "index.ts",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetKind",
+      "kind": "enum",
+      "name": "WidgetKind",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetKind"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 0,
+      "modifiers": [
+        "const"
+      ],
+      "signature": "const enum WidgetKind",
+      "summary": "Kinds of widget.",
+      "source": {
+        "file": "index.ts",
+        "line": 5
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetKind.Button",
+      "kind": "variant",
+      "name": "Button",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetKind",
+        "Button"
+      ],
+      "parent": "docyard-demo-ts.WidgetKind",
+      "order": 0,
+      "signature": "Button = \"button\"",
+      "value": "\"button\"",
+      "summary": "A button.",
+      "source": {
+        "file": "index.ts",
+        "line": 6
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetKind.Slider",
+      "kind": "variant",
+      "name": "Slider",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetKind",
+        "Slider"
+      ],
+      "parent": "docyard-demo-ts.WidgetKind",
+      "order": 1,
+      "signature": "Slider = \"slider\"",
+      "value": "\"slider\"",
+      "summary": "A slider.",
+      "source": {
+        "file": "index.ts",
+        "line": 7
+      }
+    },
+    {
+      "id": "docyard-demo-ts.Widget",
+      "kind": "interface",
+      "name": "Widget",
+      "path": [
+        "docyard-demo-ts",
+        "Widget"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 1,
+      "signature": "interface Widget",
+      "summary": "A widget.",
+      "source": {
+        "file": "index.ts",
+        "line": 10
+      }
+    },
+    {
+      "id": "docyard-demo-ts.Widget.name",
+      "kind": "field",
+      "name": "name",
+      "path": [
+        "docyard-demo-ts",
+        "Widget",
+        "name"
+      ],
+      "parent": "docyard-demo-ts.Widget",
+      "order": 0,
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "readonly name: string",
+      "type": "string",
+      "summary": "Display name.",
+      "source": {
+        "file": "index.ts",
+        "line": 11
+      }
+    },
+    {
+      "id": "docyard-demo-ts.Widget.label",
+      "kind": "field",
+      "name": "label",
+      "path": [
+        "docyard-demo-ts",
+        "Widget",
+        "label"
+      ],
+      "parent": "docyard-demo-ts.Widget",
+      "order": 1,
+      "modifiers": [
+        "optional"
+      ],
+      "signature": "label?: string",
+      "type": "string",
+      "summary": "Optional label.",
+      "source": {
+        "file": "index.ts",
+        "line": 12
+      }
+    },
+    {
+      "id": "docyard-demo-ts.Widget.kind",
+      "kind": "field",
+      "name": "kind",
+      "path": [
+        "docyard-demo-ts",
+        "Widget",
+        "kind"
+      ],
+      "parent": "docyard-demo-ts.Widget",
+      "order": 2,
+      "signature": "kind: WidgetKind",
+      "type": "WidgetKind",
+      "summary": "Kind.",
+      "refs": [
+        {
+          "text": "WidgetKind",
+          "id": "docyard-demo-ts.WidgetKind"
+        }
+      ],
+      "source": {
+        "file": "index.ts",
+        "line": 13
+      }
+    },
+    {
+      "id": "docyard-demo-ts.Result",
+      "kind": "typealias",
+      "name": "Result",
+      "path": [
+        "docyard-demo-ts",
+        "Result"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 2,
+      "signature": "type Result<T, E = Error> = { ok: true; value: T } | { ok: false; error: E }",
+      "type": "{ ok: true; value: T } | { ok: false; error: E }",
+      "typeParams": [
+        {
+          "name": "T"
+        },
+        {
+          "name": "E",
+          "default": "Error"
+        }
+      ],
+      "summary": "A result.",
+      "source": {
+        "file": "index.ts",
+        "line": 20
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetRegistry",
+      "kind": "class",
+      "name": "WidgetRegistry",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetRegistry"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 3,
+      "signature": "class WidgetRegistry implements Iterable<Widget>",
+      "bases": [
+        {
+          "text": "Iterable<Widget>",
+          "relation": "implements"
+        }
+      ],
+      "summary": "Keeps widgets by name.",
+      "refs": [
+        {
+          "text": "Widget",
+          "id": "docyard-demo-ts.Widget"
+        }
+      ],
+      "source": {
+        "file": "index.ts",
+        "line": 25
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetRegistry.constructor",
+      "kind": "constructor",
+      "name": "constructor",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetRegistry",
+        "constructor"
+      ],
+      "parent": "docyard-demo-ts.WidgetRegistry",
+      "order": 0,
+      "signature": "constructor(widgets?: Widget[])",
+      "params": [
+        {
+          "name": "widgets",
+          "kind": "positional",
+          "type": "Widget[]",
+          "optional": true
+        }
+      ],
+      "summary": "Create a registry.",
+      "refs": [
+        {
+          "text": "Widget",
+          "id": "docyard-demo-ts.Widget"
+        }
+      ],
+      "source": {
+        "file": "index.ts",
+        "line": 26
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetRegistry.create",
+      "kind": "method",
+      "name": "create",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetRegistry",
+        "create"
+      ],
+      "parent": "docyard-demo-ts.WidgetRegistry",
+      "order": 1,
+      "modifiers": [
+        "static"
+      ],
+      "signature": "static create(): WidgetRegistry",
+      "returns": {
+        "type": "WidgetRegistry"
+      },
+      "summary": "Create an empty registry.",
+      "refs": [
+        {
+          "text": "WidgetRegistry",
+          "id": "docyard-demo-ts.WidgetRegistry"
+        }
+      ],
+      "source": {
+        "file": "index.ts",
+        "line": 30
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetRegistry.get",
+      "kind": "method",
+      "name": "get",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetRegistry",
+        "get"
+      ],
+      "parent": "docyard-demo-ts.WidgetRegistry",
+      "order": 2,
+      "signature": "get(name: string): Widget | undefined",
+      "params": [
+        {
+          "name": "name",
+          "kind": "positional",
+          "type": "string"
+        }
+      ],
+      "returns": {
+        "type": "Widget | undefined"
+      },
+      "raises": [
+        {
+          "type": "TypeError",
+          "doc": "If the name is empty."
+        }
+      ],
+      "overloads": [
+        {
+          "signature": "get(name: string): Widget | undefined",
+          "params": [
+            {
+              "name": "name",
+              "kind": "positional",
+              "type": "string"
+            }
+          ],
+          "returns": {
+            "type": "Widget | undefined"
+          },
+          "doc": "Look up by name."
+        },
+        {
+          "signature": "get(index: number): Widget | undefined",
+          "params": [
+            {
+              "name": "index",
+              "kind": "positional",
+              "type": "number"
+            }
+          ],
+          "returns": {
+            "type": "Widget | undefined"
+          },
+          "doc": "Look up by position."
+        }
+      ],
+      "summary": "Find a widget.",
+      "refs": [
+        {
+          "text": "Widget",
+          "id": "docyard-demo-ts.Widget"
+        }
+      ],
+      "source": {
+        "file": "index.ts",
+        "line": 34
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetRegistry.size",
+      "kind": "property",
+      "name": "size",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetRegistry",
+        "size"
+      ],
+      "parent": "docyard-demo-ts.WidgetRegistry",
+      "order": 3,
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "get size(): number",
+      "type": "number",
+      "summary": "Number of widgets.",
+      "source": {
+        "file": "index.ts",
+        "line": 40
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetRegistry.toString",
+      "kind": "method",
+      "name": "toString",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetRegistry",
+        "toString"
+      ],
+      "parent": "docyard-demo-ts.WidgetRegistry",
+      "order": 4,
+      "signature": "toString(): string",
+      "returns": {
+        "type": "string"
+      },
+      "inheritedFrom": "docyard-demo-ts.Base.toString"
+    },
+    {
+      "id": "docyard-demo-ts.Base",
+      "kind": "class",
+      "name": "Base",
+      "path": [
+        "docyard-demo-ts",
+        "Base"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 4,
+      "modifiers": [
+        "abstract"
+      ],
+      "signature": "abstract class Base",
+      "summary": "Common base.",
+      "source": {
+        "file": "index.ts",
+        "line": 50
+      }
+    },
+    {
+      "id": "docyard-demo-ts.Base.toString",
+      "kind": "method",
+      "name": "toString",
+      "path": [
+        "docyard-demo-ts",
+        "Base",
+        "toString"
+      ],
+      "parent": "docyard-demo-ts.Base",
+      "order": 0,
+      "signature": "toString(): string",
+      "returns": {
+        "type": "string"
+      },
+      "summary": "Text form.",
+      "source": {
+        "file": "index.ts",
+        "line": 51
+      }
+    },
+    {
+      "id": "docyard-demo-ts.WidgetCard",
+      "kind": "component",
+      "name": "WidgetCard",
+      "path": [
+        "docyard-demo-ts",
+        "WidgetCard"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 5,
+      "signature": "function WidgetCard(props: { widget: Widget; compact?: boolean }): JSX.Element",
+      "params": [
+        {
+          "name": "widget",
+          "kind": "prop",
+          "type": "Widget",
+          "doc": "The widget to show."
+        },
+        {
+          "name": "compact",
+          "kind": "prop",
+          "type": "boolean",
+          "default": "false",
+          "optional": true,
+          "doc": "Hide the label."
+        }
+      ],
+      "summary": "A card for a widget.",
+      "refs": [
+        {
+          "text": "Widget",
+          "id": "docyard-demo-ts.Widget"
+        }
+      ],
+      "source": {
+        "file": "index.ts",
+        "line": 60
+      }
+    },
+    {
+      "id": "docyard-demo-ts.util",
+      "kind": "namespace",
+      "name": "util",
+      "path": [
+        "docyard-demo-ts",
+        "util"
+      ],
+      "parent": "docyard-demo-ts",
+      "order": 6,
+      "summary": "Helpers.",
+      "source": {
+        "file": "index.ts",
+        "line": 70
+      }
+    },
+    {
+      "id": "docyard-demo-ts.util.clamp",
+      "kind": "function",
+      "name": "clamp",
+      "path": [
+        "docyard-demo-ts",
+        "util",
+        "clamp"
+      ],
+      "parent": "docyard-demo-ts.util",
+      "order": 0,
+      "signature": "function clamp(value: number, min: number, max: number): number",
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "number"
+        },
+        {
+          "name": "min",
+          "kind": "positional",
+          "type": "number"
+        },
+        {
+          "name": "max",
+          "kind": "positional",
+          "type": "number"
+        }
+      ],
+      "returns": {
+        "type": "number"
+      },
+      "deprecated": {},
+      "summary": "Limit a number.",
+      "source": {
+        "file": "index.ts",
+        "line": 71
+      }
+    }
+  ]
+}

@@ -1,0 +1,1317 @@
+/* Component styles beyond the color, font and radius tokens. The base
+ * preset supplies the shared structure; this file sets its variables and
+ * keeps what is distinctive. */
+
+/* ── Tokens ── */
+/* The one place this file writes color values. Surfaces, text, borders, and
+ * the link color are Nuxt UI variables (the ui: block of DESIGN.md); the
+ * colors below are the ones this preset needs beyond them. Each is one
+ * variable that follows the color mode through light-dark(). */
+:root {
+  /* A deeper accent for text on tinted grounds, the tint itself, and the
+   * text on an accent fill. */
+  --sk-link-strong: light-dark(#05607d, #58c4dc);
+  --sk-highlight: light-dark(#e6f7ff, rgb(88 175 223 / 0.1));
+  --sk-on-accent: light-dark(#ffffff, #16181d);
+  /* The two ramp steps the theme reads for links are the accent itself. */
+  --color-primary-700: #087ea4;
+  --color-primary-300: #58c4dc;
+
+  /* Translucent grounds: the header, the filled controls, inline code. */
+  --sk-header-bg: light-dark(
+    color-mix(in srgb, var(--ui-bg) 90%, transparent),
+    color-mix(in srgb, var(--ui-bg) 95%, transparent)
+  );
+  --sk-search-bg: light-dark(rgb(153 161 179 / 0.2), rgb(120 131 155 / 0.2));
+  --sk-search-hover: light-dark(
+    rgb(153 161 179 / 0.32),
+    rgb(120 131 155 / 0.34)
+  );
+  --sk-inline-code-bg: rgb(153 161 179 / 0.1);
+  --sk-button-stroke: light-dark(#bcc1cd, #4e5769);
+  --sk-ring: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08));
+
+  /* Code cards. */
+  --sk-code-bg: light-dark(#ffffff, #16181d);
+  --sk-code-shadow:
+    0 0.8px 2px rgb(0 0 0 / 0.032), 0 2.7px 6.7px rgb(0 0 0 / 0.048),
+    0 12px 30px rgb(0 0 0 / 0.08);
+  --sk-line-highlight: light-dark(#fffbdd, rgb(255 251 221 / 0.1));
+  --sk-copy-bg: light-dark(var(--ui-bg-elevated), var(--ui-bg));
+
+  /* Callouts: a ground and a text color per tone. */
+  --sk-green-bg: light-dark(#f4fbf9, rgb(43 110 98 / 0.2));
+  --sk-green-fg: light-dark(#2b6e62, #44ac99);
+  --sk-yellow-bg: light-dark(#fef5e7, rgb(182 87 0 / 0.2));
+  --sk-yellow-fg: light-dark(#a35208, #ee9a4d);
+  --sk-purple-bg: light-dark(#f3f4fd, rgb(43 52 145 / 0.2));
+  --sk-purple-fg: light-dark(#575fb7, #8891ec);
+  --sk-red-bg: light-dark(#faf1f0, rgb(166 66 58 / 0.2));
+  --sk-red-fg: light-dark(#a6423a, #e27a72);
+
+  /* Code token colors (used when the site builds code with syntax
+   * variables). */
+  --shiki-foreground: light-dark(#24292e, #ffffff);
+  --shiki-token-comment: light-dark(#6a737d, #8b93a1);
+  --shiki-token-constant: light-dark(#005cc5, #e5645d);
+  --shiki-token-function: light-dark(#6f42c1, #86d9ca);
+  --shiki-token-tag: light-dark(#22863a, #dfab5c);
+  --shiki-token-keyword: light-dark(#d73a49, #77b7d7);
+  --shiki-token-string: light-dark(#032f62, #977cdc);
+  --shiki-token-string-expression: light-dark(#032f62, #977cdc);
+  --shiki-token-variable: light-dark(#b54b00, #77b7d7);
+  --shiki-token-punctuation: light-dark(#24292e, #ffffff);
+  --shiki-token-link: light-dark(#032f62, #977cdc);
+  --shiki-token-inserted: light-dark(#22863a, #86d9ca);
+  --shiki-token-deleted: light-dark(#b31d28, #e5645d);
+  --shiki-token-changed: light-dark(#e36209, #dfab5c);
+}
+
+:root {
+  /* Page geometry: the sidebar and the rail hold the two viewport edges and
+   * narrow on small screens; the reading column is centered between them. */
+  --dy-sidebar-width: clamp(16rem, 20vw, 20rem);
+  --dy-toc-width: clamp(14rem, 16.7vw, 20rem);
+  --dy-column-max: 51rem;
+  --sk-gutter: clamp(1.5rem, 3vw, 3rem);
+  --dy-header-gap: 1.5rem;
+}
+/* Very wide screens: a wider column and wider side columns. */
+@media (min-width: 2200px) {
+  :root {
+    --dy-sidebar-width: 23rem;
+    --dy-toc-width: 23rem;
+    --dy-column-max: 58rem;
+  }
+}
+
+/* Variables the base preset reads. The base rules do the work; this block
+ * is what makes them look like Skiff. */
+:root {
+  --dy-edge: 1.25rem;
+
+  /* A translucent header without a bottom edge, and four filled pill
+   * controls of one height at its right. */
+  --dy-topbar-bg: var(--sk-header-bg);
+  --dy-topbar-backdrop: blur(16px) saturate(2);
+  --dy-topbar-border: none;
+  --dy-topbar-shadow: none;
+  --dy-control-height: 2.5rem;
+  --dy-control-radius: var(--dy-radius-pill);
+  --dy-control-color: var(--ui-text-toned);
+  --dy-control-bg: var(--sk-search-bg);
+  --dy-control-border: none;
+  --dy-control-hover-bg: var(--sk-search-hover);
+  --dy-control-hover-color: var(--ui-text);
+  --dy-search-radius: var(--dy-radius-pill);
+  --dy-search-color: var(--ui-text-dimmed);
+
+  /* Section tabs: pills, with a tinted pill on the current one. */
+  --dy-nav-pad: 6px 12px;
+  --dy-nav-weight: 500;
+  --dy-nav-radius: var(--dy-radius-pill);
+  --dy-nav-color: var(--ui-text-toned);
+  --dy-nav-hover-bg: var(--ui-bg-muted);
+  --dy-nav-active-color: var(--sk-link-strong);
+  --dy-nav-active-bg: var(--sk-highlight);
+
+  /* Full bleed: the sidebar holds the left viewport edge. Pages without a
+   * sidebar keep the page container's own inset (set below, 0px only where
+   * a sidebar column exists). */
+  --dy-shell-inset: 2rem;
+  --dy-shell-gap: 0px;
+  --dy-sidebar-padding: 1rem 0.25rem 4rem 0;
+  --dy-sidebar-margin: 0;
+  --dy-sidebar-rule: transparent;
+  --dy-rail-gap: var(--sk-gutter);
+  --dy-label-color: var(--ui-text-dimmed);
+  --dy-sidebar-pad: 8px 8px 8px 20px;
+  --dy-sidebar-label-inset: 20px;
+  --dy-sidebar-color: var(--ui-text);
+  --dy-sidebar-hover-color: var(--ui-text);
+  --dy-sidebar-hover-bg: var(--ui-bg-muted);
+  --dy-sidebar-active-color: var(--sk-link-strong);
+  --dy-sidebar-active-bg: var(--sk-highlight);
+  --dy-sidebar-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+  --dy-sidebar-pill-inset: 0;
+  --dy-sidebar-icon-display: none;
+  --dy-toc-pad-block: 8px;
+  --dy-toc-color: var(--ui-text-toned);
+  --dy-toc-hover-color: var(--ui-text);
+  --dy-toc-active-color: var(--ui-text-toned);
+  --dy-toc-current-color: var(--sk-link-strong);
+  --dy-toc-current-weight: 700;
+  --dy-toc-indicator-display: none;
+
+  /* Footer. */
+  --dy-footer-bg: var(--ui-bg);
+  --dy-footer-color: var(--ui-text-toned);
+  --dy-footer-shadow: none;
+
+  /* One roomy rhythm and one large corner for every block. */
+  --dy-block-gap: 2rem;
+  --dy-block-radius: var(--ui-radius);
+  --dy-block-border: 1px solid var(--ui-border);
+  --dy-block-shadow: var(--sk-code-shadow);
+
+  /* White code cards with a round, icon-only copy button. */
+  --dy-code-bg: var(--sk-code-bg);
+  --dy-code-pad-block: 18px;
+  --dy-code-pad-inline: 20px;
+  --dy-code-highlight: var(--sk-line-highlight);
+  --dy-copy-inset: 10px;
+  --dy-copy-inset-titled: 10px;
+  --dy-copy-radius: var(--dy-radius-pill);
+  --dy-copy-fg: var(--ui-text-dimmed);
+  --dy-copy-fg-hover: var(--sk-link-strong);
+  --dy-copy-bg-hover: var(--sk-highlight);
+  --dy-copy-border-hover: transparent;
+  --dy-copy-label-display: none;
+  --dy-tab-font: var(--font-sans);
+  --dy-tab-pad: 0 8px;
+  --dy-tab-fg: var(--ui-text-toned);
+  --dy-tab-fg-hover: var(--ui-primary);
+  --dy-tab-fg-active: var(--ui-primary);
+  --dy-tab-accent: var(--ui-primary);
+  --dy-tab-strip-bg: transparent;
+  --dy-output-bg: var(--ui-bg-elevated);
+  --dy-output-label-font: var(--font-sans);
+  --dy-output-label-fg: var(--ui-text-dimmed);
+
+  /* Previous and next: two rounded cards. */
+  --dy-surround-margin-top: 3rem;
+  --dy-surround-min-height: 0px;
+  --dy-surround-pad: 16px 24px;
+  --dy-surround-border: 1px solid var(--ui-border);
+  --dy-surround-radius: var(--ui-radius);
+  --dy-surround-bg: transparent;
+  --dy-surround-hover-border: var(--ui-primary);
+  --dy-surround-hover-bg: var(--sk-highlight);
+  --dy-surround-title-weight: 700;
+  --dy-surround-title-color: var(--ui-primary);
+  --dy-surround-hover-color: var(--sk-link-strong);
+
+  /* Callouts: no bar; the type color is the text color. The start padding
+   * allows for the 3px the base rule adds for a bar. */
+  --dy-callout-note: var(--sk-green-fg);
+  --dy-callout-tip: var(--sk-green-fg);
+  --dy-callout-warning: var(--sk-yellow-fg);
+  --dy-callout-caution: var(--sk-yellow-fg);
+  --dy-callout-important: var(--sk-red-fg);
+  --dy-callout-bar-quiet: 0px;
+  --dy-callout-bar-strong: 0px;
+  --dy-callout-pad-block: 2rem 1rem;
+  --dy-callout-pad-end: 2rem;
+  --dy-callout-pad-start: calc(2rem - 3px);
+  --dy-callout-radius: var(--ui-radius);
+  --dy-callout-title-weight: 700;
+  --dy-callout-title-weight-strong: 700;
+
+  /* Running text: teal links without underlines at rest, a plain bullet,
+   * a highlight card for quotes, a chip for inline code. */
+  --dy-link-color: var(--ui-primary);
+  --dy-link-weight: inherit;
+  --dy-link-decoration: transparent;
+  --dy-link-thickness-hover: 1px;
+  --dy-ul-marker: normal;
+  --dy-ul-indent: 1.5rem;
+  --dy-list-gap: 0.25rem;
+  --dy-marker-color: var(--ui-text);
+  --dy-quote-rule: none;
+  --dy-quote-bg: var(--sk-highlight);
+  --dy-quote-fg: var(--ui-text);
+  --dy-quote-radius: var(--ui-radius);
+  --dy-code-inline-bg: var(--sk-inline-code-bg);
+  --dy-code-inline-fg: var(--ui-text-toned);
+  --dy-code-inline-border: 0;
+  --dy-code-inline-radius: calc(var(--ui-radius) * 0.375);
+  --dy-code-inline-pad: 1px 4px;
+  --dy-code-inline-weight: 400;
+  --dy-h2-space: 2.5rem 1.5rem;
+  --dy-h3-weight: 700;
+  --dy-h3-space: 2rem 1.5rem;
+  --dy-h4-weight: 700;
+  --dy-h4-space: 1.5rem 1rem;
+  --dy-page-title-tracking: 0;
+  --dy-page-title-leading: 1.25;
+  --dy-lead-color: var(--ui-text);
+  --dy-header-pad: 0px;
+  --dy-header-rule: none;
+  --dy-table-pad: 10px 12px;
+  --dy-table-rule: 1px solid var(--ui-border);
+  --dy-table-head-bg: var(--ui-bg-elevated);
+  --dy-table-head-fg: var(--ui-text);
+  --dy-table-head-weight: 700;
+  --dy-table-head-case: none;
+  --dy-table-head-tracking: 0;
+  --dy-table-head-rule: none;
+  --dy-table-hover-bg: var(--ui-bg-muted);
+}
+@media (min-width: 1280px) {
+  :root {
+    --dy-shell-inset: 3rem;
+  }
+}
+@media (min-width: 1024px) {
+  div:has(> .dy-shell.dy-shell--nav) {
+    --dy-shell-inset: 0px;
+  }
+}
+/* Phones: smaller controls leave room for the site name, and the heading
+ * scale steps down. */
+@media (max-width: 639.98px) {
+  :root {
+    --dy-control-height: 2.25rem;
+    --dy-h2-space: 2rem 1rem;
+    --dy-h3-space: 2rem 1rem;
+  }
+}
+
+body {
+  line-height: var(--dy-leading);
+  font-weight: 500;
+  color: var(--ui-text-toned);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Header ── */
+/* The header and footer rows run to the viewport edges. */
+html header:has(> [data-slot="container"]) [data-slot="container"],
+html footer .dy-footer-band-inner {
+  max-width: none;
+}
+/* One flex row: logo, section tabs, then the four controls at the right
+ * (search field, version switch, color-mode toggle, design button). The
+ * left and right slots dissolve so their children share the row. */
+@media (min-width: 1024px) {
+  html header:has(> [data-slot="container"]) [data-slot="left"],
+  html header:has(> [data-slot="container"]) [data-slot="right"] {
+    display: contents;
+  }
+  html header:has(> [data-slot="container"]) [data-slot="container"] {
+    display: flex;
+    align-items: center;
+  }
+  html
+    header:has(> [data-slot="container"])
+    [data-slot="container"]
+    > [data-slot="left"]
+    > * {
+    order: 0;
+  }
+  /* The menu may shrink: it folds the entries that do not fit into "More". */
+  html header:has(> [data-slot="container"]) [data-slot="center"] {
+    order: 1;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  html header:has(> [data-slot="container"]) .dy-search-field {
+    order: 2;
+    flex: 1 1 12rem;
+    min-width: 10rem;
+    max-width: 30rem;
+    margin-inline-start: auto;
+  }
+  html
+    header:has(> [data-slot="container"])
+    [data-slot="right"]
+    > *:not(.dy-search-field) {
+    order: 3;
+  }
+}
+html header:has(> [data-slot="container"]) .dy-search-field {
+  width: auto;
+  padding-inline: 1rem 0.25rem;
+  font-weight: 500;
+}
+html
+  header:has(> [data-slot="container"])
+  .dy-search-field
+  [data-slot="leadingIcon"] {
+  width: 1rem;
+  height: 1rem;
+  color: var(--ui-text-dimmed);
+}
+html header:has(> [data-slot="container"]) .dy-search-field kbd {
+  background: var(--ui-bg);
+  box-shadow: none;
+  border-radius: calc(var(--ui-radius) * 0.375);
+  font-family: var(--font-mono);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ui-text-dimmed);
+}
+/* Section tabs fill their pill. */
+html
+  header:has(> [data-slot="container"])
+  .dy-header-nav
+  a[data-slot="link"]::before {
+  inset: 0;
+}
+
+/* ── Shell: full bleed, sidebar flush with the left edge ── */
+@media (min-width: 1024px) {
+  html div:has(> .dy-shell.dy-shell--nav) {
+    max-width: none;
+  }
+  /* The main area always spans from the sidebar to the right viewport edge;
+   * the reading column and the page header are centered inside it. */
+  html .dy-shell .dy-main.dy-main {
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: var(--sk-gutter);
+    padding-top: 1rem;
+  }
+  html .dy-main .dy-column:not(.dy-column--wide) {
+    margin-inline: auto;
+  }
+  /* Headers without a rail share the column's center; with a rail, the
+   * base preset offsets them from the same lengths as the column. */
+  html
+    .dy-main
+    :is(.dy-page-header, .dy-notebook-breadcrumbs, .dy-notebook-flag):not(
+      :has(~ .dy-article > .dy-toc)
+    ) {
+    margin-inline: auto;
+  }
+  html .dy-main .dy-notebook-flag {
+    max-width: var(--dy-column-max);
+  }
+}
+@media (min-width: 1280px) {
+  /* A page without a rail keeps the rail's space free, so the column sits
+   * at the same position on every page. Listing pages and wide pages use
+   * the whole area instead. */
+  html
+    .dy-shell
+    .dy-main.dy-main:not(
+      :has(.dy-toc, .dy-column--wide, .dy-landing, .dy-standalone)
+    ) {
+    padding-right: calc(var(--dy-toc-width) + var(--dy-rail-gap));
+  }
+  /* With a rail: the rail holds the right viewport edge and the column is
+   * centered in the space left of it. */
+  html .dy-shell .dy-main.dy-main:has(.dy-toc) {
+    padding-right: 0;
+  }
+}
+@media (max-width: 1023.98px) {
+  html div:has(> .dy-shell) {
+    padding-inline: 1.25rem;
+  }
+  html .dy-main {
+    padding-top: 1rem;
+  }
+}
+
+/* ── Sidebar ── */
+/* Pages listed under a section label: regular weight in the softer text
+ * color. Group toggles and unlabeled entries (Home) stay bold. */
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  :is(a[data-slot="link"], button[data-state]) {
+  border-radius: var(--dy-sidebar-radius);
+  font-weight: 700;
+  line-height: var(--dy-leading);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  :is(a[data-slot="link"], button[data-state])::after {
+  display: none;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"]) button[data-state] {
+  color: var(--dy-sidebar-color);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  button[data-state]:hover {
+  color: var(--dy-sidebar-hover-color);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  button[data-state]:hover::before {
+  background: var(--dy-sidebar-hover-bg);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  .docs-sidebar-section:has(> .docs-sidebar-section-label)
+  a[data-slot="link"] {
+  font-weight: 400;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  .docs-sidebar-section:has(> .docs-sidebar-section-label)
+  a[data-slot="link"]:not([aria-current="page"]) {
+  color: var(--ui-text-toned);
+}
+/* Nested entries step in along a guide line: smaller, regular weight. */
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="content"] {
+  background: linear-gradient(var(--ui-border), var(--ui-border)) 24px 0 / 1px
+    100% no-repeat;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="content"]
+  :is(a[data-slot="link"], button[data-state]) {
+  padding-block: 6px;
+  padding-left: 40px;
+  font-weight: 400;
+  line-height: var(--dy-leading);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="content"]
+  :is(a[data-slot="link"]:not([aria-current="page"]), button[data-state]) {
+  color: var(--ui-text-toned);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="content"]
+  [data-slot="content"]
+  :is(a[data-slot="link"], button[data-state]) {
+  padding-left: 56px;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="content"]
+  :is(a[data-slot="link"], button[data-state])::before {
+  left: 24px;
+  border-radius: 0 calc(var(--ui-radius) * 0.75) calc(var(--ui-radius) * 0.75) 0;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="linkTrailingIcon"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--ui-text-dimmed);
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"]) [data-slot="list"],
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"]) ul {
+  margin: 0;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="list"]
+  > *
+  + *,
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"]) ul > li + li {
+  margin-top: 0;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"]) ul,
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"])
+  [data-slot="content"] {
+  border: 0;
+  padding-left: 0;
+  margin-left: 0;
+}
+:is(.dy-shell aside, nav[aria-label="Mobile navigation"]) li {
+  margin-left: 0;
+  padding-left: 0;
+  border: 0;
+}
+.docs-sidebar-section-label {
+  line-height: var(--dy-leading);
+}
+.docs-sidebar-section + .docs-sidebar-section::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 1rem 0 1rem 20px;
+  background: var(--ui-border);
+}
+
+/* The drawer's entries run to the screen edge like the sidebar's. */
+nav[aria-label="Mobile navigation"] {
+  margin-inline-start: -1rem;
+}
+
+/* ── Page header and breadcrumbs ── */
+html .dh.dy-page-header {
+  box-shadow: none;
+}
+html .dh.dy-page-header .dh-title {
+  margin-top: 0.75rem;
+}
+html .dh.dy-page-header .dh-description {
+  margin-top: 1rem;
+  font-family: var(--font-display);
+  line-height: var(--dy-leading);
+  font-weight: 400;
+}
+.dy-breadcrumbs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dy-breadcrumbs-item {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: var(--dy-leading);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-primary);
+}
+.dy-breadcrumbs-item a {
+  color: var(--ui-primary);
+  text-decoration: none;
+}
+.dy-breadcrumbs-item a:hover {
+  text-decoration: underline;
+}
+/* The trail lists only the ancestors between the site home and the page,
+ * each followed by a chevron. */
+.dy-breadcrumbs-item:first-child,
+.dy-breadcrumbs-item:has([aria-current="page"]),
+.dy-breadcrumbs-sep {
+  display: none;
+}
+.dy-breadcrumbs-item:nth-last-child(2)::after {
+  display: none;
+}
+.dy-breadcrumbs-item::after {
+  content: "";
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin: 0 1rem 0 0.55rem;
+  border: solid var(--ui-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+/* ── Prose ── */
+html .docs-prose {
+  --dy-prose-measure: 100%;
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+html .docs-prose p {
+  margin-block: 16px;
+  line-height: var(--dy-leading);
+  font-weight: 400;
+  color: var(--ui-text);
+}
+html .docs-prose li {
+  line-height: var(--dy-leading);
+  font-weight: 400;
+  color: var(--ui-text);
+}
+html .docs-prose ul {
+  list-style: disc;
+}
+html .docs-prose ul > li {
+  padding-left: 0;
+}
+/* Numbered items keep the looser default spacing; the tighter list gap is
+ * for bullets. */
+html .docs-prose ol > li {
+  margin-block: 0.4em;
+}
+html .docs-prose ul > li::marker,
+html .docs-prose ol > li::before {
+  font-family: var(--font-sans);
+}
+html .docs-prose :is(h2, h3, h4) {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+  font-variation-settings: normal;
+}
+html .docs-prose h2 {
+  line-height: 40px;
+}
+html .docs-prose :is(h3, h4) {
+  line-height: var(--dy-leading);
+}
+html .docs-prose > :first-child > h1:first-child {
+  line-height: 50px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html .docs-prose strong {
+  font-weight: 700;
+  color: var(--ui-text);
+}
+html .docs-prose hr {
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+  margin-block: 2.5rem;
+}
+/* Links written as components get the same quiet look. */
+html .docs-prose a[data-slot="link"]:not(.docyard-xref) {
+  color: var(--dy-link-color) !important;
+  text-decoration: none !important;
+  font-weight: inherit;
+}
+html .docs-prose :is(h2, h3, h4) a {
+  color: inherit !important;
+}
+/* Inline code. */
+html .docs-prose :not(pre) > code {
+  display: inline;
+  font-family: var(--font-mono);
+}
+/* Blockquote: highlight card. */
+html .docs-prose blockquote {
+  margin-block: 2rem;
+  padding: 1rem 2rem;
+}
+html .docs-prose blockquote a {
+  color: var(--sk-link-strong) !important;
+}
+
+/* ── Code blocks ── */
+html .docs-prose .docyard-code-block {
+  border-radius: var(--dy-block-radius);
+  background: var(--dy-code-bg);
+  box-shadow: var(--dy-block-shadow);
+}
+html .docs-prose pre:not(.docyard-nb-output),
+html .docs-prose .docyard-code-block pre {
+  border: 0;
+  background: var(--sk-code-bg);
+}
+html .docs-prose .docyard-code-block pre {
+  box-shadow: none;
+}
+/* File name: a tab underlined in the accent color on a hairline bar. */
+html .docs-prose .docyard-code-block .docyard-code-block__title {
+  display: block;
+  width: fit-content;
+  margin: 0 0 -1px 20px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--ui-primary);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: var(--dy-leading);
+  color: var(--ui-primary);
+}
+html .docs-prose .docyard-code-block:has(> .docyard-code-block__title) {
+  border-top: 0;
+}
+html .docs-prose .docyard-code-block:has(> .docyard-code-block__title) pre {
+  border-top: 1px solid var(--ui-border);
+  border-radius: 0 0 var(--ui-radius) var(--ui-radius);
+}
+/* Notebook cells: the code and its outputs read as one card. */
+html .docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) {
+  margin-bottom: 0;
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+  box-shadow: none;
+  border: 1px solid var(--ui-border);
+  border-bottom: 0;
+}
+html .docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) pre {
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+}
+html .docs-prose .docyard-nb-output-wrap {
+  box-shadow: none;
+}
+/* A standalone output sits closer to its neighbors than the block rhythm;
+ * one joined to the cell above stays flush. */
+html
+  .docs-prose
+  .docyard-nb-output-wrap:not(
+    .docyard-code-block + *,
+    .docyard-nb-output-wrap + *
+  ) {
+  margin-block: 1.25rem;
+}
+html .dy-notebook-page .docs-prose > :first-child > h1:first-child {
+  margin-top: 1rem;
+}
+
+/* Listing text outside any token takes the body color in dark mode. */
+html .docs-prose :is(pre, pre.docyard-syntax-variables) {
+  color: light-dark(var(--shiki-foreground), var(--ui-text));
+}
+
+/* ── Callouts ── */
+/* A tinted card in a faint ring, without a bar. The base preset draws the
+ * box from the --dy-callout-* variables: the type color (set on :root
+ * above) is the text color; the ground is set per tone here. Folded
+ * callouts are purple whatever their type. */
+html .docyard-callout {
+  --dy-callout-bg: var(--sk-green-bg);
+  --dy-callout-shadow: inset 0 0 0 1px var(--sk-ring);
+  color: var(--dy-callout-fg, var(--dy-callout-c, var(--sk-green-fg)));
+}
+html
+  .docyard-callout:is(
+    [data-callout-type="warning"],
+    [data-callout-type="caution"]
+  ) {
+  --dy-callout-bg: var(--sk-yellow-bg);
+}
+html
+  .docyard-callout:is(
+    [data-callout-type="important"],
+    [data-callout-type="danger"],
+    [data-callout-type="error"]
+  ) {
+  --dy-callout-bg: var(--sk-red-bg);
+}
+html details.docyard-callout.docyard-callout {
+  --dy-callout-bg: var(--sk-purple-bg);
+  --dy-callout-fg: var(--sk-purple-fg);
+}
+/* Icon and title share the first row; the body spans the full width. */
+html .docyard-callout:not(details) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.6rem;
+  align-items: center;
+}
+html .docyard-callout:not(details) > [data-slot="wrapper"] {
+  display: contents;
+}
+html .docyard-callout [data-slot="icon"] {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+html .docyard-callout [data-slot="title"] {
+  font-family: var(--font-display);
+  line-height: var(--dy-leading);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html .docyard-callout [data-slot="description"] {
+  grid-column: 1 / -1;
+  margin-top: 0.75rem;
+  padding-left: 0;
+  line-height: var(--dy-leading);
+  opacity: 1;
+  color: var(--ui-text);
+}
+html .docyard-callout [data-slot="description"] :is(p, li) {
+  line-height: var(--dy-leading);
+  color: var(--ui-text);
+}
+html .docyard-callout [data-slot="description"] p {
+  margin-block: 0 16px;
+}
+html details.docyard-callout summary {
+  gap: 0.6rem;
+}
+html details.docyard-callout summary [data-slot="title"] {
+  line-height: var(--dy-leading);
+}
+html details.docyard-callout [data-slot="description"] {
+  margin-top: 1rem;
+}
+@media (max-width: 639.98px) {
+  :root {
+    --dy-callout-pad-end: 1.25rem;
+    --dy-callout-pad-start: calc(1.25rem - 3px);
+    --dy-callout-radius: 0;
+  }
+  html .docs-prose .docyard-callout {
+    margin-inline: -1.25rem;
+  }
+}
+
+/* ── Tables ── */
+html .docs-prose table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 0;
+}
+html .docs-prose thead {
+  background: transparent;
+}
+html .docs-prose :is(th, td) {
+  line-height: var(--dy-leading);
+}
+html .docs-prose td {
+  color: var(--ui-text-toned);
+}
+html .docs-prose div:not(.docyard-nb-output):has(> table) {
+  border-radius: 0;
+}
+/* A rounded header band over hairline rows. */
+html .docs-prose thead th:first-child {
+  border-radius: calc(var(--ui-radius) * 0.75) 0 0 calc(var(--ui-radius) * 0.75);
+}
+html .docs-prose thead th:last-child {
+  border-radius: 0 calc(var(--ui-radius) * 0.75) calc(var(--ui-radius) * 0.75) 0;
+}
+html .docs-prose thead th:only-child {
+  border-radius: calc(var(--ui-radius) * 0.75);
+}
+
+/* ── Code tabs: one card with accent-underlined file tabs ── */
+html .docs-prose .ct {
+  border: 0;
+  background: var(--dy-code-bg);
+}
+html .docs-prose .ct .ct-strip {
+  padding: 0 12px;
+}
+html .docs-prose .ct .ct-tab {
+  margin-bottom: -1px;
+  line-height: var(--dy-leading);
+  font-weight: 500;
+}
+html .docs-prose .ct .ct-tab.ct-tab--active {
+  font-weight: 700;
+}
+html .docs-prose .ct .docyard-code-block,
+html .docs-prose .ct pre {
+  margin: 0;
+  border-radius: 0 0 var(--ui-radius) var(--ui-radius);
+  box-shadow: none;
+}
+
+/* ── On this page rail: from 1280px, flush with the right edge ── */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  html .dy-article:has(> .dy-toc) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html .dy-article > .dy-toc {
+    display: none;
+  }
+  /* The rail is hidden, so headers use the whole column like other pages. */
+  html .dy-main .dy-page-header.dy-page-header,
+  html .dy-main .dy-notebook-breadcrumbs {
+    max-width: var(--dy-column-max);
+  }
+  html
+    .dy-main
+    :is(.dy-page-header, .dy-notebook-breadcrumbs, .dy-notebook-flag) {
+    margin-inline: auto;
+  }
+}
+@media (min-width: 1280px) {
+  html .dy-article > .dy-toc {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  html .dy-toc [data-slot="container"] > * {
+    width: 100%;
+  }
+  html .dy-toc ul {
+    width: 100%;
+  }
+}
+html .dy-toc [data-slot="container"] {
+  padding-top: 0;
+}
+/* The label shares its left edge with the entries below it. */
+html .dy-toc :is([data-slot="title"], [data-slot="trigger"]) {
+  padding-left: 8px;
+  line-height: var(--dy-leading);
+}
+html
+  .dy-toc
+  :is([data-slot="title"], [data-slot="trigger"])
+  :is([data-slot="title"], [data-slot="trigger"]) {
+  padding-left: 0;
+}
+html .dy-toc ul {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border: 0;
+}
+html .dy-toc ul ul {
+  padding-inline-start: 8px;
+}
+html .dy-toc li {
+  margin-inline-start: 0;
+  margin-top: 2px;
+}
+html .dy-toc a[data-slot="link"] {
+  padding-inline: 8px;
+  border-radius: calc(var(--ui-radius) * 0.75) 0 0 calc(var(--ui-radius) * 0.75);
+  line-height: var(--dy-leading);
+  font-weight: 500;
+  transition:
+    background-color var(--dy-duration) var(--dy-ease),
+    color var(--dy-duration) var(--dy-ease);
+}
+html .dy-toc a[data-slot="link"]:hover:not([data-current]) {
+  background: var(--ui-bg-muted);
+}
+html .dy-toc a[data-slot="link"][data-current] {
+  background: var(--sk-highlight);
+  font-weight: var(--dy-toc-current-weight);
+}
+html .dy-toc a[data-slot="link"]::before {
+  display: none;
+}
+html .dy-toc [data-slot="linkText"] {
+  white-space: normal;
+}
+
+/* ── Previous / next: two rounded cards ── */
+html .dy-surround.dy-surround {
+  max-width: var(--dy-column-max);
+}
+html .dy-surround .dy-surround-link {
+  color: var(--ui-primary);
+  transition:
+    background-color var(--dy-duration) var(--dy-ease),
+    border-color var(--dy-duration) var(--dy-ease);
+}
+html .dy-surround .dy-surround-label,
+html .dy-surround .dy-surround-title {
+  line-height: var(--dy-leading);
+}
+/* Chevrons drawn from borders. */
+html .dy-surround .dy-surround-arrow {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline: 0.25rem;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  border: solid var(--ui-primary);
+  border-width: 0 2px 2px 0;
+}
+html .dy-surround .dy-surround-link--prev .dy-surround-arrow {
+  transform: rotate(135deg);
+}
+html .dy-surround .dy-surround-link--next .dy-surround-arrow {
+  transform: rotate(-45deg);
+}
+
+/* ── Footer ── */
+html footer {
+  border-top: 1px solid var(--ui-border);
+}
+
+/* ── Overlays: the search dialog and dropdown menus follow the radius scale ── */
+html [role="dialog"]:not(:has(> [data-slot="header"])) {
+  border-radius: var(--ui-radius);
+}
+html [data-reka-popper-content-wrapper] > *,
+html [role="listbox"] {
+  border-radius: calc(var(--ui-radius) * 0.75);
+}
+
+/* ── Header controls: four filled pills of one height ── */
+/* The menu button on the left and the section menu's triggers are pills
+ * too. */
+html header:has(> [data-slot="container"]) button {
+  border-radius: var(--dy-radius-pill);
+}
+html
+  header:has(> [data-slot="container"])
+  [data-slot="right"]
+  > button:not(.dy-search-field) {
+  flex: none;
+}
+html
+  header:has(> [data-slot="container"])
+  [data-slot="right"]
+  > button[aria-haspopup]:not(.dy-search-field) {
+  padding-inline: 1rem;
+}
+/* Phones: smaller controls leave room for the site name. */
+@media (max-width: 639.98px) {
+  html header:has(> [data-slot="container"]) [data-slot="container"] {
+    gap: 0.375rem;
+  }
+  html
+    header:has(> [data-slot="container"])
+    [data-slot="right"]
+    > button:not(.dy-search-field) {
+    padding-inline: 0.5rem;
+  }
+}
+/* The phone drawer repeats the header controls and holds the version
+ * switch: the same filled pills, a little smaller. */
+html [role="dialog"] > [data-slot="header"] {
+  --dy-control-height: 2.25rem;
+}
+html [role="dialog"] > [data-slot="header"] [data-slot="right"] > button {
+  padding-inline: 0.5rem;
+}
+html [role="dialog"] > [data-slot="body"] button[aria-haspopup="listbox"] {
+  box-sizing: border-box;
+  justify-content: center;
+  height: 2.5rem;
+  min-width: 2.25rem;
+  padding-inline: 1rem;
+  border: var(--dy-control-border);
+  border-radius: var(--dy-control-radius);
+  background: var(--dy-control-bg);
+  box-shadow: var(--dy-control-shadow);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--dy-control-color);
+}
+html
+  [role="dialog"]
+  > [data-slot="body"]
+  button[aria-haspopup="listbox"]:hover {
+  background: var(--dy-control-hover-bg);
+  color: var(--dy-control-hover-color);
+}
+
+/* The notebook badge keeps its own row above the title. */
+html .dy-main .dy-notebook-flag {
+  height: auto;
+  margin-bottom: 0.5rem;
+}
+
+/* ── Code blocks: round copy button ── */
+html .docs-prose .docyard-code-block .docyard-code-block__copy {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  background: var(--sk-copy-bg);
+}
+html .docs-prose .docyard-code-block .docyard-code-block__icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* ── Alerts, cards and badges written as components in prose ── */
+html
+  .docs-prose
+  [data-slot="root"]:has(> [data-slot="wrapper"]):not(.docyard-callout) {
+  margin-block: 2rem;
+  padding: 20px 24px;
+  border-radius: var(--ui-radius);
+  background: var(--sk-highlight);
+  box-shadow: inset 0 0 0 1px var(--sk-ring);
+  color: var(--ui-text);
+}
+html
+  .docs-prose
+  [data-slot="root"]:has(> [data-slot="wrapper"]):not(.docyard-callout)
+  [data-slot="icon"] {
+  color: var(--sk-link-strong);
+}
+html
+  .docs-prose
+  [data-slot="root"]:has(> [data-slot="wrapper"]):not(.docyard-callout)
+  [data-slot="title"] {
+  font-weight: 700;
+  color: var(--sk-link-strong);
+}
+html
+  .docs-prose
+  [data-slot="root"]:has(> [data-slot="wrapper"]):not(.docyard-callout)
+  [data-slot="description"] {
+  line-height: var(--dy-leading);
+  opacity: 1;
+  color: var(--ui-text);
+}
+html .docs-prose [data-slot="root"]:has(> [data-slot="body"]) {
+  margin-block: 2rem;
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+  box-shadow: 0 0 0 1px var(--ui-border);
+}
+html
+  .docs-prose
+  [data-slot="root"]:has(> [data-slot="body"])
+  > [data-slot="header"] {
+  background: var(--ui-bg-elevated);
+  font-weight: 700;
+}
+html .docs-prose span[data-slot="base"] {
+  border-radius: var(--dy-radius-pill);
+  padding-inline: 0.6rem;
+}
+
+/* ── Landing page: the hero is a tinted, rounded band ── */
+html .dy-landing > div:has(> .dy-hero) {
+  width: auto;
+  max-width: none;
+  padding-inline: 0;
+}
+@media (min-width: 1280px) {
+  html .dy-landing > div:has(> .dy-hero) {
+    margin-right: var(--sk-gutter);
+  }
+}
+html .dy-landing .dy-hero {
+  margin-bottom: 2.5rem;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  border-radius: calc(var(--ui-radius) * 1.5);
+  background: linear-gradient(
+    135deg,
+    var(--sk-highlight),
+    var(--ui-bg-elevated)
+  );
+}
+html .dy-hero .dy-hero-eyebrow {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sk-link-strong);
+}
+html .dy-hero .dy-hero-badge {
+  border-radius: var(--dy-radius-pill);
+  background: var(--ui-bg);
+  font-weight: 500;
+  color: var(--sk-link-strong);
+}
+html .dy-hero .dy-hero-title {
+  font-weight: 800;
+  letter-spacing: normal;
+  color: var(--ui-text);
+}
+html .dy-hero .dy-hero-lead {
+  color: var(--ui-text-toned);
+}
+html .dy-hero .dy-hero-actions > a {
+  height: auto;
+  padding: 10px 22px;
+  border-radius: var(--dy-radius-pill);
+  font-weight: 700;
+}
+html .dy-hero .dy-hero-actions > a:first-child {
+  background: var(--ui-primary);
+  color: var(--sk-on-accent);
+}
+html .dy-hero .dy-hero-actions > a:first-child:hover {
+  background: var(--sk-link-strong);
+}
+html .dy-hero .dy-hero-actions > a:not(:first-child) {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  --tw-ring-color: var(--sk-button-stroke);
+}
+html .dy-hero .dy-hero-specs {
+  border-color: var(--sk-ring);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: var(--ui-text-dimmed);
+}
+html .dy-hero .dy-hero-terminal {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: var(--sk-code-bg);
+  box-shadow: var(--sk-code-shadow);
+}
+
+/* ── Listing pages: cards in a grid across the whole area ── */
+html .dy-standalone :is(.blog-list, .papers-list) {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(20rem, calc((100% - 3rem) / 3))), 1fr)
+  );
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+html .dy-standalone .blog-list .blog-card,
+html .dy-standalone .papers-list .papers-link {
+  height: 100%;
+  padding: 24px 28px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+  transition:
+    border-color var(--dy-duration) var(--dy-ease),
+    box-shadow var(--dy-duration) var(--dy-ease),
+    transform var(--dy-duration) var(--dy-ease);
+}
+html .dy-standalone .blog-list .blog-card:hover,
+html .dy-standalone .papers-list .papers-link:hover {
+  border-color: var(--ui-primary);
+  box-shadow: var(--sk-code-shadow);
+}
+/* The lift needs a pointer that can hover. */
+@media (hover: hover) {
+  html .dy-standalone .blog-list .blog-card:hover,
+  html .dy-standalone .papers-list .papers-link:hover {
+    transform: translateY(-2px);
+  }
+}
+html .dy-standalone .blog-card .blog-card-title,
+html .dy-standalone .papers-link .papers-item-title {
+  line-height: 30px;
+  font-weight: 700;
+}
+html .dy-standalone .blog-card:hover .blog-card-title-link,
+html .dy-standalone .papers-link:hover .papers-item-title {
+  color: var(--ui-primary);
+}
+html .dy-standalone .blog-card .blog-card-excerpt {
+  line-height: var(--dy-leading);
+  color: var(--ui-text-toned);
+}
+html .dy-standalone .papers-link .papers-meta {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  opacity: 1;
+  color: var(--ui-text-dimmed);
+}
+html .dy-main .blog-tag {
+  padding: 2px 10px;
+  border-radius: var(--dy-radius-pill);
+  background: var(--sk-highlight);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: var(--dy-leading);
+  color: var(--sk-link-strong);
+}
+html .dy-standalone .blog-pagination {
+  gap: 0.5rem;
+  margin-top: 2rem;
+}
+html .dy-standalone .blog-pagination .blog-page-link {
+  min-width: 2.25rem;
+  padding: 3px 0;
+  border-radius: var(--dy-radius-pill);
+  text-align: center;
+  font-weight: 700;
+  color: var(--ui-text-toned);
+}
+html .dy-standalone .blog-pagination .blog-page-link:hover {
+  background: var(--ui-bg-muted);
+}
+html .dy-standalone .blog-pagination .blog-page-link.blog-page-active {
+  background: var(--sk-highlight);
+  color: var(--sk-link-strong);
+}
+
+/* ── Phones: a tidy heading scale and contents bar ── */
+@media (max-width: 639.98px) {
+  html .docs-prose > :first-child > h1:first-child {
+    line-height: 40px;
+  }
+  html .docs-prose h2 {
+    line-height: 32px;
+  }
+  html .docyard-callout [data-slot="title"] {
+    line-height: var(--dy-leading);
+  }
+  html .dy-surround.dy-surround {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1023.98px) {
+  html .dy-toc [data-slot="container"] {
+    margin-block: 0.75rem 1.25rem;
+    padding: 2px 16px;
+    border: 0;
+    border-radius: calc(var(--ui-radius) * 0.75);
+    background: var(--ui-bg-elevated);
+  }
+  html .dy-toc :is([data-slot="title"], [data-slot="trigger"]) {
+    padding-left: 0;
+  }
+}
+
+/* The landing hero is placed by the rules above, so the theme's default
+ * offset for it is switched off. Zero specificity keeps those rules in
+ * charge. */
+:where(.dy-landing--column > :first-child) {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+/* Line length of running text, about 85 characters in this preset's body
+ * font. The base preset applies it. */
+:root {
+  --dy-line-length: 38em;
+}
