@@ -35,7 +35,7 @@ export default defineAppConfig({
         ],
       },
       { label: "Writing", paths: ["/blog", "/papers"] },
-      { label: "About", paths: ["/about", "/roadmap", "/contact", "/legal"] },
+      { label: "About", paths: ["/about", "/roadmap", "/contact"] },
     ],
   },
   docyard: {

@@ -1,4 +1,5 @@
 import type { ContentNavigationItem } from "@nuxt/content";
+import { withoutLegalSection } from "../utils/legalNav";
 import {
   adoptSelfChildIcon,
   adoptSharedChildIcon,
@@ -11,6 +12,8 @@ import {
  * page excluded from queryCollectionNavigation, a changelog, ...) that the
  * generated tree has no way to represent on its own. Shared by the header's
  * menus (desktop + mobile) and the docs sidebar so all three stay in sync.
+ *
+ * The legal pages are left out: the footer links them (see withoutLegalSection).
  *
  * Also resolves icons on every item (including extraLinks and nested
  * children): a top-level section adopts its self-child's icon if it has
@@ -28,7 +31,7 @@ export function useExtendedNavigation(
     withDefaultNavIcon(
       adoptSharedChildIcon(
         adoptSelfChildIcon([
-          ...(navigation?.value ?? []),
+          ...withoutLegalSection(navigation?.value ?? []),
           ...(header?.extraLinks ?? []).map((link) => ({
             title: link.label ?? "",
             path: link.to ?? "",

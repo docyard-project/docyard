@@ -6,6 +6,9 @@ and uses its section as the GitHub release notes.
 
 ## 1.0.1
 
+- The legal pages, such as the license page,
+  no longer appear in the sidebar or the header menu.
+  The footer links them.
 - The workflow that `docyard init` writes uses releases of its GitHub Actions
   that run on Node.js 24,
   so GitHub no longer warns that they target Node.js 20.

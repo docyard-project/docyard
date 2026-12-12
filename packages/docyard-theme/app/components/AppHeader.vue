@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from "@nuxt/content";
 import { adoptSelfChildIcon, withDefaultNavIcon } from "../utils/navIcon";
+import { withoutLegalSection } from "../utils/legalNav";
 import { fitMenuSlots } from "../utils/menuFit";
 import {
   flattenNavigation,
@@ -55,7 +56,9 @@ const { backend } = useSearchBackend();
 // and emits data-active and aria-current="page" on that link. With
 // header.menuDropdowns false, entries are plain links without children.
 const navLinks = computed(() => {
-  const withIcons = adoptSelfChildIcon(navigation?.value ?? []);
+  const withIcons = adoptSelfChildIcon(
+    withoutLegalSection(navigation?.value ?? []),
+  );
   const dropdowns = header.value?.menuDropdowns !== false;
   return withDefaultNavIcon(
     [
