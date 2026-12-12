@@ -23,6 +23,21 @@ DOCYARD_SKIP=1 bun run dev
 `DOCYARD_SKIP=1` skips API extraction on start,
 so the site serves whatever is already in `public/docyard/`.
 
+## Published copy
+
+Every push to `main` publishes the demo
+at <https://docyard-project.github.io/docyard/>
+through the workflow in `.github/workflows/demo.yml`.
+It builds with `NUXT_APP_BASE_URL=/docyard/`
+and `DEMO_UNLISTED=1`.
+That variable keeps the copy out of search results:
+every page carries a `noindex` robots tag,
+the output gets a `robots.txt` that disallows crawling,
+and `llms.txt` and `llms-full.txt` are not generated.
+Builds without it, such as the tested one, are unchanged.
+Crawlers read `robots.txt` only at the root of the host,
+so the documentation site's own `robots.txt` excludes `/docyard/`.
+
 ## Pages
 
 - `/components` shows every content element and component on one page,

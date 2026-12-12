@@ -1,0 +1,86 @@
+name: Demo
+
+# Publishes the demo site at https://docyard-project.github.io/docyard/, the
+# project site of this repository, below the documentation site at the root.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits for the running one instead of
+# cancelling it halfway.
+concurrency:
+  group: demo-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The API fixtures need griffe for Python and the nightly Rust toolchain
+      # for rustdoc's JSON output, pinned to the nightly of the CI demo job.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install griffe
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-06
+      - name: Build docyard
+        working-directory: packages/docyard
+        run: |
+          go generate ./internal/site
+          go build -o "$RUNNER_TEMP/docyard" ./cmd/docyard
+      # The demo uses @docyard/core and @docyard/theme from packages/.
+      - name: Build @docyard/core
+        run: |
+          bun install
+          bun run --filter @docyard/core build
+      - name: Install the demo's dependencies
+        working-directory: demo
+        run: bun install
+      # The demo is its own Nuxt application, so the address and base path
+      # come from Nuxt's variables: the site URL is the origin alone and the
+      # base URL the path. DEMO_UNLISTED keeps it out of search results
+      # (see demo/nuxt.config.ts).
+      - name: Build the demo
+        working-directory: demo
+        env:
+          NUXT_APP_BASE_URL: /docyard/
+          NUXT_PUBLIC_SITE_URL: https://docyard-project.github.io
+          DEMO_UNLISTED: "1"
+        run: '"$RUNNER_TEMP/docyard" build --strict'
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: demo/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
