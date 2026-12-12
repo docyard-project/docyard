@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRssFeed } from "./rssFeed";
+import { buildRssFeed, feedSiteUrl } from "./rssFeed";
 
 describe("buildRssFeed", () => {
   it("builds a valid-shaped RSS 2.0 document", () => {
@@ -63,5 +63,21 @@ describe("buildRssFeed", () => {
     });
     expect(xml).not.toContain("<pubDate>");
     expect(xml).not.toContain("Invalid Date");
+  });
+});
+
+describe("feedSiteUrl", () => {
+  it("joins the site origin and the base path", () => {
+    expect(
+      feedSiteUrl("https://docs.example.org", "/pets/", "http://localhost"),
+    ).toBe("https://docs.example.org/pets");
+    expect(feedSiteUrl("https://example.org/", "/", "http://localhost")).toBe(
+      "https://example.org",
+    );
+  });
+  it("falls back to the request origin without a site url", () => {
+    expect(feedSiteUrl(undefined, "/pets/", "http://localhost:3000")).toBe(
+      "http://localhost:3000/pets",
+    );
   });
 });

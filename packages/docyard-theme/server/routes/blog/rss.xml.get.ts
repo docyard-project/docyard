@@ -1,7 +1,8 @@
 import { createError, defineEventHandler, getRequestURL, setHeader } from "h3";
 import { queryCollection } from "@nuxt/content/nitro";
-import { useAppConfig } from "nitropack/runtime";
-import { buildRssFeed } from "../../../nitro/rssFeed";
+import { useAppConfig, useRuntimeConfig } from "nitropack/runtime";
+import { getSiteConfig } from "#site-config/server/composables/getSiteConfig";
+import { buildRssFeed, feedSiteUrl } from "../../../nitro/rssFeed";
 
 export default defineEventHandler(async (event) => {
   let docs;
@@ -30,7 +31,11 @@ export default defineEventHandler(async (event) => {
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 
   const appConfig = useAppConfig(event);
-  const siteUrl = getRequestURL(event).origin;
+  const siteUrl = feedSiteUrl(
+    getSiteConfig(event).url,
+    useRuntimeConfig(event).app.baseURL,
+    getRequestURL(event).origin,
+  );
 
   const xml = buildRssFeed({
     title:

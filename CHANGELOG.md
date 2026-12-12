@@ -16,6 +16,13 @@ and uses its section as the GitHub release notes.
   and `-` or `+` to fold the callout, are both read.
   Obsidian types without a style of their own, such as `danger` or `info`,
   take the style of the nearest of the five and keep their name as the title.
+- A site served under a path, such as `https://example.org/docs`,
+  gets correct social image addresses,
+  which named the path twice,
+  and a blog feed whose links start with the site URL instead of `http://localhost`.
+  The page's link to the feed includes the path too.
+  An application of your own (`nuxt_project`) sets `NUXT_PUBLIC_SITE_URL`
+  to the origin alone and `NUXT_APP_BASE_URL` to the path.
 
 ## 1.0.1
 

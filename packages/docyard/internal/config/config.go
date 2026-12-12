@@ -114,6 +114,16 @@ type Site struct {
 	NuxtProject string `toml:"nuxt_project"`
 }
 
+// Origin is the scheme and host of the site URL, without its path.
+// The path is the base path, which the site's modules add themselves.
+func (s Site) Origin() string {
+	u, err := url.Parse(s.URL)
+	if err != nil {
+		return s.URL
+	}
+	return u.Scheme + "://" + u.Host
+}
+
 // BasePath is the path part of the site URL, with a leading and trailing slash.
 func (s Site) BasePath() string {
 	u, err := url.Parse(s.URL)

@@ -54,7 +54,7 @@ useHead({
       rel: "alternate",
       type: "application/rss+xml",
       title: appConfig.docyard?.blog?.feed?.title || "Blog RSS feed",
-      href: "/blog/rss.xml",
+      href: blogFeedHref(useRuntimeConfig().app.baseURL),
     },
   ],
 });

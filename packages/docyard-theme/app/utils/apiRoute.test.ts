@@ -468,18 +468,21 @@ describe("versionLabel", () => {
 });
 
 describe("canonicalUrl", () => {
-  it("joins the site url and the path", () => {
-    expect(canonicalUrl("https://example.org/pets/", "/api/pkg")).toBe(
+  it("joins the site origin, the base path, and the path", () => {
+    expect(canonicalUrl("https://example.org", "/pets/", "/api/pkg")).toBe(
       "https://example.org/pets/api/pkg",
+    );
+    expect(canonicalUrl("https://example.org/", "/", "/api/pkg")).toBe(
+      "https://example.org/api/pkg",
     );
   });
   it("encodes letters outside ASCII", () => {
-    expect(canonicalUrl("https://example.org", "/api/pkg/café")).toBe(
+    expect(canonicalUrl("https://example.org", "/", "/api/pkg/café")).toBe(
       "https://example.org/api/pkg/caf%C3%A9",
     );
   });
   it("is absent without a site url", () => {
-    expect(canonicalUrl("", "/api/pkg")).toBeNull();
-    expect(canonicalUrl(undefined, "/api/pkg")).toBeNull();
+    expect(canonicalUrl("", "/pets/", "/api/pkg")).toBeNull();
+    expect(canonicalUrl(undefined, "/", "/api/pkg")).toBeNull();
   });
 });

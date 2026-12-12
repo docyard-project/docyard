@@ -40,7 +40,7 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env["NODE_OPTIONS"] = "--max-old-space-size=8192"
 	}
 	if c.Site.URL != "" {
-		env["NUXT_PUBLIC_SITE_URL"] = c.Site.URL
+		env["NUXT_PUBLIC_SITE_URL"] = c.Site.Origin()
 		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()
 	}
 	if len(slots) > 0 {

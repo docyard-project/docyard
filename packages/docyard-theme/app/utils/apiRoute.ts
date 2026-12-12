@@ -270,15 +270,19 @@ export function versionLabel(version: ApiVersion): {
 }
 
 /**
- * Absolute canonical URL of a page, or null when the site has no URL. Letters
- * outside ASCII (an id keeps them as they are) are percent-encoded, as a
- * browser would request them.
+ * Absolute canonical URL of a page, or null when the site has no URL. The
+ * site URL is the origin and `baseURL` the path the site is served under;
+ * `path` is a route path, which leaves the base out. Letters outside ASCII
+ * (an id keeps them as they are) are percent-encoded, as a browser would
+ * request them.
  */
 export function canonicalUrl(
   siteUrl: string | undefined,
+  baseURL: string,
   path: string,
 ): string | null {
-  const base = (siteUrl ?? "").replace(/\/+$/, "");
-  if (base === "") return null;
-  return `${base}${path.replace(/[^\x21-\x7e]/gu, encodeURIComponent)}`;
+  const origin = (siteUrl ?? "").replace(/\/+$/, "");
+  if (origin === "") return null;
+  const base = baseURL.replace(/\/+$/, "");
+  return `${origin}${base}${path.replace(/[^\x21-\x7e]/gu, encodeURIComponent)}`;
 }

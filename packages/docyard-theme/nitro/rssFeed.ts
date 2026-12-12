@@ -11,6 +11,20 @@ export interface RssFeedInput {
   items: RssItem[];
 }
 
+/**
+ * The address the feed's links start with: the site origin and the base path
+ * the site is served under, without a trailing slash. Without a site URL the
+ * request's origin stands in, as on a development server.
+ */
+export function feedSiteUrl(
+  siteUrl: string | undefined,
+  baseURL: string,
+  requestOrigin: string,
+): string {
+  const origin = (siteUrl || requestOrigin).replace(/\/+$/, "");
+  return origin + baseURL.replace(/\/+$/, "");
+}
+
 function escapeXml(s: string): string {
   return s
     .replace(/&/g, "&amp;")

@@ -246,10 +246,12 @@ MY_FLAG = "1"
 `)
 	got := env(t, p, nil, nil)
 	want := map[string]string{
-		"DOCYARD_THEME_PATH":         filepath.Join(p.Root, "ws", "theme"),
-		"DOCYARD_CONTENT_DIR":        filepath.Join(p.Root, "docs"),
-		"DOCYARD_SITE_TITLE":         "Pets",
-		"NUXT_PUBLIC_SITE_URL":       "https://example.github.io/pets",
+		"DOCYARD_THEME_PATH":  filepath.Join(p.Root, "ws", "theme"),
+		"DOCYARD_CONTENT_DIR": filepath.Join(p.Root, "docs"),
+		"DOCYARD_SITE_TITLE":  "Pets",
+		// The site URL carries the origin only; the path is the base URL,
+		// which the theme's modules add to every absolute address.
+		"NUXT_PUBLIC_SITE_URL":       "https://example.github.io",
 		"NUXT_APP_BASE_URL":          "/pets/",
 		"DOCYARD_SEARCH_BACKEND":     "pagefind",
 		"DOCYARD_RENDER_MODE":        "hybrid",

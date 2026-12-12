@@ -249,7 +249,7 @@ const canonicalPath = computed(() => {
   );
 });
 useHead(() => {
-  const href = canonicalUrl(siteConfig.url, canonicalPath.value);
+  const href = canonicalUrl(siteConfig.url, baseURL, canonicalPath.value);
   return href ? { link: [{ rel: "canonical", href }] } : {};
 });
 // One social image per API. A card for every item would add hundreds of image
