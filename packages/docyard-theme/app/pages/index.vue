@@ -41,7 +41,7 @@ const description = page.value.seo?.description || page.value.description;
 // maps frontmatter onto its props.
 type Feature = { name?: string; description?: string };
 type Hero = {
-  variant?: "centered" | "featured" | "minimal" | "search";
+  variant?: string;
   eyebrow?: string;
   lead?: string;
   badge?: string | { label: string; to?: string };

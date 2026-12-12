@@ -3,14 +3,14 @@
  * (driven by `hero.*` frontmatter) and registered globally so content pages
  * can showcase or embed heroes directly via MDC (`::docyard-hero`).
  *
- * Variants:
- *   centered — single content column centered on the page (default)
- *   featured — left-aligned copy with a figure column on the right; the
+ * Variants (every one aligns its text with the page content):
+ *   standard — single content column (default)
+ *   featured — copy with a figure column on the right; the
  *              figure is `image` (screenshot/diagram) or `terminal`
  *              (a CSS-only terminal card, e.g. install commands)
  *   minimal  — compact single column for utilitarian sites where the
  *              landing is a doorway, not a poster
- *   search   — centered copy with a large search trigger as the primary
+ *   search   — copy with a large search trigger as the primary
  *              affordance (support-center style); reuses the configured
  *              search backend
  */
@@ -39,7 +39,8 @@ export type DocyardHeroLink = {
 <script setup lang="ts">
 const props = withDefaults(
   defineProps<{
-    variant?: "centered" | "featured" | "minimal" | "search";
+    /** One of HERO_VARIANTS; any other value fails the page. */
+    variant?: string;
     title?: string;
     eyebrow?: string;
     lead?: string;
@@ -59,8 +60,10 @@ const props = withDefaults(
      * colored from --ui-primary, still under prefers-reduced-motion. */
     background?: "none" | "network";
   }>(),
-  { variant: "centered", background: "none" },
+  { variant: "standard", background: "none" },
 );
+
+const layout = computed(() => resolveHeroVariant(props.variant));
 
 const badgeLabel = computed(() =>
   typeof props.badge === "string" ? props.badge : props.badge?.label,
@@ -82,7 +85,7 @@ const terminalLines = computed(() =>
 
 const hasFigure = computed(
   () =>
-    props.variant === "featured" && (props.image || terminalLines.value.length),
+    layout.value === "featured" && (props.image || terminalLines.value.length),
 );
 
 const { backend } = useSearchBackend();
@@ -98,7 +101,7 @@ const { sidebarMode: inColumn } = useNavigation();
   <section
     class="dy-hero"
     :class="{ 'dy-hero--column': inColumn }"
-    :data-variant="variant"
+    :data-variant="layout"
   >
     <HeroBackgroundNetwork v-if="background === 'network'" />
 
@@ -130,7 +133,7 @@ const { sidebarMode: inColumn } = useNavigation();
            the page's primary input. ClientOnly because the triggers render
            platform-dependent kbd hints (⌘/Ctrl) that mismatch on hydration. -->
       <div
-        v-if="variant === 'search'"
+        v-if="layout === 'search'"
         class="dy-hero-search reveal"
         style="--d: 150ms"
       >
@@ -150,9 +153,9 @@ const { sidebarMode: inColumn } = useNavigation();
           v-for="(action, index) in links"
           :key="index"
           v-bind="{
-            size: variant === 'minimal' ? 'md' : 'lg',
-            color: index === 0 && variant !== 'search' ? 'primary' : 'neutral',
-            variant: index === 0 && variant !== 'search' ? 'solid' : 'outline',
+            size: layout === 'minimal' ? 'md' : 'lg',
+            color: index === 0 && layout !== 'search' ? 'primary' : 'neutral',
+            variant: index === 0 && layout !== 'search' ? 'solid' : 'outline',
             ...action,
           }"
         />
@@ -269,31 +272,6 @@ const { sidebarMode: inColumn } = useNavigation();
   text-transform: uppercase;
   font-weight: 700;
   color: var(--ui-text-muted);
-}
-
-/* centered ------------------------------------------------------------- */
-.dy-hero[data-variant="centered"],
-.dy-hero[data-variant="search"] {
-  justify-items: center;
-  text-align: center;
-}
-.dy-hero[data-variant="centered"] .dy-hero-copy,
-.dy-hero[data-variant="search"] .dy-hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.dy-hero[data-variant="centered"] .dy-hero-lead,
-.dy-hero[data-variant="search"] .dy-hero-lead {
-  max-width: 56ch;
-}
-.dy-hero[data-variant="centered"] .dy-hero-actions,
-.dy-hero[data-variant="search"] .dy-hero-actions {
-  justify-content: center;
-}
-.dy-hero[data-variant="centered"] .dy-hero-specs,
-.dy-hero[data-variant="search"] .dy-hero-specs {
-  padding-inline: clamp(1rem, 2.5vw, 2rem);
 }
 
 /* featured ------------------------------------------------------------- */
@@ -432,8 +410,8 @@ const { sidebarMode: inColumn } = useNavigation();
   padding-top: var(--space-md);
 }
 /* The copy measures the column for the title size (cqi units). Size
- * containment needs an explicit width, otherwise a centered copy column
- * would shrink to nothing. */
+ * containment needs an explicit width, otherwise the copy column would
+ * shrink to nothing. */
 .dy-hero--column .dy-hero-copy {
   container-type: inline-size;
   width: 100%;

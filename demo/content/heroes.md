@@ -12,14 +12,15 @@ as this page does.
 The other fields (`eyebrow`, `badge`, `lead`, `specs`, `links`, `image`, and `terminal`)
 are optional.
 
-## Centered
+## Standard
 
-The default layout centers a single content column on the page.
+The default layout is a single content column,
+aligned with the text of the page.
 Docyard's own documentation site uses it.
 
 ::docyard-hero
 ---
-variant: centered
+variant: standard
 eyebrow: acme-lib
 title: acme-lib
 badge:
@@ -86,7 +87,7 @@ links:
 
 ## Search
 
-Centered copy with a large search field, as on a support site.
+Copy with a large search field below it, as on a support site.
 The field uses the configured search backend
 (`content`, `pagefind`, or `algolia`),
 so ⌘K and the hero field open the same dialog.

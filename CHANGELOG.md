@@ -4,6 +4,13 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.2
+
+- The landing hero aligns its text with the page content in every layout.
+  The `centered` layout is replaced by `standard`, the new default,
+  and `hero.variant: centered` fails the build with a message that names it.
+  The `search` layout is no longer centered either.
+
 ## 1.0.1
 
 - The legal pages, such as the license page,

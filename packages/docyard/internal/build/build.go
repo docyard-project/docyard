@@ -18,6 +18,7 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
+	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
 	"github.com/docyard-project/docyard/packages/docyard/internal/legal"
 	"github.com/docyard-project/docyard/packages/docyard/internal/pypi"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
@@ -182,6 +183,9 @@ func prepare(p *config.Project, o Options, publish bool) (*application, error) {
 
 	app := &application{managed: c.Site.NuxtProject == ""}
 	if app.managed {
+		if err := landing.Check(filepath.Join(p.Root, c.Site.Content)); err != nil {
+			return nil, err
+		}
 		dir, err := Export(p, o)
 		if err != nil {
 			return nil, err

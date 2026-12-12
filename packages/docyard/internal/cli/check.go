@@ -13,6 +13,7 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
@@ -75,6 +76,9 @@ func checkPaths(p *config.Project) []error {
 	if c.Site.NuxtProject == "" {
 		// An application of the project's own decides where its content is.
 		need("site.content", c.Site.Content, true)
+		if err := landing.Check(filepath.Join(p.Root, c.Site.Content)); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	need("site.assets", c.Site.Assets, true)
 	need("site.components", c.Site.Components, true)

@@ -139,6 +139,16 @@ src = "src/mypkg"
 	}
 }
 
+func TestCheckRejectsTheRemovedCenteredHero(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "docyard.toml", "")
+	put(t, root, "docs/index.md", "---\nhero:\n  variant: centered\n---\n")
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools")
+	if code == 0 || !strings.Contains(errOut, `use "standard"`) {
+		t.Fatalf("exit %d, want a report that names the standard layout:\n%s", code, errOut)
+	}
+}
+
 func TestCheckPassesOnACompleteProject(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "docyard.toml", "")
