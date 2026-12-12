@@ -60,3 +60,91 @@ function transformLines(text: string, stack: boolean[]): string {
   });
   return out.join("\n");
 }
+
+// Alert types without a style of their own take the style of the nearest
+// built-in type and keep their name as the title. The names cover the
+// Obsidian callout types; any other name renders as a note.
+const ALERT_STYLE: Record<string, string> = {
+  abstract: "note",
+  summary: "note",
+  tldr: "note",
+  info: "note",
+  todo: "note",
+  question: "note",
+  help: "note",
+  faq: "note",
+  example: "note",
+  quote: "note",
+  cite: "note",
+  hint: "tip",
+  success: "tip",
+  check: "tip",
+  done: "tip",
+  attention: "warning",
+  danger: "caution",
+  error: "caution",
+  failure: "caution",
+  fail: "caution",
+  missing: "caution",
+  bug: "caution",
+};
+const ALERT_RE = /^(\s*)>\s?\[!([A-Za-z][\w-]*)\]([+-]?)(?:[ \t]+(.*?))?\s*$/;
+const QUOTE_RE = /^\s*>/;
+
+function quoteAttr(value: string): string {
+  return value.replace(/"/g, "&quot;");
+}
+
+/**
+ * Rewrite alert blockquotes into MDC callouts. Both the GitHub form
+ * (`> [!NOTE]` through `> [!CAUTION]`) and the Obsidian form, which adds a
+ * title after the marker and `-` or `+` for a collapsed or expanded fold,
+ * are read, in any letter case. The marker must open the blockquote, and
+ * the callout ends where the blockquote ends. Fenced code outside the
+ * blockquote passes through verbatim.
+ */
+export function transformAlerts(markdown: string): string {
+  return splitFences(markdown)
+    .map((seg) => (seg.code ? seg.text : alertLines(seg.text)))
+    .join("\n");
+}
+
+function alertLines(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  let inQuote = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const alert = inQuote ? null : ALERT_RE.exec(line);
+    if (!alert) {
+      inQuote = QUOTE_RE.test(line) || (inQuote && line.trim() !== "");
+      out.push(line);
+      continue;
+    }
+    const indent = alert[1] ?? "";
+    const name = (alert[2] ?? "").toLowerCase();
+    const builtin = CALLOUT_TYPES.includes(name);
+    const type = builtin ? name : (ALERT_STYLE[name] ?? "note");
+    const title =
+      alert[4] || (builtin ? "" : name.charAt(0).toUpperCase() + name.slice(1));
+    let attrs = `type="${type}"`;
+    if (title) attrs += ` title="${quoteAttr(title)}"`;
+    if (alert[3]) attrs += ` collapse="${alert[3] === "-" ? "true" : "false"}"`;
+    out.push(`${indent}::docyard-callout{${attrs}}`);
+    // The body: quoted lines, plus lazy continuation lines of a paragraph.
+    let prevBlank = false;
+    while (i + 1 < lines.length) {
+      const next = lines[i + 1]!;
+      if (QUOTE_RE.test(next)) {
+        const body = next.replace(/^\s*>\s?/, "");
+        out.push(body === "" ? "" : indent + body);
+        prevBlank = body.trim() === "";
+      } else if (next.trim() !== "" && !prevBlank) {
+        out.push(indent + next.trimStart());
+      } else break;
+      i++;
+    }
+    out.push(`${indent}::`);
+  }
+  return out.join("\n");
+}

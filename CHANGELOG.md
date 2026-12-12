@@ -10,6 +10,12 @@ and uses its section as the GitHub release notes.
   The `centered` layout is replaced by `standard`, the new default,
   and `hero.variant: centered` fails the build with a message that names it.
   The `search` layout is no longer centered either.
+- Alert blockquotes render as callouts in Markdown, Quarto, and notebook pages.
+  The GitHub form (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`)
+  and the Obsidian form, with a title after the marker
+  and `-` or `+` to fold the callout, are both read.
+  Obsidian types without a style of their own, such as `danger` or `info`,
+  take the style of the nearest of the five and keep their name as the title.
 
 ## 1.0.1
 

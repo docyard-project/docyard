@@ -15,9 +15,7 @@ import {
   stripIpynbMeta,
   type EmitAsset,
 } from "../remark/ipynb";
-import { transformCallouts } from "../remark/callout";
-import { transformTables } from "../remark/table";
-import { transformEquations } from "../remark/equation";
+import { transformProse } from "../remark/prose";
 
 /**
  * Render Jupyter notebooks (`.ipynb`) as content:
@@ -97,9 +95,7 @@ export default defineNuxtModule({
       if (typeof ctx.file.body !== "string") return;
       try {
         const md = notebookToMarkdown(JSON.parse(ctx.file.body), { emitAsset });
-        ctx.file.body = transformEquations(
-          transformTables(transformCallouts(md)),
-        );
+        ctx.file.body = transformProse(md);
       } catch (err) {
         // A malformed `.ipynb` shouldn't crash the build — render the error.
         const message = err instanceof Error ? err.message : String(err);

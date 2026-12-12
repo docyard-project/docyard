@@ -143,6 +143,19 @@ A caution marks a step with consequences that are hard to undo.
 This one stays folded until the reader asks for it.
 :::
 
+The alert blockquotes of GitHub and Obsidian
+render as the same callouts,
+so a README's notes keep their look on the site:
+
+> [!NOTE]
+> A GitHub alert names one of the five types in capitals.
+
+> [!danger]- An Obsidian callout with a title
+> Obsidian adds a title after the marker
+> and `-` or `+` to fold the callout.
+> Its other types, such as `danger`,
+> take the style of the nearest of the five.
+
 ## 6. Code
 
 A plain fence, with no language and so no highlighting:

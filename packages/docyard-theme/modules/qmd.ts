@@ -1,9 +1,7 @@
 import { defineNuxtModule } from "@nuxt/kit";
 import type { FileBeforeParseHook, FileAfterParseHook } from "@nuxt/content";
 import { normalizeQmdFile, stripQuartoMeta } from "../remark/qmd";
-import { transformCallouts } from "../remark/callout";
-import { transformTables } from "../remark/table";
-import { transformEquations } from "../remark/equation";
+import { transformProse } from "../remark/prose";
 import { aliasFenceLanguages } from "../remark/fences";
 import { isMarkdocFile } from "../remark/markdoc/index";
 
@@ -12,7 +10,8 @@ import { isMarkdocFile } from "../remark/markdoc/index";
  *  - `beforeParse` rewrites `.qmd`→`.md` so the file flows through the standard
  *    Markdown parser and remark pipeline (and passes the collection's
  *    `extension` enum gate), then converts Quarto callout fenced divs into MDC
- *    block components (applies to all content, `.md` and `.qmd`).
+ *    block components, as it does GitHub and Obsidian alert blockquotes
+ *    (`> [!NOTE]`); this applies to all content, `.md` and `.qmd`.
  *  - `afterParse` strips Quarto-only frontmatter (`format`, `execute`), scoped
  *    to `.qmd` sources so ordinary Markdown pages are never touched.
  *
@@ -30,11 +29,7 @@ export default defineNuxtModule({
       if (isMarkdocFile(ctx.file.path)) return;
       normalizeQmdFile(ctx.file);
       if (typeof ctx.file.body === "string") {
-        ctx.file.body = transformEquations(
-          transformTables(
-            transformCallouts(aliasFenceLanguages(ctx.file.body)),
-          ),
-        );
+        ctx.file.body = transformProse(aliasFenceLanguages(ctx.file.body));
       }
     });
     nuxt.hook("content:file:afterParse", (ctx: FileAfterParseHook) => {
