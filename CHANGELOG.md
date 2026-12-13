@@ -4,6 +4,22 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.0
+
+- `docyard design preview` shows a design on a specimen site
+  with every page type, element, and component
+  and an API reference for each language.
+  It takes a `DESIGN.md`, a directory holding one, or a built-in preset,
+  and needs no `docyard.toml`.
+  Editing the `DESIGN.md`, the `extra.css` beside it,
+  or a preset it extends restarts the server with the change,
+  where the design had been read once at startup.
+  `--check` builds the specimen instead and fails when a page is missing from the result,
+  and `--output` keeps the built site.
+- A `DESIGN.md` with malformed frontmatter fails the build with an error naming the file.
+  It used to print a warning and build with the default design.
+- `site.design` accepts an absolute path.
+
 ## 1.0.2
 
 - The landing hero aligns its text with the page content in every layout.

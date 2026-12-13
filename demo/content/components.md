@@ -1,14 +1,13 @@
 ---
 title: Component showcase
-description: Every component and content element Docyard offers, on one page, for comparing design presets side by side.
+description: Every component and content element Docyard offers, on one page, for judging a design.
 navigation:
   icon: i-lucide-layout-grid
 ---
 
 This page gathers every content element and component that Docyard renders from Markdown,
-so a design preset can be judged in one pass.
-Switch presets with the picker in the header
-and watch how the type, spacing, colors, and surfaces respond.
+so a design can be judged in one pass:
+its type, spacing, colors, and surfaces.
 
 ## 1. Text
 

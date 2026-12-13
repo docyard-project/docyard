@@ -42,3 +42,4 @@ worktrees
 
 # The theme and site template packed into the command line (go generate)
 packages/docyard/internal/site/assets.tar.gz
+!templates/specimen/api/*.docs.json

@@ -47,7 +47,7 @@ links:
 Left-aligned copy with a figure column on the right.
 The figure is an image (`hero.image`, with an optional dark-mode source)
 or a terminal card (`hero.terminal`) for install commands.
-This demo's home page uses it.
+The home page uses it.
 
 ::docyard-hero
 ---

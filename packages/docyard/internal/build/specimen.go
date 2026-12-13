@@ -1,0 +1,137 @@
+package build
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
+	"github.com/docyard-project/docyard/packages/docyard/internal/site"
+)
+
+// Specimen is a design shown on the design specimen, a project of its own
+// with every page type and API files already extracted.
+type Specimen struct {
+	// Design is a DESIGN.md, a directory holding one, or a built-in preset.
+	Design string
+	// Dir is the directory the design belongs to; the command's files go in
+	// its .docyard directory.
+	Dir  string
+	Port int // 0 uses the default
+	// Check builds the site instead of serving it, and fails when a page is
+	// missing from the result.
+	Check bool
+	// Output, with Check, is where the built site is copied to.
+	Output string
+}
+
+// designFile names the design to show: the DESIGN.md that Design is or holds,
+// or else the preset it names.
+func designFile(dir, design string) (string, error) {
+	if design == "" {
+		design = "."
+	}
+	path := design
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	info, err := os.Stat(path)
+	switch {
+	case err != nil:
+		// Not a file: a preset name, which the site checks.
+		if strings.ContainsAny(design, `/\`) || filepath.Ext(design) != "" {
+			return "", fmt.Errorf("design %q: %w", design, err)
+		}
+		return design, nil
+	case info.IsDir():
+		path = filepath.Join(path, "DESIGN.md")
+		if _, err := os.Stat(path); err != nil {
+			return "", fmt.Errorf("design %q has no DESIGN.md; name a DESIGN.md, a preset, or a directory holding one", design)
+		}
+	}
+	return path, nil
+}
+
+// PreviewDesign shows a design on the specimen: it serves the specimen, which
+// restarts when the design's files change, or with s.Check builds it and
+// checks that every page came out.
+func PreviewDesign(s Specimen, o Options) error {
+	design, err := designFile(s.Dir, s.Design)
+	if err != nil {
+		return err
+	}
+	if err := config.IgnoreWorkspace(s.Dir); err != nil {
+		return err
+	}
+	// Both directories sit directly in .docyard, as a project's workspace does.
+	// One level deeper, Tailwind found only a tenth of the theme's responsive
+	// classes and the specimen rendered without its layout.
+	work := filepath.Join(s.Dir, config.WorkspaceDir)
+	root := filepath.Join(work, "design-specimen")
+	if err := site.UnpackSpecimen(root); err != nil {
+		return err
+	}
+	p, err := config.Resolve(config.Source{ConfigPath: filepath.Join(root, config.Filenames[0]), Dir: root})
+	if err != nil {
+		return err
+	}
+	p.Config.Site.Design = design
+	p.Config.Site.Output = "dist"
+	if s.Port != 0 {
+		p.Config.Dev.Port = s.Port
+	}
+	o.Workspace = filepath.Join(work, "design-site")
+	o.APIDir = filepath.Join(root, "api")
+
+	if !s.Check {
+		return Dev(p, o, nil)
+	}
+	if err := Build(p, o); err != nil {
+		return err
+	}
+	built := filepath.Join(root, p.Config.Site.Output)
+	if err := checkRoutes(built); err != nil {
+		return err
+	}
+	if s.Output != "" {
+		if err := os.RemoveAll(s.Output); err != nil {
+			return err
+		}
+		if err := fsutil.CopyTree(built, s.Output); err != nil {
+			return err
+		}
+		built = s.Output
+	}
+	if o.Stderr != nil {
+		fmt.Fprintf(o.Stderr, "docyard: the specimen built with every page, in %s\n", built)
+	}
+	return nil
+}
+
+// checkRoutes fails when a page of the specimen is missing from the built
+// site. Nuxt leaves out a page that fails to render and still exits with
+// status 0, which would let a broken design pass.
+func checkRoutes(dir string) error {
+	routes, err := site.SpecimenRoutes()
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, route := range routes {
+		// A static build writes a page as route.html, the home page as index.html.
+		file := filepath.FromSlash(route) + ".html"
+		if route == "/" {
+			file = "index.html"
+		}
+		if _, err := os.Stat(filepath.Join(dir, file)); err != nil {
+			missing = append(missing, route)
+		}
+	}
+	if len(missing) > 0 {
+		return errors.New("the design left these specimen pages out of the build: " + strings.Join(missing, ", "))
+	}
+	return nil
+}

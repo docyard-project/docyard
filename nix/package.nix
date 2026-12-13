@@ -1,5 +1,6 @@
-# The docyard command line, built from source. The theme and site template are
-# packed into the binary by `go generate` before the build.
+# The docyard command line, built from source. The theme, the site template,
+# and the design specimen are packed into the binary by `go generate` before
+# the build.
 {
   lib,
   buildGoModule,
@@ -21,6 +22,11 @@ in
         ../packages/docyard-theme
         ../packages/docyard-npm/package.json
         ../templates/site
+        ../templates/specimen
+        # The demo pages the design specimen shows.
+        ../demo/content
+        ../demo/public/image.svg
+        ../demo/public/references.bib
       ];
     };
     modRoot = "packages/docyard";

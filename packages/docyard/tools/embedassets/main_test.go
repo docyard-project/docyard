@@ -47,8 +47,8 @@ func names(t *testing.T, archive []byte) []string {
 	}
 }
 
-func fixture(t *testing.T) (theme, template string) {
-	theme = tree(t, map[string]string{
+func fixture(t *testing.T) sources {
+	theme := tree(t, map[string]string{
 		"package.json":              `{"files": ["app", "nuxt.config.ts", "designs/*/DESIGN.md"]}`,
 		"nuxt.config.ts":            "export default {}",
 		"app/app.vue":               "<template />",
@@ -60,7 +60,7 @@ func fixture(t *testing.T) (theme, template string) {
 		"test/unit.ts":              "",
 		"vitest.config.ts":          "",
 	})
-	template = tree(t, map[string]string{
+	template := tree(t, map[string]string{
 		"package.json":            "{}",
 		"bun.lock":                "{}",
 		"bun.nix":                 "{}",
@@ -70,12 +70,26 @@ func fixture(t *testing.T) (theme, template string) {
 		"node_modules/x/y.js":     "",
 		".nuxt/gen.ts":            "",
 	})
-	return theme, template
+	specimen := tree(t, map[string]string{
+		"docyard.toml":     "",
+		"content/index.md": "",
+		"api/x.docs.json":  "{}",
+		"README.md":        "",
+	})
+	demo := tree(t, map[string]string{
+		"content/components.md":  "",
+		"content/blog/post.md":   "",
+		"content/legal/terms.md": "",
+		"content/benchmarks.md":  "",
+		"public/image.svg":       "",
+		"public/benchmarks.json": "",
+	})
+	return sources{theme: theme, template: template, specimen: specimen, demo: demo, demoPages: []string{"content/components.md", "content/blog", "content/legal", "public/image.svg"}}
 }
 
 func TestPackShipsWhatThePackagesPublish(t *testing.T) {
-	theme, template := fixture(t)
-	archive, err := pack(theme, template)
+	src := fixture(t)
+	archive, err := pack(src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +100,13 @@ func TestPackShipsWhatThePackagesPublish(t *testing.T) {
 		"content.config.ts",
 		"nuxt.config.ts",
 		"package.json",
+		"specimen/api/x.docs.json",
+		"specimen/content/blog/post.md",
+		"specimen/content/components.md",
+		"specimen/content/index.md",
+		"specimen/content/legal/terms.md",
+		"specimen/docyard.toml",
+		"specimen/public/image.svg",
 		"theme/app/app.vue",
 		"theme/app/utils/x.ts",
 		"theme/designs/buoy/DESIGN.md",
@@ -98,16 +119,16 @@ func TestPackShipsWhatThePackagesPublish(t *testing.T) {
 }
 
 func TestPackIsReproducible(t *testing.T) {
-	theme, template := fixture(t)
-	a, err := pack(theme, template)
+	src := fixture(t)
+	a, err := pack(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	later := filepath.Join(theme, "nuxt.config.ts")
+	later := filepath.Join(src.theme, "nuxt.config.ts")
 	if err := os.Chmod(later, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b, err := pack(theme, template)
+	b, err := pack(src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,21 +138,21 @@ func TestPackIsReproducible(t *testing.T) {
 }
 
 func TestPackFailsWhenAListedEntryIsMissing(t *testing.T) {
-	theme, template := fixture(t)
-	if err := os.Remove(filepath.Join(theme, "nuxt.config.ts")); err != nil {
+	src := fixture(t)
+	if err := os.Remove(filepath.Join(src.theme, "nuxt.config.ts")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pack(theme, template); err == nil || !strings.Contains(err.Error(), "nuxt.config.ts") {
+	if _, err := pack(src); err == nil || !strings.Contains(err.Error(), "nuxt.config.ts") {
 		t.Fatalf("want an error naming nuxt.config.ts, got %v", err)
 	}
 }
 
 func TestPackFailsWithoutALockfile(t *testing.T) {
-	theme, template := fixture(t)
-	if err := os.Remove(filepath.Join(template, "bun.lock")); err != nil {
+	src := fixture(t)
+	if err := os.Remove(filepath.Join(src.template, "bun.lock")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pack(theme, template); err == nil || !strings.Contains(err.Error(), "bun.lock") {
+	if _, err := pack(src); err == nil || !strings.Contains(err.Error(), "bun.lock") {
 		t.Fatalf("want an error naming bun.lock, got %v", err)
 	}
 }

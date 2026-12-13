@@ -1,6 +1,7 @@
-// Command embedassets packs the theme and the managed site template into the
-// archive the command line carries. Run it with `go generate ./...` from the
-// Go module before building anything that includes the command line.
+// Command embedassets packs the theme, the managed site template, and the
+// design specimen into the archive the command line carries. Run it with
+// `go generate ./...` from the Go module before building anything that
+// includes the command line.
 //
 // The theme contributes what its package.json "files" list publishes, so the
 // embedded copy and the npm package cannot differ. Tests are left out.
@@ -24,15 +25,45 @@ import (
 // templateEntries are the files of the managed site application.
 var templateEntries = []string{"app", "bun.lock", "content.config.ts", "nuxt.config.ts", "package.json"}
 
+// specimenEntries are the specimen's own files: its configuration, its home
+// page, and the API files it shows instead of extracting.
+var specimenEntries = []string{"docyard.toml", "content", "api"}
+
+// demoPages are the demo's pages and files the specimen shows as well. The
+// demo's other pages need its own application.
+var demoPages = []string{
+	"content/about.md",
+	"content/blog",
+	"content/components.md",
+	"content/contact.md",
+	"content/heroes.md",
+	"content/legal",
+	"content/mdc.md",
+	"content/notebook.ipynb",
+	"content/papers",
+	"content/quarto.qmd",
+	"content/references.md",
+	"public/image.svg",
+	"public/references.bib",
+}
+
+// sources are the directories the archive is packed from.
+type sources struct {
+	theme, template, specimen, demo string
+	demoPages                       []string
+}
+
 var skippedDirs = map[string]bool{"node_modules": true, ".nuxt": true, ".output": true, "__tests__": true}
 
 func main() {
 	theme := flag.String("theme", "", "theme package directory")
 	template := flag.String("template", "", "managed site template directory")
+	specimen := flag.String("specimen", "", "design specimen directory")
+	demo := flag.String("demo", "", "demo site directory")
 	out := flag.String("out", "assets.tar.gz", "archive to write")
 	flag.Parse()
 
-	archive, err := pack(*theme, *template)
+	archive, err := pack(sources{theme: *theme, template: *template, specimen: *specimen, demo: *demo, demoPages: demoPages})
 	if err == nil {
 		err = os.WriteFile(*out, archive, 0o644)
 	}
@@ -42,9 +73,11 @@ func main() {
 	}
 }
 
-// pack returns a reproducible gzipped tar: the template at the top level and
-// the theme under theme/.
-func pack(theme, template string) ([]byte, error) {
+// pack returns a reproducible gzipped tar: the template at the top level, the
+// theme under theme/, and the specimen with the demo pages it shows under
+// specimen/.
+func pack(src sources) ([]byte, error) {
+	theme, template := src.theme, src.template
 	files := map[string]string{} // archive name -> source path
 
 	themeEntries, err := published(theme)
@@ -58,6 +91,16 @@ func pack(theme, template string) ([]byte, error) {
 	}
 	for _, entry := range templateEntries {
 		if err := collect(files, template, entry, ""); err != nil {
+			return nil, err
+		}
+	}
+	for _, entry := range specimenEntries {
+		if err := collect(files, src.specimen, entry, "specimen"); err != nil {
+			return nil, err
+		}
+	}
+	for _, entry := range src.demoPages {
+		if err := collect(files, src.demo, entry, "specimen"); err != nil {
 			return nil, err
 		}
 	}
