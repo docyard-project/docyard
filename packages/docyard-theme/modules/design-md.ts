@@ -11,7 +11,7 @@ import {
 import {
   generateCss,
   parseFrontmatter,
-  readSiblingExtraCss,
+  readDesignFile,
   resolveExtends,
   validateTokens,
 } from "./runtime/utils/design-tokens";
@@ -66,6 +66,8 @@ export default defineNuxtModule({
     // `:root { --ui-bg: ... }`-style rules can win the cascade over the token
     // defaults instead of being overwritten by them.
     let extraCss: string | null = null;
+    // Every file the design is read from, for the development server to watch.
+    const designFiles: string[] = [];
     const mode = process.env.DOCYARD_THEME_MODE || "auto";
 
     if (mode === "disabled") {
@@ -106,17 +108,11 @@ export default defineNuxtModule({
         }
       }
 
-      if (path && existsSync(path)) {
-        try {
-          const yaml = readFileSync(path, "utf-8");
-          userFrontmatter = parseFrontmatter(yaml, parse);
-        } catch (err) {
-          console.warn(
-            `[docyard:theme] Warning parsing YAML from ${path}: ${err}`,
-          );
-        }
-
-        extraCss = readSiblingExtraCss(path);
+      if (path) {
+        const design = readDesignFile(path, parse);
+        userFrontmatter = design.tokens;
+        extraCss = design.extraCss;
+        designFiles.push(...design.files);
       }
     }
 
@@ -125,6 +121,15 @@ export default defineNuxtModule({
     // over the theme defaults; the preset's extra.css loads before the
     // site's own.
     const resolved = resolveExtends(userFrontmatter, designsDir, parse);
+    designFiles.push(...resolved.files);
+
+    // The design reaches the app config, the content module's highlight
+    // option, and hashed stylesheet links, all fixed when modules run, so an
+    // edit restarts the development server, which runs this module again.
+    // Nuxt watches an absolute path outside the source directory as well.
+    if (nuxt.options.dev) {
+      nuxt.options.watch.push(...designFiles);
+    }
     const merged = defu(
       resolved.tokens,
       resolved.parent,

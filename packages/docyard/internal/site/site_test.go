@@ -314,6 +314,18 @@ func TestEnvSelectsTheDesign(t *testing.T) {
 		t.Errorf("file: %s %s", got["DOCYARD_THEME_MODE"], got["DOCYARD_THEME_PATH_OVERRIDE"])
 	}
 
+	// An absolute path is used as it is, not joined onto the project root.
+	elsewhere := filepath.Join(t.TempDir(), "DESIGN.md")
+	if err := os.WriteFile(elsewhere, []byte("---\n---"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p = project(t, "")
+	p.Config.Site.Design = elsewhere
+	got = env(t, p, nil, nil)
+	if got["DOCYARD_THEME_MODE"] != "path" || got["DOCYARD_THEME_PATH_OVERRIDE"] != elsewhere {
+		t.Errorf("absolute file: %s %s", got["DOCYARD_THEME_MODE"], got["DOCYARD_THEME_PATH_OVERRIDE"])
+	}
+
 	if got = env(t, project(t, "[site]\ndesign = \"none\""), nil, nil); got["DOCYARD_THEME_MODE"] != "disabled" {
 		t.Errorf("none: %s", got["DOCYARD_THEME_MODE"])
 	}

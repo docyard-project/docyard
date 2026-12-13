@@ -103,9 +103,12 @@ func designEnv(env map[string]string, p *config.Project) error {
 		env["DOCYARD_THEME_JSON_OVERRIDE"] = jsonValue(map[string]string{"extends": design})
 		return nil
 	}
-	file := filepath.Join(p.Root, design)
+	file := design
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(p.Root, design)
+	}
 	if info, err := os.Stat(file); err != nil || info.IsDir() {
-		return fmt.Errorf("site.design: %q is neither a file in the project, \"none\", nor a preset (%s)", design, strings.Join(presets, ", "))
+		return fmt.Errorf("site.design: %q is neither a file, \"none\", nor a preset (%s)", design, strings.Join(presets, ", "))
 	}
 	usePath(file)
 	return nil

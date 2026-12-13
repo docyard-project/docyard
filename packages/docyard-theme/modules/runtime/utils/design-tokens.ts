@@ -29,9 +29,40 @@ export function parseFrontmatter(
 // in an extra.css next to a DESIGN.md -- how the built-in presets ship their
 // look beyond color/font/radius tokens.
 export function readSiblingExtraCss(designPath: string): string | null {
-  const extraCssPath = join(dirname(designPath), "extra.css");
+  const extraCssPath = siblingExtraCssPath(designPath);
   if (!existsSync(extraCssPath)) return null;
   return readFileSync(extraCssPath, "utf-8");
+}
+
+function siblingExtraCssPath(designPath: string): string {
+  return join(dirname(designPath), "extra.css");
+}
+
+export type DesignFile = {
+  tokens: Record<string, unknown>;
+  extraCss: string | null;
+  // The files the design is read from, the extra.css even when there is
+  // none yet, so the development server can restart when one changes.
+  files: string[];
+};
+
+// Reads a site's DESIGN.md and its sibling extra.css. Malformed frontmatter
+// is an error naming the file, never a silent fallback to the defaults.
+export function readDesignFile(
+  path: string,
+  parse: (str: string) => unknown,
+): DesignFile {
+  let tokens: Record<string, unknown>;
+  try {
+    tokens = parseFrontmatter(readFileSync(path, "utf-8"), parse);
+  } catch (err) {
+    throw new Error(`[docyard:theme] ${path}: ${err}`, { cause: err });
+  }
+  return {
+    tokens,
+    extraCss: readSiblingExtraCss(path),
+    files: [path, siblingExtraCssPath(path)],
+  };
 }
 
 // Preset names are the subdirectories of the designs directory that hold a
@@ -54,6 +85,8 @@ export type ResolvedExtends = {
   parent: Record<string, unknown>;
   // The preset's extra.css, loaded before the site's own.
   parentExtraCss: string | null;
+  // The files the presets are read from (see DesignFile.files).
+  files: string[];
 };
 
 // Resolves a site design's `extends: <preset>` against designsDir. Only
@@ -68,7 +101,7 @@ export function resolveExtends(
 ): ResolvedExtends {
   const { extends: name, ...own } = tokens;
   if (name === undefined || name === null) {
-    return { tokens: own, parent: {}, parentExtraCss: null };
+    return { tokens: own, parent: {}, parentExtraCss: null, files: [] };
   }
   const presets = listPresets(designsDir);
   const load = (preset: unknown, from?: string) => {
@@ -82,12 +115,18 @@ export function resolveExtends(
       path,
       tokens: parseFrontmatter(readFileSync(path, "utf-8"), parse),
       css: readSiblingExtraCss(path),
+      files: [path, siblingExtraCssPath(path)],
     };
   };
   const preset = load(name);
   const { extends: baseName, ...presetTokens } = preset.tokens;
   if (baseName === undefined || baseName === null) {
-    return { tokens: own, parent: presetTokens, parentExtraCss: preset.css };
+    return {
+      tokens: own,
+      parent: presetTokens,
+      parentExtraCss: preset.css,
+      files: preset.files,
+    };
   }
   if (baseName === name) {
     throw new Error(
@@ -105,6 +144,7 @@ export function resolveExtends(
     tokens: own,
     parent: mergeTokens(presetTokens, base.tokens),
     parentExtraCss: css.length ? css.join("\n") : null,
+    files: [...preset.files, ...base.files],
   };
 }
 

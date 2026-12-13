@@ -9,12 +9,13 @@ import {
   rmSync,
   readdirSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   generateCss,
   listPresets,
   parseFrontmatter as parseFrontmatterWith,
+  readDesignFile,
   readSiblingExtraCss as resolveSiblingExtraCss,
   resolveExtends,
   validateTokens,
@@ -434,6 +435,42 @@ describe("shipped DESIGN.md files", () => {
   });
 });
 
+describe("readDesignFile", () => {
+  const tmpDirs: string[] = [];
+  afterEach(() => {
+    for (const dir of tmpDirs.splice(0))
+      rmSync(dir, { recursive: true, force: true });
+  });
+  const design = (md: string, css?: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), "docyard-design-file-test-"));
+    tmpDirs.push(dir);
+    writeFileSync(join(dir, "DESIGN.md"), md);
+    if (css !== undefined) writeFileSync(join(dir, "extra.css"), css);
+    return join(dir, "DESIGN.md");
+  };
+
+  it("reads the tokens and the sibling extra.css", () => {
+    const path = design("---\nextends: beacon\n---", ".site {}");
+    expect(readDesignFile(path, parse)).toEqual({
+      tokens: { extends: "beacon" },
+      extraCss: ".site {}",
+      files: [path, join(dirname(path), "extra.css")],
+    });
+  });
+
+  it("lists the extra.css it would read even when there is none", () => {
+    const path = design("---\nextends: beacon\n---");
+    const res = readDesignFile(path, parse);
+    expect(res.extraCss).toBe(null);
+    expect(res.files).toEqual([path, join(dirname(path), "extra.css")]);
+  });
+
+  it("rejects malformed frontmatter instead of falling back to defaults", () => {
+    const path = design("---\nkey:\n\t- bad\n---");
+    expect(() => readDesignFile(path, parse)).toThrow(path);
+  });
+});
+
 describe("resolveExtends", () => {
   const tmpDirs: string[] = [];
   afterEach(() => {
@@ -465,7 +502,23 @@ describe("resolveExtends", () => {
       tokens: { colors: { chromaScale: 1 } },
       parent: {},
       parentExtraCss: null,
+      files: [],
     });
+  });
+
+  it("lists every file the presets are read from, present or not", () => {
+    // The development server restarts when one of them changes, including
+    // an extra.css that is created after it started.
+    const dir = makeDesigns({
+      base,
+      child: { md: "---\nextends: base\n---" },
+    });
+    expect(resolveExtends({ extends: "child" }, dir, parse).files).toEqual([
+      join(dir, "child", "DESIGN.md"),
+      join(dir, "child", "extra.css"),
+      join(dir, "base", "DESIGN.md"),
+      join(dir, "base", "extra.css"),
+    ]);
   });
 
   it("strips a null extends", () => {
