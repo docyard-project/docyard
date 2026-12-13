@@ -41,6 +41,7 @@ keeps the built site, for taking screenshots of it.`,
 		},
 	}
 	preview.Flags().IntVar(&s.Port, "port", 0, "Port (default: dev.port)")
+	preview.Flags().StringVar(&s.Host, "host", "", "Address to listen on, e.g. a tailnet address (default: this machine only)")
 	preview.Flags().BoolVar(&s.Check, "check", false, "Build the specimen and check every page came out, instead of serving it")
 	preview.Flags().StringVar(&s.Output, "output", "", "With --check, copy the built site to this directory")
 	preview.Flags().BoolVar(&o.NoInstall, "no-install", false, "The application's dependencies are already installed")

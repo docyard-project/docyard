@@ -21,6 +21,9 @@ type Specimen struct {
 	// its .docyard directory.
 	Dir  string
 	Port int // 0 uses the default
+	// Host is the address the development server listens on, such as a
+	// tailnet address; empty keeps Nuxt's default, this machine only.
+	Host string
 	// Check builds the site instead of serving it, and fails when a page is
 	// missing from the result.
 	Check bool
@@ -87,7 +90,7 @@ func PreviewDesign(s Specimen, o Options) error {
 	o.APIDir = filepath.Join(root, "api")
 
 	if !s.Check {
-		return Dev(p, o, nil)
+		return Dev(p, o, s.devArgs())
 	}
 	if err := Build(p, o); err != nil {
 		return err
@@ -134,4 +137,12 @@ func checkRoutes(dir string) error {
 		return errors.New("the design left these specimen pages out of the build: " + strings.Join(missing, ", "))
 	}
 	return nil
+}
+
+// devArgs are the flags passed on to Nuxt's development server.
+func (s Specimen) devArgs() []string {
+	if s.Host == "" {
+		return nil
+	}
+	return []string{"--host", s.Host}
 }

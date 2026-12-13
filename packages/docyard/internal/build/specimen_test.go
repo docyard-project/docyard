@@ -79,3 +79,13 @@ func TestCheckRoutesNamesTheMissingPages(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDevArgsPassTheHostOn(t *testing.T) {
+	if got := (Specimen{}).devArgs(); len(got) != 0 {
+		t.Errorf("no host: %v", got)
+	}
+	got := Specimen{Host: "100.64.0.1"}.devArgs()
+	if len(got) != 2 || got[0] != "--host" || got[1] != "100.64.0.1" {
+		t.Errorf("host: %v", got)
+	}
+}

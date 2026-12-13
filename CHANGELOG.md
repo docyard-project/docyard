@@ -16,6 +16,7 @@ and uses its section as the GitHub release notes.
   where the design had been read once at startup.
   `--check` builds the specimen instead and fails when a page is missing from the result,
   and `--output` keeps the built site.
+  `--host` makes the dev server listen on another address, such as a tailnet address.
 - A `DESIGN.md` with malformed frontmatter fails the build with an error naming the file.
   It used to print a warning and build with the default design.
 - `site.design` accepts an absolute path.
