@@ -86,11 +86,13 @@ const openSections = computed(() =>
   sections.value
     .map((section) => ({
       label: section.label,
+      code: section.code,
       items: filterNavigation(section.items, query.value),
     }))
     .filter((section) => section.items.length)
     .map((section) => ({
       label: section.label,
+      code: section.code,
       items: prepare(section.items),
       key: listKey(section.items),
     })),
@@ -158,7 +160,10 @@ watch([() => route.path, openKey, openSections, tocInSidebar], findTocTarget, {
           :id="`${id}-${index}`"
           class="docs-sidebar-section-label"
         >
-          {{ section.label }}
+          <code v-if="section.code" class="dy-nav-code">{{
+            section.label
+          }}</code>
+          <template v-else>{{ section.label }}</template>
         </p>
         <UContentNavigation
           :key="section.key"

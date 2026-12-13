@@ -19,6 +19,8 @@ export type SidebarNavItem = {
 
 export type SidebarSection<T extends SidebarNavItem> = {
   label?: string;
+  /** True when the label is a code symbol, set as inline code. */
+  code?: boolean;
   items: T[];
 };
 
@@ -303,7 +305,11 @@ export function deriveSidebarSections<T extends SidebarNavItem>(
 ): SidebarSection<T>[] {
   return sidebarSections(items).map((block) =>
     block.kind === "section"
-      ? { label: block.item.title || undefined, items: block.children }
+      ? {
+          label: block.item.title || undefined,
+          ...(block.item.code === true && { code: true }),
+          items: block.children,
+        }
       : { items: block.items },
   );
 }

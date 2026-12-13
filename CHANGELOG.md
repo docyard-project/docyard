@@ -29,7 +29,7 @@ and uses its section as the GitHub release notes.
   as a top-level group does when the sidebar lists the whole site.
   The second row of navigation under the header is gone.
 - The sidebar sets the entries of an API reference (modules, types, and members) as inline code,
-  as the prose does.
+  as the prose does, and the heading of an API's group too.
 - The title block of an OpenAPI page starts on the left edge of its content, not centered over it.
 - The site name in the header no longer loses the bottom of letters such as g and y.
 - The design specimen groups its pages under a guide, an API reference, and a blog,

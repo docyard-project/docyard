@@ -334,6 +334,23 @@ describe("deriveSidebarSections", () => {
     ]);
     expect(sections[1]?.items[0]?.title).toBe("Overview");
   });
+
+  it("passes on that an entry's title is a code symbol", () => {
+    const sections = deriveSidebarSections([
+      {
+        title: "pkg",
+        path: "/api/pkg",
+        code: true,
+        children: [{ title: "f", path: "/api/pkg/f", code: true }],
+      },
+      {
+        title: "Guide",
+        path: "/guide",
+        children: [{ title: "A", path: "/a" }],
+      },
+    ]);
+    expect(sections.map((s) => s.code)).toEqual([true, undefined]);
+  });
 });
 
 describe("filterNavigation / openAllGroups", () => {
