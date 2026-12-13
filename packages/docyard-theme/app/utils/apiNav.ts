@@ -19,6 +19,8 @@ export interface ApiNavNode {
   path: string;
   /** False on a group whose own page is its "Overview" child. */
   page?: boolean;
+  /** True when the title is a code symbol, which the sidebar sets as code. */
+  code?: boolean;
   children?: ApiNavNode[];
   [key: string]: unknown;
 }
@@ -79,11 +81,13 @@ export function nestApiTree(
   rows: readonly ApiTreeRow[],
 ): ApiNavNode {
   const root: ApiNavNode = { title, path: apiIndexHref(mount), children: [] };
+  // An API titled with its own name is a package name.
+  if (title === mount.name) root.code = true;
   const stack: ApiNavNode[] = [root];
   const base = apiRoot(mount);
   for (const [depth, name, slug] of rows) {
     const path = slug === "" ? apiIndexHref(mount) : `${base}/${slug}`;
-    const node: ApiNavNode = { title: name, path };
+    const node: ApiNavNode = { title: name, path, code: true };
     // A row deeper than its predecessor's children opens a group.
     const parent = stack[Math.min(depth, stack.length - 1)]!;
     (parent.children ??= []).push(node);
@@ -130,7 +134,12 @@ export function buildApiNavNodes(
       api.mount.name === current.name &&
       api.mount.site === current.site;
     if (isCurrent && rows) return nestApiTree(current, api.title, rows);
-    return { title: api.title, path: apiIndexHref(api.mount) };
+    const link: ApiNavNode = {
+      title: api.title,
+      path: apiIndexHref(api.mount),
+    };
+    if (api.title === api.mount.name) link.code = true;
+    return link;
   });
 }
 

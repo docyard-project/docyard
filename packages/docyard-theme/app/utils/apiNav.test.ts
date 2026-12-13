@@ -74,12 +74,12 @@ const v20: ApiMount = { name: "pkg", version: "v2.0", site: null };
 describe("nestApiTree", () => {
   const rows = buildApiTreeRows(pythonLikeFile());
   const node = nestApiTree(plainMount("pkg"), "Package", rows);
+  const queue = node.children?.find((c) => c.title === "Queue");
 
   it("makes groups with a same-path Overview child, leaves for the rest", () => {
     expect(node.path).toBe("/api/pkg");
     expect(node.page).toBe(false);
     expect(node.children?.[0]).toEqual({ title: "Overview", path: "/api/pkg" });
-    const queue = node.children?.find((c) => c.title === "Queue");
     expect(queue?.page).toBe(false);
     expect(queue?.children?.map((c) => c.title)).toEqual([
       "Overview",
@@ -88,7 +88,19 @@ describe("nestApiTree", () => {
     ]);
     expect(queue?.children?.[0]?.path).toBe("/api/pkg/Queue");
     const base = node.children?.find((c) => c.title === "Base");
-    expect(base).toEqual({ title: "Base", path: "/api/pkg/Base" });
+    expect(base).toEqual({ title: "Base", path: "/api/pkg/Base", code: true });
+  });
+
+  it("marks symbols as code, and leaves Overview and prose titles plain", () => {
+    expect(queue?.code).toBe(true);
+    expect(queue?.children?.map((c) => [c.title, c.code])).toEqual([
+      ["Overview", undefined],
+      ["put", true],
+      ["size", true],
+    ]);
+    // An API titled with its own name is a package name, a symbol too.
+    expect(nestApiTree(plainMount("pkg"), "pkg", rows).code).toBe(true);
+    expect(node.code).toBeUndefined();
   });
 
   it("links a version's index with its trailing slash and its items below it", () => {
@@ -135,6 +147,14 @@ describe("buildApiNavNodes", () => {
       "/api/pkg/v1.4/",
       "/api/pkg/v1.4/f",
     ]);
+  });
+  it("marks an API titled with its own name as code", () => {
+    const named = buildApiNavNodes(
+      [{ mount: plainMount("pkg"), title: "pkg" }],
+      null,
+      null,
+    );
+    expect(named[0]).toEqual({ title: "pkg", path: "/api/pkg", code: true });
   });
   it("lists every API as a link while the rows are unknown", () => {
     expect(buildApiNavNodes(apis, plainMount("b"), null)[1]).toEqual({

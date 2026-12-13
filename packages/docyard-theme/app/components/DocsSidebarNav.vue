@@ -174,8 +174,12 @@ watch([() => route.path, openKey, openSections, tocInSidebar], findTocTarget, {
               :aria-current="
                 link['aria-current'] === 'true' ? 'true' : undefined
               "
-              >{{ link.title }}</span
             >
+              <code v-if="link.code" class="dy-nav-code" :title="link.title">{{
+                link.title
+              }}</code>
+              <template v-else>{{ link.title }}</template>
+            </span>
           </template>
         </UContentNavigation>
       </div>
@@ -193,8 +197,12 @@ watch([() => route.path, openKey, openSections, tocInSidebar], findTocTarget, {
       <template #link-title="{ link }">
         <span
           :aria-current="link['aria-current'] === 'true' ? 'true' : undefined"
-          >{{ link.title }}</span
         >
+          <code v-if="link.code" class="dy-nav-code" :title="link.title">{{
+            link.title
+          }}</code>
+          <template v-else>{{ link.title }}</template>
+        </span>
       </template>
     </UContentNavigation>
     <ul
@@ -239,6 +247,21 @@ watch([() => route.path, openKey, openSections, tocInSidebar], findTocTarget, {
   user-select: none;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+/* A code symbol (an API entry) keeps the inline code look of the prose, a
+ * little smaller than the row text. A name too long for the row is cut with
+ * an ellipsis; its title attribute holds the whole name. */
+.docs-sidebar-nav code.dy-nav-code,
+nav[aria-label="Section navigation"] code.dy-nav-code,
+nav[aria-label="Mobile navigation"] code.dy-nav-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+  font-size: 0.8em;
 }
 
 /* Nested entries (blog posts, papers) often have long titles. Let them wrap
