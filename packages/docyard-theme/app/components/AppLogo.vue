@@ -54,7 +54,9 @@ const text = computed(
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.98rem;
-  line-height: 1;
+  /* The ellipsis needs overflow hidden, which clips descenders when the
+   * line box is only as tall as the font size. */
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
