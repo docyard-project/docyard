@@ -377,10 +377,6 @@ const searchAsField = computed(() => {
     </template>
   </UHeader>
 
-  <!-- Navigation "header": the active section's children, as a second row
-       under the header. Renders nothing otherwise. -->
-  <DocsSubnav :navigation="navigationWithExtras" />
-
   <!-- docyard.breadcrumbs "bar": a full-width band stuck directly under the
        header on every page that has a trail. Renders nothing otherwise. -->
   <DocsBreadcrumbsBar />

@@ -301,8 +301,7 @@ html {
   --dy-sticky-gap: 0px;
   --dy-anchor-gap: 1rem;
   --dy-chrome-height: calc(
-    var(--ui-header-height) + var(--dy-subnav-height, 0px) +
-      var(--dy-breadcrumbs-height, 0px)
+    var(--ui-header-height) + var(--dy-breadcrumbs-height, 0px)
   );
   --dy-sticky-top: calc(var(--dy-chrome-height) + var(--dy-sticky-gap));
 }
@@ -350,7 +349,6 @@ html {
   .dy-shell aside,
   .dy-toc,
   .dy-breadcrumbs-bar,
-  .dy-subnav,
   .dy-surround,
   .dy-article-footer,
   footer,
@@ -469,8 +467,7 @@ header[data-slot="root"] {
 ) {
   padding-inline: var(--dy-edge);
 }
-.dy-breadcrumbs-bar,
-.dy-subnav {
+.dy-breadcrumbs-bar {
   background: var(--dy-bar-bg);
 }
 .dy-breadcrumbs-bar-inner {

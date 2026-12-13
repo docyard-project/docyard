@@ -1378,85 +1378,6 @@ header nav [data-slot="linkTitle"] {
   --dy-breadcrumbs-height: 2.5rem;
 }
 
-/* Second navigation row (navigation "header", see DocsSubnav)
- * ------------------------------------------------------------------------
- * A full-width band stuck under the site header on large screens. Its
- * height, --dy-subnav-height, is 0px while the row is absent, and counts
- * toward every sticky offset below the header (--dy-chrome-height). */
-:root {
-  --dy-subnav-height: 0px;
-}
-.dy-subnav {
-  display: none;
-}
-@media (min-width: 1024px) {
-  :root:has(.dy-subnav) {
-    --dy-subnav-height: 3rem;
-  }
-  .dy-subnav {
-    display: block;
-    position: sticky;
-    top: var(--ui-header-height);
-    z-index: 40;
-    height: var(--dy-subnav-height);
-    border-bottom: 1px solid var(--ui-border);
-    background: color-mix(in oklab, var(--ui-bg) 85%, transparent);
-    backdrop-filter: blur(8px);
-  }
-  .dy-subnav-inner {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    max-width: var(--ui-container);
-    margin-inline: auto;
-    padding-inline: var(--dy-edge, 2rem);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  /* The row's entries start at the header's content edge. The entry of
-   * the current group is marked by its color and a rule on the band's
-   * bottom edge, whatever a preset does to other navigation links. */
-  .dy-subnav-menu {
-    height: 100%;
-    margin-inline-start: -0.625rem;
-  }
-  .dy-subnav-menu :is([data-slot="list"], [data-slot="item"]) {
-    height: 100%;
-  }
-  .dy-subnav-menu a[data-slot="link"] {
-    position: relative;
-    height: 100%;
-    padding-block: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    font-size: var(--dy-nav-size, 0.875rem);
-    font-weight: 500;
-    color: var(--ui-text-muted);
-    white-space: nowrap;
-  }
-  .dy-subnav-menu a[data-slot="link"]::before {
-    content: none;
-  }
-  .dy-subnav-menu a[data-slot="link"]::after {
-    content: "";
-    position: absolute;
-    inset: auto 0.625rem 0;
-    height: 2px;
-    background: transparent;
-  }
-  .dy-subnav-menu a[data-slot="link"]:hover {
-    color: var(--ui-text-highlighted);
-  }
-  .dy-subnav-menu a[data-slot="link"]:is([data-active], [aria-current="page"]) {
-    color: var(--ui-text-highlighted);
-  }
-  .dy-subnav-menu
-    a[data-slot="link"]:is([data-active], [aria-current="page"])::after {
-    background: var(--ui-primary);
-  }
-}
-
 .dy-breadcrumbs {
   display: flex;
   flex-wrap: wrap;
@@ -1540,7 +1461,7 @@ header nav [data-slot="linkTitle"] {
  * scrolls sideways instead of growing the band. */
 .dy-breadcrumbs-bar {
   position: sticky;
-  top: calc(var(--ui-header-height) + var(--dy-subnav-height));
+  top: var(--ui-header-height);
   z-index: 40;
   height: var(--dy-breadcrumbs-height);
   border-bottom: 1px solid var(--ui-border);

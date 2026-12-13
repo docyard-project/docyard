@@ -244,6 +244,23 @@ export function relabelSelfChildren<T extends SidebarNavItem>(
   }));
 }
 
+/**
+ * What the sidebar lists under navigation "header", where the header holds
+ * the top-level sections: the children of the section that holds the route,
+ * second-level entries kept whole. Each entry with children then heads a
+ * fixed sidebar section (see deriveSidebarSections), as a top-level entry
+ * does where the sidebar lists the whole site. Empty when the route sits in
+ * no section, or the section is a single page.
+ */
+export function activeSectionItems<T extends SidebarNavItem>(
+  items: T[],
+  routePath: string,
+): T[] {
+  const section = items.find((item) => navItemContainsRoute(item, routePath));
+  if (!section?.children?.length) return [];
+  return relabelSelfChildren(section.children as T[], section.path);
+}
+
 export type SidebarBlock<T extends SidebarNavItem> =
   | { kind: "pages"; items: T[] }
   | { kind: "section"; item: T; children: T[] };

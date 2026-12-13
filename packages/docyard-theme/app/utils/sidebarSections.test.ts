@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeSectionTab,
+  activeSectionItems,
   activeTopLevelTitle,
   buildSearchNavigation,
   filterNavigation,
@@ -504,5 +505,63 @@ describe("sectionTabs / activeSectionTab", () => {
       "Overview",
       "Design",
     ]);
+  });
+});
+
+describe("activeSectionItems", () => {
+  const tree: SidebarNavItem[] = [
+    { title: "Start", path: "/start" },
+    {
+      title: "Blog",
+      path: "/blog",
+      children: [
+        { title: "A", path: "/blog/a" },
+        { title: "B", path: "/blog/b" },
+      ],
+    },
+    {
+      title: "Docs",
+      path: "/docs",
+      children: [
+        { title: "Docs", path: "/docs" },
+        { title: "Install", path: "/docs/install" },
+        {
+          title: "Guide",
+          path: "/docs/guide",
+          children: [
+            { title: "One", path: "/docs/guide/one" },
+            { title: "Two", path: "/docs/guide/two" },
+          ],
+        },
+      ],
+    },
+  ];
+
+  it("lists the children of the section holding the page", () => {
+    expect(activeSectionItems(tree, "/blog/b").map((it) => it.path)).toEqual([
+      "/blog/a",
+      "/blog/b",
+    ]);
+  });
+
+  it("keeps groups whole, so each can head its own sidebar section", () => {
+    const items = activeSectionItems(tree, "/docs/guide/two");
+    expect(items.map((it) => it.title)).toEqual([
+      "Overview",
+      "Install",
+      "Guide",
+    ]);
+    expect(items[2]?.children?.map((it) => it.path)).toEqual([
+      "/docs/guide/one",
+      "/docs/guide/two",
+    ]);
+  });
+
+  it("is empty for a page that is a section of its own", () => {
+    expect(activeSectionItems(tree, "/start")).toEqual([]);
+  });
+
+  it("is empty outside the tree", () => {
+    expect(activeSectionItems(tree, "/elsewhere")).toEqual([]);
   });
 });

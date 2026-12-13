@@ -24,6 +24,10 @@ and uses its section as the GitHub release notes.
   with a name (`mark` in the accent color, then `label`) that links to `url`,
   and a list of `links` to sibling sites.
   Every site that uses the design shows the same bar.
+- With `header.navigation: header`, the sidebar lists the active top-level section
+  under its title, and each group in the section heads its own part of the list,
+  as a top-level group does when the sidebar lists the whole site.
+  The second row of navigation under the header is gone.
 
 ## 1.0.2
 

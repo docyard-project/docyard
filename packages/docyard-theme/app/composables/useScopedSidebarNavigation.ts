@@ -1,6 +1,8 @@
 import type { ContentNavigationItem } from "@nuxt/content";
-import { headerLevels } from "../utils/headerSubnav";
-import { navItemContainsRoute } from "../utils/sidebarSections";
+import {
+  activeSectionItems,
+  navItemContainsRoute,
+} from "../utils/sidebarSections";
 
 // A directory's index page (e.g. docs/4.authoring/index.md) becomes both the
 // section node itself (its title drives the collapsible group label) and,
@@ -25,18 +27,14 @@ function relabelSelfChild(
 }
 
 /**
- * When the header shows a top-level navbar (header.navigation "header"),
- * the left sidebar should only show the active top-level section's own
- * subtree -- otherwise every section's full tree stacks up in the sidebar at
- * once, which is what made docs-first sites with several top-level sections
- * feel impossibly deep. A section that holds groups shows them in a second
- * row under the header, and the sidebar lists the active group only (see
- * headerLevels). A single-page section (no children) resolves to an
- * empty list -- the docs layout hides the sidebar entirely rather than
- * echoing the header's site map next to a page that has no siblings. Falls
- * back to the full tree when there's no header nav to scope against
- * (sidebar mode), or when the current route isn't under any top-level
- * section (e.g. a header.extraLinks destination outside the content tree).
+ * What the left sidebar lists. With header.navigation "header" the header
+ * holds the top-level sections, and the sidebar lists the active section's
+ * children, each group heading its own part of the list (see
+ * activeSectionItems). A single-page section resolves to an empty list; the
+ * docs layout then hides the sidebar rather than echoing the header's site
+ * map next to a page that has no siblings. The full tree is the fallback
+ * when the current route is not under any top-level section (e.g. a
+ * header.extraLinks destination outside the content tree).
  *
  * Navigation "sidebar" lists the whole site. With "tabs" the list is the
  * active tab's pages, and empty on a page with no tab, such as the landing
@@ -51,12 +49,11 @@ export function useScopedSidebarNavigation(
   return computed<ContentNavigationItem[]>(() => {
     if (tabbed.value) return activeTab.value?.items ?? [];
     if (sidebarMode.value) return relabelSelfChild(navigation.value);
-    // Navigation "header": the active section, or the active group of a
-    // section that has a second row under the header (see headerLevels).
+    // Navigation "header": the active section's children.
     const inTree = navigation.value.some((item) =>
       navItemContainsRoute(item, route.path),
     );
     if (!inTree) return relabelSelfChild(navigation.value);
-    return headerLevels(navigation.value, route.path).sidebar;
+    return activeSectionItems(navigation.value, route.path);
   });
 }

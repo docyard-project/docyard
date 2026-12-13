@@ -7,10 +7,11 @@ import {
 } from "../utils/sidebarSections";
 
 /**
- * Splits top-level navigation into sidebar sections. Sections only apply in
- * the sidebar modes (header.navigation "sidebar" or "tabs"), where the sidebar lists the
- * whole site; in header mode the sidebar shows one section's subtree, so the
- * result is one unlabeled section holding the navigation unchanged.
+ * Splits the sidebar's top level into sections. In header mode that level is
+ * the active section's children, so each group among them heads a section of
+ * its own, as below. Configured sections apply only in the sidebar modes
+ * (header.navigation "sidebar" or "tabs"), where the sidebar lists the whole
+ * site.
  *
  * With `header.sidebarSections` set, the configured labeled groups are used
  * (see groupSidebarSections for ordering, the trailing unlabeled section,
@@ -28,8 +29,7 @@ export function useSidebarSections(navigation: Ref<ContentNavigationItem[]>) {
   const { isLatest } = useVersion();
   return computed<SidebarSection<ContentNavigationItem>[]>(() => {
     const header = appConfig.header;
-    if (!sidebarMode.value)
-      return groupSidebarSections(navigation.value, undefined);
+    if (!sidebarMode.value) return deriveSidebarSections(navigation.value);
     const configured = (
       header as { sidebarSections?: SidebarSectionConfig[] } | undefined
     )?.sidebarSections;
