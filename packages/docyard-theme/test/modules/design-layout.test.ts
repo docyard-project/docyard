@@ -40,6 +40,34 @@ describe("validateLayout", () => {
     ).not.toThrow();
   });
 
+  it("accepts a network bar with a list of links", () => {
+    expect(() =>
+      validateLayout({
+        network: {
+          mark: "P8N",
+          label: "docs",
+          url: "https://example.org/",
+          links: [{ label: "One", to: "https://example.org/one/" }],
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects network links that are not a list of labeled targets", () => {
+    expect(() => validateLayout({ network: { links: "one" } })).toThrow(
+      /layout\.network\.links must be a list/,
+    );
+    expect(() => validateLayout({ network: { links: ["one"] } })).toThrow(
+      /layout\.network\.links\[0\] must be an object/,
+    );
+    expect(() =>
+      validateLayout({ network: { links: [{ label: "One" }] } }),
+    ).toThrow(/layout\.network\.links\[0\] needs a "to"/);
+    expect(() =>
+      validateLayout({ network: { links: [{ label: "One", to: "/", x: 1 }] } }),
+    ).toThrow(/Unknown design layout key "layout\.network\.links\[0\]\.x"/);
+  });
+
   it("rejects a non-object block", () => {
     expect(() => validateLayout("top")).toThrow(/"layout" must be an object/);
     expect(() => validateLayout(["top"])).toThrow(/must be an object/);
@@ -121,6 +149,18 @@ describe("designLayoutToAppConfig", () => {
     });
   });
 
+  it("maps the network bar onto the header config", () => {
+    const network = {
+      mark: "P8N",
+      label: "docs",
+      url: "https://example.org/",
+      links: [{ label: "One", to: "https://example.org/one/" }],
+    };
+    expect(designLayoutToAppConfig({ network })).toEqual({
+      header: { network },
+    });
+  });
+
   it("keeps false flags", () => {
     expect(designLayoutToAppConfig({ sidebar: { filter: false } })).toEqual({
       header: { sidebarFilter: false },
@@ -171,12 +211,14 @@ describe("designLayoutToAppConfig", () => {
       toc: { placement: "sidebar", bottomPlacement: "header", title: "T" },
       header: { toggleSide: "left", menuDropdowns: false },
       colorMode: "light",
+      network: { label: "docs", links: [{ label: "One", to: "/one" }] },
     });
     const leaves: string[] = [];
     const walk = (obj: Record<string, unknown>, prefix: string) => {
       for (const [k, v] of Object.entries(obj)) {
         const path = prefix ? `${prefix}.${k}` : k;
-        if (v && typeof v === "object")
+        // The network bar is set and restored as one value.
+        if (v && typeof v === "object" && path !== "header.network")
           walk(v as Record<string, unknown>, path);
         else leaves.push(path);
       }

@@ -181,6 +181,14 @@ export default defineAppConfig({
   header: {
     to: "/",
     title: "",
+    // A bar above the header, set by a design's layout.network (see
+    // AppNetworkBar.vue). Null: no bar.
+    network: null as {
+      mark?: string;
+      label?: string;
+      url?: string;
+      links?: Array<{ label: string; to: string }>;
+    } | null,
     search: true,
     colorMode: true,
     // How the site navigates. "sidebar" (default): the docs layout's left nav

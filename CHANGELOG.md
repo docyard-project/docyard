@@ -20,6 +20,10 @@ and uses its section as the GitHub release notes.
 - A `DESIGN.md` with malformed frontmatter fails the build with an error naming the file.
   It used to print a warning and build with the default design.
 - `site.design` accepts an absolute path.
+- A design's `layout.network` adds a bar above the site header
+  with a name (`mark` in the accent color, then `label`) that links to `url`,
+  and a list of `links` to sibling sites.
+  Every site that uses the design shows the same bar.
 
 ## 1.0.2
 

@@ -12,6 +12,13 @@
 // active section's pages.
 export type Navigation = "sidebar" | "tabs" | "header";
 
+export type NetworkBar = {
+  mark?: string;
+  label?: string;
+  url?: string;
+  links?: Array<{ label: string; to: string }>;
+};
+
 export type DesignLayout = {
   navigation?: Navigation;
   breadcrumbs?: "none" | "inline" | "bar";
@@ -32,6 +39,10 @@ export type DesignLayout = {
     menuDropdowns?: boolean;
   };
   colorMode?: "auto" | "light" | "dark";
+  // A bar above the site header that is the same on every site using the
+  // design: a name (`mark` set apart in the accent color, then `label`) that
+  // links to `url`, and links to the sibling sites.
+  network?: NetworkBar;
   // Build time only: selects the code highlighting theme. "github" keeps the
   // fixed GitHub light/dark themes; "variables" colors tokens through CSS
   // variables that a design can override.
@@ -47,6 +58,7 @@ export type LayoutAppConfig = {
     sidebarFilter?: boolean;
     toggleSide?: "left" | "right";
     menuDropdowns?: boolean;
+    network?: NetworkBar;
   };
   docyard?: {
     breadcrumbs?: "none" | "inline" | "bar";
@@ -70,6 +82,7 @@ export const LAYOUT_APP_CONFIG_PATHS = [
   "header.sidebarFilter",
   "header.toggleSide",
   "header.menuDropdowns",
+  "header.network",
   "docyard.breadcrumbs",
   "docyard.colorMode",
   "toc.placement",
@@ -82,7 +95,13 @@ type Rule =
   // `also` lists string values accepted besides true and false.
   | { kind: "boolean"; also?: readonly string[] }
   | { kind: "string" }
-  | { kind: "object"; fields: Record<string, Rule> };
+  | { kind: "object"; fields: Record<string, Rule> }
+  // A list of objects; each item must set every key in `required`.
+  | {
+      kind: "list";
+      fields: Record<string, Rule>;
+      required: readonly string[];
+    };
 
 export const NAVIGATION_VALUES = ["sidebar", "tabs", "header"] as const;
 
@@ -122,6 +141,19 @@ const LAYOUT_SCHEMA: Record<string, Rule> = {
     },
   },
   colorMode: { kind: "enum", values: ["auto", "light", "dark"] },
+  network: {
+    kind: "object",
+    fields: {
+      mark: { kind: "string" },
+      label: { kind: "string" },
+      url: { kind: "string" },
+      links: {
+        kind: "list",
+        fields: { label: { kind: "string" }, to: { kind: "string" } },
+        required: ["label", "to"],
+      },
+    },
+  },
   syntax: { kind: "enum", values: ["github", "variables"] },
 };
 
@@ -180,6 +212,29 @@ function checkFields(
         }
         checkFields(val as Record<string, unknown>, rule.fields, name);
         break;
+      case "list":
+        if (!Array.isArray(val)) {
+          throw new Error(
+            `[docyard:theme] Invalid design layout value: ${name} must be a list (got: ${describe(val)})`,
+          );
+        }
+        val.forEach((item, i) => {
+          const at = `${name}[${i}]`;
+          if (!item || typeof item !== "object" || Array.isArray(item)) {
+            throw new Error(
+              `[docyard:theme] Invalid design layout value: ${at} must be an object (got: ${describe(item)})`,
+            );
+          }
+          checkFields(item as Record<string, unknown>, rule.fields, at);
+          for (const key of rule.required) {
+            if ((item as Record<string, unknown>)[key] == null) {
+              throw new Error(
+                `[docyard:theme] Invalid design layout value: ${at} needs a "${key}"`,
+              );
+            }
+          }
+        });
+        break;
     }
   }
 }
@@ -236,6 +291,7 @@ export function designLayoutToAppConfig(
     header.toggleSide = layout.header.toggleSide;
   if (layout.header?.menuDropdowns != null)
     header.menuDropdowns = layout.header.menuDropdowns;
+  if (layout.network != null) header.network = layout.network;
 
   if (layout.breadcrumbs != null) docyard.breadcrumbs = layout.breadcrumbs;
   if (layout.colorMode != null) docyard.colorMode = layout.colorMode;

@@ -117,6 +117,8 @@ provide("navigation", navigationItems);
     <AppSkipLink />
     <NuxtLoadingIndicator color="var(--ui-primary)" />
 
+    <AppNetworkBar />
+
     <AppHeader />
 
     <!-- Shown on archived-version pages only; no-op in single-version mode. -->
