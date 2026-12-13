@@ -30,6 +30,7 @@ and uses its section as the GitHub release notes.
   The second row of navigation under the header is gone.
 - The sidebar sets the entries of an API reference (modules, types, and members) as inline code,
   as the prose does.
+- The title block of an OpenAPI page starts on the left edge of its content, not centered over it.
 - The site name in the header no longer loses the bottom of letters such as g and y.
 - The design specimen groups its pages under a guide, an API reference, and a blog,
   and its address list drops the `/index` suffix of a directory's index page.

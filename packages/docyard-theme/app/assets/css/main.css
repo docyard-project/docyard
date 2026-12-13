@@ -526,7 +526,10 @@
   .dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-landing)) {
     padding-inline-end: var(--dy-rail-reserve);
   }
-  :where(.dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-landing)))
+  /* A wide column is not centered, so a header over it stays at its edge. */
+  :where(
+      .dy-shell--rail .dy-main:not(:has(.dy-toc, .dy-column--wide, .dy-landing))
+    )
     :where(.dy-page-header) {
     margin-inline: auto;
   }
