@@ -4,7 +4,7 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
-## 1.1.0
+## 1.0.3
 
 - `docyard design preview` shows a design on a specimen site
   with every page type, element, and component
