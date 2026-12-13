@@ -61,7 +61,7 @@ func TestCheckRoutesNamesTheMissingPages(t *testing.T) {
 	dir := t.TempDir()
 	// A static build writes a page as route.html; the home page is index.html.
 	for _, route := range routes {
-		if route == "/components" {
+		if route == "/guide/elements/components" {
 			continue
 		}
 		file := filepath.FromSlash(route) + ".html"
@@ -71,10 +71,10 @@ func TestCheckRoutesNamesTheMissingPages(t *testing.T) {
 		write(t, filepath.Join(dir, file), "")
 	}
 	err = checkRoutes(dir)
-	if err == nil || !strings.Contains(err.Error(), "/components") || strings.Contains(err.Error(), "/quarto") {
-		t.Fatalf("want an error naming only /components, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "/guide/elements/components") || strings.Contains(err.Error(), "/guide/authoring/quarto") {
+		t.Fatalf("want an error naming only /guide/elements/components, got %v", err)
 	}
-	write(t, filepath.Join(dir, "components.html"), "")
+	write(t, filepath.Join(dir, "guide", "elements", "components.html"), "")
 	if err := checkRoutes(dir); err != nil {
 		t.Fatal(err)
 	}

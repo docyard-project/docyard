@@ -28,6 +28,8 @@ and uses its section as the GitHub release notes.
   under its title, and each group in the section heads its own part of the list,
   as a top-level group does when the sidebar lists the whole site.
   The second row of navigation under the header is gone.
+- The design specimen groups its pages under a guide, an API reference, and a blog,
+  and its address list drops the `/index` suffix of a directory's index page.
 
 ## 1.0.2
 

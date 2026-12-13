@@ -84,7 +84,7 @@ func fixture(t *testing.T) sources {
 		"public/image.svg":       "",
 		"public/benchmarks.json": "",
 	})
-	return sources{theme: theme, template: template, specimen: specimen, demo: demo, demoPages: []string{"content/components.md", "content/blog", "content/legal", "public/image.svg"}}
+	return sources{theme: theme, template: template, specimen: specimen, demo: demo, demoPages: same("content/components.md", "content/blog", "content/legal", "public/image.svg")}
 }
 
 func TestPackShipsWhatThePackagesPublish(t *testing.T) {
@@ -154,5 +154,87 @@ func TestPackFailsWithoutALockfile(t *testing.T) {
 	}
 	if _, err := pack(src); err == nil || !strings.Contains(err.Error(), "bun.lock") {
 		t.Fatalf("want an error naming bun.lock, got %v", err)
+	}
+}
+
+// read returns the body of one file of the archive.
+func read(t *testing.T, archive []byte, name string) string {
+	t.Helper()
+	gz, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(gz)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			t.Fatalf("no %s in the archive", name)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hdr.Name == name {
+			b, err := io.ReadAll(tr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+	}
+}
+
+func TestPackMovesDemoPagesAndTheirLinks(t *testing.T) {
+	src := fixture(t)
+	body := "See [the post](/blog/post), [quarto](/quarto#top), and [paper](/papers/one).\n" +
+		"hero:\n  links:\n    - to: /components\n    - to: \"/elsewhere\"\n"
+	for name, content := range map[string]string{
+		"content/components.md": body,
+		"content/quarto.qmd":    "",
+		"content/papers/one.md": "",
+		"content/blog/post.md":  "",
+	} {
+		path := filepath.Join(src.demo, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src.demoPages = []demoPage{
+		{src: "content/components.md", dst: "content/1.guide/1.elements/components.md"},
+		{src: "content/quarto.qmd", dst: "content/1.guide/2.authoring/quarto.qmd"},
+		{src: "content/papers", dst: "content/1.guide/4.papers"},
+		{src: "content/blog"},
+	}
+	archive, err := pack(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := names(t, archive)
+	for _, want := range []string{
+		"specimen/content/1.guide/1.elements/components.md",
+		"specimen/content/1.guide/2.authoring/quarto.qmd",
+		"specimen/content/1.guide/4.papers/one.md",
+		"specimen/content/blog/post.md",
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("archive lacks %s", want)
+		}
+	}
+	if slices.Contains(got, "specimen/content/components.md") {
+		t.Error("a moved page is also kept at its old place")
+	}
+	moved := read(t, archive, "specimen/content/1.guide/1.elements/components.md")
+	for _, want := range []string{
+		"](/blog/post)",
+		"](/guide/authoring/quarto#top)",
+		"](/guide/papers/one)",
+		"to: /guide/elements/components\n",
+		`to: "/elsewhere"`,
+	} {
+		if !strings.Contains(moved, want) {
+			t.Errorf("moved page lacks %q:\n%s", want, moved)
+		}
 	}
 }

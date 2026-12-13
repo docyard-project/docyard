@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -29,28 +30,44 @@ var templateEntries = []string{"app", "bun.lock", "content.config.ts", "nuxt.con
 // page, and the API files it shows instead of extracting.
 var specimenEntries = []string{"docyard.toml", "content", "api"}
 
+// demoPage is a page or directory of the demo that the specimen shows, at
+// dst in the specimen when that differs from src.
+type demoPage struct{ src, dst string }
+
+// same lists demo pages the specimen keeps at their own paths.
+func same(paths ...string) []demoPage {
+	pages := make([]demoPage, len(paths))
+	for i, p := range paths {
+		pages[i] = demoPage{src: p}
+	}
+	return pages
+}
+
 // demoPages are the demo's pages and files the specimen shows as well. The
-// demo's other pages need its own application.
-var demoPages = []string{
-	"content/about.md",
-	"content/blog",
-	"content/components.md",
-	"content/contact.md",
-	"content/heroes.md",
+// demo's other pages need its own application. The demo lists its pages flat;
+// the specimen groups them under three sections, as a site of its size would.
+// A numeric prefix on a directory sets its place in the navigation.
+var demoPages = append([]demoPage{
+	{src: "content/components.md", dst: "content/1.guide/1.elements/components.md"},
+	{src: "content/heroes.md", dst: "content/1.guide/1.elements/heroes.md"},
+	{src: "content/quarto.qmd", dst: "content/1.guide/2.authoring/quarto.qmd"},
+	{src: "content/mdc.md", dst: "content/1.guide/2.authoring/mdc.md"},
+	{src: "content/notebook.ipynb", dst: "content/1.guide/2.authoring/notebook.ipynb"},
+	{src: "content/about.md", dst: "content/1.guide/3.templates/about.md"},
+	{src: "content/contact.md", dst: "content/1.guide/3.templates/contact.md"},
+	{src: "content/references.md", dst: "content/1.guide/3.templates/references.md"},
+	{src: "content/papers", dst: "content/1.guide/4.papers"},
+	{src: "content/blog", dst: "content/3.blog"},
+}, same(
 	"content/legal",
-	"content/mdc.md",
-	"content/notebook.ipynb",
-	"content/papers",
-	"content/quarto.qmd",
-	"content/references.md",
 	"public/image.svg",
 	"public/references.bib",
-}
+)...)
 
 // sources are the directories the archive is packed from.
 type sources struct {
 	theme, template, specimen, demo string
-	demoPages                       []string
+	demoPages                       []demoPage
 }
 
 var skippedDirs = map[string]bool{"node_modules": true, ".nuxt": true, ".output": true, "__tests__": true}
@@ -99,8 +116,9 @@ func pack(src sources) ([]byte, error) {
 			return nil, err
 		}
 	}
-	for _, entry := range src.demoPages {
-		if err := collect(files, src.demo, entry, "specimen"); err != nil {
+	links := map[string]string{} // the demo's route -> the route it moves to
+	for _, page := range src.demoPages {
+		if err := collectDemoPage(files, links, src.demo, page); err != nil {
 			return nil, err
 		}
 	}
@@ -118,6 +136,9 @@ func pack(src sources) ([]byte, error) {
 		body, err := os.ReadFile(files[name])
 		if err != nil {
 			return nil, err
+		}
+		if isSpecimenPage(name) {
+			body = moveLinks(body, links)
 		}
 		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Format: tar.FormatPAX}); err != nil {
 			return nil, err
@@ -190,4 +211,75 @@ func collect(files map[string]string, root, entry, prefix string) error {
 		}
 	}
 	return nil
+}
+
+// collectDemoPage adds a demo page or directory at its place in the specimen
+// and records where each page of it moved, so links to it can follow.
+func collectDemoPage(files map[string]string, links map[string]string, demo string, page demoPage) error {
+	moved := map[string]string{}
+	if err := collect(moved, demo, page.src, ""); err != nil {
+		return err
+	}
+	dst := page.dst
+	if dst == "" {
+		dst = page.src
+	}
+	for name, source := range moved {
+		target := path.Join("specimen", dst, strings.TrimPrefix(name, page.src))
+		if dst == page.src {
+			target = path.Join("specimen", name)
+		}
+		files[target] = source
+		from, to := pageRoute(name), pageRoute(strings.TrimPrefix(target, "specimen/"))
+		if from != "" && to != "" && from != to {
+			links[from] = to
+		}
+	}
+	return nil
+}
+
+// order finds the numeric prefix that orders a file or directory in the
+// navigation ("1.guide"), which is no part of its address.
+var order = regexp.MustCompile(`(^|/)\d+\.`)
+
+// pageRoute is the address of a page file below content/, or "" for any
+// other file.
+func pageRoute(name string) string {
+	rest, ok := strings.CutPrefix(name, "content/")
+	if !ok {
+		return ""
+	}
+	switch ext := path.Ext(rest); ext {
+	case ".md", ".qmd", ".ipynb", ".mdoc", ".markdoc":
+		route := "/" + order.ReplaceAllString(strings.TrimSuffix(rest, ext), "$1")
+		// A directory's index page is the directory's address.
+		if route = strings.TrimSuffix(route, "/index"); route == "" {
+			route = "/"
+		}
+		return route
+	}
+	return ""
+}
+
+// isSpecimenPage reports whether an archive entry is a page of the specimen
+// that can hold links.
+func isSpecimenPage(name string) bool {
+	rest, ok := strings.CutPrefix(name, "specimen/")
+	return ok && pageRoute(rest) != ""
+}
+
+// linkTarget finds the address in a Markdown link, `to: /address` in a
+// frontmatter or component field, or an href attribute, and the character
+// that ends it.
+var linkTarget = regexp.MustCompile(`(\]\(|\bto:\s*"?|href=")(/[^)"\s#]+)([)"#\s]|$)`)
+
+// moveLinks points links at the pages that moved.
+func moveLinks(body []byte, links map[string]string) []byte {
+	return linkTarget.ReplaceAllFunc(body, func(match []byte) []byte {
+		m := linkTarget.FindSubmatch(match)
+		if to, ok := links[string(m[2])]; ok {
+			return []byte(string(m[1]) + to + string(m[3]))
+		}
+		return match
+	})
 }

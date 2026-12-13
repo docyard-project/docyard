@@ -3,7 +3,9 @@ package site
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/schema"
@@ -25,7 +27,7 @@ func TestUnpackSpecimenWritesAProject(t *testing.T) {
 	if err := UnpackSpecimen(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"docyard.toml", "content/index.md", "content/components.md", "public/image.svg", "api/widgets.docs.json"} {
+	for _, name := range []string{"docyard.toml", "content/index.md", "content/1.guide/1.elements/components.md", "public/image.svg", "api/widgets.docs.json"} {
 		if !exists(filepath.Join(dir, name)) {
 			t.Errorf("missing %s", name)
 		}
@@ -51,13 +53,90 @@ func TestSpecimenRoutesFollowTheContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"/", "/components", "/blog", "/blog/quarto-tips", "/notebook", "/quarto", "/legal/privacy", "/api/widgets", "/api/docyard_demo_py"} {
+	for _, want := range []string{"/", "/guide", "/guide/elements/components", "/api", "/blog", "/blog/quarto-tips", "/guide/authoring/notebook", "/guide/authoring/quarto", "/legal/privacy", "/api/widgets", "/api/docyard_demo_py"} {
 		if !slices.Contains(routes, want) {
 			t.Errorf("no route %s in %v", want, routes)
 		}
 	}
-	if slices.Contains(routes, "/index") {
-		t.Error("the home page is /, not /index")
+	for _, route := range routes {
+		// A numeric prefix only orders a page's file, and is not part of its address.
+		if numbered.MatchString(route) {
+			t.Errorf("%s: a numeric prefix of a file name is no part of its address", route)
+		}
+		if route == "/index" || strings.HasSuffix(route, "/index") {
+			t.Errorf("%s: the index page of a directory is the directory's address", route)
+		}
+	}
+}
+
+// A realistic site has two or three top-level sections, so the specimen
+// groups the demo's flat pages into the guide, the API reference, and the
+// blog, whatever the demo adds.
+func TestSpecimenHasThreeTopLevelSections(t *testing.T) {
+	routes, err := SpecimenRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sections := map[string]bool{}
+	for _, route := range routes {
+		parts := strings.Split(strings.TrimPrefix(route, "/"), "/")
+		// The legal pages sit in the footer, not in the navigation.
+		if parts[0] != "" && parts[0] != "legal" {
+			sections[parts[0]] = true
+		}
+	}
+	var got []string
+	for section := range sections {
+		got = append(got, section)
+	}
+	slices.Sort(got)
+	if want := []string{"api", "blog", "guide"}; !slices.Equal(got, want) {
+		t.Errorf("top-level sections %v, want %v", got, want)
+	}
+}
+
+// numbered finds a path segment that still holds the prefix ordering its file.
+var numbered = regexp.MustCompile(`/\\d+\\.`)
+
+// internalLink finds the address of a Markdown link or a `to:` field.
+var internalLink = regexp.MustCompile(`(?:\]\(|\bto:\s*"?)(/[^)"\s#?]*)`)
+
+// Moving the demo's pages leaves links to their old places behind; this
+// fails on any link in the specimen that leads nowhere.
+func TestSpecimenLinksLeadToPages(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "specimen")
+	if err := UnpackSpecimen(dir); err != nil {
+		t.Fatal(err)
+	}
+	routes, err := SpecimenRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The demo's Markdoc page needs the demo's own application.
+	omitted := []string{"/markdoc"}
+	err = filepath.WalkDir(filepath.Join(dir, "content"), func(file string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		body, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		for _, m := range internalLink.FindAllStringSubmatch(string(body), -1) {
+			target := strings.TrimSuffix(m[1], "/")
+			if target == "" {
+				target = "/"
+			}
+			if slices.Contains(routes, target) || slices.Contains(omitted, target) || exists(filepath.Join(dir, "public", filepath.FromSlash(target))) {
+				continue
+			}
+			rel, _ := filepath.Rel(dir, file)
+			t.Errorf("%s links to %s, which is no page of the specimen", rel, m[1])
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

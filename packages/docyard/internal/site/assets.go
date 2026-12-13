@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -94,6 +95,10 @@ func UnpackSpecimen(dir string) error {
 	})
 }
 
+// orderPrefix finds the numeric prefix that orders a file or directory in the
+// navigation ("1.guide"), which is no part of its address.
+var orderPrefix = regexp.MustCompile(`(^|/)\d+\.`)
+
 // SpecimenRoutes lists the pages the specimen builds into, so a build that
 // silently dropped one (Nuxt exits with status 0 when a page fails to render)
 // can be told from a complete one. The theme adds the blog index.
@@ -109,8 +114,9 @@ func SpecimenRoutes() ([]string, error) {
 			if ext != ".md" && ext != ".qmd" && ext != ".ipynb" {
 				return nil
 			}
-			route := "/" + strings.TrimSuffix(page, ext)
-			if route == "/index" {
+			route := "/" + orderPrefix.ReplaceAllString(strings.TrimSuffix(page, ext), "$1")
+			// A directory's index page is the directory's address.
+			if route = strings.TrimSuffix(route, "/index"); route == "" {
 				route = "/"
 			}
 			routes = append(routes, route)

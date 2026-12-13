@@ -5,7 +5,7 @@ hero:
   variant: featured
   badge:
     label: All hero variants
-    to: /heroes
+    to: /guide/elements/heroes
   lead: Every page type, element, and component of a Docyard site, for developing a design.
   specs:
     - Design specimen
@@ -21,33 +21,21 @@ The pages below show a design on every part of a Docyard site.
 Editing the design's `DESIGN.md` or `extra.css`
 restarts the development server with the change.
 
-## Content elements
+## Guide
 
-[Component showcase](/components) puts every element and component on one page:
-text, lists, callouts, code, tables, figures, math, citations,
-steps, diagrams, and the Nuxt UI and Docyard components.
+The [guide](/guide) holds the pages that exercise the content.
+[Elements](/guide/elements/components) puts every element and component on one page
+and renders each layout of the landing hero.
+[Authoring](/guide/authoring/quarto) shows the same elements written as Quarto, MDC, and a notebook.
+[Templates](/guide/templates/about) covers the about, contact, and bibliography pages,
+and [Papers](/guide/papers/structured-citation) the paper template.
 
-[Hero variants](/heroes) renders each layout of the landing hero.
+## API
 
-## Authoring formats
+The [API reference](/api) lists the four generated references:
+a Python job queue, a Rust geometry crate, a TypeScript set of components, and an OpenAPI widgets service.
 
-- [Quarto](/quarto) is a `.qmd` file
-  with Quarto-only frontmatter keys and executable code-cell fences.
-- [MDC](/mdc) writes the component syntax by hand.
-- [Notebook](/notebook) is a Jupyter notebook with stream, result, and image outputs.
+## Blog
 
-## API references
-
-- [Python](/api/docyard_demo_py), a job queue;
-- [Rust](/api/docyard_demo_rs), a 2D geometry crate;
-- [TypeScript](/api/docyard-demo-ts), a set of components and utilities;
-- [OpenAPI](/api/widgets), a widgets service.
-
-## Page types
-
-[About](/about), [Contact](/contact), [Blog](/blog),
-[References](/references), and the papers
-([structured citation](/papers/structured-citation),
-[pasted BibTeX](/papers/bibtex-citation))
-each use their own template.
+The [blog](/blog) lists posts with tags and authors.
 The footer links to the [privacy](/legal/privacy) and [terms](/legal/terms) pages.
