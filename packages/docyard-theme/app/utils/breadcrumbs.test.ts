@@ -167,6 +167,65 @@ describe("buildBreadcrumbTrail", () => {
   });
 });
 
+describe("buildBreadcrumbTrail below a section", () => {
+  const below = { ...home, below: "/guide" };
+
+  it("starts below the section the sidebar lists the children of", () => {
+    expect(
+      buildBreadcrumbTrail("/guide/authoring/callouts", tree, below),
+    ).toEqual([
+      { label: "Authoring" },
+      { label: "Callouts and Asides", current: true },
+    ]);
+  });
+
+  it("shows the section's own page as the current crumb alone", () => {
+    expect(buildBreadcrumbTrail("/guide", tree, below)).toEqual([
+      { label: "Guide", current: true },
+    ]);
+  });
+
+  it("keeps the whole trail on a page outside the section", () => {
+    expect(buildBreadcrumbTrail("/blog/", tree, below)).toEqual([
+      { label: "Docs", to: "/" },
+      { label: "Blog", current: true },
+    ]);
+  });
+});
+
+describe("buildBreadcrumbTrail code symbols", () => {
+  const symbols: BreadcrumbNavNode[] = [
+    {
+      title: "pkg",
+      path: "/api/pkg",
+      code: true,
+      children: [
+        { title: "Overview", path: "/api/pkg" },
+        { title: "Queue", path: "/api/pkg/Queue", code: true },
+      ],
+    },
+  ];
+
+  it("marks the crumbs whose navigation entry is a code symbol", () => {
+    expect(buildBreadcrumbTrail("/api/pkg/Queue", symbols, home)).toEqual([
+      { label: "Docs", to: "/" },
+      { label: "Api" },
+      { label: "pkg", to: "/api/pkg", code: true },
+      { label: "Queue", current: true, code: true },
+    ]);
+  });
+
+  it("asks `code` about a segment without a navigation entry", () => {
+    const trail = buildBreadcrumbTrail("/api/pkg/Queue/put", symbols, {
+      ...home,
+      fallback: "identifier",
+      code: (prefix) => prefix.startsWith("/api/pkg/"),
+    });
+    expect(trail.at(-1)).toEqual({ label: "put", current: true, code: true });
+    expect(trail.at(1)).toEqual({ label: "api" });
+  });
+});
+
 describe("apiBreadcrumbOptions", () => {
   const manifest: ApiManifest = {
     apis: [
@@ -209,8 +268,8 @@ describe("apiBreadcrumbOptions", () => {
       { label: "API reference" },
       { label: "Package", to: "/api/pkg/v2.0/" },
       { label: "v1.4", to: "/api/pkg/v1.4/" },
-      { label: "Queue", to: "/api/pkg/v1.4/Queue" },
-      { label: "put", current: true },
+      { label: "Queue", to: "/api/pkg/v1.4/Queue", code: true },
+      { label: "put", current: true, code: true },
     ]);
   });
 
@@ -228,6 +287,27 @@ describe("apiBreadcrumbOptions", () => {
       { label: "Docs", to: "/" },
       { label: "API reference" },
       { label: "Plain overview", current: true },
+    ]);
+  });
+
+  it("starts below the API section the sidebar lists", () => {
+    const path = "/api/pkg/v1.4/Queue/put";
+    const options = apiBreadcrumbOptions(
+      path,
+      manifest,
+      "Docs",
+      "pkg.Queue.put",
+    );
+    expect(
+      buildBreadcrumbTrail(path, navigation(path), {
+        ...options!,
+        below: "/api",
+      }),
+    ).toEqual([
+      { label: "Package", to: "/api/pkg/v2.0/" },
+      { label: "v1.4", to: "/api/pkg/v1.4/" },
+      { label: "Queue", to: "/api/pkg/v1.4/Queue", code: true },
+      { label: "put", current: true, code: true },
     ]);
   });
 

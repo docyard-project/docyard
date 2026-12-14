@@ -4,6 +4,8 @@ import type { PageBottomLink } from "~/composables/usePageToc";
 const props = withDefaults(
   defineProps<{
     title: string;
+    /** True when the title is a code symbol (an API item), set as code. */
+    titleCode?: boolean;
     description?: string;
     section?: string;
     /** "center" centers the block over the column (paper title pages). */
@@ -41,7 +43,8 @@ const inlineBreadcrumbs = computed(
       <Eyebrow v-else-if="sectionLabel" :label="sectionLabel" tone="muted" />
     </div>
     <h1 class="dh-title">
-      {{ title }}
+      <code v-if="titleCode">{{ title }}</code>
+      <template v-else>{{ title }}</template>
     </h1>
     <p v-if="description" class="dh-description">
       {{ description }}
@@ -82,6 +85,18 @@ const inlineBreadcrumbs = computed(
   color: var(--ui-text-highlighted);
   text-wrap: balance;
   font-variation-settings: var(--fvs-display);
+}
+
+/* A code symbol keeps the monospace face at a size that sits level with the
+ * display face; it carries no chip, which a heading does not need. */
+.dh-title code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.88em;
+  font-weight: inherit;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
 }
 
 .dh[data-size="large"] .dh-title {

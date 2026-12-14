@@ -7,6 +7,8 @@ export type Crumb = {
   label: string;
   to?: string;
   current?: boolean;
+  /** True when the label is a code symbol, set as inline code. */
+  code?: boolean;
 };
 
 /** The parts of a navigation node the trail reads. */
@@ -14,6 +16,8 @@ export type BreadcrumbNavNode = {
   title?: string;
   path?: string;
   page?: boolean;
+  /** True when the title is a code symbol (an API entry). */
+  code?: boolean;
   children?: BreadcrumbNavNode[];
 };
 
@@ -42,6 +46,14 @@ export type BreadcrumbOptions = {
    * (a version index that keeps its trailing slash, a path that redirects).
    * By default a crumb links its prefix. */
   href?: (prefix: string) => string;
+  /** The path of the section whose children the sidebar lists. The trail
+   * then starts below it, since the header names the section and the site
+   * title leads home; on the section's own page it is that page alone. A
+   * page outside the section keeps the whole trail. */
+  below?: string;
+  /** Whether the label of a path prefix is a code symbol, for a segment
+   * without a navigation entry (an entry says so itself). */
+  code?: (prefix: string) => boolean;
 };
 
 /** "getting-started" -> "Getting Started". */
@@ -75,7 +87,7 @@ function normalizePath(path: string): string {
   return trimmed === "" ? "/" : trimmed;
 }
 
-type NavEntry = { title: string; hasPage: boolean };
+type NavEntry = { title: string; hasPage: boolean; code: boolean };
 
 /** Every navigation path with its title and whether it has a page. A section
  * and its own index page share one path: the first title seen (the
@@ -92,9 +104,16 @@ function indexNavigation(
       const hasPage = node.page !== false;
       if (existing) {
         existing.hasPage ||= hasPage;
-        if (!existing.title && node.title) existing.title = node.title;
+        if (!existing.title && node.title) {
+          existing.title = node.title;
+          existing.code = node.code === true;
+        }
       } else {
-        out.set(path, { title: node.title ?? "", hasPage });
+        out.set(path, {
+          title: node.title ?? "",
+          hasPage,
+          code: node.code === true,
+        });
       }
     }
     if (node.children?.length) indexNavigation(node.children, out);
@@ -118,23 +137,35 @@ export function buildBreadcrumbTrail(
   }
   const nav = indexNavigation(tree);
   const segments = target.split("/").filter(Boolean);
-  const trail: Crumb[] = [{ label: options.homeLabel, to: "/" }];
+  // The segments at or above the section are left out, with the home crumb.
+  const below = options.below ? normalizePath(options.below) : null;
+  const skipped =
+    below !== null && (target === below || target.startsWith(`${below}/`))
+      ? below.split("/").filter(Boolean).length
+      : 0;
+  const trail: Crumb[] =
+    skipped > 0 ? [] : [{ label: options.homeLabel, to: "/" }];
   segments.forEach((segment, index) => {
+    const isLast = index === segments.length - 1;
+    if (index < skipped && !isLast) return;
     const prefix = "/" + segments.slice(0, index + 1).join("/");
     const entry = nav.get(prefix);
-    const isLast = index === segments.length - 1;
     const fallback =
       options.fallback === "identifier"
         ? identifierLabel(segment)
         : titleCaseSlug(segment);
+    const override = options.overrides?.[prefix];
     const label =
-      options.overrides?.[prefix] ||
+      override ||
       (isLast && options.currentTitle) ||
       entry?.title ||
       options.labels?.[prefix] ||
       fallback;
+    const code =
+      !override && entry ? entry.code : options.code?.(prefix) === true;
+    const symbol = code ? { code: true } : {};
     if (isLast) {
-      trail.push({ label, current: true });
+      trail.push({ label, current: true, ...symbol });
       return;
     }
     const unknownLinkable =
@@ -143,7 +174,7 @@ export function buildBreadcrumbTrail(
         : Boolean(options.linkUnknown);
     const linkable = entry ? entry.hasPage : unknownLinkable;
     const to = options.href ? options.href(prefix) : prefix;
-    trail.push(linkable ? { label, to } : { label });
+    trail.push(linkable ? { label, to, ...symbol } : { label, ...symbol });
   });
   return trail;
 }
@@ -194,6 +225,20 @@ export function apiBreadcrumbOptions(
     fallback: "identifier",
     labels: { [apiPrefix]: "API reference" },
     overrides,
+    code: (prefix) => {
+      if (prefix === apiPrefix) return false;
+      if (!mount) return true;
+      // A version's slug is not a symbol; an API titled with its own name
+      // is a package name.
+      if (mount.version && prefix === apiRoot(mount)) return false;
+      if (mount.version && prefix === apiRoot({ ...mount, version: null })) {
+        return (
+          (manifest.apis.find((a) => a.name === mount.name)?.title ??
+            mount.name) === mount.name
+        );
+      }
+      return true;
+    },
     linkUnknown: (prefix) => apiPath(prefix) !== null,
     href: (prefix) => apiPath(prefix) ?? prefix,
   };

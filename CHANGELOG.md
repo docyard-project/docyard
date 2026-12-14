@@ -4,6 +4,15 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.4
+
+- With `header.navigation: header`, the breadcrumb trail of a page in a section with a sidebar
+  starts below the section, since the header names the section
+  and the sidebar lists its children.
+  On the section's own page the trail is that page alone.
+- Breadcrumb entries that are code symbols (the modules, types, and members of an API reference)
+  are set as inline code, and so is the title of an API reference page.
+
 ## 1.0.3
 
 - `docyard design preview` shows a design on a specimen site

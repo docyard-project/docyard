@@ -282,6 +282,14 @@ const surround = computed<ContentSurroundLink[]>(() => {
 if (contentPage.value) await prefetchCrossrefs();
 
 const headerTitle = computed(() => contentPage.value?.title || title.value);
+// The title of an item, or of an API named after its package, is a code
+// symbol; a hand-authored page's title is prose.
+const headerTitleCode = computed(
+  () =>
+    generated.value &&
+    !contentPage.value &&
+    (!!view.value?.item || title.value === mount.value?.name),
+);
 const trailRoot = computed(
   () => view.value?.file.title || view.value?.file.name || "",
 );
@@ -324,6 +332,7 @@ const webhook = computed(
          header's meta slot, styled as the header's description. -->
     <DocsPageHeader
       :title="headerTitle"
+      :title-code="headerTitleCode"
       :description="contentPage?.description"
       section="API reference"
     >
