@@ -3,9 +3,6 @@ title: Design specimen
 description: Every page type, element, and component of a Docyard site, for developing a design.
 hero:
   variant: featured
-  badge:
-    label: All hero variants
-    to: /guide/elements/heroes
   lead: Every page type, element, and component of a Docyard site, for developing a design.
   specs:
     - Design specimen
