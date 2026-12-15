@@ -1,6 +1,6 @@
 [package]
 name = "docyard"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2021"
 description = "Documentation sites and API references: the docyard command, and Rust bindings for its API extractor."
 # Apache-2.0 for Docyard. The Go libraries built into the command (go/vendor)
