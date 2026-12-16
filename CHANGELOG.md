@@ -4,6 +4,13 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.6
+
+- With `hero.variant: none`, the landing page keeps its title as a visually hidden `h1`,
+  so the page still has a main heading.
+- A landing page whose body has no headings no longer keeps an empty column on the right
+  for the "On this page" list, so its body is centered.
+
 ## 1.0.5
 
 - A design's `layout.sites` lists the sites of one family, each with a `label` and a `to`.

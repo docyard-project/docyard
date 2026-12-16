@@ -126,6 +126,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const tocLinks = useTocBottomLinks(page);
 const bottomPlacement = useTocBottomPlacement(false);
 const showRail = useTocRail();
+const hasToc = computed(() => Boolean(page.value?.body?.toc?.links?.length));
 publishPageToc(
   () => (inColumn.value ? page.value?.body?.toc?.links : []),
   () => (inColumn.value ? tocLinks.value : []),
@@ -157,8 +158,10 @@ useDocyardOgImage(title, description);
     />
     <div v-else class="dy-landing" :class="{ 'dy-landing--column': inColumn }">
       <UContainer>
+        <!-- Without a hero the page keeps its title as the h1 of the outline. -->
+        <h1 v-if="hero.variant === 'none'" class="sr-only">{{ title }}</h1>
         <DocyardHero
-          v-if="hero.variant !== 'none'"
+          v-else
           :variant="hero.variant"
           :title="title"
           :eyebrow="eyebrow"
@@ -223,20 +226,18 @@ useDocyardOgImage(title, description);
           </UPageBody>
         </div>
 
-        <template v-if="showRail" #right>
+        <!-- A body without headings gets no rail, so it is centered instead of
+             leaving an empty column beside it. -->
+        <template v-if="showRail && hasToc" #right>
           <DocsToc
-            v-if="page?.body?.toc?.links?.length"
             class="dy-toc"
             aria-label="On this page"
             highlight
             :title="appConfig.toc?.title"
-            :links="page.body.toc.links"
+            :links="page?.body?.toc?.links ?? []"
             :bottom-links="bottomPlacement === 'rail' ? tocLinks : []"
             :bottom-title="appConfig.toc?.bottom?.title"
           />
-          <!-- No headings: the rail's place stays empty, so the column sits
-               where it does on every other page. -->
-          <div v-else class="dy-toc dy-toc--empty" aria-hidden="true" />
         </template>
       </UPage>
 
