@@ -12,6 +12,7 @@ import {
   generateCss,
   parseFrontmatter,
   readDesignFile,
+  readSiteCss,
   resolveExtends,
   validateTokens,
 } from "./runtime/utils/design-tokens";
@@ -216,7 +217,10 @@ export default defineNuxtModule({
     // Bundled through nuxt.options.css it would sit in the entry stylesheet,
     // before the component styles, and lose every tie on a production site.
     // The second link is served from the browser cache.
-    const designCss = [resolved.parentExtraCss, extraCss]
+    // The project's own stylesheets (`site.css`) come last.
+    const siteCss = readSiteCss(process.env.DOCYARD_SITE_CSS);
+    if (nuxt.options.dev) nuxt.options.watch.push(...siteCss.files);
+    const designCss = [resolved.parentExtraCss, extraCss, siteCss.css]
       .filter((css): css is string => css !== null)
       .join("\n");
     if (designCss) {
@@ -240,7 +244,9 @@ export default defineNuxtModule({
         maxAge: 60 * 60 * 24 * 365,
       });
       const baseURL = nuxt.options.app.baseURL || "/";
-      const href = `${baseURL.endsWith("/") ? baseURL : `${baseURL}/`}_docyard/${fileName}`;
+      const href = `${
+        baseURL.endsWith("/") ? baseURL : `${baseURL}/`
+      }_docyard/${fileName}`;
       nuxt.options.app.head.link ??= [];
       nuxt.options.app.head.link.push(
         { key: "docyard-design", rel: "stylesheet", href },

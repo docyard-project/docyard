@@ -3,7 +3,7 @@ import type { ContentNavigationItem } from "@nuxt/content";
 import { resolvePageType } from "../utils/pageType";
 
 const appConfig = useAppConfig();
-const { footer, header, docyard } = appConfig;
+const { footer, docyard } = appConfig;
 // docyard.colorMode "light" or "dark" forces the mode, so the toggle hides.
 const showColorToggle = computed(
   () =>
@@ -11,7 +11,6 @@ const showColorToggle = computed(
     (appConfig.docyard?.colorMode ?? "auto") === "auto",
 );
 const navigation = inject<Ref<ContentNavigationItem[]>>("navigation");
-const logoName = useLogoName();
 
 // Explicit footer.columns (Nix `site.footer.columns`, or a direct
 // app.config override) keeps the multi-column sitemap layout for consumers
@@ -108,14 +107,7 @@ const poweredByLabel = computed(() =>
   <footer v-if="compact" class="dy-footer-band">
     <UContainer class="dy-footer-band-inner">
       <NuxtLink to="/" class="dy-footer-band-brand">
-        <UColorModeImage
-          v-if="header?.logo?.dark || header?.logo?.light"
-          :light="header?.logo?.light || header?.logo?.dark || ''"
-          :dark="header?.logo?.dark || header?.logo?.light || ''"
-          :alt="logoName"
-          class="h-6 w-auto shrink-0"
-        />
-        <AppLogo v-else />
+        <AppLogo />
       </NuxtLink>
 
       <nav
@@ -197,14 +189,7 @@ const poweredByLabel = computed(() =>
           "
         >
           <template #left>
-            <UColorModeImage
-              v-if="header?.logo?.dark || header?.logo?.light"
-              :light="header?.logo?.light || header?.logo?.dark || ''"
-              :dark="header?.logo?.dark || header?.logo?.light || ''"
-              :alt="logoName"
-              class="h-6 w-auto shrink-0"
-            />
-            <AppLogo v-else />
+            <AppLogo />
             <p v-if="docyard?.description" class="dy-footer-description">
               {{ docyard.description }}
             </p>
@@ -213,14 +198,7 @@ const poweredByLabel = computed(() =>
 
         <div v-else class="dy-footer-top">
           <div class="dy-footer-brand">
-            <UColorModeImage
-              v-if="header?.logo?.dark || header?.logo?.light"
-              :light="header?.logo?.light || header?.logo?.dark || ''"
-              :dark="header?.logo?.dark || header?.logo?.light || ''"
-              :alt="logoName"
-              class="h-6 w-auto shrink-0"
-            />
-            <AppLogo v-else />
+            <AppLogo />
             <p v-if="docyard?.description" class="dy-footer-description">
               {{ docyard.description }}
             </p>

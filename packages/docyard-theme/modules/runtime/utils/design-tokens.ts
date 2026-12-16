@@ -38,6 +38,40 @@ function siblingExtraCssPath(designPath: string): string {
   return join(dirname(designPath), "extra.css");
 }
 
+// The project's own stylesheets (`site.css`), which the command passes as a
+// JSON list of absolute paths. They are returned in order, to load after the
+// design's extra.css, with the files to watch. A listed file that is missing
+// is an error naming it, never skipped.
+export function readSiteCss(json: string | undefined): {
+  css: string | null;
+  files: string[];
+} {
+  if (!json) return { css: null, files: [] };
+  let files: unknown;
+  try {
+    files = JSON.parse(json);
+  } catch (err) {
+    throw new Error(`[docyard:theme] DOCYARD_SITE_CSS is not JSON: ${err}`, {
+      cause: err,
+    });
+  }
+  if (!Array.isArray(files) || files.some((f) => typeof f !== "string")) {
+    throw new Error(
+      "[docyard:theme] DOCYARD_SITE_CSS must be a list of paths.",
+    );
+  }
+  const parts = (files as string[]).map((file) => {
+    if (!existsSync(file)) {
+      throw new Error(`[docyard:theme] site.css: ${file} does not exist.`);
+    }
+    return readFileSync(file, "utf-8");
+  });
+  return {
+    css: parts.length ? parts.join("\n") : null,
+    files: files as string[],
+  };
+}
+
 export type DesignFile = {
   tokens: Record<string, unknown>;
   extraCss: string | null;
@@ -107,7 +141,11 @@ export function resolveExtends(
   const load = (preset: unknown, from?: string) => {
     if (typeof preset !== "string" || !presets.includes(preset)) {
       throw new Error(
-        `[docyard:theme] "extends" must name a built-in preset (${presets.join(", ") || `none found in ${designsDir}`}); got: ${JSON.stringify(preset)}${from ? ` (in preset "${from}")` : ""}`,
+        `[docyard:theme] "extends" must name a built-in preset (${
+          presets.join(", ") || `none found in ${designsDir}`
+        }); got: ${JSON.stringify(preset)}${
+          from ? ` (in preset "${from}")` : ""
+        }`,
       );
     }
     const path = join(designsDir, preset, "DESIGN.md");
@@ -293,7 +331,9 @@ export function validateTokens(tokens: Record<string, unknown>) {
       num < 0
     ) {
       throw new Error(
-        `[docyard:theme] Invalid color token: colors.chromaScale must be a non-negative number (got: ${String(chromaScale)})`,
+        `[docyard:theme] Invalid color token: colors.chromaScale must be a non-negative number (got: ${String(
+          chromaScale,
+        )})`,
       );
     }
   }

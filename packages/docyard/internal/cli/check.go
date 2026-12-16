@@ -82,6 +82,9 @@ func checkPaths(p *config.Project) []error {
 	}
 	need("site.assets", c.Site.Assets, true)
 	need("site.components", c.Site.Components, true)
+	for i, file := range c.Site.CSS {
+		need(fmt.Sprintf("site.css[%d]", i), file, false)
+	}
 	need("site.nuxt_project", c.Site.NuxtProject, true)
 	for i, api := range c.APIs {
 		// A remote source is checked when it is fetched.

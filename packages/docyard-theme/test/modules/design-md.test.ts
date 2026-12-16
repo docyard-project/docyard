@@ -17,6 +17,7 @@ import {
   parseFrontmatter as parseFrontmatterWith,
   readDesignFile,
   readSiblingExtraCss as resolveSiblingExtraCss,
+  readSiteCss,
   resolveExtends,
   validateTokens,
 } from "../../modules/runtime/utils/design-tokens";
@@ -686,5 +687,44 @@ describe("resolveSiblingExtraCss", () => {
     expect(resolveSiblingExtraCss(designMdPath)).toBe(
       ":root { --chroma-scale: 0.15; }",
     );
+  });
+});
+
+describe("readSiteCss", () => {
+  const tmpDirs: string[] = [];
+  afterEach(() => {
+    for (const dir of tmpDirs.splice(0))
+      rmSync(dir, { recursive: true, force: true });
+  });
+  const sheets = (files: Record<string, string>): string[] => {
+    const dir = mkdtempSync(join(tmpdir(), "docyard-sitecss-test-"));
+    tmpDirs.push(dir);
+    return Object.entries(files).map(([name, css]) => {
+      const path = join(dir, name);
+      writeFileSync(path, css);
+      return path;
+    });
+  };
+
+  it("has nothing when no stylesheet is listed", () => {
+    expect(readSiteCss(undefined)).toEqual({ css: null, files: [] });
+    expect(readSiteCss("")).toEqual({ css: null, files: [] });
+  });
+
+  it("joins the stylesheets in the listed order", () => {
+    const files = sheets({ "a.css": ".a{}", "b.css": ".b{}" });
+    const res = readSiteCss(JSON.stringify([files[1], files[0]]));
+    expect(res.css).toBe(".b{}\n.a{}");
+    expect(res.files).toEqual([files[1], files[0]]);
+  });
+
+  it("names a listed file that does not exist", () => {
+    expect(() => readSiteCss('["/nowhere/site.css"]')).toThrow(
+      "/nowhere/site.css",
+    );
+  });
+
+  it.each(["{", "{}", "[1]"])("rejects %s", (json) => {
+    expect(() => readSiteCss(json)).toThrow("DOCYARD_SITE_CSS");
   });
 });

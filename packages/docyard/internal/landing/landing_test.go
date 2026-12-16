@@ -32,7 +32,7 @@ func TestCheckRejectsAnUnknownHero(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "index.qmd", "---\nhero:\n  variant: wide\n---\n")
 	err := Check(dir)
-	if err == nil || !strings.Contains(err.Error(), "standard, featured, minimal, search") {
+	if err == nil || !strings.Contains(err.Error(), "standard, featured, minimal, search, none") {
 		t.Fatalf("Check(%q) = %v, want an error that lists the layouts", "wide", err)
 	}
 }
@@ -45,6 +45,7 @@ func TestCheckAcceptsTheLayouts(t *testing.T) {
 		"---\nhero:\n  variant: featured\n  terminal: \"npm i x\"\n---\n",
 		"---\nhero:\n  variant: minimal\n---\n",
 		"---\nhero:\n  variant: search\n---\n",
+		"---\nhero:\n  variant: none\n---\n",
 	} {
 		dir := t.TempDir()
 		write(t, dir, "index.md", body)

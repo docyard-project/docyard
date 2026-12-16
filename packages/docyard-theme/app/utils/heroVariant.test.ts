@@ -7,7 +7,13 @@ describe("resolveHeroVariant", () => {
   });
 
   it("accepts each layout", () => {
-    for (const variant of ["standard", "featured", "minimal", "search"]) {
+    for (const variant of [
+      "standard",
+      "featured",
+      "minimal",
+      "search",
+      "none",
+    ]) {
       expect(resolveHeroVariant(variant)).toBe(variant);
     }
   });
@@ -20,7 +26,7 @@ describe("resolveHeroVariant", () => {
 
   it("rejects an unknown layout and lists the accepted ones", () => {
     expect(() => resolveHeroVariant("wide")).toThrow(
-      /hero\.variant "wide".*standard, featured, minimal, search/,
+      /hero\.variant "wide".*standard, featured, minimal, search, none/,
     );
   });
 });

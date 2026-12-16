@@ -208,8 +208,15 @@ links = [{ label = "Guide", to = "/docs" }]
 		t.Errorf("header/docyard = %v / %v", full["header"], full["docyard"])
 	}
 	logo := full["header"]["logo"].(map[string]any)
-	if logo["dark"] != "/d.svg" || logo["alt"] != "Pets" {
+	if logo["dark"] != "/d.svg" || logo["alt"] != "Pets" || logo["text"] != true {
 		t.Errorf("logo = %v", logo)
+	}
+	logoOnly := appConfig(t, "[site]\ntitle = \"Pets\"\nlogo = { dark = \"/d.svg\", text = false }\n")["header"]["logo"].(map[string]any)
+	if logoOnly["text"] != false {
+		t.Errorf("logo-only = %v", logoOnly)
+	}
+	if _, ok := appConfig(t, "[site]\ntitle = \"Pets\"\n")["header"]["logo"]; ok {
+		t.Error("a site without a logo sets no header.logo")
 	}
 	if len(full["header"]["links"].([]any)) != 1 || len(full["footer"]["columns"].([]any)) != 1 {
 		t.Errorf("links/columns missing: %v %v", full["header"], full["footer"])
@@ -236,6 +243,7 @@ url = "https://example.github.io/pets"
 content = "docs"
 output = "docs/dist"
 assets = "docs/public"
+css = ["docs/site.css"]
 [search]
 backend = "pagefind"
 [render]
@@ -266,6 +274,7 @@ MY_FLAG = "1"
 		// A build output or asset folder inside the content must not be read
 		// back as pages.
 		"DOCYARD_CONTENT_EXCLUDE": `["dist/**","public/**"]`,
+		"DOCYARD_SITE_CSS":        `["` + filepath.Join(p.Root, "docs", "site.css") + `"]`,
 		"NUXT_TELEMETRY_DISABLED": "1",
 		"NODE_OPTIONS":            "--max-old-space-size=8192",
 		"MY_FLAG":                 "1",

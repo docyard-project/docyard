@@ -4,6 +4,26 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.5
+
+- A design's `layout.sites` lists the sites of one family, each with a `label` and a `to`.
+  The site title in the header, without its mark, then becomes a field with a chevron
+  that opens a menu of those sites and checks the one whose path is the site's base URL.
+  A design styles the field through the `--dy-switcher-*` variables.
+- A site without a logo shows its title alone.
+  The theme no longer draws a book icon beside it;
+  the icon remains the default favicon.
+  A logo set with `site.logo` is shown before the title, in the header and the footer,
+  where it had replaced the title.
+  `site.logo.text = false` shows the logo alone, for a logo that already contains the name,
+  and needs a logo image.
+- `site.css` lists stylesheets of the project, loaded after the design's `extra.css`.
+  A site can restyle a shared design with its own CSS, and with fonts and images in `site.assets`,
+  without a design of its own.
+  Inside a stylesheet, `url(../fonts/name.woff2)` reaches `fonts/name.woff2` in `site.assets`.
+- `hero.variant: none` shows no hero on the landing page,
+  so the page body, a component of the site for instance, opens the page.
+
 ## 1.0.4
 
 - With `header.navigation: header`, the breadcrumb trail of a page in a section with a sidebar

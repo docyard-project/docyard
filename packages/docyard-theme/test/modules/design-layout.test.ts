@@ -68,6 +68,29 @@ describe("validateLayout", () => {
     ).toThrow(/Unknown design layout key "layout\.network\.links\[0\]\.x"/);
   });
 
+  it("accepts a list of sites", () => {
+    expect(() =>
+      validateLayout({
+        sites: [
+          { label: "One", to: "https://example.org/one/" },
+          { label: "Two", to: "/two/", description: "The second" },
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects sites that are not a list of labeled targets", () => {
+    expect(() => validateLayout({ sites: "one" })).toThrow(
+      /layout\.sites must be a list/,
+    );
+    expect(() => validateLayout({ sites: [{ label: "One" }] })).toThrow(
+      /layout\.sites\[0\] needs a "to"/,
+    );
+    expect(() =>
+      validateLayout({ sites: [{ label: "One", to: "/", x: 1 }] }),
+    ).toThrow(/Unknown design layout key "layout\.sites\[0\]\.x"/);
+  });
+
   it("rejects a non-object block", () => {
     expect(() => validateLayout("top")).toThrow(/"layout" must be an object/);
     expect(() => validateLayout(["top"])).toThrow(/must be an object/);
@@ -161,6 +184,11 @@ describe("designLayoutToAppConfig", () => {
     });
   });
 
+  it("maps the sites onto the header config", () => {
+    const sites = [{ label: "One", to: "https://example.org/one/" }];
+    expect(designLayoutToAppConfig({ sites })).toEqual({ header: { sites } });
+  });
+
   it("keeps false flags", () => {
     expect(designLayoutToAppConfig({ sidebar: { filter: false } })).toEqual({
       header: { sidebarFilter: false },
@@ -212,13 +240,19 @@ describe("designLayoutToAppConfig", () => {
       header: { toggleSide: "left", menuDropdowns: false },
       colorMode: "light",
       network: { label: "docs", links: [{ label: "One", to: "/one" }] },
+      sites: [{ label: "One", to: "/one" }],
     });
     const leaves: string[] = [];
     const walk = (obj: Record<string, unknown>, prefix: string) => {
       for (const [k, v] of Object.entries(obj)) {
         const path = prefix ? `${prefix}.${k}` : k;
-        // The network bar is set and restored as one value.
-        if (v && typeof v === "object" && path !== "header.network")
+        // The network bar and the sites are set and restored as one value.
+        if (
+          v &&
+          typeof v === "object" &&
+          path !== "header.network" &&
+          path !== "header.sites"
+        )
           walk(v as Record<string, unknown>, path);
         else leaves.push(path);
       }

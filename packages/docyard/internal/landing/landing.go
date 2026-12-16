@@ -15,7 +15,7 @@ import (
 )
 
 // Variants are the layouts of the landing hero, as the theme accepts them.
-var Variants = []string{"standard", "featured", "minimal", "search"}
+var Variants = []string{"standard", "featured", "minimal", "search", "none"}
 
 // pages are the names a landing page can have.
 var pages = []string{"index.md", "index.qmd", "index.mdoc"}

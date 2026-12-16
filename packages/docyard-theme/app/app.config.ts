@@ -189,6 +189,14 @@ export default defineAppConfig({
       url?: string;
       links?: Array<{ label: string; to: string }>;
     } | null,
+    // The sites of the design's family, set by its layout.sites (see
+    // AppSiteSwitcher.vue). The site title in the header becomes a menu of
+    // them. Null: the title is plain.
+    sites: null as Array<{
+      label: string;
+      to: string;
+      description?: string;
+    }> | null,
     search: true,
     colorMode: true,
     // How the site navigates. "sidebar" (default): the docs layout's left nav
@@ -208,10 +216,13 @@ export default defineAppConfig({
     // so without a cap a wide site tree overflows onto the logo and the
     // right-side controls instead of wrapping.
     maxNavItems: 6,
+    // The site logo image for each color mode, shown before the title; empty
+    // shows the title alone. `text` false hides the title beside an image.
     logo: {
       light: "",
       dark: "",
       alt: "",
+      text: true,
     },
     // Fallback icon (any Nuxt Icon name, e.g. an "i-lucide-*" collection
     // entry) applied to a nav item -- header menu, mobile drawer, or docs

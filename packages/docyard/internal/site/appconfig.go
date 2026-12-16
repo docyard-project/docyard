@@ -36,12 +36,12 @@ func AppConfig(c *config.Config) string {
 	if s.Navigation != "" {
 		header["navigation"] = s.Navigation
 	}
-	if s.Logo.Light != "" || s.Logo.Dark != "" {
+	if s.Logo.HasImage() {
 		alt := s.Logo.Alt
 		if alt == "" {
 			alt = s.Title
 		}
-		header["logo"] = object{"light": s.Logo.Light, "dark": s.Logo.Dark, "alt": alt}
+		header["logo"] = object{"light": s.Logo.Light, "dark": s.Logo.Dark, "alt": alt, "text": s.Logo.ShowsText()}
 	}
 
 	footer := object{"credits": s.Title, "colorMode": false, "links": links}

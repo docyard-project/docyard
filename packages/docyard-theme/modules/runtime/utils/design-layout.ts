@@ -19,6 +19,8 @@ export type NetworkBar = {
   links?: Array<{ label: string; to: string }>;
 };
 
+export type SiteLink = { label: string; to: string; description?: string };
+
 export type DesignLayout = {
   navigation?: Navigation;
   breadcrumbs?: "none" | "inline" | "bar";
@@ -43,6 +45,9 @@ export type DesignLayout = {
   // design: a name (`mark` set apart in the accent color, then `label`) that
   // links to `url`, and links to the sibling sites.
   network?: NetworkBar;
+  // The sites of one family. The site title in the header becomes a menu that
+  // lists them, so a reader can switch between the sites of the design.
+  sites?: SiteLink[];
   // Build time only: selects the code highlighting theme. "github" keeps the
   // fixed GitHub light/dark themes; "variables" colors tokens through CSS
   // variables that a design can override.
@@ -59,6 +64,7 @@ export type LayoutAppConfig = {
     toggleSide?: "left" | "right";
     menuDropdowns?: boolean;
     network?: NetworkBar;
+    sites?: SiteLink[];
   };
   docyard?: {
     breadcrumbs?: "none" | "inline" | "bar";
@@ -83,6 +89,7 @@ export const LAYOUT_APP_CONFIG_PATHS = [
   "header.toggleSide",
   "header.menuDropdowns",
   "header.network",
+  "header.sites",
   "docyard.breadcrumbs",
   "docyard.colorMode",
   "toc.placement",
@@ -154,6 +161,15 @@ const LAYOUT_SCHEMA: Record<string, Rule> = {
       },
     },
   },
+  sites: {
+    kind: "list",
+    fields: {
+      label: { kind: "string" },
+      to: { kind: "string" },
+      description: { kind: "string" },
+    },
+    required: ["label", "to"],
+  },
   syntax: { kind: "enum", values: ["github", "variables"] },
 };
 
@@ -173,7 +189,9 @@ function checkFields(
     const rule = fields[key];
     if (!rule) {
       throw new Error(
-        `[docyard:theme] Unknown design layout key "${name}" (allowed under ${prefix}: ${Object.keys(fields).join(", ")})`,
+        `[docyard:theme] Unknown design layout key "${name}" (allowed under ${prefix}: ${Object.keys(
+          fields,
+        ).join(", ")})`,
       );
     }
     if (val === undefined || val === null) continue;
@@ -181,7 +199,9 @@ function checkFields(
       case "enum":
         if (typeof val !== "string" || !rule.values.includes(val)) {
           throw new Error(
-            `[docyard:theme] Invalid design layout value: ${name} must be one of ${rule.values.join(", ")} (got: ${describe(val)})`,
+            `[docyard:theme] Invalid design layout value: ${name} must be one of ${rule.values.join(
+              ", ",
+            )} (got: ${describe(val)})`,
           );
         }
         break;
@@ -192,7 +212,13 @@ function checkFields(
           !(typeof val === "string" && also.includes(val))
         ) {
           throw new Error(
-            `[docyard:theme] Invalid design layout value: ${name} must be ${also.length ? `true, false, ${also.slice(0, -1).join(", ")}${also.length > 1 ? "," : ""} or ${also.at(-1)}` : "true or false"} (got: ${describe(val)})`,
+            `[docyard:theme] Invalid design layout value: ${name} must be ${
+              also.length
+                ? `true, false, ${also.slice(0, -1).join(", ")}${
+                    also.length > 1 ? "," : ""
+                  } or ${also.at(-1)}`
+                : "true or false"
+            } (got: ${describe(val)})`,
           );
         }
         break;
@@ -200,14 +226,18 @@ function checkFields(
       case "string":
         if (typeof val !== "string") {
           throw new Error(
-            `[docyard:theme] Invalid design layout value: ${name} must be a string (got: ${describe(val)})`,
+            `[docyard:theme] Invalid design layout value: ${name} must be a string (got: ${describe(
+              val,
+            )})`,
           );
         }
         break;
       case "object":
         if (typeof val !== "object" || Array.isArray(val)) {
           throw new Error(
-            `[docyard:theme] Invalid design layout value: ${name} must be an object (got: ${describe(val)})`,
+            `[docyard:theme] Invalid design layout value: ${name} must be an object (got: ${describe(
+              val,
+            )})`,
           );
         }
         checkFields(val as Record<string, unknown>, rule.fields, name);
@@ -215,14 +245,18 @@ function checkFields(
       case "list":
         if (!Array.isArray(val)) {
           throw new Error(
-            `[docyard:theme] Invalid design layout value: ${name} must be a list (got: ${describe(val)})`,
+            `[docyard:theme] Invalid design layout value: ${name} must be a list (got: ${describe(
+              val,
+            )})`,
           );
         }
         val.forEach((item, i) => {
           const at = `${name}[${i}]`;
           if (!item || typeof item !== "object" || Array.isArray(item)) {
             throw new Error(
-              `[docyard:theme] Invalid design layout value: ${at} must be an object (got: ${describe(item)})`,
+              `[docyard:theme] Invalid design layout value: ${at} must be an object (got: ${describe(
+                item,
+              )})`,
             );
           }
           checkFields(item as Record<string, unknown>, rule.fields, at);
@@ -245,7 +279,9 @@ export function validateLayout(layout: unknown): void {
   if (layout === undefined || layout === null) return;
   if (typeof layout !== "object" || Array.isArray(layout)) {
     throw new Error(
-      `[docyard:theme] Malformed token structure: "layout" must be an object (got: ${describe(layout)})`,
+      `[docyard:theme] Malformed token structure: "layout" must be an object (got: ${describe(
+        layout,
+      )})`,
     );
   }
   checkFields(layout as Record<string, unknown>, LAYOUT_SCHEMA, "layout");
@@ -292,6 +328,7 @@ export function designLayoutToAppConfig(
   if (layout.header?.menuDropdowns != null)
     header.menuDropdowns = layout.header.menuDropdowns;
   if (layout.network != null) header.network = layout.network;
+  if (layout.sites != null) header.sites = layout.sites;
 
   if (layout.breadcrumbs != null) docyard.breadcrumbs = layout.breadcrumbs;
   if (layout.colorMode != null) docyard.colorMode = layout.colorMode;

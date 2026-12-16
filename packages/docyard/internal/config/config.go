@@ -98,7 +98,10 @@ type Site struct {
 	Content    string `toml:"content"`
 	Assets     string `toml:"assets"`
 	Components string `toml:"components"`
-	Output     string `toml:"output"`
+	// CSS lists stylesheets of the project that load after the design's own,
+	// so a site can restyle a shared design without a design of its own.
+	CSS    []string `toml:"css"`
+	Output string   `toml:"output"`
 
 	// Design is a built-in preset name, a path to a DESIGN.md file, "none",
 	// or empty: the project's DESIGN.md if it has one, else the default preset.
@@ -137,12 +140,22 @@ func (s Site) BasePath() string {
 	return "/" + trimmed + "/"
 }
 
-// Logo is the header image for each color mode.
+// Logo is the header image for each color mode. Without one, the header
+// shows the site title alone.
 type Logo struct {
 	Light string `toml:"light"`
 	Dark  string `toml:"dark"`
 	Alt   string `toml:"alt"`
+	// Text is whether the site title is shown beside the logo; it is by
+	// default. Set it to false for a logo that already contains the name.
+	Text *bool `toml:"text"`
 }
+
+// HasImage reports whether the project sets a logo image.
+func (l Logo) HasImage() bool { return l.Light != "" || l.Dark != "" }
+
+// ShowsText reports whether the site title is shown beside the logo.
+func (l Logo) ShowsText() bool { return l.Text == nil || *l.Text }
 
 // OGImage controls the generated social cards.
 type OGImage struct {

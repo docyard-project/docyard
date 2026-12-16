@@ -44,6 +44,11 @@
           "default": "dist",
           "description": "Where the built site is written. Removed before each build."
         },
+        "css": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Stylesheets of the project, loaded after the design's extra.css. Relative url() addresses resolve from the design stylesheet, so a font in the assets folder is ../fonts/name.woff2."
+        },
         "design": {
           "type": "string",
           "description": "A preset name, a path to a DESIGN.md file, or \"none\". Empty uses DESIGN.md in the project root, else the default preset."
@@ -63,7 +68,12 @@
           "properties": {
             "light": { "type": "string" },
             "dark": { "type": "string" },
-            "alt": { "type": "string" }
+            "alt": { "type": "string" },
+            "text": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether the site title is shown beside the logo. False shows the logo alone and needs a logo image."
+            }
           }
         },
         "og_image": {

@@ -17,19 +17,6 @@ const route = useRoute();
 const appConfig = useAppConfig();
 const header = computed(() => appConfig.header);
 
-// Logo paths are root-relative to public/; a site served from a subpath
-// (such as a project page) needs its base URL in front of them.
-const appBaseURL = useRuntimeConfig().app.baseURL || "/";
-function withAppBase(path: string): string {
-  if (!path.startsWith("/") || path.startsWith("//")) return path;
-  return `${appBaseURL.replace(/\/$/, "")}${path}`;
-}
-const logoLight = computed(() =>
-  withAppBase(header.value?.logo?.light || header.value?.logo?.dark || ""),
-);
-const logoDark = computed(() =>
-  withAppBase(header.value?.logo?.dark || header.value?.logo?.light || ""),
-);
 const logoName = useLogoName();
 const { backend } = useSearchBackend();
 
@@ -264,15 +251,14 @@ const searchAsField = computed(() => {
       class="dy-header-nav hidden lg:flex"
     />
 
+    <!-- layout.sites replaces the title link with a menu of the sibling
+         sites, since a menu cannot sit inside a link. -->
+    <template v-if="header?.sites?.length" #left>
+      <AppSiteSwitcher />
+    </template>
+
     <template #title>
-      <UColorModeImage
-        v-if="header?.logo?.dark || header?.logo?.light"
-        :light="logoLight"
-        :dark="logoDark"
-        :alt="logoName"
-        class="h-6 w-auto shrink-0"
-      />
-      <AppLogo v-else />
+      <AppLogo />
     </template>
 
     <template #right>

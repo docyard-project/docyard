@@ -322,6 +322,19 @@ func (c *Config) validateSite(fail failer) {
 		}
 	}
 
+	for _, file := range s.CSS {
+		switch {
+		case !isInside(file):
+			fail("site.css: %q must be a file inside the project", file)
+		case !strings.HasSuffix(file, ".css"):
+			fail("site.css: %q must be a .css file", file)
+		}
+	}
+
+	if !s.Logo.ShowsText() && !s.Logo.HasImage() {
+		fail("site.logo.text: false hides the site title, so it needs site.logo.light or site.logo.dark")
+	}
+
 	sources := []struct{ key, value string }{
 		{"site.content", s.Content},
 		{"site.assets", s.Assets},

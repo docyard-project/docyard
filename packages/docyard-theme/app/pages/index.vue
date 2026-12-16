@@ -158,6 +158,7 @@ useDocyardOgImage(title, description);
     <div v-else class="dy-landing" :class="{ 'dy-landing--column': inColumn }">
       <UContainer>
         <DocyardHero
+          v-if="hero.variant !== 'none'"
           :variant="hero.variant"
           :title="title"
           :eyebrow="eyebrow"

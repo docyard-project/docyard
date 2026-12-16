@@ -59,6 +59,7 @@
       (site.assets or "")
       (site.components or "")
     ])
+    ++ map clean (site.css or [])
     ++ designFiles;
 
   rootString = toString cfg.root;

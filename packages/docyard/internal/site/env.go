@@ -57,6 +57,13 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env["DOCYARD_SITE_DESCRIPTION"] = c.Site.Description
 		env["DOCYARD_SITE_REPO"] = c.Site.Repo
 		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()
+		if len(c.Site.CSS) > 0 {
+			files := make([]string, len(c.Site.CSS))
+			for i, file := range c.Site.CSS {
+				files[i] = filepath.Join(p.Root, file)
+			}
+			env["DOCYARD_SITE_CSS"] = jsonValue(files)
+		}
 		if exclude := contentExclude(c.Site); len(exclude) > 0 {
 			env["DOCYARD_CONTENT_EXCLUDE"] = jsonValue(exclude)
 		}

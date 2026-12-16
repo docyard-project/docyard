@@ -1,37 +1,46 @@
 <script setup lang="ts">
-// Default brand mark for sites without a logo image: the neutral book icon
-// the theme also ships as its default favicon (public/favicon.svg), beside
-// the site title. Drawn inline, so it needs no asset path or base URL.
-// Consumers wanting their own logo set an image in `header.logo` instead
-// (AppHeader prefers that over this component).
+// The brand in the header, the footer, and the site menu: the site title, with
+// the site's logo image before it when `header.logo` sets one. A site without a
+// logo shows the title alone. `header.logo.text` false drops the title, for a
+// logo that already contains the name.
 const props = defineProps<{ label?: string }>();
 
 const { docyard, header } = useAppConfig();
+const logoName = useLogoName();
 const text = computed(
   () => props.label || header?.title || docyard?.name || "Docs",
+);
+
+// Logo paths are root-relative to public/; a site served from a subpath
+// (such as a project page) needs its base URL in front of them.
+const appBaseURL = useRuntimeConfig().app.baseURL || "/";
+function withAppBase(path: string): string {
+  if (!path.startsWith("/") || path.startsWith("//")) return path;
+  return `${appBaseURL.replace(/\/$/, "")}${path}`;
+}
+const hasImage = computed(() => !!(header?.logo?.light || header?.logo?.dark));
+const showText = computed(
+  () => !hasImage.value || header?.logo?.text !== false,
+);
+const light = computed(() =>
+  withAppBase(header?.logo?.light || header?.logo?.dark || ""),
+);
+const dark = computed(() =>
+  withAppBase(header?.logo?.dark || header?.logo?.light || ""),
 );
 </script>
 
 <template>
   <span class="dy-logo">
-    <svg
-      class="dy-logo-mark"
-      viewBox="0 0 32 32"
-      width="22"
-      height="22"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="7" fill="#3d4652" />
-      <path
-        fill="none"
-        stroke="#ffffff"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        d="M16 25.5C12.5 20 8.5 17.5 4 17 M16 25.5C13.5 19 11.5 14 8 11 M16 25.5C15.5 18 15.6 12 16 7 M16 25.5C18.5 19 20.5 14 24 11 M16 25.5C19.5 20 23.5 17.5 28 17"
-      />
-    </svg>
-    <span class="dy-logo-text">{{ text }}</span>
+    <!-- Beside the title the image is decoration; alone it names the site. -->
+    <UColorModeImage
+      v-if="hasImage"
+      :light="light"
+      :dark="dark"
+      :alt="showText ? '' : logoName"
+      class="dy-logo-mark h-6 w-auto shrink-0"
+    />
+    <span v-if="showText" class="dy-logo-text">{{ text }}</span>
   </span>
 </template>
 
