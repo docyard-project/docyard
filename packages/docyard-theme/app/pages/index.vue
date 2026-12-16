@@ -158,8 +158,8 @@ useDocyardOgImage(title, description);
     />
     <div v-else class="dy-landing" :class="{ 'dy-landing--column': inColumn }">
       <UContainer>
-        <!-- Without a hero the page keeps its title as the h1 of the outline. -->
-        <h1 v-if="hero.variant === 'none'" class="sr-only">{{ title }}</h1>
+        <!-- Without a hero the title shows as on a docs page. -->
+        <DocsPageHeader v-if="hero.variant === 'none'" :title="title" />
         <DocyardHero
           v-else
           :variant="hero.variant"

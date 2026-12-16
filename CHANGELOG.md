@@ -4,6 +4,11 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.7
+
+- With `hero.variant: none`, the landing page shows its title in a page header,
+  as a docs page does, instead of a visually hidden `h1`.
+
 ## 1.0.6
 
 - With `hero.variant: none`, the landing page keeps its title as a visually hidden `h1`,

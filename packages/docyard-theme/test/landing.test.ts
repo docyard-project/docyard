@@ -5,12 +5,13 @@ import { join } from "node:path";
 const source = readFileSync(join(__dirname, "../app/pages/index.vue"), "utf8");
 
 describe("landing page", () => {
-  // With hero.variant: none the hero, and with it the page's h1, is gone;
-  // the title stays in the outline for screen readers and search engines.
-  it("keeps the title as a hidden h1 when the hero is off", () => {
-    expect(source).toMatch(
-      /<h1 v-if="hero\.variant === 'none'" class="sr-only">\s*\{\{ title \}\}\s*<\/h1>/,
+  // With hero.variant: none the page shows its title the way a docs page
+  // does, as a page header with the h1, without the hero's box.
+  it("shows the title in a page header when the hero is off", () => {
+    expect(source).toContain(
+      '<DocsPageHeader v-if="hero.variant === \'none\'" :title="title" />',
     );
+    expect(source).not.toContain("sr-only");
   });
 
   // A landing page whose body has no headings has no "On this page" rail,
