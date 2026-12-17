@@ -26,7 +26,12 @@ restarts the server with the change. No docyard.toml is needed.
 
 With --check the specimen is built instead of served, and the command fails
 when the design is rejected or a page is missing from the result. --output
-keeps the built site, for taking screenshots of it.`,
+keeps the built site, for taking screenshots of it.
+
+--sample shows the design on the sample instead: one page with every element
+and component, a guide and a small API reference around it, so the navigation
+and the API layout show too. It is small enough to host one per design. --url
+builds either specimen for the address it is served at.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := os.Getwd()
@@ -44,6 +49,8 @@ keeps the built site, for taking screenshots of it.`,
 	preview.Flags().StringVar(&s.Host, "host", "", "Address to listen on, e.g. a tailnet address (default: this machine only)")
 	preview.Flags().BoolVar(&s.Check, "check", false, "Build the specimen and check every page came out, instead of serving it")
 	preview.Flags().StringVar(&s.Output, "output", "", "With --check, copy the built site to this directory")
+	preview.Flags().BoolVar(&s.Sample, "sample", false, "Show the design on the sample: one page of every element, with a small site around it")
+	preview.Flags().StringVar(&s.URL, "url", "", "Address the specimen is built for, such as https://example.org/themes/chart/specimen/ (default: the root of a host)")
 	preview.Flags().BoolVar(&o.NoInstall, "no-install", false, "The application's dependencies are already installed")
 	group.AddCommand(preview)
 	return group

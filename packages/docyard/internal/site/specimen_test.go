@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/schema"
 )
 
@@ -24,7 +25,7 @@ func TestUnpackSpecimenWritesAProject(t *testing.T) {
 	if err := os.WriteFile(stale, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := UnpackSpecimen(dir); err != nil {
+	if err := UnpackSpecimen(FullSpecimen, dir); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"docyard.toml", "content/index.md", "content/1.guide/1.elements/components.md", "public/image.svg", "api/widgets.docs.json"} {
@@ -49,7 +50,7 @@ func TestMaterializeLeavesTheSpecimenOut(t *testing.T) {
 }
 
 func TestSpecimenRoutesFollowTheContent(t *testing.T) {
-	routes, err := SpecimenRoutes()
+	routes, err := SpecimenRoutes(FullSpecimen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +74,7 @@ func TestSpecimenRoutesFollowTheContent(t *testing.T) {
 // groups the demo's flat pages into the guide, the API reference, and the
 // blog, whatever the demo adds.
 func TestSpecimenHasThreeTopLevelSections(t *testing.T) {
-	routes, err := SpecimenRoutes()
+	routes, err := SpecimenRoutes(FullSpecimen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,13 +103,19 @@ var numbered = regexp.MustCompile(`/\\d+\\.`)
 var internalLink = regexp.MustCompile(`(?:\]\(|\bto:\s*"?)(/[^)"\s#?]*)`)
 
 // Moving the demo's pages leaves links to their old places behind; this
-// fails on any link in the specimen that leads nowhere.
+// fails on any link in either specimen that leads nowhere.
 func TestSpecimenLinksLeadToPages(t *testing.T) {
+	for _, kind := range []SpecimenKind{FullSpecimen, SampleSpecimen} {
+		t.Run(string(kind), func(t *testing.T) { linksLeadToPages(t, kind) })
+	}
+}
+
+func linksLeadToPages(t *testing.T, kind SpecimenKind) {
 	dir := filepath.Join(t.TempDir(), "specimen")
-	if err := UnpackSpecimen(dir); err != nil {
+	if err := UnpackSpecimen(kind, dir); err != nil {
 		t.Fatal(err)
 	}
-	routes, err := SpecimenRoutes()
+	routes, err := SpecimenRoutes(kind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,8 +151,14 @@ func TestSpecimenLinksLeadToPages(t *testing.T) {
 // that is easy to miss, so the specimen's pages for it would vanish when the
 // schema changes. This fails first.
 func TestSpecimenAPIFilesHaveTheCurrentSchema(t *testing.T) {
+	for _, kind := range []SpecimenKind{FullSpecimen, SampleSpecimen} {
+		t.Run(string(kind), func(t *testing.T) { apiFilesHaveTheCurrentSchema(t, kind) })
+	}
+}
+
+func apiFilesHaveTheCurrentSchema(t *testing.T, kind SpecimenKind) {
 	dir := filepath.Join(t.TempDir(), "specimen")
-	if err := UnpackSpecimen(dir); err != nil {
+	if err := UnpackSpecimen(kind, dir); err != nil {
 		t.Fatal(err)
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "api", "*.docs.json"))
@@ -158,7 +171,75 @@ func TestSpecimenAPIFilesHaveTheCurrentSchema(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := schema.Decode(b); err != nil {
-			t.Errorf("%s: %v; extract the demo fixtures again with `docyard extract all` in demo/ and copy them to templates/specimen/api", filepath.Base(file), err)
+			t.Errorf("%s: %v; %s", filepath.Base(file), err, regenerate[kind])
+		}
+	}
+}
+
+// regenerate says how to extract a specimen's API files again.
+var regenerate = map[SpecimenKind]string{
+	FullSpecimen:   "extract the demo fixtures again with `docyard extract all` in demo/ and copy them to templates/specimen/api",
+	SampleSpecimen: "extract the sample's API again with `docyard extract python --src source/sample_queue --out api --docstring-style google` in templates/sample",
+}
+
+func TestUnpackSampleWritesAProject(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "sample")
+	if err := UnpackSpecimen(SampleSpecimen, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"docyard.toml", "content/index.md", "content/1.guide/2.elements.md", "public/image.svg", "public/references.bib", "api/sample_queue.docs.json"} {
+		if !exists(filepath.Join(dir, name)) {
+			t.Errorf("missing %s", name)
+		}
+	}
+	// The sample is a project of its own, not a part of the full specimen.
+	if exists(filepath.Join(dir, "content", "1.guide", "1.elements", "components.md")) {
+		t.Error("the sample holds a page of the full specimen")
+	}
+	// The source the API file is extracted from is no part of the project.
+	if exists(filepath.Join(dir, "source")) {
+		t.Error("the sample's API source was unpacked")
+	}
+}
+
+// The sample is the one page a theme is judged by, with just enough of a site
+// around it for the navigation and the API layout to show.
+func TestSampleRoutes(t *testing.T) {
+	routes, err := SpecimenRoutes(SampleSpecimen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/", "/api", "/api/sample_queue", "/guide", "/guide/configuration", "/guide/elements"}
+	if !slices.Equal(routes, want) {
+		t.Errorf("sample routes %v, want %v", routes, want)
+	}
+}
+
+func TestMaterializeLeavesTheSampleOut(t *testing.T) {
+	p := project(t, "", "docs/index.md", "# Hi")
+	ws, err := Materialize(p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(ws, "sample")) {
+		t.Error("the sample specimen was written into a project's application")
+	}
+}
+
+// Both specimens are samples, not sites of their own, wherever they are
+// served.
+func TestSpecimensAreUnlisted(t *testing.T) {
+	for _, kind := range []SpecimenKind{FullSpecimen, SampleSpecimen} {
+		dir := filepath.Join(t.TempDir(), string(kind))
+		if err := UnpackSpecimen(kind, dir); err != nil {
+			t.Fatal(err)
+		}
+		c, err := config.Load(filepath.Join(dir, "docyard.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !c.Site.Unlisted {
+			t.Errorf("%s: site.unlisted is not set", kind)
 		}
 	}
 }

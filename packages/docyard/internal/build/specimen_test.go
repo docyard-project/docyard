@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
 )
 
@@ -54,7 +55,7 @@ func TestDesignFile(t *testing.T) {
 }
 
 func TestCheckRoutesNamesTheMissingPages(t *testing.T) {
-	routes, err := site.SpecimenRoutes()
+	routes, err := site.SpecimenRoutes(site.FullSpecimen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,12 +71,12 @@ func TestCheckRoutesNamesTheMissingPages(t *testing.T) {
 		}
 		write(t, filepath.Join(dir, file), "")
 	}
-	err = checkRoutes(dir)
+	err = checkRoutes(site.FullSpecimen, dir)
 	if err == nil || !strings.Contains(err.Error(), "/guide/elements/components") || strings.Contains(err.Error(), "/guide/authoring/quarto") {
 		t.Fatalf("want an error naming only /guide/elements/components, got %v", err)
 	}
 	write(t, filepath.Join(dir, "guide", "elements", "components.html"), "")
-	if err := checkRoutes(dir); err != nil {
+	if err := checkRoutes(site.FullSpecimen, dir); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -87,5 +88,32 @@ func TestDevArgsPassTheHostOn(t *testing.T) {
 	got := Specimen{Host: "100.64.0.1"}.devArgs()
 	if len(got) != 2 || got[0] != "--host" || got[1] != "100.64.0.1" {
 		t.Errorf("host: %v", got)
+	}
+}
+
+func TestSpecimenURLSetsTheBasePath(t *testing.T) {
+	p := &config.Project{Config: &config.Config{}}
+	s := Specimen{URL: "https://example.org/themes/chart/specimen"}
+	if err := s.configure(p, "chart"); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Config.Site.BasePath(); got != "/themes/chart/specimen/" {
+		t.Errorf("base path %q", got)
+	}
+	if got := p.Config.Site.Origin(); got != "https://example.org" {
+		t.Errorf("origin %q", got)
+	}
+	if p.Config.Site.Design != "chart" || p.Config.Site.Output != "dist" {
+		t.Errorf("design %q, output %q", p.Config.Site.Design, p.Config.Site.Output)
+	}
+}
+
+func TestSpecimenRejectsAnAddressThatIsNoSiteURL(t *testing.T) {
+	for _, address := range []string{"themes/chart", "/themes/chart/", "ftp://example.org/x", "https://", "https://example.org/x?preset=chart", "https://example.org/x#top"} {
+		p := &config.Project{Config: &config.Config{}}
+		err := Specimen{URL: address}.configure(p, "chart")
+		if err == nil || !strings.Contains(err.Error(), "https://") {
+			t.Errorf("--url %q: %v, want an error naming the expected form", address, err)
+		}
 	}
 }

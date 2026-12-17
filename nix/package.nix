@@ -1,5 +1,5 @@
 # The docyard command line, built from source. The theme, the site template,
-# and the design specimen are packed into the binary by `go generate` before
+# and the design specimens are packed into the binary by `go generate` before
 # the build.
 {
   lib,
@@ -23,7 +23,11 @@ in
         ../packages/docyard-npm/package.json
         ../templates/site
         ../templates/specimen
-        # The demo pages the design specimen shows.
+        # The sample specimen without the package its API file comes from.
+        ../templates/sample/docyard.toml
+        ../templates/sample/content
+        ../templates/sample/api
+        # The demo pages the design specimens show.
         ../demo/content
         ../demo/public/image.svg
         ../demo/public/references.bib

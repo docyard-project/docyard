@@ -100,3 +100,16 @@ describe("ContentRenderer wrapped in Suspense", () => {
     });
   }
 });
+
+// ── site.unlisted ────────────────────────────────────────────────────────────
+
+describe("an unlisted site", () => {
+  it("asks search engines not to list any page", () => {
+    // The command sets DOCYARD_UNLISTED for site.unlisted; every page then
+    // carries the robots tag through the app head, API pages included.
+    const src = readFileSync(join(THEME_ROOT, "nuxt.config.ts"), "utf8");
+    expect(src).toMatch(
+      /process\.env\.DOCYARD_UNLISTED === "1"[\s\S]*?name: "robots", content: "noindex"/,
+    );
+  });
+});

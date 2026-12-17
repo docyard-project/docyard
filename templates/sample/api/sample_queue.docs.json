@@ -1,0 +1,479 @@
+{
+  "docyard": "2",
+  "language": "python",
+  "name": "sample_queue",
+  "format": "markdown",
+  "root": "sample_queue",
+  "generator": {
+    "name": "docyard-python",
+    "version": "dev",
+    "tool": "griffe",
+    "toolVersion": "1.15.0"
+  },
+  "diagnostics": [
+    {
+      "level": "info",
+      "message": "no version found: the extractor found none, and there is no pyproject.toml"
+    }
+  ],
+  "items": [
+    {
+      "id": "sample_queue",
+      "kind": "module",
+      "subkind": "package",
+      "name": "sample_queue",
+      "path": ["sample_queue"],
+      "order": 0,
+      "summary": "A small job queue that runs jobs in order of priority.",
+      "description": "Submit a [[`Job`](docyard:sample_queue.jobs.Job)][sample_queue.jobs.Job] with [[`submit`](docyard:sample_queue.submit)][sample_queue.submit],\nthen start a worker to run what is queued.",
+      "source": {
+        "file": "source/sample_queue/__init__.py",
+        "line": 1
+      }
+    },
+    {
+      "id": "sample_queue.Job",
+      "kind": "class",
+      "name": "Job",
+      "path": ["sample_queue", "Job"],
+      "parent": "sample_queue",
+      "order": 0,
+      "signature": "class Job",
+      "aliasOf": "sample_queue.jobs.Job",
+      "summary": "A unit of work for a worker to run.",
+      "source": {
+        "file": "source/sample_queue/__init__.py",
+        "line": 7
+      }
+    },
+    {
+      "id": "sample_queue.Status",
+      "kind": "enum",
+      "name": "Status",
+      "path": ["sample_queue", "Status"],
+      "parent": "sample_queue",
+      "order": 1,
+      "signature": "class Status(enum.Enum)",
+      "aliasOf": "sample_queue.jobs.Status",
+      "summary": "The state of a job.",
+      "refs": [
+        {
+          "text": "enum.Enum",
+          "url": "https://docs.python.org/3/library/enum.html#enum.Enum"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/__init__.py",
+        "line": 7
+      }
+    },
+    {
+      "id": "sample_queue.DEFAULT_PRIORITY",
+      "kind": "constant",
+      "name": "DEFAULT_PRIORITY",
+      "path": ["sample_queue", "DEFAULT_PRIORITY"],
+      "parent": "sample_queue",
+      "order": 2,
+      "signature": "DEFAULT_PRIORITY: int = 0",
+      "type": "int",
+      "value": "0",
+      "summary": "The priority of a job that names none. Higher numbers run first.",
+      "refs": [
+        {
+          "text": "int",
+          "url": "https://docs.python.org/3/library/functions.html#int"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/__init__.py",
+        "line": 11
+      }
+    },
+    {
+      "id": "sample_queue.submit",
+      "kind": "function",
+      "name": "submit",
+      "path": ["sample_queue", "submit"],
+      "parent": "sample_queue",
+      "order": 3,
+      "signature": "def submit(job: Job, *, delay: float = 0.0) -> Job",
+      "params": [
+        {
+          "name": "job",
+          "kind": "positional",
+          "type": "Job",
+          "doc": "The job to run."
+        },
+        {
+          "name": "delay",
+          "kind": "keyword-only",
+          "type": "float",
+          "default": "0.0",
+          "optional": true,
+          "doc": "Seconds to wait before a worker may take the job."
+        }
+      ],
+      "returns": {
+        "type": "Job",
+        "doc": "The job, with its status set to `queued`."
+      },
+      "raises": [
+        {
+          "type": "ValueError",
+          "doc": "If `delay` is negative."
+        }
+      ],
+      "summary": "Add a job to the queue.",
+      "examples": [
+        {
+          "code": ">>> submit(Job(\"resize\", payload={\"width\": 640})).status\n<Status.QUEUED: 'queued'>",
+          "language": "pycon"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Job",
+          "id": "sample_queue.jobs.Job"
+        },
+        {
+          "text": "float",
+          "url": "https://docs.python.org/3/library/functions.html#float"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/__init__.py",
+        "line": 17
+      }
+    },
+    {
+      "id": "sample_queue.jobs",
+      "kind": "module",
+      "name": "jobs",
+      "path": ["sample_queue", "jobs"],
+      "parent": "sample_queue",
+      "order": 4,
+      "summary": "Jobs and the states they pass through.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 1
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Status",
+      "kind": "enum",
+      "name": "Status",
+      "path": ["sample_queue", "jobs", "Status"],
+      "parent": "sample_queue.jobs",
+      "order": 0,
+      "signature": "class Status(enum.Enum)",
+      "bases": [
+        {
+          "text": "enum.Enum",
+          "relation": "extends"
+        }
+      ],
+      "summary": "The state of a job.",
+      "refs": [
+        {
+          "text": "enum.Enum",
+          "url": "https://docs.python.org/3/library/enum.html#enum.Enum"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 9
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Status.QUEUED",
+      "kind": "variant",
+      "name": "QUEUED",
+      "path": ["sample_queue", "jobs", "Status", "QUEUED"],
+      "parent": "sample_queue.jobs.Status",
+      "order": 0,
+      "signature": "QUEUED = 'queued'",
+      "value": "'queued'",
+      "summary": "Waiting for a worker.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 12
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Status.RUNNING",
+      "kind": "variant",
+      "name": "RUNNING",
+      "path": ["sample_queue", "jobs", "Status", "RUNNING"],
+      "parent": "sample_queue.jobs.Status",
+      "order": 1,
+      "signature": "RUNNING = 'running'",
+      "value": "'running'",
+      "summary": "Taken by a worker.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 14
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Status.FAILED",
+      "kind": "variant",
+      "name": "FAILED",
+      "path": ["sample_queue", "jobs", "Status", "FAILED"],
+      "parent": "sample_queue.jobs.Status",
+      "order": 2,
+      "signature": "FAILED = 'failed'",
+      "value": "'failed'",
+      "summary": "Raised an error on its last attempt.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 16
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Status.DONE",
+      "kind": "variant",
+      "name": "DONE",
+      "path": ["sample_queue", "jobs", "Status", "DONE"],
+      "parent": "sample_queue.jobs.Status",
+      "order": 3,
+      "signature": "DONE = 'done'",
+      "value": "'done'",
+      "summary": "Finished without an error.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 18
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job",
+      "kind": "class",
+      "name": "Job",
+      "path": ["sample_queue", "jobs", "Job"],
+      "parent": "sample_queue.jobs",
+      "order": 1,
+      "signature": "class Job",
+      "summary": "A unit of work for a worker to run.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 22
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.__init__",
+      "kind": "constructor",
+      "name": "__init__",
+      "path": ["sample_queue", "jobs", "Job", "__init__"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 0,
+      "signature": "def __init__(self, name: str, payload: dict[str, Any] | None = None, *, priority: int = 0, retries: int = 0) -> None",
+      "params": [
+        {
+          "name": "name",
+          "kind": "positional",
+          "type": "str",
+          "doc": "The task the job runs."
+        },
+        {
+          "name": "payload",
+          "kind": "positional",
+          "type": "dict[str, Any] | None",
+          "default": "None",
+          "optional": true,
+          "doc": "Arguments passed to the task."
+        },
+        {
+          "name": "priority",
+          "kind": "keyword-only",
+          "type": "int",
+          "default": "0",
+          "optional": true,
+          "doc": "Jobs with a higher priority run first."
+        },
+        {
+          "name": "retries",
+          "kind": "keyword-only",
+          "type": "int",
+          "default": "0",
+          "optional": true,
+          "doc": "Attempts after the first one fails."
+        }
+      ],
+      "refs": [
+        {
+          "text": "str",
+          "url": "https://docs.python.org/3/library/stdtypes.html#str"
+        },
+        {
+          "text": "dict",
+          "url": "https://docs.python.org/3/library/stdtypes.html#dict"
+        },
+        {
+          "text": "Any",
+          "url": "https://docs.python.org/3/library/typing.html#typing.Any"
+        },
+        {
+          "text": "int",
+          "url": "https://docs.python.org/3/library/functions.html#int"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 36
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.name",
+      "kind": "field",
+      "name": "name",
+      "path": ["sample_queue", "jobs", "Job", "name"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 1,
+      "signature": "name: str",
+      "type": "str",
+      "summary": "The task the job runs.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 44
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.payload",
+      "kind": "field",
+      "name": "payload",
+      "path": ["sample_queue", "jobs", "Job", "payload"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 2,
+      "signature": "payload = payload or {}",
+      "value": "payload or {}",
+      "summary": "Arguments passed to the task.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 45
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.priority",
+      "kind": "field",
+      "name": "priority",
+      "path": ["sample_queue", "jobs", "Job", "priority"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 3,
+      "signature": "priority: int",
+      "type": "int",
+      "summary": "Jobs with a higher priority run first.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 46
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.retries",
+      "kind": "field",
+      "name": "retries",
+      "path": ["sample_queue", "jobs", "Job", "retries"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 4,
+      "signature": "retries: int",
+      "type": "int",
+      "summary": "Attempts after the first one fails.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 47
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.status",
+      "kind": "field",
+      "name": "status",
+      "path": ["sample_queue", "jobs", "Job", "status"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 5,
+      "signature": "status = Status.QUEUED",
+      "value": "Status.QUEUED",
+      "summary": "Where the job is in its life.",
+      "refs": [
+        {
+          "text": "Status.QUEUED",
+          "id": "sample_queue.jobs.Status.QUEUED"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 48
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.attempts",
+      "kind": "field",
+      "name": "attempts",
+      "path": ["sample_queue", "jobs", "Job", "attempts"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 6,
+      "signature": "attempts: int = 0",
+      "type": "int",
+      "value": "0",
+      "summary": "How often the job has run.",
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 49
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.can_retry",
+      "kind": "property",
+      "name": "can_retry",
+      "path": ["sample_queue", "jobs", "Job", "can_retry"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 7,
+      "modifiers": ["readonly"],
+      "signature": "can_retry: bool",
+      "type": "bool",
+      "summary": "Whether a failed job has attempts left.",
+      "refs": [
+        {
+          "text": "bool",
+          "url": "https://docs.python.org/3/library/functions.html#bool"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 52
+      }
+    },
+    {
+      "id": "sample_queue.jobs.Job.wait",
+      "kind": "method",
+      "name": "wait",
+      "path": ["sample_queue", "jobs", "Job", "wait"],
+      "parent": "sample_queue.jobs.Job",
+      "order": 8,
+      "signature": "def wait(self, base: float = 1.0) -> float",
+      "params": [
+        {
+          "name": "base",
+          "kind": "positional",
+          "type": "float",
+          "default": "1.0",
+          "optional": true,
+          "doc": "The wait before the second attempt."
+        }
+      ],
+      "returns": {
+        "type": "float",
+        "doc": "The wait in seconds, or `0.0` before the first attempt."
+      },
+      "summary": "Seconds to wait before the next attempt.",
+      "description": "The wait doubles with each attempt: `base * 2 ** (attempts - 1)`.",
+      "refs": [
+        {
+          "text": "float",
+          "url": "https://docs.python.org/3/library/functions.html#float"
+        }
+      ],
+      "source": {
+        "file": "source/sample_queue/jobs.py",
+        "line": 56
+      }
+    }
+  ]
+}

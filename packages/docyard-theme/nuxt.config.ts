@@ -93,6 +93,9 @@ const syntaxHighlightTheme: {
 // Content runtime: "build" (default) keeps the shipped SQLite dump path
 // exactly as today. "d1" binds @nuxt/content to a Cloudflare D1 database
 // at the edge (Cloudflare targets only; docyard.toml validation enforces this).
+// site.unlisted in docyard.toml, for a copy of a site or a sample.
+const unlisted = process.env.DOCYARD_UNLISTED === "1";
+
 const contentRuntime = process.env.DOCYARD_CONTENT_RUNTIME ?? "build";
 const d1BindingName = process.env.DOCYARD_D1_BINDING ?? "DB";
 
@@ -158,6 +161,8 @@ export default defineNuxtConfig({
           href: fontsLinkHref,
         },
       ],
+      // site.unlisted: every page asks search engines not to list it.
+      meta: unlisted ? [{ name: "robots", content: "noindex" }] : [],
     },
   },
 

@@ -43,6 +43,9 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env["NUXT_PUBLIC_SITE_URL"] = c.Site.Origin()
 		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()
 	}
+	if c.Site.Unlisted {
+		env["DOCYARD_UNLISTED"] = "1"
+	}
 	if len(slots) > 0 {
 		env["DOCYARD_VERSIONS"] = jsonValue(slots)
 	}

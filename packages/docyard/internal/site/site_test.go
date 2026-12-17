@@ -370,3 +370,17 @@ func TestEnvPointsTheThemeAtGeneratedContent(t *testing.T) {
 		t.Errorf("DOCYARD_GENERATED_DIR = %q, want %q", env["DOCYARD_GENERATED_DIR"], want)
 	}
 }
+
+func TestEnvMarksAnUnlistedSite(t *testing.T) {
+	if got := env(t, project(t, "[site]\nunlisted = true\n"), nil, nil); got["DOCYARD_UNLISTED"] != "1" {
+		t.Errorf("DOCYARD_UNLISTED = %q, want 1", got["DOCYARD_UNLISTED"])
+	}
+	if got := env(t, project(t, ""), nil, nil); got["DOCYARD_UNLISTED"] != "" {
+		t.Errorf("a listed site has DOCYARD_UNLISTED = %q", got["DOCYARD_UNLISTED"])
+	}
+	// A project with its own application is built unlisted the same way.
+	own := project(t, "[site]\nunlisted = true\nnuxt_project = \"app\"\n")
+	if got := env(t, own, nil, nil); got["DOCYARD_UNLISTED"] != "1" {
+		t.Errorf("own application: DOCYARD_UNLISTED = %q, want 1", got["DOCYARD_UNLISTED"])
+	}
+}

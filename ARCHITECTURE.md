@@ -22,12 +22,15 @@ The command copies the output to `site.output` only after a successful build.
 
 `go generate ./internal/site` packs the theme
 (exactly the files its `package.json` publishes),
-`templates/site`, and the design specimen into the binary.
-The specimen is `templates/specimen` (its configuration, home page, and API files)
+`templates/site`, and the two design specimens into the binary.
+The full specimen is `templates/specimen` (its configuration, home page, and API files)
 plus the pages and images of `demo/` that `embedassets` lists.
-It backs `docyard design preview`,
-and its API files must be extracted again when the schema version changes
-(a test fails until then).
+The sample is `templates/sample`:
+one page of every element, a short guide, and the API file of its own small package in `source/`,
+plus the demo's image and bibliography.
+They back `docyard design preview` and `docyard design preview --sample`,
+and their API files must be extracted again when the schema version changes
+(a test fails until then and names the command).
 The module does not compile without that step.
 
 Everything the application reads from the environment

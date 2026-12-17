@@ -58,6 +58,10 @@
           "enum": ["sidebar", "tabs", "header"],
           "description": "How the site navigates. sidebar: a left sidebar with the whole site, no navigation in the header. tabs: the sections are tabs in the header and the sidebar lists the active tab. header: top-level sections in the header and the active section in the sidebar. Unset, the design chooses."
         },
+        "unlisted": {
+          "type": "boolean",
+          "description": "Every page asks search engines not to list it, for a copy of a site or a sample that is not the site itself."
+        },
         "favicon": {
           "type": "string",
           "description": "Public path of an SVG favicon."

@@ -2,6 +2,8 @@
 *.docs.json
 # The extractor tests compare against fixtures with this name.
 !packages/docyard/internal/*/testdata/*.docs.json
+# The design specimens ship their API files instead of extracting them.
+!templates/*/api/*.docs.json
 .docyard/
 
 # Node

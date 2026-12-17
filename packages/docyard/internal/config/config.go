@@ -107,10 +107,13 @@ type Site struct {
 	// or empty: the project's DESIGN.md if it has one, else the default preset.
 	Design string `toml:"design"`
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
-	Navigation string  `toml:"navigation"`
-	Favicon    string  `toml:"favicon"`
-	Logo       Logo    `toml:"logo"`
-	OGImage    OGImage `toml:"og_image"`
+	Navigation string `toml:"navigation"`
+	// Unlisted asks search engines to leave every page out of their results,
+	// for a copy of a site or a sample that is not the site itself.
+	Unlisted bool    `toml:"unlisted"`
+	Favicon  string  `toml:"favicon"`
+	Logo     Logo    `toml:"logo"`
+	OGImage  OGImage `toml:"og_image"`
 
 	// NuxtProject is the directory of a Nuxt application the project maintains
 	// itself. Empty means the command line manages the application.

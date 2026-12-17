@@ -20,7 +20,7 @@ import (
 // The archive is not committed. A build that has not generated it fails here
 // rather than producing a command line that cannot build sites.
 //
-//go:generate go run ../../tools/embedassets -theme ../../../docyard-theme -template ../../../../templates/site -specimen ../../../../templates/specimen -demo ../../../../demo -out assets.tar.gz
+//go:generate go run ../../tools/embedassets -theme ../../../docyard-theme -template ../../../../templates/site -specimen ../../../../templates/specimen -sample ../../../../templates/sample -demo ../../../../demo -out assets.tar.gz
 //go:embed assets.tar.gz
 var assets []byte
 
@@ -47,7 +47,7 @@ func each(fn func(name string, body io.Reader) error) error {
 
 func unpack(dir string) error {
 	return each(func(name string, body io.Reader) error {
-		if strings.HasPrefix(name, specimenPrefix) {
+		if isSpecimen(name) {
 			return nil
 		}
 		if !filepath.IsLocal(filepath.FromSlash(name)) {
@@ -73,18 +73,32 @@ func Presets() ([]string, error) {
 	return names, err
 }
 
-// specimenPrefix is where the archive keeps the design specimen.
-const specimenPrefix = "specimen/"
+// SpecimenKind names a design specimen: the full one, with every page type,
+// or the sample, one page of every element with a small site around it. The
+// name is the folder the archive keeps it in.
+type SpecimenKind string
 
-// UnpackSpecimen writes the design specimen, a small project with every page
-// type and API files already extracted, into dir. Whatever dir held is
-// replaced.
-func UnpackSpecimen(dir string) error {
+const (
+	FullSpecimen   SpecimenKind = "specimen"
+	SampleSpecimen SpecimenKind = "sample"
+)
+
+func (k SpecimenKind) prefix() string { return string(k) + "/" }
+
+// isSpecimen reports whether an archive entry belongs to a specimen rather
+// than to the application every site gets.
+func isSpecimen(name string) bool {
+	return strings.HasPrefix(name, FullSpecimen.prefix()) || strings.HasPrefix(name, SampleSpecimen.prefix())
+}
+
+// UnpackSpecimen writes a design specimen, a small project with its API files
+// already extracted, into dir. Whatever dir held is replaced.
+func UnpackSpecimen(kind SpecimenKind, dir string) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
 	return each(func(name string, body io.Reader) error {
-		rel, ok := strings.CutPrefix(name, specimenPrefix)
+		rel, ok := strings.CutPrefix(name, kind.prefix())
 		if !ok {
 			return nil
 		}
@@ -99,13 +113,17 @@ func UnpackSpecimen(dir string) error {
 // navigation ("1.guide"), which is no part of its address.
 var orderPrefix = regexp.MustCompile(`(^|/)\d+\.`)
 
-// SpecimenRoutes lists the pages the specimen builds into, so a build that
+// SpecimenRoutes lists the pages a specimen builds into, so a build that
 // silently dropped one (Nuxt exits with status 0 when a page fails to render)
-// can be told from a complete one. The theme adds the blog index.
-func SpecimenRoutes() ([]string, error) {
-	routes := []string{"/blog"}
+// can be told from a complete one. The theme adds the blog index of the full
+// specimen, which has a blog.
+func SpecimenRoutes(kind SpecimenKind) ([]string, error) {
+	var routes []string
+	if kind == FullSpecimen {
+		routes = append(routes, "/blog")
+	}
 	err := each(func(name string, _ io.Reader) error {
-		rel, ok := strings.CutPrefix(name, specimenPrefix)
+		rel, ok := strings.CutPrefix(name, kind.prefix())
 		if !ok {
 			return nil
 		}

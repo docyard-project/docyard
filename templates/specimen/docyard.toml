@@ -7,6 +7,8 @@ title = "Design specimen"
 description = "Every page type, element, and component of a Docyard site, for developing a design."
 content = "content"
 assets = "public"
+# A sample of a design, not a site of its own, wherever it is served.
+unlisted = true
 
 # The specimen has no license file to read, and the legal pages it shows are
 # written out in content/legal.

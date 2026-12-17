@@ -6,6 +6,17 @@ and uses its section as the GitHub release notes.
 
 ## 1.0.7
 
+- `docyard design preview --sample` shows a design on the sample:
+  one page with every element and component,
+  with a short guide and a small API reference around it,
+  so the navigation and the API layout show too.
+  It builds to about 20 MB, small enough to host one per design.
+- `docyard design preview --url` builds a specimen for the address it is served at,
+  such as `https://example.org/themes/chart/specimen/`,
+  so it works below a path.
+- `site.unlisted = true` puts a robots `noindex` tag on every page,
+  for a copy of a site or a sample that is not the site itself.
+  Both design specimens are unlisted.
 - With `hero.variant: none`, the landing page shows its title in a page header,
   as a docs page does, instead of a visually hidden `h1`.
 

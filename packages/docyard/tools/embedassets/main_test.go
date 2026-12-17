@@ -76,7 +76,14 @@ func fixture(t *testing.T) sources {
 		"api/x.docs.json":  "{}",
 		"README.md":        "",
 	})
+	sample := tree(t, map[string]string{
+		"docyard.toml":                  "",
+		"content/1.guide/2.elements.md": "",
+		"api/s.docs.json":               "{}",
+		"source/s/__init__.py":          "",
+	})
 	demo := tree(t, map[string]string{
+		"public/references.bib":  "",
 		"content/components.md":  "",
 		"content/blog/post.md":   "",
 		"content/legal/terms.md": "",
@@ -84,7 +91,7 @@ func fixture(t *testing.T) sources {
 		"public/image.svg":       "",
 		"public/benchmarks.json": "",
 	})
-	return sources{theme: theme, template: template, specimen: specimen, demo: demo, demoPages: same("content/components.md", "content/blog", "content/legal", "public/image.svg")}
+	return sources{theme: theme, template: template, specimen: specimen, sample: sample, demo: demo, demoPages: same("content/components.md", "content/blog", "content/legal", "public/image.svg"), sampleFiles: []string{"public/image.svg", "public/references.bib"}}
 }
 
 func TestPackShipsWhatThePackagesPublish(t *testing.T) {
@@ -100,6 +107,11 @@ func TestPackShipsWhatThePackagesPublish(t *testing.T) {
 		"content.config.ts",
 		"nuxt.config.ts",
 		"package.json",
+		"sample/api/s.docs.json",
+		"sample/content/1.guide/2.elements.md",
+		"sample/docyard.toml",
+		"sample/public/image.svg",
+		"sample/public/references.bib",
 		"specimen/api/x.docs.json",
 		"specimen/content/blog/post.md",
 		"specimen/content/components.md",

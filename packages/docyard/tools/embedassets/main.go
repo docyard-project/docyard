@@ -64,10 +64,18 @@ var demoPages = append([]demoPage{
 	"public/references.bib",
 )...)
 
+// sampleEntries are the sample specimen's own files. Its source/ holds the
+// package its API file is extracted from, which no site needs.
+var sampleEntries = []string{"docyard.toml", "content", "api"}
+
+// sampleFiles are the demo's files the sample shows as well.
+var sampleFiles = []string{"public/image.svg", "public/references.bib"}
+
 // sources are the directories the archive is packed from.
 type sources struct {
-	theme, template, specimen, demo string
-	demoPages                       []demoPage
+	theme, template, specimen, sample, demo string
+	demoPages                               []demoPage
+	sampleFiles                             []string
 }
 
 var skippedDirs = map[string]bool{"node_modules": true, ".nuxt": true, ".output": true, "__tests__": true}
@@ -76,11 +84,12 @@ func main() {
 	theme := flag.String("theme", "", "theme package directory")
 	template := flag.String("template", "", "managed site template directory")
 	specimen := flag.String("specimen", "", "design specimen directory")
+	sample := flag.String("sample", "", "sample specimen directory")
 	demo := flag.String("demo", "", "demo site directory")
 	out := flag.String("out", "assets.tar.gz", "archive to write")
 	flag.Parse()
 
-	archive, err := pack(sources{theme: *theme, template: *template, specimen: *specimen, demo: *demo, demoPages: demoPages})
+	archive, err := pack(sources{theme: *theme, template: *template, specimen: *specimen, sample: *sample, demo: *demo, demoPages: demoPages, sampleFiles: sampleFiles})
 	if err == nil {
 		err = os.WriteFile(*out, archive, 0o644)
 	}
@@ -91,8 +100,8 @@ func main() {
 }
 
 // pack returns a reproducible gzipped tar: the template at the top level, the
-// theme under theme/, and the specimen with the demo pages it shows under
-// specimen/.
+// theme under theme/, the specimen with the demo pages it shows under
+// specimen/, and the sample specimen under sample/.
 func pack(src sources) ([]byte, error) {
 	theme, template := src.theme, src.template
 	files := map[string]string{} // archive name -> source path
@@ -113,6 +122,16 @@ func pack(src sources) ([]byte, error) {
 	}
 	for _, entry := range specimenEntries {
 		if err := collect(files, src.specimen, entry, "specimen"); err != nil {
+			return nil, err
+		}
+	}
+	for _, entry := range sampleEntries {
+		if err := collect(files, src.sample, entry, "sample"); err != nil {
+			return nil, err
+		}
+	}
+	for _, entry := range src.sampleFiles {
+		if err := collect(files, src.demo, entry, "sample"); err != nil {
 			return nil, err
 		}
 	}

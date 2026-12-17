@@ -3,6 +3,7 @@ package build
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +30,13 @@ type Specimen struct {
 	Check bool
 	// Output, with Check, is where the built site is copied to.
 	Output string
+	// Sample shows the design on the sample specimen, one page of every
+	// element with a small site around it, instead of the full specimen.
+	Sample bool
+	// URL is the address the specimen is built for, such as
+	// https://example.org/themes/chart/specimen/; its path is the base path.
+	// Empty builds it for the root of a host.
+	URL string
 }
 
 // designFile names the design to show: the DESIGN.md that Design is or holds,
@@ -69,22 +77,24 @@ func PreviewDesign(s Specimen, o Options) error {
 	if err := config.IgnoreWorkspace(s.Dir); err != nil {
 		return err
 	}
-	// Both directories sit directly in .docyard, as a project's workspace does.
+	// The directories sit directly in .docyard, as a project's workspace does;
+	// both specimens share the application and its dependencies.
 	// One level deeper, Tailwind found only a tenth of the theme's responsive
 	// classes and the specimen rendered without its layout.
 	work := filepath.Join(s.Dir, config.WorkspaceDir)
-	root := filepath.Join(work, "design-specimen")
-	if err := site.UnpackSpecimen(root); err != nil {
+	kind, root := site.FullSpecimen, filepath.Join(work, "design-specimen")
+	if s.Sample {
+		kind, root = site.SampleSpecimen, filepath.Join(work, "design-sample")
+	}
+	if err := site.UnpackSpecimen(kind, root); err != nil {
 		return err
 	}
 	p, err := config.Resolve(config.Source{ConfigPath: filepath.Join(root, config.Filenames[0]), Dir: root})
 	if err != nil {
 		return err
 	}
-	p.Config.Site.Design = design
-	p.Config.Site.Output = "dist"
-	if s.Port != 0 {
-		p.Config.Dev.Port = s.Port
+	if err := s.configure(p, design); err != nil {
+		return err
 	}
 	o.Workspace = filepath.Join(work, "design-site")
 	o.APIDir = filepath.Join(root, "api")
@@ -96,7 +106,7 @@ func PreviewDesign(s Specimen, o Options) error {
 		return err
 	}
 	built := filepath.Join(root, p.Config.Site.Output)
-	if err := checkRoutes(built); err != nil {
+	if err := checkRoutes(kind, built); err != nil {
 		return err
 	}
 	if s.Output != "" {
@@ -109,7 +119,25 @@ func PreviewDesign(s Specimen, o Options) error {
 		built = s.Output
 	}
 	if o.Stderr != nil {
-		fmt.Fprintf(o.Stderr, "docyard: the specimen built with every page, in %s\n", built)
+		fmt.Fprintf(o.Stderr, "docyard: the %s built with every page, in %s\n", kind, built)
+	}
+	return nil
+}
+
+// configure applies the design and the command's options to the specimen's
+// project.
+func (s Specimen) configure(p *config.Project, design string) error {
+	if s.URL != "" {
+		u, err := url.Parse(s.URL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+			return fmt.Errorf("--url %q: give the address the site is served at, such as https://example.org/themes/chart/specimen/", s.URL)
+		}
+		p.Config.Site.URL = s.URL
+	}
+	p.Config.Site.Design = design
+	p.Config.Site.Output = "dist"
+	if s.Port != 0 {
+		p.Config.Dev.Port = s.Port
 	}
 	return nil
 }
@@ -117,8 +145,8 @@ func PreviewDesign(s Specimen, o Options) error {
 // checkRoutes fails when a page of the specimen is missing from the built
 // site. Nuxt leaves out a page that fails to render and still exits with
 // status 0, which would let a broken design pass.
-func checkRoutes(dir string) error {
-	routes, err := site.SpecimenRoutes()
+func checkRoutes(kind site.SpecimenKind, dir string) error {
+	routes, err := site.SpecimenRoutes(kind)
 	if err != nil {
 		return err
 	}
