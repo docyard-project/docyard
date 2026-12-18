@@ -158,9 +158,44 @@ export interface PageEntry {
   _encoded?: true;
 }
 
-// The listing pages that have no content file of their own: each is listed
-// when some content page lies below it.
-const LISTINGS = ["/blog", "/papers"];
+// A route of the app's router, as Nuxt resolves its pages.
+export interface PageRoute {
+  path: string;
+  children?: readonly PageRoute[];
+}
+
+// A route whose only part is an optional parameter or a catch-all, which
+// stands for the path of its parent.
+const OPTIONAL_PARAM = /^\/?:.*(?:\?|\(\.\*\)\*)$/;
+
+// The page routes a crawling build (static, or hybrid with its prerender
+// route rule) prerenders whether or not anything links to them: Nuxt's
+// prerender plugin hands the prerenderer every route without a parameter,
+// and the parent path of an optional or catch-all route without children.
+// Those include the blog and papers listings of a site without posts or
+// papers. This follows that plugin's own walk over the routes.
+export function pageRoutes(
+  pages: readonly PageRoute[],
+  parent = "/",
+  found: Set<string> = new Set(),
+): string[] {
+  for (const page of pages) {
+    if (OPTIONAL_PARAM.test(page.path) && !page.children?.length) {
+      found.add(parent);
+    }
+    if (page.path.includes(":")) continue;
+    const path = joinPath(parent, page.path);
+    found.add(path);
+    if (page.children) pageRoutes(page.children, path, found);
+  }
+  return [...found];
+}
+
+function joinPath(parent: string, path: string): string {
+  if (!path) return parent;
+  const joined = `${parent.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+  return joined === "" ? "/" : joined;
+}
 
 // The escapes of an id that the sitemap module spells as characters when it
 // lists a prerendered page. Nitro decodes a route with decodeURI before
@@ -184,23 +219,21 @@ export interface ContentPage {
 
 // The pages a site that renders on request serves beyond its prerendered
 // routes: each content page but those with `unlisted: true` in their front
-// matter, which carry a robots noindex tag, the blog and papers listings when
-// they have entries, and each API page. A listing is a page of its own without
-// that tag, so it is listed even when its entries are unlisted.
+// matter, which carry a robots noindex tag, each API page, and each of
+// `appRoutes` (see pageRoutes), which a static build of the same project
+// prerenders and lists. A listing such as the blog's is a page of its own
+// without that tag, so it is listed even when its entries are unlisted.
 export function pageEntries(
   contentPages: readonly ContentPage[],
   apiPages: readonly string[],
+  appRoutes: readonly string[],
 ): PageEntry[] {
   const content = new Set(
     contentPages
       .filter((page) => page.meta?.unlisted !== true)
       .map((page) => page.path),
   );
-  for (const listing of LISTINGS) {
-    if (contentPages.some(({ path }) => path.startsWith(`${listing}/`))) {
-      content.add(listing);
-    }
-  }
+  for (const route of appRoutes) content.add(route);
   // An API path keeps the escapes of its item's id ("%3A" belongs to the
   // name), so it is marked as encoded once its non-ASCII characters are.
   const api = apiPages.map(

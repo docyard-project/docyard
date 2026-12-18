@@ -13,12 +13,15 @@ import { robotsTxt } from "../../nitro/sitemap";
 // The module's calls into Nuxt, recorded.
 const kit = vi.hoisted(() => ({
   serverPlugins: [] as string[],
+  serverTemplates: [] as { filename: string; getContents: () => string }[],
 }));
 
 vi.mock("@nuxt/kit", () => ({
   defineNuxtModule: (definition: unknown) => definition,
   createResolver: () => ({ resolve: (path: string) => path }),
   addServerPlugin: (plugin: string) => kit.serverPlugins.push(plugin),
+  addServerTemplate: (template: (typeof kit.serverTemplates)[number]) =>
+    kit.serverTemplates.push(template),
 }));
 
 const { default: sitemapModule } = await import("../../modules/sitemap");
@@ -32,6 +35,7 @@ beforeEach(() => {
   publicDir = mkdtempSync(join(tmpdir(), "docyard-sitemap-"));
   hooks = [];
   kit.serverPlugins.length = 0;
+  kit.serverTemplates.length = 0;
   for (const name of [
     "DOCYARD_SITEMAP",
     "DOCYARD_UNLISTED",
@@ -130,6 +134,32 @@ describe("pages a server renders on request", () => {
     vi.stubEnv("DOCYARD_RENDER_MODE", "static");
     setup("/");
     expect(pagesPlugin()).toEqual([]);
+  });
+
+  // A static build prerenders the app's page routes without a parameter
+  // (the blog and papers listings among them) even when they have no
+  // entries, so the on-request sitemap gets the same list.
+  it("hands the app's page routes to the server", async () => {
+    vi.stubEnv("DOCYARD_SITEMAP", "1");
+    vi.stubEnv("DOCYARD_RENDER_MODE", "ssr");
+    setup("/");
+    for (const [name, fn] of hooks) {
+      if (name === "pages:resolved") {
+        await fn([
+          { path: "/" },
+          { path: "/:slug(.*)*" },
+          { path: "/api/:slug(.*)*" },
+          { path: "/blog" },
+          { path: "/papers" },
+        ]);
+      }
+    }
+    const template = kit.serverTemplates.find(
+      (t) => t.filename === "#docyard/sitemap-app-routes.mjs",
+    );
+    expect(template?.getContents()).toBe(
+      'export default ["/","/blog","/papers"];\n',
+    );
   });
 });
 

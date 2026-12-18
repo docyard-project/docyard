@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   pageEntries,
+  pageRoutes,
   robotsTxt,
   servesOnRequest,
   sitemapOptions,
@@ -165,23 +166,37 @@ describe("pageEntries", () => {
   const pages = (...paths: string[]) => paths.map((path) => ({ path }));
 
   it("lists each content page", () => {
-    expect(pageEntries(pages("/", "/guide"), [])).toEqual([
+    expect(pageEntries(pages("/", "/guide"), [], [])).toEqual([
       { loc: "/" },
       { loc: "/guide" },
     ]);
   });
 
-  it("adds a listing that has entries", () => {
-    const both = pageEntries(pages("/blog/first", "/papers/one"), []);
-    expect(both).toContainEqual({ loc: "/blog" });
-    expect(both).toContainEqual({ loc: "/papers" });
+  // A static build prerenders every page route of the app without a
+  // parameter, the blog and papers listings among them, whether or not they
+  // have entries; the on-request sitemap lists the same ones.
+  it("lists each page route of the app, with or without entries", () => {
+    const entries = pageEntries(
+      pages("/", "/guide"),
+      [],
+      ["/", "/blog", "/papers"],
+    );
+    expect(entries).toEqual([
+      { loc: "/" },
+      { loc: "/guide" },
+      { loc: "/blog" },
+      { loc: "/papers" },
+    ]);
 
-    const none = pageEntries(pages("/blogging"), []);
-    expect(none).not.toContainEqual({ loc: "/blog" });
-    expect(none).not.toContainEqual({ loc: "/papers" });
-
-    const own = pageEntries(pages("/blog", "/blog/first"), []);
+    const own = pageEntries(pages("/blog", "/blog/first"), [], ["/blog"]);
     expect(own.filter((e) => e.loc === "/blog")).toHaveLength(1);
+  });
+
+  // Nothing but the app's page routes adds a listing.
+  it("adds no listing for content below it", () => {
+    expect(pageEntries(pages("/blog/first"), [], [])).toEqual([
+      { loc: "/blog/first" },
+    ]);
   });
 
   // A page with `unlisted: true` in its front matter carries a robots noindex
@@ -195,6 +210,7 @@ describe("pageEntries", () => {
           { path: "/notes", meta: { unlisted: false } },
         ],
         [],
+        [],
       ),
     ).toEqual([{ loc: "/guide" }, { loc: "/notes" }]);
   });
@@ -202,18 +218,19 @@ describe("pageEntries", () => {
   // Only the boolean true unlists a page, as only true sets the robots tag.
   it("lists a page whose unlisted value is not the boolean true", () => {
     for (const unlisted of ["true", "yes", 1, null]) {
-      expect(pageEntries([{ path: "/guide", meta: { unlisted } }], [])).toEqual(
-        [{ loc: "/guide" }],
-      );
+      expect(
+        pageEntries([{ path: "/guide", meta: { unlisted } }], [], []),
+      ).toEqual([{ loc: "/guide" }]);
     }
   });
 
-  // A listing is a page of its own without the robots tag, shown whenever it
-  // has entries, so it stays listed when its entries are unlisted.
+  // A listing is a page of its own without the robots tag, so it stays
+  // listed when its entries are unlisted.
   it("keeps a listing whose entries are all unlisted", () => {
     const entries = pageEntries(
       [{ path: "/blog/draft", meta: { unlisted: true } }],
       [],
+      ["/blog"],
     );
     expect(entries).toEqual([{ loc: "/blog" }]);
   });
@@ -222,7 +239,7 @@ describe("pageEntries", () => {
   // the sitemap module must not encode it again; a non-ASCII character is
   // still encoded here.
   it("keeps API paths as escaped and encodes the rest", () => {
-    expect(pageEntries([], ["/api/pkg/f%3Ag", "/api/pkg/über"])).toEqual([
+    expect(pageEntries([], ["/api/pkg/f%3Ag", "/api/pkg/über"], [])).toEqual([
       { loc: "/api/pkg/f%3Ag", _encoded: true },
       { loc: "/api/pkg/%C3%BCber", _encoded: true },
     ]);
@@ -243,7 +260,7 @@ describe("pageEntries", () => {
       ["/api/pkg/a%7Cb", "/api/pkg/a|b"],
     ];
     for (const [path, loc] of cases) {
-      expect(pageEntries([], [path])).toEqual([{ loc, _encoded: true }]);
+      expect(pageEntries([], [path], [])).toEqual([{ loc, _encoded: true }]);
     }
   });
 
@@ -257,8 +274,45 @@ describe("pageEntries", () => {
       "/api/pkg/Queue/a%7Eb",
       "/api/pkg/%5BSymbol%2Eiterator%5D",
     ]) {
-      expect(pageEntries([], [path])).toEqual([{ loc: path, _encoded: true }]);
+      expect(pageEntries([], [path], [])).toEqual([
+        { loc: path, _encoded: true },
+      ]);
     }
+  });
+});
+
+// Nuxt's prerender plugin (pages/runtime/plugins/prerender.server.js) hands
+// the prerenderer every page route without a parameter, and the path a
+// catch-all route at its level stands for.
+describe("pageRoutes", () => {
+  it("lists the page routes a crawling build prerenders", () => {
+    expect(
+      pageRoutes([
+        { path: "/" },
+        { path: "/:slug(.*)*" },
+        { path: "/api/:slug(.*)*" },
+        { path: "/v1.0/api/pkg/:slug(.*)*" },
+        { path: "/blog" },
+        { path: "/papers" },
+      ]),
+    ).toEqual(["/", "/blog", "/papers"]);
+  });
+
+  it("joins child routes to their parent", () => {
+    expect(
+      pageRoutes([
+        {
+          path: "/guide",
+          children: [
+            { path: "" },
+            { path: "intro" },
+            { path: ":id" },
+            { path: "deep", children: [{ path: ":rest(.*)*" }] },
+          ],
+        },
+        { path: "/opt", children: [{ path: ":tab?" }] },
+      ]),
+    ).toEqual(["/guide", "/guide/intro", "/guide/deep", "/opt"]);
   });
 });
 
@@ -276,7 +330,7 @@ describe("the on-request sitemap's content query", () => {
   });
 
   it("passes the pages on with their front matter", () => {
-    expect(src).toMatch(/pageEntries\(docs, apiPages\)/);
+    expect(src).toMatch(/pageEntries\(docs, apiPages, appRoutes\)/);
   });
 });
 

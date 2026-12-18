@@ -1,7 +1,17 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addServerPlugin, createResolver, defineNuxtModule } from "@nuxt/kit";
-import { robotsTxt, servesOnRequest, sitemapOptions } from "../nitro/sitemap";
+import {
+  addServerPlugin,
+  addServerTemplate,
+  createResolver,
+  defineNuxtModule,
+} from "@nuxt/kit";
+import {
+  pageRoutes,
+  robotsTxt,
+  servesOnRequest,
+  sitemapOptions,
+} from "../nitro/sitemap";
 
 // What the theme adds to the sitemap of @nuxtjs/sitemap: the trailing slash
 // of directory index addresses, the pages a site that renders on request
@@ -18,6 +28,16 @@ export default defineNuxtModule({
     // content and API page, which the sitemap lists as well.
     if (servesOnRequest(process.env)) {
       addServerPlugin(resolve("./runtime/server/sitemap-pages"));
+      // The app's page routes that a static build prerenders, such as the
+      // blog and papers listings of a site without posts or papers.
+      let routes: string[] = [];
+      nuxt.hook("pages:resolved", (pages) => {
+        routes = pageRoutes(pages);
+      });
+      addServerTemplate({
+        filename: "#docyard/sitemap-app-routes.mjs",
+        getContents: () => `export default ${JSON.stringify(routes)};\n`,
+      });
     }
 
     // A crawler reads robots.txt only at the root of a host, so a site below
