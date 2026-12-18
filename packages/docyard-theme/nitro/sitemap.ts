@@ -154,6 +154,22 @@ export function withBaseFreeHome(
   });
 }
 
+// Cloudflare's static assets answer a request for a file at any spelling
+// but the one encodeURIComponent gives each decoded segment of its path with
+// a redirect to that spelling, which GitHub Pages, Cloudflare Pages, and Node
+// serve as well. The sitemap module writes an address as encodePath does,
+// which differs from that in keeping "$" and "|" (the reserved characters it
+// also keeps never occur in a prerendered page's address). This escapes the
+// two in each <loc>, so the sitemap names every page at the address its links
+// use (see addressSegment).
+export function withAssetSpelling(xml: string): string {
+  return xml.replace(
+    /<loc>([^<]*)<\/loc>/g,
+    (_, address: string) =>
+      `<loc>${address.replace(/\$/g, "%24").replace(/\|/g, "%7C")}</loc>`,
+  );
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -203,18 +219,16 @@ function joinPath(parent: string, path: string): string {
   return joined === "" ? "/" : joined;
 }
 
-// The escapes of an id that the sitemap module spells as characters when it
-// lists a prerendered page. Nitro decodes a route with decodeURI before
-// prerendering it, and the module lists it at encodePath of that route.
-// Applied to the escape of each ASCII character an id escapes, that turns
-// exactly these into their characters: ! ' ( ) * | here, and "~" (%7E), "."
-// (%2E), and the reserved characters that decodeURI keeps escaped (: ; = ?
-// @ & + , #), which then gain a second escape. Those others are in
-// PRERENDER_UNSAFE, so their pages are never prerendered and keep their
-// escapes. Writing these six as characters gives the entry for a prerendered
-// page the same address as the module's own, and the module merges the two;
-// the page reads them as the same name.
-const DECODED_WHEN_PRERENDERED = /%(?:21|27|28|29|2A|7C)/gi;
+// The escapes of a page's address that the sitemap module spells as
+// characters when it lists a prerendered page. Nitro decodes a route with
+// decodeURI before prerendering it, and the module lists it at encodePath of
+// that route, which keeps "$" and "|" as themselves where the address (see
+// addressSegment) escapes them. Writing these two as characters gives the
+// entry for a prerendered page the same address as the module's own, and
+// the module merges the two; withAssetSpelling escapes them again. Other
+// escapes come out of a prerendered route as they went in, or belong to
+// pages that are never prerendered (PRERENDER_UNSAFE).
+const DECODED_WHEN_PRERENDERED = /%(?:24|7C)/gi;
 
 // A content page as the on-request sitemap reads it: its path and the front
 // matter the content collection keeps outside its schema.

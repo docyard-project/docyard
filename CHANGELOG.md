@@ -69,6 +69,18 @@ and uses its section as the GitHub release notes.
   The hybrid site's `sitemap.xml` is now prerendered as well.
   A build that cannot read its content pages while prerendering fails,
   rather than leave out the pages no other page links to.
+- An API item named `index`, such as an OpenAPI tag or operation,
+  has its own page at `<parent>/index/`, such as `/api/shop/v1.0/index/`.
+  Its address was `<parent>/index`, which a build wrote to the file `<parent>/index.html`:
+  an item named `index` at the top of an API version replaced the version's index page,
+  and Cloudflare redirected any such address to `<parent>/`.
+  `docyard preview` of a static build now answers an address with a trailing slash
+  from the directory's `index.html` first, as static hosts do.
+- Links, `sitemap.xml`, and the search index spell the name in an API page's address
+  as Cloudflare's static assets serve it without a redirect:
+  `(`, `)`, `!`, `'`, and `*` as themselves, `$` and `|` escaped as `%24` and `%7C`.
+  Links spelled `()` as `%28%29` and kept `$`, and `sitemap.xml` kept `$` and `|`,
+  so on Cloudflare Workers following such an address cost a redirect.
 - `render.route_rules` entries can now carry nested values,
   such as `headers = { "cache-control" = "public, max-age=3600" }`,
   `redirect = { to = "/new", statusCode = 301 }`, or `cache = { maxAge = 3600 }`.

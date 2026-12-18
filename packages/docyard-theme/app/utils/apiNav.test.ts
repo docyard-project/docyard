@@ -112,6 +112,20 @@ describe("nestApiTree", () => {
     );
   });
 
+  it("links each page at its address", () => {
+    const named = nestApiTree(plainMount("pkg"), "Package", [
+      [0, "index", "index"],
+      [0, "()", "%28%29"],
+      [0, "$", "%24"],
+    ]);
+    expect(named.children?.map((c) => c.path)).toEqual([
+      "/api/pkg",
+      "/api/pkg/index/",
+      "/api/pkg/()",
+      "/api/pkg/%24",
+    ]);
+  });
+
   it("a file without items is one link", () => {
     expect(nestApiTree(plainMount("x"), "X", [])).toEqual({
       title: "X",

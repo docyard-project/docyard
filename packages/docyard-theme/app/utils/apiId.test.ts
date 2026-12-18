@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressSegment,
   anchorId,
-  apiItemPath,
   canonicalSlug,
   childId,
   displayPath,
@@ -54,8 +54,21 @@ describe("slugs", () => {
     expect(slugToId("pkg", ["Class", "m"])).toBe("pkg.Class.m");
     expect(idSlug("pkg")).toEqual([]);
     expect(slugToId("pkg", [])).toBe("pkg");
-    expect(apiItemPath("/api/x", "pkg.Class.m")).toBe("/api/x/Class/m");
-    expect(apiItemPath("/api/x", "pkg")).toBe("/api/x");
+  });
+
+  // Cloudflare's static assets serve a file only at the spelling
+  // encodeURIComponent gives its decoded name, and redirect any other.
+  it("spells a segment as encodeURIComponent spells its name", () => {
+    expect(addressSegment("%28%29")).toBe("()");
+    expect(addressSegment("n%21%27%2A")).toBe("n!'*");
+    expect(addressSegment("$x$")).toBe("%24x%24");
+    expect(addressSegment("a%7Cb%3A%20c")).toBe("a%7Cb%3A%20c");
+    expect(addressSegment("Class")).toBe("Class");
+    expect(addressSegment("café")).toBe("café");
+    expect(addressSegment("point~macro")).toBe("point~macro");
+    expect(addressSegment("%24~2")).toBe("%24~2");
+    // Unescaped, a dot or a tilde would read as a separator or a tag.
+    expect(addressSegment("a%2Eb%7Ec")).toBe("a%2Eb%7Ec");
   });
 
   it("canonicalizes request slugs", () => {

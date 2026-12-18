@@ -1,10 +1,15 @@
 import { defineNitroPlugin, useRuntimeConfig } from "nitropack/runtime";
 import directories from "#docyard/sitemap-directories.mjs";
-import { withBaseFreeHome, withDirectorySlashes } from "../../../nitro/sitemap";
+import {
+  withAssetSpelling,
+  withBaseFreeHome,
+  withDirectorySlashes,
+} from "../../../nitro/sitemap";
 
 // Puts the addresses of a site below a path right: the home page once, at the
 // base path (see withBaseFreeHome), and each directory index address with its
-// trailing slash (see withDirectorySlashes). `sitemap:input` and
+// trailing slash (see withDirectorySlashes), every address spelled as the
+// links spell it (see withAssetSpelling). `sitemap:input` and
 // `sitemap:output` run for the prerendered sitemap and for the one built on
 // request, so this covers every render mode.
 export default defineNitroPlugin((nitroApp) => {
@@ -21,7 +26,7 @@ export default defineNitroPlugin((nitroApp) => {
   });
   hook("sitemap:output", (ctx: { sitemap: string }) => {
     ctx.sitemap = withDirectorySlashes(
-      ctx.sitemap,
+      withAssetSpelling(ctx.sitemap),
       useRuntimeConfig().app.baseURL,
       directories,
     );

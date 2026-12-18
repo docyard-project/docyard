@@ -15,33 +15,42 @@ describe("pageAliases", () => {
   });
 
   it("finds a directory index at its address with and without the slash", () => {
-    // A static host also serves <dir>/index.html at "<dir>/index".
+    // No page has an address ending in "/index": a page named index has
+    // "<parent>/index/" (see apiSlugHref).
     expect(
       pageAliases(["/index.html", "/api/queue/v0.1/index.html"], node),
     ).toEqual({
       "/": "/index.html",
-      "/index": "/index.html",
-      "/index/": "/index.html",
       "/api/queue/v0.1/": "/api/queue/v0.1/index.html",
       "/api/queue/v0.1": "/api/queue/v0.1/index.html",
-      "/api/queue/v0.1/index": "/api/queue/v0.1/index.html",
-      "/api/queue/v0.1/index/": "/api/queue/v0.1/index.html",
     });
   });
 
-  it("finds a page named index at its address", () => {
+  it("finds a page named index at its address, apart from its parent", () => {
     // An API item named "index" (Python's list.index, an operationId) is
-    // written as <parent>/index.html; its parent keeps <parent>.html.
+    // written as <parent>/index/index.html, next to the version's index
+    // <version>/index.html. Nitro's static handler drops a trailing slash
+    // before it looks a request up, so "<version>/index" must lead to the
+    // item as well.
     expect(
       pageAliases(
-        ["/api/pets/default.html", "/api/pets/default/index.html"],
+        [
+          "/api/pets/default.html",
+          "/api/pets/default/index/index.html",
+          "/api/q/v1/index.html",
+          "/api/q/v1/index/index.html",
+        ],
         node,
       ),
     ).toEqual({
       "/api/pets/default": "/api/pets/default.html",
       "/api/pets/default/": "/api/pets/default.html",
-      "/api/pets/default/index": "/api/pets/default/index.html",
-      "/api/pets/default/index/": "/api/pets/default/index.html",
+      "/api/pets/default/index/": "/api/pets/default/index/index.html",
+      "/api/pets/default/index": "/api/pets/default/index/index.html",
+      "/api/q/v1/": "/api/q/v1/index.html",
+      "/api/q/v1": "/api/q/v1/index.html",
+      "/api/q/v1/index/": "/api/q/v1/index/index.html",
+      "/api/q/v1/index": "/api/q/v1/index/index.html",
     });
   });
 
@@ -71,8 +80,6 @@ describe("pageAliases", () => {
     expect(pageAliases(["/guide/index.html", "/guide.html"], node)).toEqual({
       "/guide": "/guide.html",
       "/guide/": "/guide.html",
-      "/guide/index": "/guide/index.html",
-      "/guide/index/": "/guide/index.html",
     });
   });
 
@@ -100,29 +107,33 @@ describe("pageAliases", () => {
     });
   });
 
-  it("spells an API name as its id escapes it", () => {
-    // An id escapes every character but letters, digits, "_", "$" and "-",
-    // so a call signature's page is at "%28%29", which encodeURI leaves as
-    // "()". A "." between segments of a version stays.
+  it("spells a name as the theme's links do", () => {
+    // The links spell each name as encodeURIComponent does (see
+    // apiSlugHref): "()" as itself, "$" and "|" escaped. A "." between
+    // segments of a version stays.
     const aliases = pageAliases(
-      ["/api/x/v0.1/Callable/().html", "/api/x/v0.1/Callable/new().html"],
+      [
+        "/api/x/v0.1/Callable/().html",
+        "/api/x/v0.1/Callable/new().html",
+        "/api/x/$.html",
+        "/api/x/a|b.html",
+      ],
       pages,
-    );
-    expect(aliases["/api/x/v0.1/Callable/%28%29"]).toBe(
-      "/api/x/v0.1/Callable/().html",
-    );
-    expect(aliases["/api/x/v0.1/Callable/new%28%29/"]).toBe(
-      "/api/x/v0.1/Callable/new().html",
     );
     expect(aliases["/api/x/v0.1/Callable/()"]).toBe(
       "/api/x/v0.1/Callable/().html",
     );
-    expect(Object.keys(aliases).some((a) => a.includes("%2E"))).toBe(false);
+    expect(aliases["/api/x/v0.1/Callable/new()/"]).toBe(
+      "/api/x/v0.1/Callable/new().html",
+    );
+    expect(aliases["/api/x/%24"]).toBe("/api/x/$.html");
+    expect(aliases["/api/x/a%7Cb"]).toBe("/api/x/a|b.html");
+    expect(Object.keys(aliases).some((a) => /%2E|%28|%29/.test(a))).toBe(false);
   });
 
-  it("escapes a letter outside ASCII in the id spelling as a browser does", () => {
+  it("escapes a letter outside ASCII as a browser does", () => {
     expect(pageAliases(["/api/x/café(s).html"], pages)).toHaveProperty(
-      ["/api/x/caf%C3%A9%28s%29"],
+      ["/api/x/caf%C3%A9(s)"],
       "/api/x/café(s).html",
     );
   });
@@ -157,8 +168,6 @@ describe("pageAliases", () => {
       "/docs/docyard/pets.docs.json": "/docyard/pets.docs.json",
       "/docs/": "/index.html",
       "/docs": "/index.html",
-      "/docs/index": "/index.html",
-      "/docs/index/": "/index.html",
       "/docs/guide": "/guide.html",
       "/docs/guide/": "/guide.html",
     });

@@ -77,6 +77,111 @@ describe("API urls", () => {
   });
 });
 
+describe("API addresses", () => {
+  // Cloudflare's static assets redirect any other spelling of a file's path
+  // to the one encodeURIComponent gives of each decoded segment, while
+  // GitHub Pages, Cloudflare Pages, and Node decode the path first.
+  it("spells a name as Cloudflare's static assets do", () => {
+    expect(apiIdHref(plain, "pkg.Callable.%28%29")).toBe(
+      "/api/pkg/Callable/()",
+    );
+    expect(apiIdHref(plain, "pkg.%21%27%2A")).toBe("/api/pkg/!'*");
+    expect(apiIdHref(plain, "pkg.%24")).toBe("/api/pkg/%24");
+    expect(apiIdHref(plain, "pkg.%24.a%24b")).toBe("/api/pkg/%24/a%24b");
+    expect(apiSlugHref(v20, ["new%28%29"])).toBe("/api/pkg/v2.0/new()");
+  });
+
+  it("keeps the escapes encodeURIComponent writes, and a tag", () => {
+    expect(apiIdHref(plain, "pkg.a%7Cb.%5Bk%3A%20s%5D")).toBe(
+      "/api/pkg/a%7Cb/%5Bk%3A%20s%5D",
+    );
+    // A dot or a tilde of a name stays escaped: unescaped, it would read as
+    // a separator or a tag.
+    expect(apiIdHref(plain, "pkg.a%2Eb.c%7Ed~2")).toBe(
+      "/api/pkg/a%2Eb/c%7Ed~2",
+    );
+    expect(apiIdHref(plain, "pkg.café")).toBe("/api/pkg/café");
+  });
+
+  // An address ending in "/index" is written as <parent>/index.html, the
+  // file of a version's index, which Cloudflare serves at "<parent>/" only.
+  it("ends the address of a page named index in a slash", () => {
+    expect(apiIdHref(v20, "pkg.index")).toBe("/api/pkg/v2.0/index/");
+    expect(apiIdHref(plain, "pkg.index")).toBe("/api/pkg/index/");
+    expect(apiIdHref(plain, "pkg.default.index")).toBe(
+      "/api/pkg/default/index/",
+    );
+    expect(apiSlugHref(past, ["index"])).toBe("/v1.0/api/pkg/index/");
+    expect(apiIndexHref({ name: "index", version: null, site: null })).toBe(
+      "/api/index/",
+    );
+  });
+
+  it("gives other pages near one named index their own addresses", () => {
+    expect(apiIdHref(v20, "pkg")).toBe("/api/pkg/v2.0/");
+    expect(apiIdHref(plain, "pkg.index.child")).toBe("/api/pkg/index/child");
+    expect(apiIdHref(plain, "pkg.index~2")).toBe("/api/pkg/index~2");
+    expect(apiIdHref(plain, "pkg.indexes")).toBe("/api/pkg/indexes");
+  });
+});
+
+describe("parseApiRoute and addresses", () => {
+  it("takes a page named index at its slash", () => {
+    expect(parse("/api/ver/v2.0/index/")).toEqual({
+      mount: { name: "ver", version: "v2.0", site: null },
+      slug: ["index"],
+      canonical: true,
+      path: "/api/ver/v2.0/index/",
+    });
+    expect(parse("/api/ver/v2.0/index")).toMatchObject({
+      slug: ["index"],
+      canonical: false,
+      path: "/api/ver/v2.0/index/",
+    });
+    expect(parse("/api/pkg/a/index/")).toMatchObject({
+      slug: ["a", "index"],
+      canonical: true,
+    });
+    expect(parse("/api/pkg/a/index")).toMatchObject({
+      canonical: false,
+      path: "/api/pkg/a/index/",
+    });
+  });
+
+  it("keeps the version's index apart from a page named index", () => {
+    expect(parse("/api/ver/v2.0/")).toMatchObject({
+      slug: [],
+      canonical: true,
+      path: "/api/ver/v2.0/",
+    });
+  });
+
+  it("reads a page by either spelling of a name and gives its address", () => {
+    for (const path of ["/api/pkg/C/()", "/api/pkg/C/%28%29"]) {
+      expect(parse(path)).toMatchObject({
+        slug: ["C", "%28%29"],
+        canonical: true,
+        path: "/api/pkg/C/()",
+      });
+    }
+    for (const path of ["/api/pkg/%24", "/api/pkg/$"]) {
+      expect(parse(path)).toMatchObject({
+        slug: ["$"],
+        canonical: true,
+        path: "/api/pkg/%24",
+      });
+    }
+  });
+
+  it("redirects to a page named index once", () => {
+    for (const path of ["/api/ver/v2.0/index", "/api/pkg/a/index"]) {
+      const once = parse(path)!;
+      const twice = parse(once.path)!;
+      expect(twice).toMatchObject({ canonical: true, path: once.path });
+    }
+  });
+});
+
 describe("parseApiRoute", () => {
   it("accepts canonical paths", () => {
     expect(parse("/api/pkg")).toEqual({
