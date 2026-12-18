@@ -54,24 +54,35 @@ func TestFetchCrates(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := newServer(t)
 			setVar(t, &CratesIndexURL, s.URL)
-			cratesIndex(t, s, "demo", s.URL+dl, map[string]any{"vers": "1.2.0", "cksum": sha256hex(crate), "yanked": false})
+			// The index writes the digest in uppercase; the checksum is lowercase.
+			cratesIndex(t, s, "demo", s.URL+dl, map[string]any{"vers": "1.2.0", "cksum": strings.ToUpper(sha256hex(crate)), "yanked": false})
 			s.handle("/dl/demo/1.2.0/download", crate)
 			s.handle("/files/demo/1.2.0.crate", crate)
 			cache := t.TempDir()
-			f, err := Fetch(Spec{Kind: KindCrates, Name: "demo"}, "1.2.0", "rust", "", cache)
+			fetch := func() (Fetched, error) {
+				return Fetch(Spec{Kind: KindCrates, Name: "demo"}, "1.2.0", "rust", "", cache)
+			}
+			f, err := fetch()
 			if err != nil {
 				t.Fatal(err)
 			}
 			if f.Path != f.Root || read(t, filepath.Join(f.Path, "src/lib.rs")) != "//! demo" {
 				t.Errorf("got %+v", f)
 			}
+			want := "sha256:" + sha256hex(crate)
+			wantChecksum(t, f, want)
 			before := s.count()
-			if _, err := Fetch(Spec{Kind: KindCrates, Name: "demo"}, "1.2.0", "rust", "", cache); err != nil {
+			if f, err = fetch(); err != nil {
 				t.Fatal(err)
 			}
 			if s.count() != before {
 				t.Errorf("a cached crate made %d requests", s.count()-before)
 			}
+			wantChecksum(t, f, want)
+
+			// A cached crate without a kept checksum reads it from the index alone.
+			refetchesOnlyTheChecksum(t, s, fetch, want, "/"+cratesIndexPath("demo"))
+			noTemp(t, cache)
 		})
 	}
 }

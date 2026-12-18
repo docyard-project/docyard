@@ -4,6 +4,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -90,19 +91,37 @@ func TestFetchNPMTypes(t *testing.T) {
 func TestFetchNPMCached(t *testing.T) {
 	s := newServer(t)
 	setVar(t, &NPMURL, s.URL)
-	npmPackage(t, s, "@acme/widgets", map[string][]byte{
-		"2.1.0": npmTarball(t, `{"types": "index.d.ts"}`, map[string]string{"index.d.ts": ""}),
-	}, nil)
+	tgz := npmTarball(t, `{"types": "index.d.ts"}`, map[string]string{"index.d.ts": ""})
+	npmPackage(t, s, "@acme/widgets", map[string][]byte{"2.1.0": tgz}, nil)
 	cache := t.TempDir()
+	fetch := func() (Fetched, error) {
+		return Fetch(Spec{Kind: KindNPM, Name: "@acme/widgets"}, "2.1.0", "typescript", "", cache)
+	}
 	for range 2 {
-		if _, err := Fetch(Spec{Kind: KindNPM, Name: "@acme/widgets"}, "2.1.0", "typescript", "", cache); err != nil {
+		f, err := fetch()
+		if err != nil {
 			t.Fatal(err)
 		}
+		wantChecksum(t, f, integrity(tgz))
 	}
 	if s.count() != 2 {
 		t.Errorf("made %d requests (%v), want 2 for one download", s.count(), s.requests)
 	}
 	noTemp(t, cache)
+
+	// A cached release without a kept checksum asks npm for it again.
+	refetchesOnlyTheChecksum(t, s, fetch, integrity(tgz), "/@acme%2Fwidgets")
+	noTemp(t, cache)
+
+	// npm publishes an integrity that is not sha512.
+	npmPackage(t, s, "@acme/widgets", map[string][]byte{"2.1.0": tgz}, map[string]string{"2.1.0": "sha512-abc"})
+	f, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(f.Top + ".checksum")
+	_, err = fetch()
+	wantErr(t, err, "npm:@acme/widgets@2.1.0", `"sha512-abc"`, "not a sha512 integrity")
 }
 
 func TestFetchNPMErrors(t *testing.T) {

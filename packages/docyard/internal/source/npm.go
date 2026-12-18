@@ -65,43 +65,73 @@ func npmRefs(s Spec) ([]Ref, error) {
 func fetchNPM(s Spec, version, cacheDir string) (Fetched, error) {
 	name := label(s, version)
 	dir := filepath.Join(cacheDir, "npm", filepath.FromSlash(s.Name), version)
-	err := cached(dir, func(tmp string) error {
-		versions, err := npmPackument(s, name)
+	fill := func(tmp string) (string, error) {
+		v, want, err := npmRelease(s, version, name)
 		if err != nil {
-			return err
+			return "", err
 		}
-		v, ok := versions[version]
-		if !ok {
-			return fmt.Errorf("%s: not found on npm", name)
-		}
-		algorithm, want, _ := strings.Cut(v.Dist.Integrity, "-")
-		if algorithm != "sha512" {
-			return fmt.Errorf("%s: npm publishes integrity %q; only sha512 integrity is accepted", name, v.Dist.Integrity)
-		}
-		file, sum, err := download(v.Dist.Tarball, filepath.Dir(tmp), sha512.New())
+		file, digest, err := download(v.Dist.Tarball, filepath.Dir(tmp), sha512.New())
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return "", fmt.Errorf("%s: %w", name, err)
 		}
 		defer os.Remove(file)
-		if got := base64.StdEncoding.EncodeToString(sum); got != want {
-			return fmt.Errorf("%s: the download from %s fails its integrity check: npm publishes sha512-%s, the file has sha512-%s", name, v.Dist.Tarball, want, got)
+		got := "sha512-" + base64.StdEncoding.EncodeToString(digest)
+		if got != want {
+			return "", fmt.Errorf("%s: the download from %s fails its integrity check: npm publishes %s, the file has %s", name, v.Dist.Tarball, want, got)
 		}
 		if err := extractTarGzFile(file, tmp); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return "", fmt.Errorf("%s: %w", name, err)
 		}
-		return nil
-	})
+		return got, nil
+	}
+	published := func() (string, error) {
+		_, sum, err := npmRelease(s, version, name)
+		return sum, err
+	}
+	sum, err := cachedRelease(dir, fill, published)
 	if err != nil {
 		return Fetched{}, err
 	}
 	if s.Sub != "" {
-		return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir}, nil
+		return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir, Checksum: sum}, nil
 	}
 	entry, err := npmTypes(name, dir)
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Root: dir, Path: entry, Top: dir}, nil
+	return Fetched{Root: dir, Path: entry, Top: dir, Checksum: sum}, nil
+}
+
+// npmRelease is a version's entry in the package document, and the
+// integrity npm publishes for it.
+func npmRelease(s Spec, version, name string) (npmVersion, string, error) {
+	versions, err := npmPackument(s, name)
+	if err != nil {
+		return npmVersion{}, "", err
+	}
+	v, ok := versions[version]
+	if !ok {
+		return npmVersion{}, "", fmt.Errorf("%s: not found on npm", name)
+	}
+	sum, err := sha512Integrity(name, v.Dist.Integrity)
+	if err != nil {
+		return npmVersion{}, "", err
+	}
+	return v, sum, nil
+}
+
+// sha512Integrity is the checksum of a release whose integrity npm
+// publishes as integrity: "sha512-<base64>".
+func sha512Integrity(name, integrity string) (string, error) {
+	algorithm, digest, _ := strings.Cut(integrity, "-")
+	if algorithm != "sha512" {
+		return "", fmt.Errorf("%s: npm publishes integrity %q; only sha512 integrity is accepted", name, integrity)
+	}
+	b, err := base64.StdEncoding.DecodeString(digest)
+	if err != nil || len(b) != sha512.Size {
+		return "", fmt.Errorf("%s: npm publishes the integrity %q, which is not a sha512 integrity", name, integrity)
+	}
+	return "sha512-" + base64.StdEncoding.EncodeToString(b), nil
 }
 
 // npmTypes is the declaration file the package.json in dir names: its types

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -136,6 +137,58 @@ func (s *server) count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.requests)
+}
+
+// since lists the paths requested after the first n requests.
+func (s *server) since(n int) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.requests[n:])
+}
+
+// wantChecksum checks the checksum a registry fetch reports
+// and the one the cache keeps beside the release.
+func wantChecksum(t *testing.T, f Fetched, want string) {
+	t.Helper()
+	if f.Checksum != want {
+		t.Errorf("Checksum %q, want %q", f.Checksum, want)
+	}
+	if got := strings.TrimSpace(read(t, f.Top+".checksum")); got != want {
+		t.Errorf("the cache keeps the checksum %q, want %q", got, want)
+	}
+}
+
+// refetchesOnlyTheChecksum checks that a cached release whose checksum file
+// is missing, or holds no checksum, reports the checksum after asking the
+// registry for its metadata alone (the paths in metadata), and keeps it again,
+// so the fetch after that asks nothing. fetch fetches the release.
+func refetchesOnlyTheChecksum(t *testing.T, s *server, fetch func() (Fetched, error), want string, metadata ...string) {
+	t.Helper()
+	first, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sidecar := first.Top + ".checksum"
+	for name, damage := range map[string]func(){
+		"missing": func() { os.Remove(sidecar) },
+		"garbled": func() { os.WriteFile(sidecar, []byte("sha256:xyz\n"), 0o644) },
+		"empty":   func() { os.WriteFile(sidecar, nil, 0o644) },
+	} {
+		damage()
+		before := s.count()
+		f, err := fetch()
+		if err != nil {
+			t.Fatalf("%s checksum file: %v", name, err)
+		}
+		if got := s.since(before); !slices.Equal(got, metadata) {
+			t.Errorf("%s checksum file: requested %q, want the metadata %q alone", name, got, metadata)
+		}
+		wantChecksum(t, f, want)
+		before = s.count()
+		if f, err = fetch(); err != nil || f.Checksum != want || s.count() != before {
+			t.Errorf("%s checksum file, after it was kept again: Checksum %q, %v, %d requests", name, f.Checksum, err, s.count()-before)
+		}
+	}
 }
 
 // setVar replaces a package variable for the duration of a test.

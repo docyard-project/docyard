@@ -2,6 +2,7 @@ package source
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -83,15 +84,56 @@ func TestFetchPyPIPureWheel(t *testing.T) {
 	if f.Path != filepath.Join(f.Root, "demo") || read(t, filepath.Join(f.Path, "__init__.py")) != "x = 1" || f.Rev != "" {
 		t.Errorf("got %+v", f)
 	}
+	// The checksum is that of the file read: the pure wheel.
+	wantChecksum(t, f, "sha256:"+sha256hex(pure))
 	noTemp(t, cache)
 
-	// A second fetch reads the cache without asking the registry.
+	// A second fetch reads the cache, checksum included, without asking the registry.
 	before := s.count()
-	if _, err := Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", cache); err != nil {
+	f, err = Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", cache)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if s.count() != before {
 		t.Errorf("a cached release made %d requests", s.count()-before)
+	}
+	wantChecksum(t, f, "sha256:"+sha256hex(pure))
+}
+
+// The checksum is the digest of the download, in lowercase,
+// whatever case the registry writes it in.
+// A cached release without a kept checksum asks PyPI for it again.
+func TestFetchPyPIChecksum(t *testing.T) {
+	s := newServer(t)
+	setVar(t, &PyPIURL, s.URL)
+	wheel := zipball(t, files(map[string]string{"demo/__init__.py": ""}))
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0-py3-none-any.whl": wheel},
+		map[string]string{"demo-1.0-py3-none-any.whl": strings.ToUpper(sha256hex(wheel))})
+	cache := t.TempDir()
+	fetch := func() (Fetched, error) { return Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", cache) }
+	f, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "sha256:" + sha256hex(wheel)
+	wantChecksum(t, f, want)
+	refetchesOnlyTheChecksum(t, s, fetch, want, "/pypi/demo/1.0/json")
+	noTemp(t, cache)
+
+	// Without the registry, a cached release without its checksum fails.
+	os.Remove(f.Top + ".checksum")
+	setVar(t, &PyPIURL, newServer(t).URL)
+	_, err = fetch()
+	wantErr(t, err, "pypi:demo@1.0", "not found on PyPI", "the source cache holds this release without its checksum")
+
+	// A digest that is not one fails, rather than being kept.
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0-py3-none-any.whl": wheel},
+		map[string]string{"demo-1.0-py3-none-any.whl": "abc"})
+	setVar(t, &PyPIURL, s.URL)
+	_, err = fetch()
+	wantErr(t, err, "pypi:demo@1.0", `"abc"`, "not a sha256 digest")
+	if _, statErr := os.Stat(f.Top + ".checksum"); statErr == nil {
+		t.Error("a digest that is not one was kept")
 	}
 }
 

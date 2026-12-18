@@ -55,40 +55,58 @@ type pypiDist struct {
 func fetchPyPI(s Spec, version, cacheDir string) (Fetched, error) {
 	name := label(s, version)
 	dir := filepath.Join(cacheDir, "pypi", pypiKey(s.Name), version)
-	err := cached(dir, func(tmp string) error {
-		b, err := get(PyPIURL + "/pypi/" + pypiKey(s.Name) + "/" + version + "/json")
+	fill := func(tmp string) (string, error) {
+		file, want, err := pypiDownload(s, version, name)
 		if err != nil {
-			return registryError(name, "PyPI", err)
+			return "", err
 		}
-		var release struct {
-			URLs []pypiDist `json:"urls"`
-		}
-		if err := json.Unmarshal(b, &release); err != nil {
-			return fmt.Errorf("%s: PyPI's answer is not the JSON API's: %w", name, err)
-		}
-		file, ok := choosePyPIFile(release.URLs)
-		if !ok {
-			return fmt.Errorf("%s: the release has no wheel or sdist (.tar.gz) to read", name)
-		}
-		want := file.Digests["sha256"]
-		if want == "" {
-			return fmt.Errorf("%s: PyPI publishes no sha256 for %s", name, file.Filename)
-		}
+		unpack, check := extractTarGzFile, checkModules
 		if file.PackageType == "bdist_wheel" {
-			if err := fetchArchive(name, file.URL, want, tmp, extractZip); err != nil {
-				return err
-			}
-			return checkStubs(name, tmp)
+			unpack, check = extractZip, checkStubs
 		}
-		if err := fetchArchive(name, file.URL, want, tmp, extractTarGzFile); err != nil {
-			return err
+		sum, err := fetchArchive(name, file.URL, want, tmp, unpack)
+		if err != nil {
+			return "", err
 		}
-		return checkModules(name, tmp)
-	})
+		return sum, check(name, tmp)
+	}
+	published := func() (string, error) {
+		_, sum, err := pypiDownload(s, version, name)
+		return sum, err
+	}
+	sum, err := cachedRelease(dir, fill, published)
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir}, nil
+	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir, Checksum: sum}, nil
+}
+
+// pypiDownload is the file of a release that fetchPyPI reads, and the checksum
+// PyPI publishes for it.
+func pypiDownload(s Spec, version, name string) (pypiDist, string, error) {
+	b, err := get(PyPIURL + "/pypi/" + pypiKey(s.Name) + "/" + version + "/json")
+	if err != nil {
+		return pypiDist{}, "", registryError(name, "PyPI", err)
+	}
+	var release struct {
+		URLs []pypiDist `json:"urls"`
+	}
+	if err := json.Unmarshal(b, &release); err != nil {
+		return pypiDist{}, "", fmt.Errorf("%s: PyPI's answer is not the JSON API's: %w", name, err)
+	}
+	file, ok := choosePyPIFile(release.URLs)
+	if !ok {
+		return pypiDist{}, "", fmt.Errorf("%s: the release has no wheel or sdist (.tar.gz) to read", name)
+	}
+	digest := file.Digests["sha256"]
+	if digest == "" {
+		return pypiDist{}, "", fmt.Errorf("%s: PyPI publishes no sha256 for %s", name, file.Filename)
+	}
+	sum, err := sha256Checksum(name, "PyPI", digest)
+	if err != nil {
+		return pypiDist{}, "", err
+	}
+	return file, sum, nil
 }
 
 // choosePyPIFile picks the file to read: a pure-Python wheel, then any

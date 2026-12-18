@@ -17,7 +17,7 @@ func TestFetchHTTPS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(f.Path) != "api.yaml" || filepath.Dir(f.Path) != f.Root || read(t, f.Path) != "openapi: 3.1.0" {
+	if filepath.Base(f.Path) != "api.yaml" || filepath.Dir(f.Path) != f.Root || read(t, f.Path) != "openapi: 3.1.0" || f.Checksum != "" {
 		t.Errorf("got %+v", f)
 	}
 

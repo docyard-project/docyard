@@ -91,8 +91,8 @@ func TestFetchGit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tc.version, err)
 		}
-		if f.Rev != tc.commit {
-			t.Errorf("%s: Rev %s, want %s", tc.version, f.Rev, tc.commit)
+		if f.Rev != tc.commit || f.Checksum != "" {
+			t.Errorf("%s: Rev %s and Checksum %q, want %s and none", tc.version, f.Rev, f.Checksum, tc.commit)
 		}
 		if f.Path != filepath.Join(f.Root, "lib") {
 			t.Errorf("%s: Path %s, want Root/lib", tc.version, f.Path)

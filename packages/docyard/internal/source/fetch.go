@@ -43,6 +43,11 @@ type Fetched struct {
 	// Top is the top of the fetched tree, the directory in the cache that
 	// holds it; "" for a local path read in place.
 	Top string
+	// Checksum is the digest of a registry release's download:
+	// "sha256:<lowercase hex>" for PyPI and crates.io,
+	// the integrity npm publishes ("sha512-<base64>") for npm,
+	// and "" for git, https, and local sources.
+	Checksum string
 }
 
 // The registries' addresses. Tests point them at local servers.
@@ -262,6 +267,80 @@ func cached(dir string, fill func(tmp string) error) error {
 	return nil
 }
 
+// cachedRelease makes dir as cached does, for a registry release, and
+// returns the release's checksum, which it keeps in <dir>.checksum. fill
+// unpacks the release into tmp and returns the checksum of the download it
+// checked. A release already in the cache reports the checksum kept beside
+// it; when that file is missing or holds no checksum, as in a cache written
+// before checksums were kept, published reads it from the registry's
+// metadata, and it is kept again.
+func cachedRelease(dir string, fill func(tmp string) (string, error), published func() (string, error)) (string, error) {
+	var sum string
+	err := cached(dir, func(tmp string) error {
+		var err error
+		sum, err = fill(tmp)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	file := dir + ".checksum"
+	if sum == "" {
+		if b, err := os.ReadFile(file); err == nil {
+			if kept := strings.TrimSpace(string(b)); isChecksum(kept) {
+				return kept, nil
+			}
+		}
+		if sum, err = published(); err != nil {
+			return "", fmt.Errorf("%w; the source cache holds this release without its checksum, so it is read from the registry", err)
+		}
+	}
+	if err := writeFileAtomic(file, []byte(sum+"\n")); err != nil {
+		return "", err
+	}
+	return sum, nil
+}
+
+// writeFileAtomic writes path through a temporary file beside it, so a
+// reader sees the old content or the new, never part of it.
+func writeFileAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
+}
+
+// sha256Checksum is the checksum of a release whose registry publishes the
+// sha256 hex digest digest, in either case: "sha256:<lowercase hex>".
+func sha256Checksum(name, registry, digest string) (string, error) {
+	b, err := hex.DecodeString(digest)
+	if err != nil || len(b) != sha256.Size {
+		return "", fmt.Errorf("%s: %s publishes the sha256 %q, which is not a sha256 digest", name, registry, digest)
+	}
+	return "sha256:" + hex.EncodeToString(b), nil
+}
+
+// isChecksum reports whether s is a checksum as cachedRelease keeps it.
+func isChecksum(s string) bool {
+	if hexDigest, ok := strings.CutPrefix(s, "sha256:"); ok {
+		got, err := sha256Checksum("", "", hexDigest)
+		return err == nil && got == s
+	}
+	got, err := sha512Integrity("", s)
+	return err == nil && got == s
+}
+
 // staleAge is how old a temporary file or directory in the source cache must
 // be before it counts as left behind by a run that was killed. A running
 // fetch ends within proc's deadline, so it is never that old.
@@ -343,21 +422,23 @@ func download(url, dir string, h hash.Hash) (string, []byte, error) {
 	return f.Name(), h.Sum(nil), nil
 }
 
-// fetchArchive downloads url, checks its sha256 against the hex digest want,
-// and unpacks it into dir with unpack. Errors name the source as name.
-func fetchArchive(name, url, want, dir string, unpack func(file, dir string) error) error {
+// fetchArchive downloads url, checks it against want, a checksum from
+// sha256Checksum, and unpacks it into dir with unpack. It returns the
+// checksum of the download. Errors name the source as name.
+func fetchArchive(name, url, want, dir string, unpack func(file, dir string) error) (string, error) {
 	file, sum, err := download(url, filepath.Dir(dir), sha256.New())
 	if err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+		return "", fmt.Errorf("%s: %w", name, err)
 	}
 	defer os.Remove(file)
-	if got := hex.EncodeToString(sum); !strings.EqualFold(got, want) {
-		return fmt.Errorf("%s: the download from %s has sha256 %s, but the registry publishes %s", name, url, got, want)
+	got := "sha256:" + hex.EncodeToString(sum)
+	if got != want {
+		return "", fmt.Errorf("%s: the download from %s has %s, but the registry publishes %s", name, url, got, want)
 	}
 	if err := unpack(file, dir); err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+		return "", fmt.Errorf("%s: %w", name, err)
 	}
-	return nil
+	return got, nil
 }
 
 // shortHash is a file-name-safe key for an arbitrary string.
