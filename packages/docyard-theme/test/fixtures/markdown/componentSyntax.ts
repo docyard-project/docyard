@@ -1,7 +1,8 @@
 // Finds component syntax that GitHub-flavored Markdown does not have:
 // an MDC block (a line starting with "::" and a component name),
 // or a Docyard or Nuxt UI element written as HTML.
-// Fenced code is skipped, since code may hold "::" (Rust paths such as a::b::C).
+// Fenced code and inline code are skipped,
+// since code may hold "::" (Rust paths such as a::b::C) or name a tag.
 export function componentSyntax(markdown: string): string[] {
   const found: string[] = [];
   let fence: string | null = null;
@@ -18,7 +19,9 @@ export function componentSyntax(markdown: string): string[] {
       continue;
     }
     if (/^\s*:{2,}[A-Za-z]/.test(line)) found.push(line);
-    if (/<(docyard-|u-)/.test(line)) found.push(line);
+    // Inline code may name a tag too.
+    const prose = line.replace(/(`+)[^`][\s\S]*?\1/g, "");
+    if (/<(docyard-|u-)/.test(prose)) found.push(line);
   }
   return found;
 }

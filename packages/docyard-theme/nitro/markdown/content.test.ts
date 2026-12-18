@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
+import { fromMarkdown } from "mdast-util-from-markdown";
 import { componentSyntax } from "../../test/fixtures/markdown/componentSyntax";
 import { bodyToMarkdown, type ConvertContext } from "./content";
 
@@ -244,6 +245,15 @@ const INPUTS = {
   team: [
     ["docyard-team-grid", { ":members": '[{"name":"Ada","role":"Lead"}]' }],
   ],
+  teamLinks: [
+    [
+      "docyard-team-grid",
+      {
+        ":members":
+          '[{"name":"Ada","links":[{"icon":"i-x","href":"https://x.org/ada"},{"href":"/people/ada"}]}]',
+      },
+    ],
+  ],
   timeline: [
     [
       "docyard-timeline",
@@ -307,6 +317,49 @@ const INPUTS = {
       { open: true },
       ["summary", {}, "More"],
       ["p", {}, "A & B ", ["a", { href: "/x", dataTrack: "y" }, "x"]],
+    ],
+  ],
+  rawDetailsCode: [
+    [
+      "details",
+      {},
+      ["summary", {}, "Show"],
+      [
+        "pre",
+        {
+          code: "a = 1\n\nb = 2\n",
+          language: "python",
+          className: "language-python shiki",
+        },
+        [
+          "code",
+          { __ignoreMap: "" },
+          ["span", { class: "line" }, "a = 1"],
+          "\n",
+          ["span", { class: "line" }],
+          "\n",
+          ["span", { class: "line" }, "b = 2"],
+        ],
+      ],
+    ],
+  ],
+  rawDivList: [
+    [
+      "div",
+      { className: ["note"] },
+      ["ul", {}, ["li", {}, "a"], ["li", {}, "b"]],
+    ],
+  ],
+  rawInlinePre: [
+    [
+      "p",
+      {},
+      "See ",
+      [
+        "sup",
+        {},
+        ["pre", { code: "a < b\n\nc\n", language: "sh" }, ["code", {}, "x"]],
+      ],
     ],
   ],
   rawWithComponents: [
@@ -487,14 +540,38 @@ describe("bodyToMarkdown", () => {
   it("keeps raw HTML", () => {
     expect(md(INPUTS.rawHtml)).toBe('<div class="custom">x</div>\n');
     expect(md(INPUTS.rawDetails)).toBe(
-      '<details open><summary>More</summary><p>A &amp; B <a href="/x" data-track="y">x</a></p></details>\n',
+      "<details open>\n<summary>More</summary>\n\nA & B [x](/x)\n\n</details>\n",
     );
     expect(md(INPUTS.rawInline)).toBe(
       "Press <kbd>Ctrl</kbd>, H<sub>2</sub>O, x<sup>2</sup>.\n",
     );
     expect(md(INPUTS.rawWithComponents)).toBe(
-      "<details><summary>More</summary><p>Press K or New and $e^{i\\pi} &lt; 1$.</p>$$x$$</details>\n",
+      "<details>\n<summary>More</summary>\n\nPress `K` or New and $e^{i\\pi} < 1$.\n\n$$\nx\n$$\n\n</details>\n",
     );
+    expect(md(INPUTS.rawInlinePre)).toBe(
+      'See<sup><pre><code class="language-sh">a &lt; b&#10;&#10;c</code></pre></sup>\n',
+    );
+  });
+
+  it("writes Markdown between the tags of a raw HTML block", () => {
+    const details = md(INPUTS.rawDetailsCode);
+    expect(details).toBe(
+      "<details>\n<summary>Show</summary>\n\n```python\na = 1\n\nb = 2\n```\n\n</details>\n",
+    );
+    const parsed = fromMarkdown(details).children;
+    expect(parsed.map((n) => n.type)).toEqual(["html", "code", "html"]);
+    expect(parsed[1]).toMatchObject({
+      lang: "python",
+      value: "a = 1\n\nb = 2",
+    });
+
+    const div = md(INPUTS.rawDivList);
+    expect(div).toBe('<div class="note">\n\n- a\n- b\n\n</div>\n');
+    expect(fromMarkdown(div).children.map((n) => n.type)).toEqual([
+      "html",
+      "list",
+      "html",
+    ]);
   });
 
   it("passes every site address through the link function", () => {
@@ -506,6 +583,12 @@ describe("bodyToMarkdown", () => {
     expect(md(INPUTS.blogCard, ctx)).toBe("[X](@/blog/x): D\n");
     expect(md(INPUTS.hero, ctx)).toContain("- [Go](@/g)");
     expect(md(INPUTS.notebookImage, ctx)).toBe("![](@/_nb/ab.png)\n");
+    expect(md(INPUTS.teamLinks)).toBe(
+      "- Ada (<https://x.org/ada>, [/people/ada](/people/ada))\n",
+    );
+    expect(md(INPUTS.teamLinks, ctx)).toBe(
+      "- Ada ([https://x.org/ada](@https://x.org/ada), [/people/ada](@/people/ada))\n",
+    );
     // Footnote links stay in the page.
     expect(md(INPUTS.footnote, ctx)).not.toContain("@");
   });
@@ -515,7 +598,7 @@ describe("bodyToMarkdown", () => {
       const out = md(value);
       expect(componentSyntax(out), name).toEqual([]);
       expect(out, name).not.toMatch(
-        /<docyard-|<u-|<object|data-docyard|katex|<span/,
+        /<docyard-|<u-|<object|data-docyard|katex|<span| code=|__ignoremap/i,
       );
     }
   });
@@ -527,6 +610,9 @@ describe("componentSyntax", () => {
       "::docyard-callout",
     ]);
     expect(componentSyntax("a <u-button> b\n")).toEqual(["a <u-button> b"]);
+    expect(componentSyntax("Write `<u-button>` or ``<docyard-x>``.\n")).toEqual(
+      [],
+    );
     expect(
       componentSyntax("Use `a::b::C`.\n\n```rust\n::std::fmt\n```\n"),
     ).toEqual([]);

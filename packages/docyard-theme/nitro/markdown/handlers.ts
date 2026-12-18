@@ -277,7 +277,10 @@ export function heroNodes(
 }
 
 // "- Name, Role (<link>, <link>)" for each member.
-export function teamList(members: readonly TeamMember[]): List[] {
+export function teamList(
+  members: readonly TeamMember[],
+  linkFn: LinkFn,
+): List[] {
   return lineList(
     members.map((member) => {
       const line: PhrasingContent[] = [
@@ -288,7 +291,7 @@ export function teamList(members: readonly TeamMember[]): List[] {
         line.push(text(" ("));
         links.forEach((l, i) => {
           if (i > 0) line.push(text(", "));
-          line.push(link(l.href, l.href));
+          line.push(link(linkFn(l.href), l.href));
         });
         line.push(text(")"));
       }
@@ -329,8 +332,22 @@ export function contactList(contact: Contact, linkFn: LinkFn): List[] {
 
 // --- Raw HTML ----------------------------------------------------------------
 
-// Standard tags that Markdown cannot express, written as HTML.
-const RAW_HTML_TAGS = ["div", "details", "summary", "kbd", "sup", "sub"];
+// Standard tags that Markdown cannot express.
+// Inline ones are written as HTML; block ones keep their tags as HTML lines
+// with Markdown between them, as GitHub reads Markdown inside <details>.
+const RAW_INLINE_TAGS = ["summary", "kbd", "sup", "sub"];
+const RAW_BLOCK_TAGS = [
+  "article",
+  "aside",
+  "details",
+  "div",
+  "figure",
+  "footer",
+  "header",
+  "main",
+  "nav",
+  "section",
+];
 const VOID_TAGS = new Set(["area", "br", "col", "hr", "img", "input", "wbr"]);
 
 function escapeHtml(value: string, attribute = false): string {
@@ -367,7 +384,23 @@ function attributes(node: Element, linkFn: LinkFn): string {
   return out;
 }
 
+// The source and language of a code block, from the props Nuxt Content
+// stores on it, or from its text and class.
+function codeBlock(node: Element): { code: string; language?: string } {
+  const language =
+    stringProp(node, "language") ??
+    [node, ...childElements(node, "code")]
+      .flatMap(classList)
+      .find((c) => c.startsWith("language-"))
+      ?.slice("language-".length);
+  const code = stringProp(node, "code") ?? textContent(node);
+  return { code: code.replace(/\n$/, ""), language: language || undefined };
+}
+
 // The element as HTML text. A formula gives its TeX between dollar signs.
+// A code block gives a plain pre and code, without the stored props and
+// highlighting spans; its line breaks are character references, so no blank
+// line ends the HTML block it sits in.
 // A component inside it gives only its children, or its label or value when
 // it has none, since a Markdown reader has no use for its tag.
 export function elementToHtml(node: ElementContent, linkFn: LinkFn): string {
@@ -377,6 +410,14 @@ export function elementToHtml(node: ElementContent, linkFn: LinkFn): string {
   if (tex !== undefined) {
     const delimiter = classList(node).includes("katex-display") ? "$$" : "$";
     return `${delimiter}${escapeHtml(tex.trim())}${delimiter}`;
+  }
+  if (node.tagName === "pre") {
+    const { code, language } = codeBlock(node);
+    const attr = language
+      ? ` class="language-${escapeHtml(language, true)}"`
+      : "";
+    const body = escapeHtml(code).replace(/\n/g, "&#10;");
+    return `<pre><code${attr}>${body}</code></pre>`;
   }
   const inner = node.children.map((c) => elementToHtml(c, linkFn)).join("");
   const component =
@@ -481,6 +522,27 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
     value: elementToHtml(node, ctx.link),
   });
 
+  // A block element: its children as Markdown between its tags. With only
+  // phrasing content it stays one line of HTML. A summary stays HTML on the
+  // line after the opening tag, as GitHub expects in a details element.
+  const rawBlock: Handle = (state, node, parent) => {
+    const content = state.all(node);
+    if (content.every(isPhrasing)) return rawHtml(state, node, parent);
+    let open = `<${node.tagName}${attributes(node, ctx.link)}>`;
+    const summaries = childElements(node, "summary");
+    for (const summary of summaries) {
+      open += `\n${elementToHtml(summary, ctx.link)}`;
+    }
+    const body = node.children.filter(
+      (child) => !isElement(child) || !summaries.includes(child),
+    );
+    return [
+      { type: "html", value: open } satisfies Html,
+      ...flow(state, { ...node, children: body }),
+      { type: "html", value: `</${node.tagName}>` } satisfies Html,
+    ];
+  };
+
   // Children, or the label prop when there are none.
   const labelled = (state: State, node: Element): RootContent[] => {
     const label = stringProp(node, "label");
@@ -542,14 +604,8 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
     },
 
     pre(_state, node) {
-      const language =
-        stringProp(node, "language") ??
-        [node, ...childElements(node, "code")]
-          .flatMap(classList)
-          .find((c) => c.startsWith("language-"))
-          ?.slice("language-".length);
-      const code = stringProp(node, "code") ?? textContent(node);
-      const block = fence(code, language || null);
+      const { code, language } = codeBlock(node);
+      const block = fence(code, language ?? null);
       const filename = stringProp(node, "filename");
       return filename
         ? [paragraph([{ type: "inlineCode", value: filename }]), block]
@@ -566,8 +622,8 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
       return rawHtml(state, node, undefined);
     },
 
-    section(state, node) {
-      if (!hasProp(node, "dataFootnotes")) return flow(state, node);
+    section(state, node, parent) {
+      if (!hasProp(node, "dataFootnotes")) return rawBlock(state, node, parent);
       return childElements(node, "ol")
         .flatMap((ol) => childElements(ol, "li"))
         .flatMap((li): FootnoteDefinition[] => {
@@ -719,7 +775,10 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
     },
 
     "docyard-team-grid"(_state, node) {
-      return teamList(objectProp<TeamMember[]>(node, "members") ?? []);
+      return teamList(
+        objectProp<TeamMember[]>(node, "members") ?? [],
+        ctx.link,
+      );
     },
 
     "docyard-timeline"(_state, node) {
@@ -770,8 +829,11 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
     },
   };
 
-  for (const tag of RAW_HTML_TAGS) {
+  for (const tag of RAW_INLINE_TAGS) {
     if (!(tag in handlers)) handlers[tag] = rawHtml;
+  }
+  for (const tag of RAW_BLOCK_TAGS) {
+    if (!(tag in handlers)) handlers[tag] = rawBlock;
   }
   return handlers;
 }
