@@ -57,9 +57,16 @@ func stops(addr string, within time.Duration) bool {
 // job. It returns the helper and the server's address.
 func supervise(t *testing.T, child string) (*exec.Cmd, string) {
 	t.Helper()
+	return start(t, "supervise", child)
+}
+
+// start starts the helper mode, running the server helper child, as
+// supervise does.
+func start(t *testing.T, mode, child string) (*exec.Cmd, string) {
+	t.Helper()
 	file := filepath.Join(t.TempDir(), "addr")
 	docyard := exec.Command(os.Args[0])
-	docyard.Env = append(os.Environ(), helperEnv+"=supervise", childEnv+"="+child, addrEnv+"="+file)
+	docyard.Env = append(os.Environ(), helperEnv+"="+mode, childEnv+"="+child, addrEnv+"="+file)
 	docyard.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := docyard.Start(); err != nil {
 		t.Fatal(err)
@@ -137,5 +144,19 @@ func TestRunLeavesBackgroundProcessesRunning(t *testing.T) {
 	addr := server(t, file)
 	if stops(addr, time.Second) {
 		t.Errorf("the background server at %s stopped when the command that started it exited", addr)
+	}
+}
+
+// A library host that ran the command line once (docyard_run) keeps its own
+// signal handling afterwards: SIGTERM ends it as it would without docyard,
+// and is not passed on to the program docyard runs for it.
+func TestUnsuperviseLeavesSignalsToTheHost(t *testing.T) {
+	host, addr := start(t, "unsupervise", "listen")
+	if err := host.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	endedBy(t, host, syscall.SIGTERM)
+	if stops(addr, 2*time.Second) {
+		t.Errorf("the server at %s stopped: docyard passed the host's SIGTERM on", addr)
 	}
 }

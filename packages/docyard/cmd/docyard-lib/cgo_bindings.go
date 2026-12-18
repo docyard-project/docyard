@@ -51,9 +51,11 @@ func docyard_free(p *C.char) { C.free(unsafe.Pointer(p)) }
 //export docyard_run
 func docyard_run(argc C.int, argv **C.char) C.int {
 	// The command line, run from another program's binary: its programs end
-	// with it as they do for the docyard binary. docyard_extract leaves
-	// signals to the program that loads the library.
+	// with it as they do for the docyard binary. Afterwards, and in
+	// docyard_extract, signals are left to the program that loads the
+	// library.
 	proc.Supervise()
+	defer proc.Unsupervise()
 	var args []string
 	if argc > 0 && argv != nil {
 		for _, arg := range unsafe.Slice(argv, int(argc)) {

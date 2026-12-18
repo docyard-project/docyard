@@ -45,6 +45,18 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	case "unsupervise":
+		// Stands in for a program that loads docyard as a library and ran
+		// the command line in it before: runs a server (the helper named
+		// by childEnv) with signals left to itself.
+		proc.Supervise()
+		proc.Unsupervise()
+		cmd := proc.Untimed(os.Args[0])
+		cmd.Env = append(os.Environ(), helperEnv+"="+os.Getenv(childEnv))
+		if err := cmd.Run("server"); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
 	case "spawn-exit":
 		// Stands in for a hook that starts a server in the background
 		// (`mock-api &`): starts the process that listens, then exits.
