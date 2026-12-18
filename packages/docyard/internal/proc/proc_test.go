@@ -1,7 +1,10 @@
 package proc_test
 
 import (
+	"fmt"
+	"net"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -27,9 +30,58 @@ func TestMain(m *testing.M) {
 		// parent kills it, not that it finishes.
 		time.Sleep(10 * time.Minute)
 		os.Exit(0)
+	case "supervise":
+		// Stands in for docyard: runs a child that starts a server, until a
+		// signal stops it.
+		cmd := proc.Untimed(os.Args[0])
+		cmd.Env = append(os.Environ(), helperEnv+"=spawn")
+		if err := cmd.Run("spawner"); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	case "spawn", "spawn-exit":
+		// Stands in for a server's launcher (nuxt, wrangler): starts the
+		// process that listens, then waits, or exits and leaves it behind.
+		server := exec.Command(os.Args[0])
+		server.Env = append(os.Environ(), helperEnv+"=listen")
+		if err := server.Start(); err != nil {
+			os.Exit(1)
+		}
+		if os.Getenv(helperEnv) == "spawn-exit" {
+			for range 200 {
+				if _, err := os.Stat(os.Getenv(addrEnv)); err == nil {
+					os.Exit(0)
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			os.Exit(1)
+		}
+		_ = server.Wait()
+		os.Exit(0)
+	case "listen":
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			os.Exit(1)
+		}
+		file := os.Getenv(addrEnv)
+		record := fmt.Sprintf("%d %s", os.Getpid(), ln.Addr())
+		if os.WriteFile(file+".tmp", []byte(record), 0o644) != nil || os.Rename(file+".tmp", file) != nil {
+			os.Exit(1)
+		}
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				os.Exit(1)
+			}
+			conn.Close()
+		}
 	}
 	os.Exit(m.Run())
 }
+
+// addrEnv names the file the listening helper writes its process ID and
+// address to.
+const addrEnv = "DOCYARD_PROC_TEST_ADDR"
 
 // helper returns a deadline-bound command that runs this test binary in the
 // given helper mode.

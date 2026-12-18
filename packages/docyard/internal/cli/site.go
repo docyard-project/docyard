@@ -15,6 +15,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/preview"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -141,7 +142,7 @@ func servePreview(cmd *cobra.Command, p *config.Project, host string, port int) 
 	}
 	address := net.JoinHostPort(host, strconv.Itoa(port))
 
-	var runner *exec.Cmd
+	var runner *proc.Cmd
 	// A Cloudflare target is served by Cloudflare's local runtime, which also
 	// reads the generated wrangler.toml. It serves from the root only.
 	cloudflare := c.Render.IsCloudflare() && c.Site.BasePath() == "/"
@@ -150,7 +151,7 @@ func servePreview(cmd *cobra.Command, p *config.Project, host string, port int) 
 		fmt.Fprintf(cmd.ErrOrStderr(), "docyard: serving %s at http://%s%s\n", c.Site.Output, address, c.Site.BasePath())
 		return http.ListenAndServe(address, preview.Handler(output, c.Site.BasePath()))
 	case c.Render.Target == "node":
-		runner = exec.Command(tools.Path("node"), filepath.Join(output, "server", "index.mjs"))
+		runner = proc.Untimed(tools.Path("node"), filepath.Join(output, "server", "index.mjs"))
 		runner.Env = append(os.Environ(), "HOST="+host, "PORT="+strconv.Itoa(port), "NUXT_APP_BASE_URL="+c.Site.BasePath())
 	default:
 		wrangler, err := installedWrangler(p)
@@ -164,18 +165,16 @@ func servePreview(cmd *cobra.Command, p *config.Project, host string, port int) 
 				args = append(args, "--d1", "DB="+c.Deploy.D1DatabaseID)
 			}
 		}
-		runner = exec.Command(wrangler, args...)
+		runner = proc.Untimed(wrangler, args...)
 		runner.Env = os.Environ()
 	}
 	runner.Dir = p.Root
 	runner.Stdin, runner.Stdout, runner.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
-	if err := runner.Run(); err != nil {
-		if errors.Is(err, exec.ErrNotFound) {
-			return fmt.Errorf("%s was not found on PATH; run `docyard check`", runner.Args[0])
-		}
-		return err
+	err := runner.Run(filepath.Base(runner.Args[0]))
+	if errors.Is(err, exec.ErrNotFound) {
+		return fmt.Errorf("%s was not found on PATH; run `docyard check`", runner.Args[0])
 	}
-	return nil
+	return err
 }
 
 // installedWrangler finds the wrangler that came with the site's dependencies.

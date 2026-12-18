@@ -20,6 +20,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
 	"github.com/docyard-project/docyard/packages/docyard/internal/legal"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/pypi"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
@@ -361,11 +362,11 @@ func hook(p *config.Project, o Options, script string) error {
 	if runtime.GOOS == "windows" {
 		shell = []string{"cmd", "/C", script}
 	}
-	cmd := exec.Command(shell[0], shell[1:]...)
+	cmd := proc.Untimed(shell[0], shell[1:]...)
 	cmd.Dir = p.Root
 	cmd.Env = environ(p.Config.Env)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = o.Stdin, o.Stdout, o.Stderr
-	return cmd.Run()
+	return cmd.Run(shell[0])
 }
 
 func (a *application) command(o Options, name string, args ...string) error {
@@ -374,17 +375,15 @@ func (a *application) command(o Options, name string, args ...string) error {
 
 // commandIn runs a program with the application's environment in dir.
 func (a *application) commandIn(o Options, dir, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+	cmd := proc.Untimed(name, args...)
 	cmd.Dir = dir
 	cmd.Env = a.env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = o.Stdin, o.Stdout, o.Stderr
-	if err := cmd.Run(); err != nil {
-		if errors.Is(err, exec.ErrNotFound) {
-			return fmt.Errorf("%s was not found on PATH; run `docyard check`", name)
-		}
-		return fmt.Errorf("%s %s: %w", filepath.Base(name), strings.Join(args, " "), err)
+	err := cmd.Run(filepath.Base(name) + " " + strings.Join(args, " "))
+	if errors.Is(err, exec.ErrNotFound) {
+		return fmt.Errorf("%s was not found on PATH; run `docyard check`", name)
 	}
-	return nil
+	return err
 }
 
 // Bin finds an installed program of the application, looking in the directory's

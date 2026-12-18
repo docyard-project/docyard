@@ -13,6 +13,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/deploy"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -102,13 +103,10 @@ func publish(cmd *cobra.Command, p *config.Project, force bool) error {
 		}
 		args = []string{"deploy", "--config", relative + "/wrangler.toml"}
 	}
-	run := exec.Command(wrangler, args...)
+	run := proc.Untimed(wrangler, args...)
 	run.Dir = p.Root
 	run.Stdin, run.Stdout, run.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
-	if err := run.Run(); err != nil {
-		return fmt.Errorf("wrangler %s: %w", args[0], err)
-	}
-	return nil
+	return run.Run("wrangler " + args[0])
 }
 
 // message names what is published, with the source commit when there is one.
