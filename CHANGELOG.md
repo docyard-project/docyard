@@ -79,13 +79,22 @@ and uses its section as the GitHub release notes.
   An entry that is not a table is rejected too; it used to be read as an empty rule.
   `isr` is rejected, since it has no effect on a Node or Cloudflare target.
 - A `render.route_rules` entry with `prerender = false` is rejected
+  when it matches a page that the build would then leave out:
   in a `static` build on every target,
-  and for a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
-  without `content_runtime = "d1"`.
+  where the pattern is checked against the pages of the project
+  (the content files at the addresses the theme gives them,
+  the home page, the blog and papers listings, the license and cookie pages,
+  and every page of each API),
+  and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"`, where any pattern but Nuxt's own is rejected.
   Neither can serve a page it did not prerender, so such a page answered 404.
-  Only rules below a path segment starting with `_`, such as `/_og/**`, are exempt,
-  except a rule for a page's `_payload.json`, which a static build writes and which is rejected too;
+  A pattern that matches no page of a static build is accepted,
+  such as the folder of a sample copied in after the build,
+  and so are rules below a path segment starting with `_`, such as `/_og/**`,
+  except a rule for a page's `_payload.json`, which a static build writes;
   rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
+  A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
+  has pages its files do not show, so there every pattern but Nuxt's own is rejected.
 
 ## 1.0.7
 

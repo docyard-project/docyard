@@ -547,7 +547,11 @@ func Resolve(src Source) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Project{Config: cfg, ConfigPath: path, Root: root}, nil
+	project := &Project{Config: cfg, ConfigPath: path, Root: root}
+	if err := project.ValidateRoutes(); err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 // Find returns the configuration file in dir or its closest parent that has one.
