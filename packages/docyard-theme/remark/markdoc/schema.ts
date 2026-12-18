@@ -28,7 +28,7 @@ export const DOCYARD_TAGS: Record<string, MarkdocTagSchema> = {
       alt: { type: String },
       caption: { type: String },
       // Matches DocyardFigure.vue's `id` prop — the crossref index
-      // (useCrossrefs.ts) looks up floats by an `id` matching `fig-*`/`tbl-*`/
+      // (crossrefIndex.ts) looks up floats by an `id` matching `fig-*`/`tbl-*`/
       // `eq-*`, not by a differently-named attribute.
       id: { type: String },
     },

@@ -4,7 +4,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BibEntry } from "../composables/useBibliography";
+import type { BibEntry } from "../utils/bibtex";
 import type { CslStyle } from "../utils/csl";
 import { formatBibEntry } from "../utils/csl";
 

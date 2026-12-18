@@ -12,7 +12,7 @@ import {
   mlaInline,
   vancouverEntry,
 } from "./csl";
-import type { BibEntry } from "../composables/useBibliography";
+import type { BibEntry } from "./bibtex";
 
 const article: BibEntry = {
   key: "smith2023",

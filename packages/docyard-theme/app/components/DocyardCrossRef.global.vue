@@ -14,21 +14,15 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{ target: string }>();
+import { CROSSREF_LABELS } from "../utils/crossrefIndex";
 
-const KIND_LABELS: Record<string, string> = {
-  fig: "Figure",
-  tbl: "Table",
-  eq: "Equation",
-  sec: "Section",
-  lst: "Listing",
-};
+const props = defineProps<{ target: string }>();
 
 const { resolve } = useCrossrefs();
 const resolved = computed(() => resolve(props.target));
 const label = computed(() =>
   resolved.value
-    ? `${KIND_LABELS[resolved.value.kind] ?? "Ref"} ${resolved.value.number}`
+    ? `${CROSSREF_LABELS[resolved.value.kind] ?? "Ref"} ${resolved.value.number}`
     : "",
 );
 </script>

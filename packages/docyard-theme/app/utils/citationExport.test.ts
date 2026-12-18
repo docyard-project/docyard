@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toBibtex, toRis } from "./citationExport";
-import type { BibEntry } from "../composables/useBibliography";
+import type { BibEntry } from "./bibtex";
 
 const entry: BibEntry = {
   key: "doe2026paper",

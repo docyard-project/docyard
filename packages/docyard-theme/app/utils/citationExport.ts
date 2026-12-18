@@ -1,4 +1,4 @@
-import type { BibEntry } from "../composables/useBibliography";
+import type { BibEntry } from "./bibtex";
 
 const BIBTEX_FIELD_ORDER: (keyof BibEntry)[] = [
   "author",
@@ -17,7 +17,7 @@ const BIBTEX_FIELD_ORDER: (keyof BibEntry)[] = [
   "note",
 ];
 
-/** Serialize a BibEntry back to a BibTeX record (reverse of the parser in useBibliography.ts). */
+/** Serialize a BibEntry back to a BibTeX record (reverse of the parser in bibtex.ts). */
 export function toBibtex(entry: BibEntry): string {
   const fields = BIBTEX_FIELD_ORDER.filter((f) => entry[f] != null).map(
     (f) => `  ${f} = "${entry[f]}"`,

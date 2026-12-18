@@ -66,11 +66,11 @@ on Windows it needs Git Bash, MSYS2, or WSL.
     and the floats they point to.
 - `modules/qmd.ts` registers the `content:file:beforeParse` and `afterParse` hooks
   that run the text transforms.
-- `app/composables/useCrossrefs.ts` numbers every float.
-  It reads all documents through `queryCollection`
-  and assigns per-page, per-kind numbers,
+- `app/utils/crossrefIndex.ts` numbers the floats of one document,
+  and `app/composables/useCrossrefs.ts` runs it over all documents through `queryCollection`.
+  Together they assign per-page, per-kind numbers,
   which both the floats and the references use,
-  so links between documents resolve through it too.
+  so links between documents resolve through them too.
 - Components used from Markdown carry the `Docyard` prefix
   (`DocyardCite`, `DocyardCallout`, `DocyardCrossRef`).
   A single-word tag such as `cite` renders the native HTML element, not the component.

@@ -1,4 +1,4 @@
-import type { BibEntry } from "../composables/useBibliography";
+import type { BibEntry } from "./bibtex";
 
 export type CslStyle = "apa" | "chicago" | "ieee" | "vancouver" | "mla";
 
