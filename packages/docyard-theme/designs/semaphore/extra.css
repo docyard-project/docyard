@@ -309,7 +309,8 @@ body::before {
  * listing these containers. */
 :where(.docs-prose, .dy-paper)
   button:not(.dy-variant-solid:where(.dy-color-primary)):not(
-    .docyard-code-block__copy
+    .docyard-code-block__copy,
+    .dy-page-action
   ):not(.ct-tab),
 [role="dialog"] button[data-slot="base"],
 .dy-hero-actions a:not(:first-of-type) {
@@ -321,7 +322,7 @@ body::before {
 /* Every framed control, header included, answers hover with a violet edge
  * and a soft glow. */
 :where(.docs-prose, .dy-paper, header[data-slot="root"])
-  button:not(.docyard-code-block__copy):not(.ct-tab),
+  button:not(.docyard-code-block__copy, .dy-page-action):not(.ct-tab),
 [role="dialog"] button[data-slot="base"],
 .dy-hero-actions a {
   transition:
@@ -330,7 +331,7 @@ body::before {
     background-color var(--dy-duration) var(--dy-ease);
 }
 :where(.docs-prose, .dy-paper, header[data-slot="root"])
-  button:not(.docyard-code-block__copy):not(.ct-tab):hover,
+  button:not(.docyard-code-block__copy, .dy-page-action):not(.ct-tab):hover,
 [role="dialog"] button[data-slot="base"]:hover,
 .dy-hero-actions a:hover {
   border-color: var(--dy-control-hover-border) !important;

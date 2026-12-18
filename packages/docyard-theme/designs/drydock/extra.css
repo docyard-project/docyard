@@ -737,18 +737,18 @@ html .dy-surround .dy-surround-link:hover .dy-surround-arrow {
   border-radius: 0;
   background-color: transparent;
 }
-:where(.docs-prose, .dy-paper) .dy-page-action,
-:where(.docs-prose, .dy-paper) .dy-page-action:hover {
+.dy-page-actions .dy-page-action,
+.dy-page-actions .dy-page-action:hover {
   border: 0;
   background-color: transparent;
 }
-:where(.docs-prose, .dy-paper) .dy-page-action:active {
+.dy-page-actions .dy-page-action:active {
   transform: none;
 }
 .docs-prose .ct .ct-tab::before,
 .docs-prose .ct .ct-tab::after,
-:where(.docs-prose, .dy-paper) .dy-page-action::before,
-:where(.docs-prose, .dy-paper) .dy-page-action::after,
+.dy-page-actions .dy-page-action::before,
+.dy-page-actions .dy-page-action::after,
 .docs-prose .docyard-code-block__copy::before,
 .docs-prose .docyard-code-block__copy::after {
   content: none;
