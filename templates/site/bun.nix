@@ -4661,10 +4661,6 @@
     url = "https://registry.npmjs.org/nuxt-component-meta/-/nuxt-component-meta-0.18.0.tgz";
     hash = "sha512-Lo++ctinehNtQvU1SdYdIfYvhUqFtP5nOQsMvbrpFYh53TqwoS97BrS/tjWQe68cfXQaerzhKPFY1Xb1EH4mJg==";
   };
-  "nuxt-llms@0.2.0" = fetchurl {
-    url = "https://registry.npmjs.org/nuxt-llms/-/nuxt-llms-0.2.0.tgz";
-    hash = "sha512-GoEW00x8zaZ1wS0R0aOYptt3b54JEaRwlyVtuAiQoH51BwYdjN5/3+00/+4wi39M5cT4j5XcnGwOxJ7v4WVb9A==";
-  };
   "nuxt-og-image@6.8.0" = fetchurl {
     url = "https://registry.npmjs.org/nuxt-og-image/-/nuxt-og-image-6.8.0.tgz";
     hash = "sha512-OS3mr1BUKBz+xmKDmyaUVdJMcVIc3uQ2an80fDVxZQ/tBBaCMj8AMUupkP/QrrcJLZOODbywe8OLmlynOz7b2Q==";

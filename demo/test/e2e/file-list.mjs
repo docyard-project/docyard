@@ -3,7 +3,7 @@
 // Builds the demo with `docyard build` (the binary named by DOCYARD_BIN, else
 // `docyard` on PATH), then compares the resulting file list against a
 // committed golden, so a change cannot silently drop a route or remove
-// llms.txt.
+// the home page.
 //
 // Hash-stability: the filter deliberately excludes every directory whose
 // filenames churn across rebuilds:
@@ -14,7 +14,7 @@
 //   _og/s/       -- content-derived OG images whose names encode page titles/
 //                   descriptions and change on any frontmatter edit
 //
-// Everything else (HTML routes, _payload.json, raw Markdown, llms.txt,
+// Everything else (HTML routes, _payload.json, raw Markdown,
 // references.bib, _og-static-fonts, __nuxt_content) is route-derived and
 // therefore name-stable between rebuilds.
 //
@@ -119,10 +119,9 @@ const files = collectFiles(outputPublic).sort(); // JS sort is stable and consis
 // ─── Sanity-check the filtered list ──────────────────────────────────────────
 
 const hasIndex = files.includes("index.html");
-const hasLlms = files.includes("llms.txt");
-if (!hasIndex || !hasLlms) {
+if (!hasIndex) {
   throw new Error(
-    `Filter produced a degenerate golden -- expected index.html and llms.txt, ` +
+    `Filter produced a degenerate golden -- expected index.html, ` +
       `got:\n${files.slice(0, 20).join("\n")}`,
   );
 }

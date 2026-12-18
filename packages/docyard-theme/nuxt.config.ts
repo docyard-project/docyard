@@ -277,7 +277,6 @@ export default defineNuxtConfig({
     "@nuxt/icon",
     "@nuxt/image",
     "@nuxt/ui",
-    "nuxt-llms",
     // Always loaded; see ogImage above.
     "nuxt-og-image",
   ],
@@ -383,21 +382,14 @@ export default defineNuxtConfig({
     preset: render.preset,
     prerender: {
       crawlLinks: render.prerenderCrawl,
-      // llms.txt / llms-full.txt / blog/rss.xml are forced into the
-      // prerender set so they remain static artifacts in every render mode
-      // (under the default static preset the Nitro crawler never discovers
-      // them — nothing links to the feed with an <a href>, and static mode
-      // otherwise emits only what's crawled or explicitly listed here). Safe
-      // to force unconditionally even for sites with no blog content: the
-      // route just renders an empty feed, and failOnError below keeps the
-      // build resilient either way.
-      routes: [
-        ...render.prerenderRoutes,
-        "/llms.txt",
-        "/llms-full.txt",
-        "/blog/rss.xml",
-        ...extraPrerender,
-      ],
+      // blog/rss.xml is forced into the prerender set so it remains a static
+      // artifact in every render mode. Under the default static preset the
+      // Nitro crawler never discovers it, because nothing links to the feed
+      // with an <a href>, and static mode otherwise emits only what is
+      // crawled or explicitly listed here. Forcing it is safe even for sites
+      // with no blog content: the route just renders an empty feed, and
+      // failOnError below keeps the build resilient either way.
+      routes: [...render.prerenderRoutes, "/blog/rss.xml", ...extraPrerender],
       // The crawler follows links on the pages it renders, and requests an
       // API page whose name needs an escaped reserved character with that
       // escape escaped again, so it can never be found (see apiPageRoutes).

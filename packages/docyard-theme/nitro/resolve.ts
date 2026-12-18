@@ -40,8 +40,8 @@ export function resolveRender(
     prerenderCrawl: mode === "hybrid",
     // Hybrid mode uses a non-static Nitro preset, so Nuxt does NOT seed "/" for
     // the crawler (it guards the push on `nitro.options.static`). Without a seed
-    // the crawler only finds the txt/non-HTML routes emitted by nuxt-llms and
-    // @nuxt/content, never visits any content pages, and pagefind has no HTML to
+    // the crawler only finds the non-HTML routes emitted by @nuxt/content,
+    // never visits any content pages, and pagefind has no HTML to
     // index. Seeding "/" here gives the crawler the same entry point it gets in
     // static mode, letting it reach all prerender-tagged pages via crawlLinks.
     prerenderRoutes: mode === "hybrid" ? ["/"] : [],

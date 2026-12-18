@@ -130,3 +130,35 @@ describe("the sitemap", () => {
     expect(sitemap).toBeLessThan(src.indexOf('"@nuxt/content",'));
   });
 });
+
+// ── Markdown pages ───────────────────────────────────────────────────────────
+
+describe("Markdown pages", () => {
+  const src = readFileSync(join(THEME_ROOT, "nuxt.config.ts"), "utf8");
+  const template = (name: string) =>
+    readFileSync(join(THEME_ROOT, "../../templates/site", name), "utf8");
+
+  it("no longer loads nuxt-llms", () => {
+    // The Markdown pages and the LLM files come from the theme's own module.
+    expect(src).not.toContain('"nuxt-llms"');
+    expect(src).not.toContain('"/llms.txt"');
+  });
+
+  it("lists the converter packages for managed sites", () => {
+    // The theme has no node_modules of its own inside a site, so a managed
+    // site installs what its Markdown conversion imports.
+    const manifest = JSON.parse(template("package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    for (const name of [
+      "hast-util-to-mdast",
+      "mdast-util-to-markdown",
+      "mdast-util-gfm",
+      "mdast-util-math",
+    ]) {
+      expect(manifest.dependencies).toHaveProperty(name);
+    }
+    expect(manifest.dependencies).not.toHaveProperty("nuxt-llms");
+    expect(template("nuxt.config.ts")).not.toContain("llms:");
+  });
+});
