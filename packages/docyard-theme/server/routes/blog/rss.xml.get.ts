@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, getRequestURL, setHeader } from "h3";
 import { queryCollection } from "@nuxt/content/nitro";
-import { useAppConfig, useRuntimeConfig } from "nitropack/runtime";
+import { useAppConfig } from "#imports";
+import { useRuntimeConfig } from "nitropack/runtime";
 import { getSiteConfig } from "#site-config/server/composables/getSiteConfig";
 import { newestFirst } from "../../../app/utils/newestFirst";
 import { buildRssFeed, feedSiteUrl } from "../../../nitro/rssFeed";
@@ -32,7 +33,7 @@ export default defineEventHandler(async (event) => {
     (post) => post.date,
   );
 
-  const appConfig = useAppConfig(event);
+  const appConfig = useAppConfig();
   const siteUrl = feedSiteUrl(
     getSiteConfig(event).url,
     useRuntimeConfig(event).app.baseURL,

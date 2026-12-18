@@ -5,7 +5,8 @@ import {
   queryCollection,
   queryCollectionNavigation,
 } from "@nuxt/content/nitro";
-import { useAppConfig, useRuntimeConfig } from "nitropack/runtime";
+import { useAppConfig } from "#imports";
+import { useRuntimeConfig } from "nitropack/runtime";
 import manifest from "#docyard/api-manifest.mjs";
 import { apiCatalog, parseApiFile } from "../../../../app/utils/apiFile";
 import { createApiFileCache } from "../../../../app/utils/apiFileCache";
@@ -241,7 +242,7 @@ export async function loadMarkdownSite(event: H3Event): Promise<MarkdownSite> {
     index = new Map();
   }
   const pages = markdownPages(settings, catalog, index);
-  const versions = useAppConfig(event).docyard?.versions ?? [];
+  const versions = useAppConfig().docyard?.versions ?? [];
   return {
     settings,
     base,
@@ -267,7 +268,7 @@ export async function buildPageContext(
   site: MarkdownSite,
   page: Pick<StoredPage, "path" | "body">,
 ): Promise<PageContext> {
-  const docyard = useAppConfig(event).docyard ?? {};
+  const docyard = useAppConfig().docyard ?? {};
   const body = page.body?.value ?? [];
   const [crossrefs, files, navigation] = await Promise.all([
     loadCrossrefs(event),
