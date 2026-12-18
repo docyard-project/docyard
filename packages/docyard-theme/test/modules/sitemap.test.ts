@@ -145,7 +145,7 @@ describe("a site without a sitemap", () => {
     expect(kit.serverPlugins).toEqual([]);
   });
 
-  it("does nothing for an unlisted site", () => {
+  it("does nothing for a design preview", () => {
     vi.stubEnv("DOCYARD_SITEMAP", "1");
     vi.stubEnv("DOCYARD_UNLISTED", "1");
     setup("/");

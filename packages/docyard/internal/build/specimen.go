@@ -125,8 +125,9 @@ func PreviewDesign(s Specimen, o Options) error {
 }
 
 // configure applies the design and the command's options to the specimen's
-// project.
+// project, which is built as a preview: unlisted and without a sitemap.
 func (s Specimen) configure(p *config.Project, design string) error {
+	p.Preview = true
 	if s.URL != "" {
 		u, err := url.Parse(s.URL)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {

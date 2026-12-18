@@ -69,8 +69,7 @@ func TestWantsSitemap(t *testing.T) {
 	}{
 		{"default", "", true},
 		{"turned off", "[site]\nsitemap = false", false},
-		{"unlisted", "[site]\nunlisted = true", false},
-		{"unlisted and off", "[site]\nunlisted = true\nsitemap = false", false},
+		{"turned on", "[site]\nsitemap = true", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -169,7 +168,6 @@ func TestValidateRejects(t *testing.T) {
 		{"bad render target", "[render]\ntarget = \"deno\"", "render.target"},
 		{"bad search backend", "[search]\nbackend = \"lunr\"", "search.backend"},
 		{"bad navigation", "[site]\nnavigation = \"top\"", "site.navigation"},
-		{"sitemap on an unlisted site", "[site]\nunlisted = true\nsitemap = true", "site.sitemap"},
 		{"hidden title without a logo", "[site]\nlogo = { text = false }", "site.logo.text"},
 		{"site stylesheet outside the project", "[site]\ncss = [\"../x.css\"]", "site.css"},
 		{"site stylesheet that is not css", "[site]\ncss = [\"theme.scss\"]", "site.css"},
@@ -189,6 +187,9 @@ func TestValidateRejects(t *testing.T) {
 		{"legal contact spans lines", "[legal.cookies]\ncontact = \"a\\nb\"", "legal.cookies.contact"},
 		{"legal policy without a contact", "[legal.cookies]\npolicy = true", "legal.cookies.contact"},
 		{"crate is replaced by src", "[[api]]\nlanguage = \"rust\"\ncrate = \"a\"", "api[0].crate: replaced by src"},
+		{"unlisted site is replaced by unlisted pages", "[site]\nunlisted = true", "site.unlisted: replaced by unlisted: true in a page's front matter"},
+		{"unlisted site, even when false", "[site]\nunlisted = false", "site.unlisted: replaced by unlisted: true in a page's front matter"},
+		{"unlisted site beside a replaced api key", "[site]\nunlisted = true\n[[api]]\nlanguage = \"rust\"\ncrate = \"a\"", "site.unlisted: replaced by unlisted: true in a page's front matter"},
 		{"malformed source", "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:a b@1\"", "api[0].src"},
 		{"registry of another language", "[[api]]\nlanguage = \"python\"\nsrc = \"npm:widgets@1.0.0\"", "npm sources hold typescript"},
 		{"https for python", "[[api]]\nlanguage = \"python\"\nsrc = \"https://h/a.py\"", "https sources hold openapi"},

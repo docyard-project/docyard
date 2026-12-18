@@ -4,6 +4,14 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.0.8
+
+- `unlisted: true` in a page's front matter replaces `site.unlisted`.
+  The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
+  A `docyard.toml` that still sets `site.unlisted` fails to load
+  with an error naming the front matter key.
+  Previews built by `docyard design preview` are unlisted without a setting.
+
 ## 1.0.7
 
 - `docyard design preview --sample` shows a design on the sample:

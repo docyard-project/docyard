@@ -43,11 +43,12 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env["NUXT_PUBLIC_SITE_URL"] = c.Site.Origin()
 		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()
 	}
-	if c.Site.Unlisted {
+	switch {
+	// A design preview is a sample of a design, not a site of its own.
+	case p.Preview:
 		env["DOCYARD_UNLISTED"] = "1"
-	}
 	// The sitemap lists absolute addresses, so it needs the site URL.
-	if c.Site.WantsSitemap() && c.Site.URL != "" {
+	case c.Site.WantsSitemap() && c.Site.URL != "":
 		env["DOCYARD_SITEMAP"] = "1"
 	}
 	if len(slots) > 0 {

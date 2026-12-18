@@ -3,6 +3,7 @@ import type { ContentNavigationItem } from "@nuxt/content";
 import type { DocyardHeroLink } from "~/components/DocyardHero.global.vue";
 import { resolvePageType } from "~/utils/pageType";
 import { isAutoDerivedDescription } from "~/utils/leadParagraph";
+import { unlistedHead } from "~/utils/unlisted";
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
 
 const { data: page } = await useAsyncData("index", () =>
@@ -61,6 +62,7 @@ const frontmatter = usePageFrontmatter<{
   paper?: Paper;
   design?: string;
   class?: string | Record<string, boolean> | string[];
+  unlisted?: unknown;
 }>(page);
 const hero = computed<Hero>(() => frontmatter.value.hero ?? ({} as Hero));
 const features = computed<Feature[]>(() => frontmatter.value.features ?? []);
@@ -135,6 +137,8 @@ publishPageToc(
 // The landing page is the site root; suppress the global "· siteName"
 // suffix so its title is just the page title.
 useHead({ titleTemplate: null });
+// `unlisted: true` in the front matter asks search engines not to list the page.
+useHead(() => unlistedHead(frontmatter.value));
 useSeoMeta({
   title,
   ogTitle: title,

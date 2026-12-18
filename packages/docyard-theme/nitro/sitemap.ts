@@ -62,6 +62,7 @@ export function sitemapOptions(env: Env): SitemapOptions {
   const mode = renderMode(env);
   const cloudflare = renderTarget(env) !== "node";
   return {
+    // A `docyard design preview` build (DOCYARD_UNLISTED) has no sitemap.
     enabled: env.DOCYARD_SITEMAP === "1" && env.DOCYARD_UNLISTED !== "1",
     // Static sites prerender the sitemap. A hybrid site on Cloudflare, and any
     // ssr site, builds it on request.
@@ -153,16 +154,29 @@ const LISTINGS = ["/blog", "/papers"];
 // the page reads them as the same name.
 const DECODED_WHEN_PRERENDERED = /%(?:21|27|28|29|2A|7C)/gi;
 
+// A content page as the on-request sitemap reads it: its path and the front
+// matter the content collection keeps outside its schema.
+export interface ContentPage {
+  path: string;
+  meta?: { unlisted?: unknown } | null;
+}
+
 // The pages a site that renders on request serves beyond its prerendered
-// routes: each content path, the blog and papers listings when they have
-// entries, and each API page.
+// routes: each content page but those with `unlisted: true` in their front
+// matter, which carry a robots noindex tag, the blog and papers listings when
+// they have entries, and each API page. A listing is a page of its own without
+// that tag, so it is listed even when its entries are unlisted.
 export function pageEntries(
-  contentPaths: readonly string[],
+  contentPages: readonly ContentPage[],
   apiPages: readonly string[],
 ): PageEntry[] {
-  const content = new Set(contentPaths);
+  const content = new Set(
+    contentPages
+      .filter((page) => page.meta?.unlisted !== true)
+      .map((page) => page.path),
+  );
   for (const listing of LISTINGS) {
-    if (contentPaths.some((path) => path.startsWith(`${listing}/`))) {
+    if (contentPages.some(({ path }) => path.startsWith(`${listing}/`))) {
       content.add(listing);
     }
   }

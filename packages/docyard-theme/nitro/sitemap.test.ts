@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   pageEntries,
   robotsTxt,
@@ -87,7 +89,7 @@ describe("sitemapOptions", () => {
     expect(sitemapOptions({ DOCYARD_SITEMAP: "1" }).enabled).toBe(true);
   });
 
-  it("stays off for an unlisted site", () => {
+  it("stays off for a design preview", () => {
     expect(
       sitemapOptions({ DOCYARD_SITEMAP: "1", DOCYARD_UNLISTED: "1" }).enabled,
     ).toBe(false);
@@ -158,24 +160,61 @@ describe("sitemapOptions", () => {
 });
 
 describe("pageEntries", () => {
+  // Content pages as the on-request sitemap reads them, without front matter.
+  const pages = (...paths: string[]) => paths.map((path) => ({ path }));
+
   it("lists each content page", () => {
-    expect(pageEntries(["/", "/guide"], [])).toEqual([
+    expect(pageEntries(pages("/", "/guide"), [])).toEqual([
       { loc: "/" },
       { loc: "/guide" },
     ]);
   });
 
   it("adds a listing that has entries", () => {
-    const both = pageEntries(["/blog/first", "/papers/one"], []);
+    const both = pageEntries(pages("/blog/first", "/papers/one"), []);
     expect(both).toContainEqual({ loc: "/blog" });
     expect(both).toContainEqual({ loc: "/papers" });
 
-    const none = pageEntries(["/blogging"], []);
+    const none = pageEntries(pages("/blogging"), []);
     expect(none).not.toContainEqual({ loc: "/blog" });
     expect(none).not.toContainEqual({ loc: "/papers" });
 
-    const own = pageEntries(["/blog", "/blog/first"], []);
+    const own = pageEntries(pages("/blog", "/blog/first"), []);
     expect(own.filter((e) => e.loc === "/blog")).toHaveLength(1);
+  });
+
+  // A page with `unlisted: true` in its front matter carries a robots noindex
+  // tag and is left out, as the prerendered sitemap leaves it out.
+  it("leaves out an unlisted page", () => {
+    expect(
+      pageEntries(
+        [
+          { path: "/guide", meta: {} },
+          { path: "/draft", meta: { unlisted: true } },
+          { path: "/notes", meta: { unlisted: false } },
+        ],
+        [],
+      ),
+    ).toEqual([{ loc: "/guide" }, { loc: "/notes" }]);
+  });
+
+  // Only the boolean true unlists a page, as only true sets the robots tag.
+  it("lists a page whose unlisted value is not the boolean true", () => {
+    for (const unlisted of ["true", "yes", 1, null]) {
+      expect(pageEntries([{ path: "/guide", meta: { unlisted } }], [])).toEqual(
+        [{ loc: "/guide" }],
+      );
+    }
+  });
+
+  // A listing is a page of its own without the robots tag, shown whenever it
+  // has entries, so it stays listed when its entries are unlisted.
+  it("keeps a listing whose entries are all unlisted", () => {
+    const entries = pageEntries(
+      [{ path: "/blog/draft", meta: { unlisted: true } }],
+      [],
+    );
+    expect(entries).toEqual([{ loc: "/blog" }]);
   });
 
   // An API path keeps the escapes of its id ("%3A" is part of the name), so
@@ -219,5 +258,23 @@ describe("pageEntries", () => {
     ]) {
       expect(pageEntries([], [path])).toEqual([{ loc: path, _encoded: true }]);
     }
+  });
+});
+
+// The on-request sitemap reads each content page's front matter, which the
+// content collection keeps in `meta` (it has no schema of its own), and hands
+// the pages to pageEntries as they are.
+describe("the on-request sitemap's content query", () => {
+  const src = readFileSync(
+    join(__dirname, "../modules/runtime/server/sitemap-pages.ts"),
+    "utf8",
+  );
+
+  it("selects the front matter along with the path", () => {
+    expect(src).toMatch(/\.select\("path", "meta"\)/);
+  });
+
+  it("passes the pages on with their front matter", () => {
+    expect(src).toMatch(/pageEntries\(docs, apiPages\)/);
   });
 });

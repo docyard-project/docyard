@@ -2,11 +2,12 @@ import type { H3Event } from "h3";
 import { queryCollection } from "@nuxt/content/nitro";
 import { defineNitroPlugin } from "nitropack/runtime";
 import apiPages from "#docyard/sitemap-api-pages.mjs";
-import { pageEntries } from "../../../nitro/sitemap";
+import { pageEntries, type ContentPage } from "../../../nitro/sitemap";
 
 // Adds the pages a site that renders on request serves to its sitemap: the
-// content pages, the blog and papers listings, and the API pages. Past site
-// versions are left out by the sitemap's own exclude list.
+// content pages but the unlisted ones, the blog and papers listings, and the
+// API pages. Past site versions are left out by the sitemap's own exclude
+// list.
 export default defineNitroPlugin((nitroApp) => {
   // The sitemap module declares its hooks only while it is enabled, so the
   // hook name is cast.
@@ -15,12 +16,13 @@ export default defineNitroPlugin((nitroApp) => {
     "sitemap:input",
     async (ctx: { event?: H3Event; urls: unknown[] }) => {
       if (!ctx.event) return;
-      let paths: string[] = [];
+      let docs: ContentPage[] = [];
       try {
-        const docs = await queryCollection(ctx.event, "content")
-          .select("path")
+        // Front matter outside the collection's schema, `unlisted` among it,
+        // is kept in meta.
+        docs = await queryCollection(ctx.event, "content")
+          .select("path", "meta")
           .all();
-        paths = docs.map((doc) => doc.path);
       } catch (err) {
         console.error(
           "[docyard/sitemap] the content pages could not be read:",
@@ -29,7 +31,7 @@ export default defineNitroPlugin((nitroApp) => {
       }
       // A loop rather than a spread: a large site has more pages than a call
       // takes arguments.
-      for (const entry of pageEntries(paths, apiPages)) ctx.urls.push(entry);
+      for (const entry of pageEntries(docs, apiPages)) ctx.urls.push(entry);
     },
   );
 });

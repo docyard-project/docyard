@@ -117,3 +117,34 @@ func TestSpecimenRejectsAnAddressThatIsNoSiteURL(t *testing.T) {
 		}
 	}
 }
+
+// A design preview is a sample of a design, not a site of its own, wherever
+// it is served: both specimens build with every page unlisted and without a
+// sitemap, with no setting in their docyard.toml.
+func TestPreviewIsUnlistedWithoutASitemap(t *testing.T) {
+	for _, kind := range []site.SpecimenKind{site.FullSpecimen, site.SampleSpecimen} {
+		root := filepath.Join(t.TempDir(), string(kind))
+		if err := site.UnpackSpecimen(kind, root); err != nil {
+			t.Fatal(err)
+		}
+		p, err := config.Resolve(config.Source{ConfigPath: filepath.Join(root, config.Filenames[0]), Dir: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// With a URL, a project would get a sitemap.
+		s := Specimen{URL: "https://example.org/themes/chart/specimen/"}
+		if err := s.configure(p, "chart"); err != nil {
+			t.Fatal(err)
+		}
+		env, err := site.Env(p, t.TempDir(), nil, func(string) string { return "" })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if env["DOCYARD_UNLISTED"] != "1" {
+			t.Errorf("%s: DOCYARD_UNLISTED = %q, want 1", kind, env["DOCYARD_UNLISTED"])
+		}
+		if v, ok := env["DOCYARD_SITEMAP"]; ok {
+			t.Errorf("%s: DOCYARD_SITEMAP = %q, want it unset", kind, v)
+		}
+	}
+}

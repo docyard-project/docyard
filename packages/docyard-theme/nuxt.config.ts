@@ -91,12 +91,12 @@ const syntaxHighlightTheme: {
       }
     : { default: "github-light", dark: "github-dark" };
 
+// `docyard design preview` builds its specimens with every page unlisted.
+const unlisted = process.env.DOCYARD_UNLISTED === "1";
+
 // Content runtime: "build" (default) keeps the shipped SQLite dump path
 // exactly as today. "d1" binds @nuxt/content to a Cloudflare D1 database
 // at the edge (Cloudflare targets only; docyard.toml validation enforces this).
-// site.unlisted in docyard.toml, for a copy of a site or a sample.
-const unlisted = process.env.DOCYARD_UNLISTED === "1";
-
 const contentRuntime = process.env.DOCYARD_CONTENT_RUNTIME ?? "build";
 const d1BindingName = process.env.DOCYARD_D1_BINDING ?? "DB";
 
@@ -162,7 +162,9 @@ export default defineNuxtConfig({
           href: fontsLinkHref,
         },
       ],
-      // site.unlisted: every page asks search engines not to list it.
+      // A `docyard design preview` build: every page asks search engines not to
+      // list it. Other sites unlist a page with `unlisted: true` in its front
+      // matter.
       meta: unlisted ? [{ name: "robots", content: "noindex" }] : [],
     },
   },

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/schema"
 )
 
@@ -223,23 +222,5 @@ func TestMaterializeLeavesTheSampleOut(t *testing.T) {
 	}
 	if exists(filepath.Join(ws, "sample")) {
 		t.Error("the sample specimen was written into a project's application")
-	}
-}
-
-// Both specimens are samples, not sites of their own, wherever they are
-// served.
-func TestSpecimensAreUnlisted(t *testing.T) {
-	for _, kind := range []SpecimenKind{FullSpecimen, SampleSpecimen} {
-		dir := filepath.Join(t.TempDir(), string(kind))
-		if err := UnpackSpecimen(kind, dir); err != nil {
-			t.Fatal(err)
-		}
-		c, err := config.Load(filepath.Join(dir, "docyard.toml"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !c.Site.Unlisted {
-			t.Errorf("%s: site.unlisted is not set", kind)
-		}
 	}
 }

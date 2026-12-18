@@ -108,10 +108,7 @@ type Site struct {
 	Design string `toml:"design"`
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
 	Navigation string `toml:"navigation"`
-	// Unlisted asks search engines to leave every page out of their results,
-	// for a copy of a site or a sample that is not the site itself.
-	Unlisted bool `toml:"unlisted"`
-	// Sitemap, unset or true, publishes sitemap.xml for a listed site with a URL.
+	// Sitemap, unset or true, publishes sitemap.xml for a site with a URL.
 	Sitemap *bool   `toml:"sitemap"`
 	Favicon string  `toml:"favicon"`
 	Logo    Logo    `toml:"logo"`
@@ -122,10 +119,10 @@ type Site struct {
 	NuxtProject string `toml:"nuxt_project"`
 }
 
-// WantsSitemap reports whether the site asks for a sitemap: it is listed
-// and does not turn the sitemap off. It does not look at the URL; callers do.
+// WantsSitemap reports whether the site asks for a sitemap: it does not turn
+// the sitemap off. It does not look at the URL; callers do.
 func (s Site) WantsSitemap() bool {
-	return !s.Unlisted && (s.Sitemap == nil || *s.Sitemap)
+	return s.Sitemap == nil || *s.Sitemap
 }
 
 // Origin is the scheme and host of the site URL, without its path.
@@ -421,15 +418,21 @@ func Load(path string) (*Config, error) {
 	}
 	if undecoded := meta.Undecoded(); len(undecoded) > 0 {
 		var keys, replaced []string
+		crate := false
 		for _, k := range undecoded {
+			switch {
 			// [[api]] crate became src.
-			if len(k) == 2 && k[0] == "api" && k[1] == "crate" {
-				continue
+			case len(k) == 2 && k[0] == "api" && k[1] == "crate":
+				crate = true
+			// An unlisted site became unlisted pages.
+			case len(k) == 2 && k[0] == "site" && k[1] == "unlisted":
+				replaced = append(replaced, "site.unlisted: replaced by unlisted: true in a page's front matter")
+			default:
+				keys = append(keys, k.String())
 			}
-			keys = append(keys, k.String())
 		}
-		if len(keys) < len(undecoded) {
-			replaced = replacedAPIKeys(path)
+		if crate {
+			replaced = append(replaced, replacedAPIKeys(path)...)
 		}
 		sort.Strings(keys)
 		var problems []string
@@ -469,6 +472,10 @@ type Project struct {
 	Config     *Config
 	ConfigPath string
 	Root       string
+	// Preview marks a project that `docyard design preview` builds to show a
+	// design: every page is unlisted and the site has no sitemap. The command
+	// sets it; docyard.toml cannot.
+	Preview bool
 }
 
 // Resolve locates and loads a project's configuration.

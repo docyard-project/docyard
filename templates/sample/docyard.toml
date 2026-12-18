@@ -1,17 +1,15 @@
 # The sample specimen: the site `docyard design preview --sample` shows a
 # design on. One page holds every element and component; a guide and a small
 # API reference around it show the navigation and the API layout. The command
-# sets site.design and site.output itself and supplies the API file in api/
-# instead of extracting. source/ holds the package that file is extracted
-# from (see the schema test for the command).
+# sets site.design and site.output itself, builds every page unlisted, and
+# supplies the API file in api/ instead of extracting. source/ holds the
+# package that file is extracted from (see the schema test for the command).
 
 [site]
 title = "Sample Queue"
 description = "A small job queue, the sample site a Docyard design is shown on."
 content = "content"
 assets = "public"
-# A sample of a design, not a site of its own, wherever it is served.
-unlisted = true
 
 # The sample has no license file to read and no legal pages.
 [legal.license]

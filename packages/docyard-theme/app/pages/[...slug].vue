@@ -8,6 +8,7 @@ import type { Contact } from "~/components/DocyardContactCard.vue";
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
 import type { InlineAuthor } from "~/components/DocyardAuthorByline.vue";
 import { isAutoDerivedDescription } from "~/utils/leadParagraph";
+import { unlistedHead } from "~/utils/unlisted";
 
 definePageMeta({ layout: "docs" });
 
@@ -86,7 +87,10 @@ const frontmatter = usePageFrontmatter<{
   design?: string;
   class?: string;
   badge?: string;
+  unlisted?: unknown;
 }>(page);
+// `unlisted: true` in the front matter asks search engines not to list the page.
+useHead(() => unlistedHead(frontmatter.value));
 const pageLinks = computed(() => frontmatter.value.links ?? []);
 const pageType = computed(() =>
   resolvePageType(route.path, frontmatter.value.type, appConfig.docyard?.pages),

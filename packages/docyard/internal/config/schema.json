@@ -58,14 +58,10 @@
           "enum": ["sidebar", "tabs", "header"],
           "description": "How the site navigates. sidebar: a left sidebar with the whole site, no navigation in the header. tabs: the sections are tabs in the header and the sidebar lists the active tab. header: top-level sections in the header and the active section in the sidebar. Unset, the design chooses."
         },
-        "unlisted": {
-          "type": "boolean",
-          "description": "Every page asks search engines not to list it, for a copy of a site or a sample that is not the site itself."
-        },
         "sitemap": {
           "type": "boolean",
           "default": true,
-          "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url; an unlisted site has none."
+          "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url. A page with unlisted: true in its front matter is left out."
         },
         "favicon": {
           "type": "string",

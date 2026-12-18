@@ -373,17 +373,26 @@ func TestEnvPointsTheThemeAtGeneratedContent(t *testing.T) {
 	}
 }
 
-func TestEnvMarksAnUnlistedSite(t *testing.T) {
-	if got := env(t, project(t, "[site]\nunlisted = true\n"), nil, nil); got["DOCYARD_UNLISTED"] != "1" {
-		t.Errorf("DOCYARD_UNLISTED = %q, want 1", got["DOCYARD_UNLISTED"])
+func TestEnvMarksAPreviewUnlisted(t *testing.T) {
+	// A design preview is a sample of a design, so every page is unlisted and
+	// it has no sitemap, even with a site URL. docyard.toml cannot ask for this.
+	for _, toml := range []string{
+		"[site]\nurl = \"https://example.org/specimen\"\n",
+		"[site]\nurl = \"https://example.org/specimen\"\nnuxt_project = \"app\"\n",
+	} {
+		p := project(t, toml)
+		p.Preview = true
+		got := env(t, p, nil, nil)
+		if got["DOCYARD_UNLISTED"] != "1" {
+			t.Errorf("%q: DOCYARD_UNLISTED = %q, want 1", toml, got["DOCYARD_UNLISTED"])
+		}
+		if v, ok := got["DOCYARD_SITEMAP"]; ok {
+			t.Errorf("%q: a preview has DOCYARD_SITEMAP = %q", toml, v)
+		}
 	}
-	if got := env(t, project(t, ""), nil, nil); got["DOCYARD_UNLISTED"] != "" {
-		t.Errorf("a listed site has DOCYARD_UNLISTED = %q", got["DOCYARD_UNLISTED"])
-	}
-	// A project with its own application is built unlisted the same way.
-	own := project(t, "[site]\nunlisted = true\nnuxt_project = \"app\"\n")
-	if got := env(t, own, nil, nil); got["DOCYARD_UNLISTED"] != "1" {
-		t.Errorf("own application: DOCYARD_UNLISTED = %q, want 1", got["DOCYARD_UNLISTED"])
+	// An ordinary project is listed; its pages are unlisted one by one.
+	if got := env(t, project(t, "[site]\nurl = \"https://example.org\"\n"), nil, nil); got["DOCYARD_UNLISTED"] != "" {
+		t.Errorf("a project has DOCYARD_UNLISTED = %q", got["DOCYARD_UNLISTED"])
 	}
 }
 
@@ -394,7 +403,6 @@ func TestEnvTurnsOnTheSitemap(t *testing.T) {
 		{"url", "[site]\nurl = \"https://example.org/repo\"\n", "1"},
 		{"no url", "", ""},
 		{"opted out", "[site]\nurl = \"https://example.org/repo\"\nsitemap = false\n", ""},
-		{"unlisted", "[site]\nurl = \"https://example.org/repo\"\nunlisted = true\n", ""},
 		{"own application", "[site]\nurl = \"https://example.org/repo\"\nnuxt_project = \"app\"\n", "1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
