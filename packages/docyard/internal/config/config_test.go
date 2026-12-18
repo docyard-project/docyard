@@ -229,6 +229,7 @@ func TestValidateRejects(t *testing.T) {
 		{"api pages opted out on pages without d1", hybridPages + "[render.route_rules]\n\"/api/**\" = { prerender = false }", "render.route_rules: \"/api/**\""},
 		{"a page opted out without a leading slash", hybridPages + "[render.route_rules]\n\"guide\" = { prerender = false }", "render.route_rules: \"guide\""},
 		{"page opted out of a static build", "[render.route_rules]\n\"/guide/**\" = { prerender = false }", "render.mode = \"hybrid\""},
+		{"home payload opted out of a static build", "[render.route_rules]\n\"/_payload.json\" = { prerender = false }", "render.route_rules: \"/_payload.json\""},
 		{"page opted out of a static cloudflare build", cf + "[render.route_rules]\n\"/**\" = { prerender = false }", "render.route_rules: \"/**\""},
 		{"ssr cannot use pagefind", "[render]\nmode = \"ssr\"\n[search]\nbackend = \"pagefind\"", "pagefind"},
 		{"deploy provider must match target", "[render]\nmode = \"hybrid\"\ntarget = \"node\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"", "deploy.provider"},

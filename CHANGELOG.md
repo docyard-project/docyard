@@ -72,7 +72,8 @@ and uses its section as the GitHub release notes.
   and for a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
   without `content_runtime = "d1"`.
   Neither can serve a page it did not prerender, so such a page answered 404.
-  Only rules below a path segment starting with `_`, such as `/_og/**`, are exempt;
+  Only rules below a path segment starting with `_`, such as `/_og/**`, are exempt,
+  except a rule for a page's `_payload.json`, which a static build writes and which is rejected too;
   rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
 
 ## 1.0.7

@@ -439,11 +439,17 @@ func (c *Config) validateRender(fail failer) {
 
 // mayMatchContentPage reports whether a route rule pattern can match a page,
 // one that reads the content collection included: every page the theme
-// renders does (content pages, the API pages, which show a hand-written page
-// of the same address, the blog and papers listings, and the feeds), so only
-// the routes below a segment starting with "_" are left out, which belong to
-// Nuxt and its modules (/_nuxt/, /_og/, /__nuxt_content/).
+// renders does, because each one queries the site navigation
+// (queryCollectionNavigation("content")), so only the routes below a segment
+// starting with "_" are left out, which belong to Nuxt and its modules
+// (/_nuxt/, /_og/, /__nuxt_content/). The payload of a page, _payload.json, is
+// not left out: a static build writes it beside the page (the home page's is
+// /_payload.json), so a rule that keeps it from being prerendered drops the
+// file.
 func mayMatchContentPage(pattern string) bool {
+	if path.Base(pattern) == "_payload.json" {
+		return true
+	}
 	return !strings.HasPrefix(strings.TrimLeft(pattern, "/"), "_")
 }
 
