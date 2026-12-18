@@ -161,8 +161,8 @@ and uses its section as the GitHub release notes.
   The checks run whenever a command loads the project, `docyard check` included.
   Rules that turn prerendering on are accepted,
   and so is every rule for `hybrid` on `node` or with D1.
-- In a `static` build on every target,
-  the pattern is checked against the pages of the project:
+- A `prerender = false` rule in a `static` build on every target
+  is checked against the pages of the project:
   the content files at the addresses the theme gives them,
   the home page, the blog and papers listings, the license and cookie pages,
   every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
@@ -177,15 +177,15 @@ and uses its section as the GitHub release notes.
   such as a page whose first path segment comes from a name that cannot be spelled.
   The error names the pattern, the page or file it matches,
   and the content file that gives a matched page.
-- In a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
-  without `content_runtime = "d1"`, every pattern counts as a page,
+- A `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"` rejects a `prerender = false` rule for every pattern,
   except one whose first path segment starts with `_`, such as `/_og/**`,
   that does not end in `_payload.json`
   and matches no content page, as `/_foo` matches the page of `docs/_foo.md`;
   the error then names the content file.
-- In a `static` project with an application of its own (`site.nuxt_project`) or with `[versions]`,
+- A `static` project with an application of its own (`site.nuxt_project`) or with `[versions]`,
   which has pages its files do not show,
-  every pattern counts as a page,
+  rejects a `prerender = false` rule for every pattern,
   with the same exception for `_` as on Cloudflare.
 - A build renders the social images (`og:image`) of the pages it prerenders one at a time.
   On a machine with many CPUs, many renders started together,
