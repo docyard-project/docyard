@@ -17,6 +17,7 @@ import {
   type DemoApi,
 } from "../../test/fixtures/markdown/demoApis";
 import { apiPageToMarkdown, escapeText, type ApiPageInput } from "./api";
+import { linkRewriter } from "./links";
 
 const md = (href: string) => {
   const hash = href.indexOf("#");
@@ -282,6 +283,22 @@ describe("apiPageToMarkdown", () => {
         file.items.find((p) => p.id === it.parent)?.kind === "module",
     );
     expect(out).toMatch(nestedLine(fn.name, md(apiIdHref(mount, fn.id))));
+  });
+
+  it("links an item named index at its own Markdown address", () => {
+    const file = demo("docyard_demo_rs");
+    const named = item(file, (it) => it.name === "index");
+    const mount = mountOf(file);
+    expect(apiIdHref(mount, named.id)).toMatch(/\/index\/$/);
+    const link = linkRewriter({
+      base: "/",
+      origin: "",
+      hasMarkdown: () => true,
+      isPage: () => true,
+    });
+    const out = page(file, [], { link });
+    expect(out).toContain(`](/api/${file.name}/index.md)`);
+    expect(out).not.toMatch(/\/index\/(?:\.md)?\)/);
   });
 
   it("lists an OpenAPI index by tag", () => {
