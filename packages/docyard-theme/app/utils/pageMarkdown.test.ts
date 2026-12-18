@@ -3,6 +3,7 @@ import { markdownSettings } from "../../nitro/markdown/settings";
 import { apiCatalog, type ApiManifest } from "./apiFile";
 import {
   announcedAddress,
+  apiPageMarkdown,
   pageActions,
   pageLinkAddress,
   pageMarkdownAddress,
@@ -238,5 +239,76 @@ describe("pageLinkAddress", () => {
     expect(pageLinkAddress("https://example.org/guide")).toBe(
       "https://example.org/guide",
     );
+  });
+});
+
+describe("apiPageMarkdown", () => {
+  const shown = { path: "/api/pkg", meta: { markdown: false, x: 1 } };
+  const own = (input: Partial<Parameters<typeof apiPageMarkdown>[0]>) =>
+    apiPageMarkdown({
+      pageKey: "/api/pkg/Queue",
+      mounted: true,
+      generated: true,
+      contentPage: null,
+      hiddenPage: null,
+      ...input,
+    });
+  const address = (input: Parameters<typeof own>[0]) => {
+    const source = own(input);
+    return pageMarkdownAddress(site, catalog, source.path, source.pages);
+  };
+
+  it("announces a generated page at its canonical address", () => {
+    expect(own({})).toEqual({
+      path: "/api/pkg/Queue",
+      frontmatter: undefined,
+      pages: [],
+    });
+    expect(address({ pageKey: "/api/w/2.0/" })).toBe("/api/w/2.0.md");
+  });
+
+  it("announces nothing for a page that shows nothing", () => {
+    expect(own({ generated: false }).path).toBeNull();
+  });
+
+  it("reads the hand-written page it shows, and its page actions", () => {
+    const source = own({ pageKey: "/api/pkg", contentPage: shown });
+    expect(source.pages).toEqual([
+      {
+        path: "/api/pkg",
+        frontmatter: {
+          path: "/api/pkg",
+          markdown: false,
+          x: 1,
+          meta: shown.meta,
+        },
+      },
+    ]);
+    expect(source.frontmatter).toMatchObject({ markdown: false, x: 1 });
+    expect(address({ pageKey: "/api/pkg", contentPage: shown })).toBeNull();
+  });
+
+  it("reads a hand-written page it does not show, for its Markdown only", () => {
+    const hidden = { path: "/api/pkg/Queue", meta: { markdown: false } };
+    const source = own({ hiddenPage: hidden });
+    expect(source.frontmatter).toBeUndefined();
+    expect(address({ hiddenPage: hidden })).toBeNull();
+    expect(
+      address({
+        hiddenPage: { path: "/api/pkg/Queue", meta: { unlisted: true } },
+      }),
+    ).toBe("/api/pkg/Queue.md");
+  });
+
+  it("treats /api and a page naming no API as content pages", () => {
+    const page = (path: string, meta: Record<string, unknown>) => ({
+      pageKey: path,
+      mounted: false,
+      generated: false,
+      contentPage: { path, meta },
+    });
+    expect(address(page("/api", {}))).toBe("/api.md");
+    expect(address(page("/api/guide", { unlisted: true }))).toBeNull();
+    expect(own(page("/api/guide", {})).path).toBe("/api/guide");
   });
 });

@@ -2,7 +2,11 @@
 // usePageMarkdown and DocsPageActions use these.
 import { markdownAddress, siteAddress } from "../../nitro/markdown/address";
 import { markdownPages } from "../../nitro/markdown/route";
-import { pageFlag, type MarkdownSettings } from "../../nitro/markdown/settings";
+import {
+  flatFrontmatter,
+  pageFlag,
+  type MarkdownSettings,
+} from "../../nitro/markdown/settings";
 import type { ApiCatalog } from "./apiRoute";
 
 // A content page the answer depends on, with its flatFrontmatter.
@@ -96,4 +100,36 @@ export function pageActions(markdownHref: string | null): PageAction[] {
 export function pageLinkAddress(href: string): string {
   const hash = href.indexOf("#");
   return hash === -1 ? href : href.slice(0, hash);
+}
+
+// A stored content page, as a query returns it.
+type StoredPage = { path: string } & Record<string, unknown>;
+
+// What the API page passes to usePageMarkdown. A page of an API (`mounted`)
+// announces at its canonical address (`pageKey`); the hand-written page at
+// that address, shown or not, can turn its Markdown off, and the shown one
+// also decides the page actions. A hand-written page below /api that names
+// no API is a content page at its own path. A page that shows nothing (no
+// generated part, no hand-written page) announces nothing.
+export function apiPageMarkdown(page: {
+  pageKey: string;
+  mounted: boolean;
+  generated: boolean;
+  contentPage: StoredPage | null | undefined;
+  hiddenPage: StoredPage | null | undefined;
+}): {
+  path: string | null;
+  frontmatter: Record<string, unknown> | undefined;
+  pages: KnownPage[];
+} {
+  const { contentPage } = page;
+  const own = contentPage ?? page.hiddenPage;
+  let path: string | null = null;
+  if (page.generated || contentPage)
+    path = page.mounted ? page.pageKey : (contentPage?.path ?? null);
+  return {
+    path,
+    frontmatter: contentPage ? flatFrontmatter(contentPage) : undefined,
+    pages: own ? [{ path: own.path, frontmatter: flatFrontmatter(own) }] : [],
+  };
 }

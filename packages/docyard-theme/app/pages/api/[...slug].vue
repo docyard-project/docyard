@@ -23,7 +23,7 @@ import {
 import { nestedModules, pageBlocks, pageOutline } from "~/utils/apiSections";
 import { siblingSurround } from "~/utils/apiSurround";
 import { openApiProse } from "~/utils/openApiSummary";
-import { flatFrontmatter } from "../../../nitro/markdown/settings";
+import { apiPageMarkdown } from "~/utils/pageMarkdown";
 
 // The pages of every API: /api/<name>/… (an unversioned API),
 // /api/<name>/<version>/… (a versioned one), and /<site>/api/<name>/… (an
@@ -327,19 +327,19 @@ const selector = computed(() =>
 // The Markdown of the page and its page actions. An API page has Markdown
 // at its canonical address, which the hand-written page there can turn off;
 // a hand-written page below /api that names no API is a content page.
-const contentFrontmatter = usePageFrontmatter(contentPage);
+const markdownSource = computed(() =>
+  apiPageMarkdown({
+    pageKey,
+    mounted: !!mount.value,
+    generated: generated.value,
+    contentPage: contentPage.value && { ...contentPage.value },
+    hiddenPage: hiddenPage.value && { ...hiddenPage.value },
+  }),
+);
 const { markdownHref, showActions } = usePageMarkdown(
-  () => {
-    if (!generated.value && !contentPage.value) return null;
-    return mount.value ? pageKey : (contentPage.value?.path ?? null);
-  },
-  () => (contentPage.value ? contentFrontmatter.value : undefined),
-  () => {
-    const own = contentPage.value ?? hiddenPage.value;
-    return own
-      ? [{ path: own.path, frontmatter: flatFrontmatter({ ...own }) }]
-      : [];
-  },
+  () => markdownSource.value.path,
+  () => markdownSource.value.frontmatter,
+  () => markdownSource.value.pages,
 );
 
 const webhook = computed(
