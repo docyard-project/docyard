@@ -11,13 +11,17 @@ import type { CrossrefEntry } from "../../app/utils/crossrefIndex";
 import type { CslStyle } from "../../app/utils/csl";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownHandlers, prepareHast } from "./handlers";
+import { citedKeys } from "./links";
 import { minimarkToHast } from "./tree";
 
 export interface ConvertContext {
   // The page's own path, for anchors and per-page numbers.
   path: string;
   crossrefs: ReadonlyMap<string, CrossrefEntry>;
-  bibliography: readonly BibEntry[];
+  // The entries of each bibliography file the body reads, by public path
+  // (bibliographyPaths in links.ts lists them); a file missing here failed
+  // to load. Citations read DEFAULT_BIBLIOGRAPHY.
+  bibliographies: ReadonlyMap<string, readonly BibEntry[]>;
   // appConfig.docyard.csl
   csl: CslStyle | null;
   // appConfig.docyard.bibliographyPath
@@ -32,7 +36,9 @@ export function bodyToMdast(
   ctx: ConvertContext,
 ): Root {
   const tree = minimarkToHast(value);
-  const handlers = markdownHandlers(ctx);
+  // Citations are numbered by first citation in the page, as the HTML
+  // numbers them in render order.
+  const handlers = markdownHandlers(ctx, citedKeys(value));
   prepareHast(tree, handlers);
   return toMdast(tree, { handlers }) as Root;
 }

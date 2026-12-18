@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import type { MinimarkChild } from "../../app/utils/leadParagraph";
+import {
+  bibliographyPaths,
+  citedKeys,
+  DEFAULT_BIBLIOGRAPHY,
+  linkRewriter,
+} from "./links";
+
+const hasMarkdown = (p: string) => p !== "/benchmarks" && p !== "/private";
+
+describe("linkRewriter", () => {
+  it("points page links to their Markdown", () => {
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown });
+    expect(link("/guide")).toBe("/guide.md");
+    expect(link("/guide#setup")).toBe("/guide.md#setup");
+    expect(link("/")).toBe("/index.md");
+    expect(link("/guide?tab=1")).toBe("/guide.md");
+    expect(link("/guide/")).toBe("/guide.md");
+    expect(link("/guide?tab=1#setup")).toBe("/guide.md#setup");
+  });
+
+  it("keeps the HTML address of a page without Markdown", () => {
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown });
+    expect(link("/benchmarks")).toBe("/benchmarks");
+    expect(link("/private#x")).toBe("/private#x");
+    expect(link("/benchmarks/")).toBe("/benchmarks/");
+  });
+
+  it("keeps files and other sites", () => {
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown });
+    expect(link("/references.bib")).toBe("/references.bib");
+    expect(link("/_nb/ab.png")).toBe("/_nb/ab.png");
+    expect(link("https://x.org/a")).toBe("https://x.org/a");
+    expect(link("HTTPS://x.org/a")).toBe("HTTPS://x.org/a");
+    expect(link("//x.org/a")).toBe("//x.org/a");
+    expect(link("mailto:a@b.org")).toBe("mailto:a@b.org");
+    expect(link("#local")).toBe("#local");
+    expect(link("relative/page")).toBe("relative/page");
+    expect(link("")).toBe("");
+  });
+
+  it("adds the base path and the origin", () => {
+    const link = linkRewriter({
+      base: "/repo/",
+      origin: "https://example.org",
+      hasMarkdown,
+    });
+    expect(link("/guide")).toBe("https://example.org/repo/guide.md");
+    expect(link("/benchmarks")).toBe("https://example.org/repo/benchmarks");
+    expect(link("/references.bib")).toBe(
+      "https://example.org/repo/references.bib",
+    );
+    expect(link("/")).toBe("https://example.org/repo/index.md");
+    expect(link("#local")).toBe("#local");
+  });
+
+  it("treats a known page with a dotted name as a page", () => {
+    const link = linkRewriter({
+      base: "/",
+      origin: "",
+      hasMarkdown,
+      isPage: (p) => p === "/releases/v1.2",
+    });
+    expect(link("/releases/v1.2")).toBe("/releases/v1.2.md");
+    expect(link("/releases/v1.2#notes")).toBe("/releases/v1.2.md#notes");
+    expect(link("/releases/v1.3")).toBe("/releases/v1.3");
+    expect(link("/references.bib")).toBe("/references.bib");
+  });
+});
+
+describe("citedKeys", () => {
+  it("lists cited keys once in order", () => {
+    const value: MinimarkChild[] = [
+      ["p", {}, "See ", ["docyard-cite", { bib: "b" }], "."],
+      [
+        "docyard-callout",
+        { type: "note" },
+        ["p", {}, ["docyard-cite", { bib: "a b" }]],
+      ],
+      ["p", {}, ["docyard-cite", { bib: "c, a" }]],
+    ];
+    expect(citedKeys(value)).toEqual(["b", "a", "c"]);
+  });
+
+  it("lists nothing for a page without citations", () => {
+    expect(citedKeys([["p", {}, "text"]])).toEqual([]);
+    expect(citedKeys([])).toEqual([]);
+  });
+});
+
+describe("bibliographyPaths", () => {
+  it("lists the bibliography files a page reads", () => {
+    expect(
+      bibliographyPaths([
+        ["p", {}, ["docyard-cite", { bib: "a" }]],
+        ["bibliography", { path: "/other.bib" }],
+        ["full-bibliography", {}],
+      ]),
+    ).toEqual([DEFAULT_BIBLIOGRAPHY, "/other.bib"]);
+    expect(bibliographyPaths([["bibliography", { path: "/x.bib" }]])).toEqual([
+      "/x.bib",
+    ]);
+    expect(bibliographyPaths([["p", {}, "text"]])).toEqual([]);
+  });
+});

@@ -1,14 +1,23 @@
+import { readFileSync } from "node:fs";
+import type { Nodes } from "mdast";
 import { describe, expect, it } from "vitest";
+import { parseBibTeX, type BibEntry } from "../../app/utils/bibtex";
+import {
+  collectCrossrefs,
+  type CrossrefEntry,
+} from "../../app/utils/crossrefIndex";
+import { formatBibEntry, formatInlineCite } from "../../app/utils/csl";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { componentSyntax } from "../../test/fixtures/markdown/componentSyntax";
 import { bodyToMarkdown, type ConvertContext } from "./content";
+import { DEFAULT_BIBLIOGRAPHY, linkRewriter } from "./links";
 
 function context(overrides: Partial<ConvertContext> = {}): ConvertContext {
   return {
     path: "/page",
     crossrefs: new Map(),
-    bibliography: [],
+    bibliographies: new Map(),
     csl: null,
     bibliographyPath: "/references",
     link: (href) => href,
@@ -422,6 +431,48 @@ const INPUTS = {
       ["img", { src: "/img/a.png", alt: "A" }],
     ],
   ],
+  crossRefFigure: [
+    ["p", {}, "See ", ["docyard-cross-ref", { target: "fig-flow" }], "."],
+  ],
+  crossRefEquation: [["docyard-cross-ref", { target: "eq-euler" }]],
+  crossRefUnknown: [["docyard-cross-ref", { target: "fig-none" }]],
+  equation: [
+    ["docyard-equation", { id: "eq-euler" }, katex("e^{i\\pi} + 1 = 0", true)],
+  ],
+  figure: [
+    [
+      "docyard-figure",
+      { id: "fig-flow", src: "/img/flow.svg", alt: "The flow" },
+    ],
+  ],
+  tableFloat: [
+    [
+      "docyard-table",
+      { id: "tbl-formats", caption: "Formats" },
+      [
+        "table",
+        {},
+        ["thead", {}, ["tr", {}, ["th", {}, "Format"], ["th", {}, "Use"]]],
+        ["tbody", {}, ["tr", {}, ["td", {}, "md"], ["td", {}, "prose"]]],
+      ],
+    ],
+  ],
+  citeSmith: [
+    ["p", {}, "As shown ", ["docyard-cite", { bib: "smith2023" }], "."],
+  ],
+  citeTwice: [
+    ["p", {}, "First ", ["docyard-cite", { bib: "jones2020" }], "."],
+    ["p", {}, "Then ", ["docyard-cite", { bib: "smith2023 jones2020" }], "."],
+  ],
+  bibliography: [
+    ["p", {}, "First ", ["docyard-cite", { bib: "jones2020" }], "."],
+    ["p", {}, "Then ", ["docyard-cite", { bib: "smith2023" }], "."],
+    ["bibliography", {}],
+  ],
+  fullBibliography: [
+    ["p", {}, "Only ", ["docyard-cite", { bib: "jones2020" }], "."],
+    ["full-bibliography", {}],
+  ],
 } satisfies Record<string, MinimarkChild[]>;
 
 describe("bodyToMarkdown", () => {
@@ -601,6 +652,284 @@ describe("bodyToMarkdown", () => {
         /<docyard-|<u-|<object|data-docyard|katex|<span| code=|__ignoremap/i,
       );
     }
+  });
+});
+
+const SMITH: BibEntry = {
+  key: "smith2023",
+  type: "book",
+  author: "Smith, John",
+  title: "Dolor Sit Amet",
+  publisher: "Example Press",
+  year: "2023",
+};
+const JONES: BibEntry = {
+  key: "jones2020",
+  type: "article",
+  author: "Jones, Jane",
+  title: "Graphs of things",
+  journal: "Journal of Graphs",
+  volume: "3",
+  pages: "1--9",
+  year: "2020",
+};
+
+// A site with three numbered floats on /guide, a bibliography in file order
+// smith2023 then jones2020, and Markdown for every page.
+function floatsContext(overrides: Partial<ConvertContext> = {}) {
+  return context({
+    path: "/other",
+    crossrefs: new Map<string, CrossrefEntry>([
+      ["fig-flow", { kind: "fig", number: 2, path: "/guide" }],
+      ["eq-euler", { kind: "eq", number: 3, path: "/guide" }],
+      ["tbl-formats", { kind: "tbl", number: 1, path: "/guide" }],
+    ]),
+    bibliographies: new Map([[DEFAULT_BIBLIOGRAPHY, [SMITH, JONES]]]),
+    bibliographyPath: "",
+    link: linkRewriter({ base: "/", origin: "", hasMarkdown: () => true }),
+    ...overrides,
+  });
+}
+
+// The text and target of every link in a Markdown document.
+function links(markdown: string): { text: string; url: string }[] {
+  const out: { text: string; url: string }[] = [];
+  const plain = (node: Nodes): string =>
+    "value" in node
+      ? node.value
+      : "children" in node
+        ? node.children.map(plain).join("")
+        : "";
+  const walk = (node: Nodes) => {
+    if (node.type === "link") out.push({ text: plain(node), url: node.url });
+    if ("children" in node) node.children.forEach(walk);
+  };
+  walk(fromMarkdown(markdown));
+  return out;
+}
+
+describe("numbers, citations, and bibliographies", () => {
+  it("writes a cross-reference with the HTML's text", () => {
+    const ctx = floatsContext();
+    expect(md(INPUTS.crossRefFigure, ctx)).toBe(
+      "See [Figure 2](/guide.md#fig-flow).\n",
+    );
+    expect(md(INPUTS.crossRefEquation, ctx)).toBe(
+      "[Equation 3](/guide.md#eq-euler)\n",
+    );
+    expect(md(INPUTS.crossRefUnknown, ctx)).toBe("?@fig-none\n");
+    // A target in the page itself stays in the page.
+    expect(md(INPUTS.crossRefFigure, floatsContext({ path: "/guide" }))).toBe(
+      "See [Figure 2](#fig-flow).\n",
+    );
+  });
+
+  it("numbers an equation", () => {
+    expect(md(INPUTS.equation, floatsContext())).toBe(
+      "$$\ne^{i\\pi} + 1 = 0 \\tag{3}\n$$\n",
+    );
+    expect(md(INPUTS.equation, context())).toBe(
+      "$$\ne^{i\\pi} + 1 = 0 \\tag{?}\n$$\n",
+    );
+  });
+
+  it("writes a figure and its caption", () => {
+    expect(md(INPUTS.figure, floatsContext())).toBe(
+      "![The flow](/img/flow.svg)\n\n*Figure 2: The flow*\n",
+    );
+    expect(
+      md(
+        [["docyard-figure", { id: "fig-flow", src: "/img/flow.svg" }]],
+        floatsContext(),
+      ),
+    ).toBe("![](/img/flow.svg)\n\n*Figure 2*\n");
+    expect(
+      md(INPUTS.figure, floatsContext({ link: (href) => `@${href}` })),
+    ).toContain("(@/img/flow.svg)");
+  });
+
+  it("writes a table float", () => {
+    const out = md(INPUTS.tableFloat, floatsContext());
+    expect(out.startsWith("*Table 1: Formats*\n\n|")).toBe(true);
+    expect(out).toContain("| md");
+  });
+
+  it("writes citations in the site's style", () => {
+    const plain = md(INPUTS.citeSmith, floatsContext({ csl: null }));
+    expect(plain).toContain("(#ref-smith2023)");
+    expect(links(plain)).toEqual([
+      { text: "[smith2023]", url: "#ref-smith2023" },
+    ]);
+
+    const ieee = md(INPUTS.citeTwice, floatsContext({ csl: "ieee" }));
+    expect(links(ieee)).toEqual([
+      { text: "[1]", url: "#ref-jones2020" },
+      { text: "[2]", url: "#ref-smith2023" },
+      { text: "[1]", url: "#ref-jones2020" },
+    ]);
+    // Keys of one citation are separated as in the HTML.
+    expect(ieee).toMatch(/\(#ref-smith2023\), \[/);
+
+    const apa = md(INPUTS.citeSmith, floatsContext({ csl: "apa" }));
+    expect(links(apa)).toEqual([
+      { text: formatInlineCite(SMITH, "apa", 1), url: "#ref-smith2023" },
+    ]);
+
+    // A key missing from the bibliography reads as its key.
+    const missing = md(
+      [["docyard-cite", { bib: "nobody" }]],
+      floatsContext({ csl: "apa" }),
+    );
+    expect(links(missing)).toEqual([{ text: "[nobody]", url: "#ref-nobody" }]);
+
+    // A references page of its own goes through the link function.
+    const page = md(
+      INPUTS.citeSmith,
+      floatsContext({ bibliographyPath: "/references" }),
+    );
+    expect(page).toContain("(/references.md#ref-smith2023)");
+  });
+
+  it("writes the bibliography of the page", () => {
+    const ieee = md(INPUTS.bibliography, floatsContext({ csl: "ieee" }));
+    expect(ieee).toContain(
+      "## References\n\n" +
+        `- <a id="ref-jones2020"></a>[1] ${formatBibEntry(JONES, "ieee", 1)}\n` +
+        `- <a id="ref-smith2023"></a>[2] ${formatBibEntry(SMITH, "ieee", 2)}\n`,
+    );
+    expect(ieee.endsWith(formatBibEntry(SMITH, "ieee", 2) + "\n")).toBe(true);
+
+    // Styles without numbers label each entry with its key.
+    const apa = md(INPUTS.bibliography, floatsContext({ csl: "apa" }));
+    expect(apa).toContain(
+      `- <a id="ref-jones2020"></a>[jones2020] ${formatBibEntry(JONES, "apa", 1)}\n`,
+    );
+
+    // The full bibliography lists the file in its order, cited entries
+    // keeping their numbers and the others numbered after them.
+    const full = md(INPUTS.fullBibliography, floatsContext({ csl: "ieee" }));
+    expect(full).toContain(
+      `- <a id="ref-smith2023"></a>[2] ${formatBibEntry(SMITH, "ieee", 2)}\n` +
+        `- <a id="ref-jones2020"></a>[1] ${formatBibEntry(JONES, "ieee", 1)}\n`,
+    );
+    expect(full).not.toContain("## ");
+    const fullPlain = md(INPUTS.fullBibliography, floatsContext());
+    expect(fullPlain).toContain(
+      `- <a id="ref-smith2023"></a>[smith2023] ${formatBibEntry(SMITH, null, 2)}\n` +
+        `- <a id="ref-jones2020"></a>[jones2020] ${formatBibEntry(JONES, null, 3)}\n`,
+    );
+  });
+
+  it("follows the title and path of a bibliography", () => {
+    const cite: MinimarkChild = ["p", {}, ["docyard-cite", { bib: "x2" }]];
+    const other: BibEntry = { key: "x2", type: "misc", title: "Other" };
+    const ctx = floatsContext({
+      bibliographies: new Map([
+        [DEFAULT_BIBLIOGRAPHY, [SMITH, JONES]],
+        ["/other.bib", [other]],
+      ]),
+    });
+    expect(
+      md([cite, ["bibliography", { path: "/other.bib", title: "Works" }]], ctx),
+    ).toContain(
+      `## Works\n\n- <a id="ref-x2"></a>[x2] ${formatBibEntry(other, null, 1)}\n`,
+    );
+    expect(
+      md([cite, ["bibliography", { path: "/other.bib", title: "" }]], ctx),
+    ).not.toContain("## ");
+    // A file that did not load reads as in the HTML.
+    expect(md([cite, ["bibliography", { path: "/gone.bib" }]], ctx)).toContain(
+      "The references failed to load.",
+    );
+    // A page that cites nothing has no bibliography.
+    expect(md([["bibliography", {}]], ctx)).toBe("");
+  });
+
+  it("escapes the HTML and links of a bibliography entry", () => {
+    const odd: BibEntry = {
+      key: "odd",
+      type: "misc",
+      title: "Use <b>tags</b> and [x](y) with a\\b",
+    };
+    const out = md(
+      [
+        ["p", {}, ["docyard-cite", { bib: "odd" }]],
+        ["full-bibliography", {}],
+      ],
+      floatsContext({
+        bibliographies: new Map([[DEFAULT_BIBLIOGRAPHY, [odd]]]),
+      }),
+    );
+    const tree = fromMarkdown(out);
+    const item = tree.children.at(-1);
+    expect(item?.type).toBe("list");
+    expect(links(out).map((l) => l.url)).toEqual(["#ref-odd"]);
+    const html: string[] = [];
+    const texts: string[] = [];
+    const walk = (node: Nodes) => {
+      if (node.type === "html") html.push(node.value);
+      if (node.type === "text") texts.push(node.value);
+      if ("children" in node) node.children.forEach(walk);
+    };
+    walk(item!);
+    expect(html).toEqual(['<a id="ref-odd">', "</a>"]);
+    expect(texts.join("")).toContain('"Use <b>tags</b> and [x](y) with a\\b."');
+  });
+});
+
+// The stored bodies of four demo pages, exported from a demo build.
+const DEMO_PAGES = ["components", "quarto", "notebook", "markdoc"] as const;
+
+function demoPage(name: string): MinimarkChild[] {
+  const url = new URL(
+    `../../test/fixtures/markdown/${name}.json`,
+    import.meta.url,
+  );
+  return JSON.parse(readFileSync(url, "utf8")) as MinimarkChild[];
+}
+
+// Text outside fenced code, so a code sample may show component syntax.
+function outsideFences(markdown: string): string {
+  return markdown.replace(/^(`{3,}|~{3,}).*\n[\s\S]*?^\1[ \t]*$/gm, "");
+}
+
+describe("demo pages", () => {
+  it("converts the demo's pages", () => {
+    const crossrefs: Record<string, CrossrefEntry> = {};
+    const bodies = Object.fromEntries(
+      DEMO_PAGES.map((name) => [name, demoPage(name)]),
+    );
+    for (const name of DEMO_PAGES) {
+      collectCrossrefs(bodies[name], {}, `/${name}`, crossrefs);
+    }
+    const bib = parseBibTeX(
+      readFileSync(
+        new URL("../../test/fixtures/markdown/references.bib", import.meta.url),
+        "utf8",
+      ),
+    );
+    const out: Record<string, string> = {};
+    for (const name of DEMO_PAGES) {
+      out[name] = bodyToMarkdown(bodies[name]!, {
+        path: `/${name}`,
+        crossrefs: new Map(Object.entries(crossrefs)),
+        bibliographies: new Map([[DEFAULT_BIBLIOGRAPHY, bib]]),
+        csl: null,
+        bibliographyPath: "",
+        link: linkRewriter({ base: "/", origin: "", hasMarkdown: () => true }),
+      });
+      expect(componentSyntax(out[name]), name).toEqual([]);
+      expect(out[name], name).not.toMatch(/<docyard-|<u-/);
+      expect(outsideFences(out[name]), name).not.toMatch(
+        /^::|<docyard-|<u-|katex|<span/m,
+      );
+    }
+    expect(out.components).toContain("> [!NOTE]");
+    expect(out.components).toContain("```mermaid\n");
+    expect(out.components).toContain("[Figure 1](#fig-placeholder)");
+    expect(out.markdoc).toContain("[Figure 1](#fig-markdoc)");
+    expect(out.quarto).toContain("(#ref-docyard2026)");
+    expect(out.notebook).toContain("```text\n");
   });
 });
 

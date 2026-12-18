@@ -7,6 +7,7 @@ import type {
   Blockquote,
   BlockContent,
   Code,
+  Emphasis,
   FootnoteDefinition,
   FootnoteReference,
   Heading,
@@ -24,8 +25,15 @@ import type { InlineMath, Math } from "mdast-util-math";
 import { decodeBase64Utf8 } from "../../app/utils/base64Text";
 import type { BibEntry } from "../../app/utils/bibtex";
 import { toBibtex } from "../../app/utils/citationExport";
+import { CROSSREF_LABELS } from "../../app/utils/crossrefIndex";
+import {
+  citationHref,
+  formatBibEntry,
+  formatInlineCite,
+} from "../../app/utils/csl";
 import { webLink } from "../../app/utils/licenseCard";
 import type { ConvertContext } from "./content";
+import { DEFAULT_BIBLIOGRAPHY } from "./links";
 
 type FlowContent = BlockContent | FootnoteDefinition;
 type LinkFn = (href: string) => string;
@@ -106,6 +114,10 @@ function paragraph(children: PhrasingContent[] | string): Paragraph {
     type: "paragraph",
     children: typeof children === "string" ? [text(children)] : children,
   };
+}
+
+function emphasis(value: string): Emphasis {
+  return { type: "emphasis", children: [text(value)] };
 }
 
 function link(url: string, children: PhrasingContent[] | string): Link {
@@ -513,9 +525,55 @@ function footnoteReference(node: Element): FootnoteReference | undefined {
     : undefined;
 }
 
+// --- Bibliographies ----------------------------------------------------------
+
+// A formatted bibliography entry as Markdown. Its `*…*` stays emphasis, as
+// CslEntry renders it; the characters that would start HTML, code, an
+// entity, or a link are escaped, as CslEntry escapes HTML.
+function bibEntryText(value: string): Html {
+  return {
+    type: "html",
+    value: value
+      .replace(/\s*\n\s*/g, " ")
+      .replace(/[\\`<]/g, "\\$&")
+      .replace(/&(?=#?\w+;)/g, "\\&")
+      .replace(/\](?=\()/g, "\\]"),
+  };
+}
+
+// The numbered styles label an entry with its number, the others with its key.
+function isNumbered(ctx: ConvertContext): boolean {
+  return ctx.csl === "ieee" || ctx.csl === "vancouver";
+}
+
+// One list item per entry: an anchor citations link to, the label, and the
+// entry in the site's style, as Bibliography and FullBibliography show them.
+function bibliographyList(
+  ctx: ConvertContext,
+  rows: readonly { entry: BibEntry; num: number }[],
+): List[] {
+  return lineList(
+    rows.map(({ entry, num }) => {
+      const label = isNumbered(ctx) ? `[${num}]` : `[${entry.key}]`;
+      return [
+        {
+          type: "html",
+          value: `<a id="ref-${escapeHtml(entry.key, true)}"></a>${label} `,
+        } satisfies Html,
+        bibEntryText(formatBibEntry(entry, ctx.csl, num)),
+      ];
+    }),
+  );
+}
+
 // --- Handlers ----------------------------------------------------------------
 
-export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
+// The handlers for one page; `cited` holds the page's cited keys in the order
+// of first citation (citedKeys), which numbers them.
+export function markdownHandlers(
+  ctx: ConvertContext,
+  cited: readonly string[],
+): Record<string, Handle> {
   const children: Handle = (state, node) => state.all(node);
   const rawHtml: Handle = (_state, node): Html => ({
     type: "html",
@@ -812,6 +870,116 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
       return paragraph(licenseLine(node));
     },
 
+    "docyard-cross-ref"(_state, node) {
+      const target = stringProp(node, "target") ?? "";
+      const entry = ctx.crossrefs.get(target);
+      if (!entry) return text(`?@${target}`);
+      const url =
+        entry.path === ctx.path
+          ? `#${target}`
+          : ctx.link(`${entry.path}#${target}`);
+      return link(
+        url,
+        `${CROSSREF_LABELS[entry.kind] ?? "Ref"} ${entry.number}`,
+      );
+    },
+
+    // The formula with its number as a TeX tag.
+    "docyard-equation"(state, node) {
+      const number = floatNumber(node);
+      const content = state.all(node);
+      const math = content.findLast(
+        (child): child is Math => child.type === "math",
+      );
+      if (!math) return [...content, paragraph(`(${number})`)];
+      math.value = `${math.value} \\tag{${number}}`;
+      return content;
+    },
+
+    "docyard-figure"(_state, node) {
+      const src = stringProp(node, "src");
+      const alt = stringProp(node, "alt");
+      const number = floatNumber(node);
+      return [
+        ...(src
+          ? [paragraph([{ type: "image", url: ctx.link(src), alt: alt ?? "" }])]
+          : []),
+        paragraph([
+          emphasis(alt ? `Figure ${number}: ${alt}` : `Figure ${number}`),
+        ]),
+      ];
+    },
+
+    "docyard-table"(state, node) {
+      const caption = stringProp(node, "caption");
+      const number = floatNumber(node);
+      return [
+        paragraph([
+          emphasis(caption ? `Table ${number}: ${caption}` : `Table ${number}`),
+        ]),
+        ...flow(state, node),
+      ];
+    },
+
+    "docyard-cite"(_state, node) {
+      const keys = (stringProp(node, "bib") ?? "")
+        .split(/[\s,]+/)
+        .filter(Boolean);
+      const entries = ctx.bibliographies.get(DEFAULT_BIBLIOGRAPHY) ?? [];
+      return keys.flatMap((key, i) => {
+        const entry = entries.find((e) => e.key === key);
+        const label =
+          ctx.csl && entry
+            ? formatInlineCite(entry, ctx.csl, cited.indexOf(key) + 1)
+            : `[${key}]`;
+        const ref = link(
+          ctx.link(citationHref(ctx.bibliographyPath, key)),
+          label,
+        );
+        return i > 0 ? [text(", "), ref] : [ref];
+      });
+    },
+
+    // The cited entries in the order of first citation, under a heading.
+    bibliography(_state, node) {
+      const entries = ctx.bibliographies.get(
+        stringProp(node, "path") ?? DEFAULT_BIBLIOGRAPHY,
+      );
+      if (!entries) return paragraph(BIBLIOGRAPHY_ERROR);
+      const rows = cited.flatMap((key, i) => {
+        const entry = entries.find((e) => e.key === key);
+        return entry ? [{ entry, num: i + 1 }] : [];
+      });
+      if (rows.length === 0) return undefined;
+      const title = stringProp(node, "title") ?? "References";
+      return [
+        ...(title
+          ? [{ type: "heading", depth: 2, children: [text(title)] } as Heading]
+          : []),
+        ...bibliographyList(ctx, rows),
+      ];
+    },
+
+    // Every entry in file order; in a numbered style cited entries keep
+    // their numbers and the others are numbered after them.
+    "full-bibliography"(_state, node) {
+      const entries = ctx.bibliographies.get(
+        stringProp(node, "path") ?? DEFAULT_BIBLIOGRAPHY,
+      );
+      if (!entries) return paragraph(BIBLIOGRAPHY_ERROR);
+      const numbers = new Map(
+        isNumbered(ctx) ? cited.map((key, i) => [key, i + 1]) : [],
+      );
+      let next = cited.length + 1;
+      return bibliographyList(
+        ctx,
+        entries.map((entry) => ({
+          entry,
+          num: numbers.get(entry.key) ?? next++,
+        })),
+      );
+    },
+
     "docyard-cite-us"(_state, node) {
       const citation = objectProp<{
         bibtex?: string;
@@ -829,6 +997,11 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
     },
   };
 
+  // The number of a figure, table, or equation, "?" when it has none.
+  function floatNumber(node: Element): number | "?" {
+    return ctx.crossrefs.get(stringProp(node, "id") ?? "")?.number ?? "?";
+  }
+
   for (const tag of RAW_INLINE_TAGS) {
     if (!(tag in handlers)) handlers[tag] = rawHtml;
   }
@@ -837,6 +1010,8 @@ export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
   }
   return handlers;
 }
+
+const BIBLIOGRAPHY_ERROR = "The references failed to load.";
 
 // The tabs or items of a Nuxt UI tabs or accordion element: each label in
 // bold, then its content (a slot named by the item, or its content text).
