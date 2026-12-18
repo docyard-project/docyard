@@ -211,7 +211,7 @@ describe("apiPageRoutes and addresses", () => {
   // The prerenderer requests a route as encodeURI spells its decodeURI, which
   // keeps "%24" as it is and escapes its "%" again, so "$" goes as itself.
   it("names a page the prerenderer can request as it requests it", () => {
-    const routes = apiPageRoutes(withItems("%28%29", "%24", "a%7Cb"), plain);
+    const routes = apiPageRoutes(withItems("%28%29", "$", "a%7Cb"), plain);
     expect(routes).toContain("/api/pkg/()");
     expect(routes).toContain("/api/pkg/$");
     expect(routes).toContain("/api/pkg/a%7Cb");

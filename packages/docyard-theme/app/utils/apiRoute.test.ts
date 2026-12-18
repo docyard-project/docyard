@@ -86,8 +86,8 @@ describe("API addresses", () => {
       "/api/pkg/Callable/()",
     );
     expect(apiIdHref(plain, "pkg.%21%27%2A")).toBe("/api/pkg/!'*");
-    expect(apiIdHref(plain, "pkg.%24")).toBe("/api/pkg/%24");
-    expect(apiIdHref(plain, "pkg.%24.a%24b")).toBe("/api/pkg/%24/a%24b");
+    expect(apiIdHref(plain, "pkg.$")).toBe("/api/pkg/%24");
+    expect(apiIdHref(plain, "pkg.$.a$b")).toBe("/api/pkg/%24/a%24b");
     expect(apiSlugHref(v20, ["new%28%29"])).toBe("/api/pkg/v2.0/new()");
   });
 

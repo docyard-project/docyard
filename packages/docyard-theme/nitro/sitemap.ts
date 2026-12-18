@@ -160,13 +160,13 @@ export function withBaseFreeHome(
 // serve as well. The sitemap module writes an address as encodePath does,
 // which differs from that in keeping "$" and "|" (the reserved characters it
 // also keeps never occur in a prerendered page's address). This escapes the
-// two in each <loc>, so the sitemap names every page at the address its links
-// use (see addressSegment).
+// two in the path of each <loc>, so the sitemap names every page at the
+// address its links use (see addressSegment).
 export function withAssetSpelling(xml: string): string {
   return xml.replace(
-    /<loc>([^<]*)<\/loc>/g,
-    (_, address: string) =>
-      `<loc>${address.replace(/\$/g, "%24").replace(/\|/g, "%7C")}</loc>`,
+    /<loc>((?:[a-z][a-z0-9+.-]*:\/\/[^/<]*)?)([^<]*)<\/loc>/gi,
+    (_, origin: string, path: string) =>
+      `<loc>${origin}${path.replace(/\$/g, "%24").replace(/\|/g, "%7C")}</loc>`,
   );
 }
 

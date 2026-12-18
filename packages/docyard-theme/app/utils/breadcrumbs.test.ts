@@ -311,6 +311,52 @@ describe("apiBreadcrumbOptions", () => {
     ]);
   });
 
+  // The navigation links a page named index at "<parent>/index/" (see
+  // apiSlugHref), and an item a page below it at "<parent>/index/<name>".
+  it("labels and links a page named index by its navigation entry", () => {
+    const path = "/api/plain/index/Child";
+    const options = apiBreadcrumbOptions(path, manifest, "Docs", "Child");
+    const nav: BreadcrumbNavNode[] = [
+      { title: "Plain", path: "/api/plain" },
+      { title: "Index page", path: "/api/plain/index/", code: false },
+      { title: "Child", path: "/api/plain/index/Child", code: true },
+    ];
+    expect(buildBreadcrumbTrail(path, nav, options!)).toEqual([
+      { label: "Docs", to: "/" },
+      { label: "API reference" },
+      { label: "Plain", to: "/api/plain" },
+      { label: "Index page", to: "/api/plain/index/" },
+      { label: "Child", current: true, code: true },
+    ]);
+    expect(
+      buildBreadcrumbTrail(
+        "/api/plain/index/",
+        nav,
+        apiBreadcrumbOptions("/api/plain/index/", manifest, "Docs")!,
+      ).at(-1),
+    ).toEqual({ label: "Index page", current: true });
+  });
+
+  // A request may spell a name otherwise than the links do ("%28%29" for
+  // "()", "$" for "%24"); the navigation entry is found at its address.
+  it("finds the navigation entry of a name however the path spells it", () => {
+    const nav: BreadcrumbNavNode[] = [
+      { title: "Plain", path: "/api/plain" },
+      { title: "Call", path: "/api/plain/C()", code: false },
+      { title: "Dollar", path: "/api/plain/%24", code: false },
+    ];
+    for (const [path, label, to] of [
+      ["/api/plain/C%28%29/m", "Call", "/api/plain/C()"],
+      ["/api/plain/$/m", "Dollar", "/api/plain/%24"],
+    ]) {
+      const options = apiBreadcrumbOptions(path!, manifest, "Docs", "m");
+      expect(buildBreadcrumbTrail(path!, nav, options!)[3]).toEqual({
+        label,
+        to,
+      });
+    }
+  });
+
   it("is null outside the APIs", () => {
     expect(apiBreadcrumbOptions("/guide", manifest, "Docs")).toBeNull();
   });

@@ -105,6 +105,12 @@ describe("withAssetSpelling", () => {
     );
   });
 
+  it("changes the path only, not the origin", () => {
+    expect(withAssetSpelling(loc("https://user$x@example.org/$"))).toBe(
+      loc("https://user$x@example.org/%24"),
+    );
+  });
+
   it("leaves the characters encodeURIComponent keeps, and the rest of the file", () => {
     const xml = [
       "<urlset>",

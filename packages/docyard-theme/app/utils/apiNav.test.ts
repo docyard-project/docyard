@@ -116,7 +116,7 @@ describe("nestApiTree", () => {
     const named = nestApiTree(plainMount("pkg"), "Package", [
       [0, "index", "index"],
       [0, "()", "%28%29"],
-      [0, "$", "%24"],
+      [0, "$", "$"],
     ]);
     expect(named.children?.map((c) => c.path)).toEqual([
       "/api/pkg",
