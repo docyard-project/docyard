@@ -126,6 +126,10 @@ and uses its section as the GitHub release notes.
   rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
   A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
   has pages its files do not show, so there every pattern but Nuxt's own is rejected.
+- The blog's RSS feed is titled with `site.title`
+  (or `blog.feed.title` of the app config, when a site sets it).
+  It was always titled "Blog",
+  because the feed read an app config without the site's settings.
 
 ## 1.0.7
 
