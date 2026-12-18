@@ -11,12 +11,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -94,24 +92,26 @@ func Read(path string) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Unmarshal also rejects content after the top-level object,
+	// so the strict decode below needs no check for it.
 	var head struct {
-		LockVersion int `json:"lockVersion"`
+		LockVersion *int `json:"lockVersion"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	if head.LockVersion != FormatVersion {
+	if head.LockVersion == nil {
+		return nil, fmt.Errorf("%s: lockVersion is missing; this Docyard reads %d", path, FormatVersion)
+	}
+	if *head.LockVersion != FormatVersion {
 		return nil, fmt.Errorf("%s: lockVersion %d is not supported; this Docyard reads %d",
-			path, head.LockVersion, FormatVersion)
+			path, *head.LockVersion, FormatVersion)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	var f File
 	if err := dec.Decode(&f); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return nil, fmt.Errorf("%s: unexpected content after the lock", path)
 	}
 	if f.Sources == nil {
 		f.Sources = map[string]Entry{}
@@ -123,7 +123,12 @@ func Read(path string) (*File, error) {
 // two-space indentation, and a final newline.
 // It writes a temporary file beside path and renames it,
 // so a reader never sees a half-written lock.
+// f.LockVersion must be FormatVersion; build files with New.
 func Write(path string, f *File) error {
+	if f.LockVersion != FormatVersion {
+		return fmt.Errorf("%s: lockVersion %d is not supported; this Docyard writes %d",
+			path, f.LockVersion, FormatVersion)
+	}
 	out := *f
 	if out.Sources == nil {
 		out.Sources = map[string]Entry{}
@@ -189,7 +194,7 @@ func (f *File) Problems(want map[string]Want) []Problem {
 			keys = append(keys, k)
 		}
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 
 	var out []Problem
 	for _, k := range keys {
@@ -214,8 +219,11 @@ var releasePattern = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 // IsRelease reports whether v is a release version, X.Y.Z.
 // Anything else, such as "dev", a snapshot, or a pre-release,
 // is a development build.
+// A part too large for 64 bits is not a release either,
+// so IsRelease and Compare agree.
 func IsRelease(v string) bool {
-	return releasePattern.MatchString(v)
+	_, ok := parse(v)
+	return ok
 }
 
 // Compare orders two release versions numerically.
@@ -241,7 +249,7 @@ func Compare(a, b string) (cmp int, ok bool) {
 }
 
 func parse(v string) (p [3]uint64, ok bool) {
-	if !IsRelease(v) {
+	if !releasePattern.MatchString(v) {
 		return p, false
 	}
 	for i, s := range strings.Split(v, ".") {

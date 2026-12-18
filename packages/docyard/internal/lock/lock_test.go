@@ -74,6 +74,19 @@ func TestWriteDevelopmentFileOmitsTheVersion(t *testing.T) {
 	}
 }
 
+func TestWriteRejectsAnotherFormat(t *testing.T) {
+	for _, v := range []int{0, 2} {
+		path := filepath.Join(t.TempDir(), FileName)
+		err := Write(path, &File{LockVersion: v})
+		if err == nil || !strings.Contains(err.Error(), "this Docyard writes 1") {
+			t.Fatalf("LockVersion %d: got %v", v, err)
+		}
+		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("LockVersion %d: the file was written", v)
+		}
+	}
+}
+
 func TestWriteLeavesNoTemporaryFile(t *testing.T) {
 	dir := t.TempDir()
 	if err := Write(filepath.Join(dir, FileName), New()); err != nil {
@@ -151,8 +164,22 @@ func TestReadReportsTheFormatOfAFutureFileBeforeItsUnknownKeys(t *testing.T) {
 }
 
 func TestReadRejectsAMissingFormatVersion(t *testing.T) {
-	_, err := readString(t, `{"sources": {}}`)
-	if err == nil || !strings.Contains(err.Error(), "lockVersion 0") {
+	for name, content := range map[string]string{
+		"missing": `{"sources": {}}`,
+		"null":    `{"lockVersion": null, "sources": {}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := readString(t, content)
+			if err == nil || !strings.Contains(err.Error(), "lockVersion is missing; this Docyard reads 1") {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
+func TestReadRejectsFormatVersionZero(t *testing.T) {
+	_, err := readString(t, `{"lockVersion": 0, "sources": {}}`)
+	if err == nil || !strings.Contains(err.Error(), "lockVersion 0 is not supported") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -268,6 +295,7 @@ func TestIsRelease(t *testing.T) {
 	for v, want := range map[string]bool{
 		"1.0.8": true, "10.20.30": true,
 		"dev": false, "": false, "1.0": false, "1.0.8-rc.1": false, "1.0.8-snapshot": false, "v1.0.8": false,
+		"99999999999999999999.0.0": false,
 	} {
 		if got := IsRelease(v); got != want {
 			t.Errorf("IsRelease(%q) = %v, want %v", v, got, want)
