@@ -73,6 +73,9 @@ func Build(p *config.Project, o Options) error {
 		return err
 	}
 	c := p.Config
+	if c.Site.WantsSitemap() && c.Site.URL == "" {
+		fmt.Fprintln(o.Stderr, "docyard: warning: site.url is not set, so the site has no sitemap.xml; set site.url, or site.sitemap = false")
+	}
 	command := "build"
 	if c.Render.Mode == "static" {
 		command = "generate"

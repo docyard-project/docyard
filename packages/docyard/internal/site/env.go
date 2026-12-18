@@ -46,6 +46,10 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 	if c.Site.Unlisted {
 		env["DOCYARD_UNLISTED"] = "1"
 	}
+	// The sitemap lists absolute addresses, so it needs the site URL.
+	if c.Site.WantsSitemap() && c.Site.URL != "" {
+		env["DOCYARD_SITEMAP"] = "1"
+	}
 	if len(slots) > 0 {
 		env["DOCYARD_VERSIONS"] = jsonValue(slots)
 	}

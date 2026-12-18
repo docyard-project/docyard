@@ -271,6 +271,8 @@ MY_FLAG = "1"
 		"DOCYARD_THEME_MODE":         "auto",
 		// The theme must not run its own extraction.
 		"DOCYARD_SKIP": "1",
+		// The site has a URL and is listed, so the theme writes a sitemap.
+		"DOCYARD_SITEMAP": "1",
 		// A build output or asset folder inside the content must not be read
 		// back as pages.
 		"DOCYARD_CONTENT_EXCLUDE": `["dist/**","public/**"]`,
@@ -382,5 +384,23 @@ func TestEnvMarksAnUnlistedSite(t *testing.T) {
 	own := project(t, "[site]\nunlisted = true\nnuxt_project = \"app\"\n")
 	if got := env(t, own, nil, nil); got["DOCYARD_UNLISTED"] != "1" {
 		t.Errorf("own application: DOCYARD_UNLISTED = %q, want 1", got["DOCYARD_UNLISTED"])
+	}
+}
+
+func TestEnvTurnsOnTheSitemap(t *testing.T) {
+	for _, c := range []struct {
+		name, toml, want string
+	}{
+		{"url", "[site]\nurl = \"https://example.org/repo\"\n", "1"},
+		{"no url", "", ""},
+		{"opted out", "[site]\nurl = \"https://example.org/repo\"\nsitemap = false\n", ""},
+		{"unlisted", "[site]\nurl = \"https://example.org/repo\"\nunlisted = true\n", ""},
+		{"own application", "[site]\nurl = \"https://example.org/repo\"\nnuxt_project = \"app\"\n", "1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := env(t, project(t, c.toml), nil, nil); got["DOCYARD_SITEMAP"] != c.want {
+				t.Errorf("DOCYARD_SITEMAP = %q, want %q", got["DOCYARD_SITEMAP"], c.want)
+			}
+		})
 	}
 }

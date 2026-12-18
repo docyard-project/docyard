@@ -125,6 +125,29 @@ before_build = "echo hook-ran > hook.txt"
 	}
 }
 
+func TestBuildWarnsWithoutASiteURL(t *testing.T) {
+	for _, c := range []struct {
+		name, toml string
+		want       int
+	}{
+		{"no url", "[site]\n", 1},
+		{"url", "[site]\nurl = \"https://example.org\"\n", 0},
+		{"opted out", "[site]\nsitemap = false\n", 0},
+		{"unlisted", "[site]\nunlisted = true\n", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, c.toml)
+			if err := Build(f.p, f.options()); err != nil {
+				t.Fatalf("Build: %v\n%s", err, f.out.String())
+			}
+			out := f.out.String()
+			if got := strings.Count(out, "warning: site.url is not set"); got != c.want {
+				t.Errorf("warning count = %d, want %d\n%s", got, c.want, out)
+			}
+		})
+	}
+}
+
 func TestBuildKeepsThePreviousOutputWhenNuxtFails(t *testing.T) {
 	f := newFixture(t, "", "dist/index.html", "last good build")
 	t.Setenv("FAKE_NUXT_FAILS", "1")
