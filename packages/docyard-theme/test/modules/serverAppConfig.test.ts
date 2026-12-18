@@ -22,9 +22,10 @@ describe("server code", () => {
     const files = [
       ...sources(join(theme, "server")),
       ...sources(join(theme, "modules/runtime/server")),
+      ...sources(join(theme, "nitro")),
     ];
     const wrong = files.filter((file) =>
-      /import\s*\{[^}]*\buseAppConfig\b[^}]*\}\s*from\s*"nitropack\/runtime"/.test(
+      /import\s*\{[^}]*\buseAppConfig\b[^}]*\}\s*from\s*["']nitropack\/runtime["']/.test(
         readFileSync(file, "utf8"),
       ),
     );
