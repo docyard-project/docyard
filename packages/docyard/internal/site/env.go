@@ -54,6 +54,11 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 	case c.Site.WantsSitemap() && c.Site.URL != "":
 		env["DOCYARD_SITEMAP"] = "1"
 	}
+	// The theme reads a missing variable as on; a preview keeps these values,
+	// and DOCYARD_UNLISTED is what turns its Markdown pages and LLM files off.
+	env["DOCYARD_MARKDOWN_PAGES"] = flag(c.Site.WantsMarkdownPages())
+	env["DOCYARD_LLMS"] = flag(c.Site.WantsLLMs())
+	env["DOCYARD_PAGE_ACTIONS"] = flag(c.Site.ShowsPageActions())
 	if len(slots) > 0 {
 		env["DOCYARD_VERSIONS"] = jsonValue(slots)
 	}
@@ -89,6 +94,14 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env[k] = v
 	}
 	return env, nil
+}
+
+// flag encodes a setting as the theme reads it.
+func flag(on bool) string {
+	if on {
+		return "1"
+	}
+	return "0"
 }
 
 // designEnv tells the theme which design to apply.

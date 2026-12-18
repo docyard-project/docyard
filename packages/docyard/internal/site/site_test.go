@@ -273,6 +273,10 @@ MY_FLAG = "1"
 		"DOCYARD_SKIP": "1",
 		// The site has a URL and is listed, so the theme writes a sitemap.
 		"DOCYARD_SITEMAP": "1",
+		// The page settings are all on unless the project turns one off.
+		"DOCYARD_MARKDOWN_PAGES": "1",
+		"DOCYARD_LLMS":           "1",
+		"DOCYARD_PAGE_ACTIONS":   "1",
 		// A build output or asset folder inside the content must not be read
 		// back as pages.
 		"DOCYARD_CONTENT_EXCLUDE": `["dist/**","public/**"]`,
@@ -288,6 +292,30 @@ MY_FLAG = "1"
 	}
 	if _, ok := got["DOCYARD_VERSIONS"]; ok {
 		t.Error("DOCYARD_VERSIONS set for an unversioned build")
+	}
+}
+
+func TestEnvPassesThePageSettings(t *testing.T) {
+	for _, c := range []struct {
+		toml                       string
+		markdown, llms, pageAction string
+	}{
+		{"", "1", "1", "1"},
+		{"[site]\nmarkdown_pages = false\n", "0", "1", "1"},
+		{"[site]\nllms = false\npage_actions = false\n", "1", "0", "0"},
+		// An application of the project's own gets the same values.
+		{"[site]\nmarkdown_pages = false\nnuxt_project = \"app\"\n", "0", "1", "1"},
+	} {
+		got := env(t, project(t, c.toml), nil, nil)
+		for k, want := range map[string]string{
+			"DOCYARD_MARKDOWN_PAGES": c.markdown,
+			"DOCYARD_LLMS":           c.llms,
+			"DOCYARD_PAGE_ACTIONS":   c.pageAction,
+		} {
+			if got[k] != want {
+				t.Errorf("%q: %s = %q, want %q", c.toml, k, got[k], want)
+			}
+		}
 	}
 }
 
