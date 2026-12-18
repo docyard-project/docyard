@@ -256,6 +256,9 @@ export default defineNuxtConfig({
     // Builds the static Pagefind index after prerender when the Pagefind search
     // backend is selected (gated on DOCYARD_SEARCH_BACKEND inside the module).
     resolve("./modules/pagefind"),
+    // Serves each page as Markdown at its address plus ".md"
+    // (see modules/markdown.ts).
+    resolve("./modules/markdown"),
     // Gives directory index addresses of the sitemap their trailing slash and
     // writes a robots.txt that names the sitemap (see modules/sitemap.ts).
     resolve("./modules/sitemap"),

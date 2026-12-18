@@ -63,6 +63,13 @@ export default defineNuxtModule({
         `export const manifest = ${JSON.stringify(plan.manifest)};\n`,
     });
 
+    // The same manifest for server code, such as the Markdown middleware
+    // (see modules/markdown.ts).
+    addServerTemplate({
+      filename: "#docyard/api-manifest.mjs",
+      getContents: () => `export default ${JSON.stringify(plan.manifest)};\n`,
+    });
+
     // The index addresses of the API versions, which the sitemap gives their
     // slash back (see modules/sitemap.ts).
     addServerTemplate({
