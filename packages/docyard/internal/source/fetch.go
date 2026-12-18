@@ -299,15 +299,19 @@ func cachedRelease(dir string, fill func(tree string) (string, error)) (string, 
 	}
 	sum, err := fill(filepath.Join(tmp, "tree"))
 	if err != nil {
-		if errors.As(err, new(net.Error)) {
-			err = fmt.Errorf("%w; the source cache does not hold this release with its checksum (Docyard 1.0.7 and earlier kept none), so it must be downloaded: run once with network access", err)
+		if unreachable(err) {
+			if _, statErr := os.Lstat(dir); statErr == nil {
+				err = fmt.Errorf("%w; the source cache holds this release as Docyard 1.0.7 or earlier kept it, without its checksum, so it must be downloaded again: run once with network access", err)
+			} else {
+				err = fmt.Errorf("%w; the source cache does not hold this release, so it must be downloaded: run once with network access", err)
+			}
 		}
 		return "", "", err
 	}
 	if err := os.WriteFile(filepath.Join(tmp, "checksum"), []byte(sum+"\n"), 0o644); err != nil {
 		return "", "", err
 	}
-	if err := publish(tmp, dir); err != nil {
+	if err := publish(tmp, dir, sum); err != nil {
 		return "", "", err
 	}
 	return tree, sum, nil
@@ -327,25 +331,45 @@ func keptRelease(dir string) (string, bool) {
 	return sum, true
 }
 
-// publish renames the filled entry tmp to dir. Whatever is at dir and is not a
-// complete entry, such as a release kept by an earlier Docyard, is moved
-// aside and removed. When another run publishes dir first, its entry stands.
-func publish(tmp, dir string) error {
+// unreachable reports whether err is a failure to reach the registry at all:
+// a refused or failed connection, a name that does not resolve, or a
+// timeout. A refused redirect or a TLS failure is not.
+func unreachable(err error) bool {
+	var opErr *net.OpError
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	return errors.As(err, &opErr) || errors.As(err, &dnsErr) || (errors.As(err, &netErr) && netErr.Timeout())
+}
+
+// moveAside moves an entry out of the way. Tests replace it.
+var moveAside = os.Rename
+
+// publish renames the filled entry tmp, whose checksum is sum, to dir.
+// Whatever is at dir and is not a complete entry with sum, such as a release
+// kept by an earlier Docyard, is moved aside and removed. When another run
+// publishes the same release first, its entry stands, also when it does so
+// just before its place is cleared: what was moved aside is then put back.
+func publish(tmp, dir, sum string) error {
 	var err error
 	for range 3 {
 		if err = os.Rename(tmp, dir); err == nil {
 			return nil
 		}
-		if _, ok := keptRelease(dir); ok {
+		if kept, ok := keptRelease(dir); ok && kept == sum {
 			return nil
 		}
 		aside, mkErr := os.MkdirTemp(filepath.Dir(dir), ".tmp-*")
 		if mkErr != nil {
 			return mkErr
 		}
-		if mvErr := os.Rename(dir, filepath.Join(aside, "old")); mvErr != nil && !errors.Is(mvErr, fs.ErrNotExist) {
+		old := filepath.Join(aside, "old")
+		if mvErr := moveAside(dir, old); mvErr != nil && !errors.Is(mvErr, fs.ErrNotExist) {
 			os.RemoveAll(aside)
 			return mvErr
+		}
+		if kept, ok := keptRelease(old); ok && kept == sum && os.Rename(old, dir) == nil {
+			os.RemoveAll(aside)
+			return nil
 		}
 		os.RemoveAll(aside)
 	}

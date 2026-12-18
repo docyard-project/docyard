@@ -156,16 +156,28 @@ func TestFetchOfflineNamesTheFix(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(old, filepath.FromSlash(tc.dir), tc.version, "demo"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			for _, cache := range []string{old, t.TempDir()} {
-				_, err := Fetch(tc.spec, tc.version, tc.language, "", cache)
-				wantErr(t, err, name, "run once with network access")
+			_, err := Fetch(tc.spec, tc.version, tc.language, "", old)
+			wantErr(t, err, name, "run once with network access", "Docyard 1.0.7")
+			_, err = Fetch(tc.spec, tc.version, tc.language, "", t.TempDir())
+			wantErr(t, err, name, "run once with network access")
+			if strings.Contains(err.Error(), "1.0.7") {
+				t.Errorf("an empty cache is said to hold an old entry: %q", err)
 			}
 
-			setVar(t, tc.addr, newServer(t).URL)
-			_, err := Fetch(tc.spec, tc.version, tc.language, "", old)
-			wantErr(t, err, name, "not found on "+tc.registry)
-			if strings.Contains(err.Error(), "network access") {
-				t.Errorf("a registry that answers %q is called unreachable", err)
+			// A registry that answers, or redirects to an address that is
+			// refused, is reachable.
+			redirect := httptest.NewServer(http.RedirectHandler("http://example.invalid/x", http.StatusFound))
+			t.Cleanup(redirect.Close)
+			for _, tr := range []struct{ url, want string }{
+				{newServer(t).URL, "not found on " + tc.registry},
+				{redirect.URL, "not https"},
+			} {
+				setVar(t, tc.addr, tr.url)
+				_, err := Fetch(tc.spec, tc.version, tc.language, "", old)
+				wantErr(t, err, name, tr.want)
+				if strings.Contains(err.Error(), "network access") {
+					t.Errorf("a registry that answers %q is called unreachable", err)
+				}
 			}
 		})
 	}
