@@ -155,10 +155,15 @@ const { markdownHref, showActions } = usePageMarkdown("/", frontmatter);
     :data-design="frontmatter.design"
     :class="frontmatter.class"
   >
-    <template v-if="pageType === 'paper' && frontmatter.paper">
-      <DocyardTemplatePaper :page="page" :paper="frontmatter.paper" />
-      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
-    </template>
+    <DocyardTemplatePaper
+      v-if="pageType === 'paper' && frontmatter.paper"
+      :page="page"
+      :paper="frontmatter.paper"
+    >
+      <template v-if="showActions" #actions>
+        <DocsPageActions :markdown-href="markdownHref" />
+      </template>
+    </DocyardTemplatePaper>
     <div v-else class="dy-landing" :class="{ 'dy-landing--column': inColumn }">
       <UContainer>
         <!-- Without a hero the title shows as on a docs page. -->

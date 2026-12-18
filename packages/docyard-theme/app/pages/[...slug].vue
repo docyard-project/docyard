@@ -152,15 +152,21 @@ const { markdownHref, showActions } = usePageMarkdown(
         :date="frontmatter.date"
         :author="frontmatter.author"
         :tags="frontmatter.tags"
-      />
-      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateBlogPost>
     </div>
     <div
       v-else-if="page && pageType === 'paper' && frontmatter.paper"
       :data-badge="frontmatter.badge"
     >
-      <DocyardTemplatePaper :page="page" :paper="frontmatter.paper" />
-      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
+      <DocyardTemplatePaper :page="page" :paper="frontmatter.paper">
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplatePaper>
     </div>
     <div
       v-else-if="page && pageType === 'legal'"
@@ -170,8 +176,11 @@ const { markdownHref, showActions } = usePageMarkdown(
         :page="page"
         :title="page.title!"
         :last-updated="frontmatter.lastUpdated"
-      />
-      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateLegal>
     </div>
     <div
       v-else-if="page && pageType === 'contact'"
@@ -181,8 +190,11 @@ const { markdownHref, showActions } = usePageMarkdown(
         :page="page"
         :title="page.title!"
         :contact="frontmatter.contact"
-      />
-      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateContact>
     </div>
     <div
       v-else-if="page && pageType === 'about'"
@@ -195,8 +207,11 @@ const { markdownHref, showActions } = usePageMarkdown(
         :hero="frontmatter.hero"
         :team="frontmatter.team"
         :timeline="frontmatter.timeline"
-      />
-      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateAbout>
     </div>
     <div
       v-else-if="page"

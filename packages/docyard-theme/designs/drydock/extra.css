@@ -730,14 +730,25 @@ html .dy-surround .dy-surround-link:hover .dy-surround-arrow {
   border-right: 2px solid var(--dd-mark);
   pointer-events: none;
 }
-/* Code tabs and the copy button keep their own, quieter treatment. */
+/* Code tabs, the copy button, and the page actions keep their own, quieter
+ * treatment. */
 .docs-prose .ct .ct-tab,
 .docs-prose .ct .ct-tab:hover {
   border-radius: 0;
   background-color: transparent;
 }
+:where(.docs-prose, .dy-paper) .dy-page-action,
+:where(.docs-prose, .dy-paper) .dy-page-action:hover {
+  border: 0;
+  background-color: transparent;
+}
+:where(.docs-prose, .dy-paper) .dy-page-action:active {
+  transform: none;
+}
 .docs-prose .ct .ct-tab::before,
 .docs-prose .ct .ct-tab::after,
+:where(.docs-prose, .dy-paper) .dy-page-action::before,
+:where(.docs-prose, .dy-paper) .dy-page-action::after,
 .docs-prose .docyard-code-block__copy::before,
 .docs-prose .docyard-code-block__copy::after {
   content: none;

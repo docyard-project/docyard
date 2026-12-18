@@ -419,7 +419,8 @@ h1 {
 .docs-prose > * > :where(div[data-slot="root"]),
 .dy-main :is(.dy-article, .docs-prose) [role="separator"],
 .dy-main :is(.dy-article, .docs-prose) .dy-surround,
-.dy-main :is(.dy-article, .docs-prose) .dy-article-footer {
+.dy-main :is(.dy-article, .docs-prose) .dy-article-footer,
+.dy-main :is(.dy-article, .docs-prose) .dy-page-actions {
   max-width: min(100%, var(--sm-measure));
 }
 /* The breadcrumb trail reads as a file path. */

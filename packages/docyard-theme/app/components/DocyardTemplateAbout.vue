@@ -71,6 +71,8 @@ const showRail = useTocRail();
             <ContentRenderer v-if="page" :value="page" />
           </Suspense>
         </UPageBody>
+        <!-- The page's page actions. -->
+        <slot name="actions" />
       </div>
 
       <template v-if="showRail" #right>
