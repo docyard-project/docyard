@@ -295,8 +295,8 @@ func TestStaticBuildRejectsRulesThatMayMatchAPageItCannotSpell(t *testing.T) {
 	tree := []string{"docs/Привет/page.md", "docs/ok.md"}
 	for _, pattern := range []string{"/page", "/x/page", "/ok/page", "/*/page", "/a/**"} {
 		_, err := project(t, rule(pattern), tree...)
-		if err == nil || !strings.Contains(err.Error(), "may match the page") {
-			t.Errorf("%s: want an error that it may match a page, got %v", pattern, err)
+		if err == nil || !strings.Contains(err.Error(), "may match the page from docs/Привет/page.md") {
+			t.Errorf("%s: want an error that names the file, got %v", pattern, err)
 		}
 	}
 	// What it can spell still narrows the match.
@@ -421,5 +421,22 @@ func TestStaticBuildReadsNoFilesWithoutAnOptOut(t *testing.T) {
 	path = write(t, root, "docyard.toml", rule("/a/**"))
 	if _, err := config.Resolve(config.Source{ConfigPath: path, Dir: root}); err == nil {
 		t.Error("an unreadable content directory was taken for an empty one")
+	}
+}
+
+// The error names the content file of a page, as the project writes the
+// content directory, so a name the command cannot work out can be found.
+func TestStaticBuildNamesTheFileOfThePage(t *testing.T) {
+	_, err := project(t, rule("/anything"), "docs/🎉.md")
+	if err == nil || !strings.Contains(err.Error(), "may match the page from docs/🎉.md, whose address the command cannot work out") {
+		t.Errorf("a page it cannot spell: %v", err)
+	}
+	_, err = project(t, rule("/guide"), "docs/2.guide.md")
+	if err == nil || !strings.Contains(err.Error(), `matches the page "/guide" (from docs/2.guide.md)`) {
+		t.Errorf("a page it can spell: %v", err)
+	}
+	_, err = project(t, "[site]\ncontent = \"pages\"\n"+rule("/sub/x"), "pages/sub/x.md")
+	if err == nil || !strings.Contains(err.Error(), "(from pages/sub/x.md)") {
+		t.Errorf("a content directory of its own: %v", err)
 	}
 }

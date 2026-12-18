@@ -126,10 +126,16 @@ func (s Site) ContentExclude() []string {
 	return exclude
 }
 
+// page is a page of the site: its address and, for a content file, the file
+// that gives it, as a path from the project's root.
+type page struct {
+	address, file string
+}
+
 // siteAddresses are the addresses of what a build writes.
 type siteAddresses struct {
-	// pages are the addresses of single pages.
-	pages []string
+	// pages are single pages.
+	pages []page
 	// subtrees are addresses whose page and every page below are written.
 	subtrees []string
 	// files are the addresses of files that are not pages.
@@ -148,7 +154,7 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 		return siteAddresses{}, false, nil
 	}
 	set := siteAddresses{
-		pages: []string{"/", "/blog", "/papers"},
+		pages: []page{{address: "/"}, {address: "/blog"}, {address: "/papers"}},
 		files: slices.Clone(c.Render.Prerender),
 	}
 	set.files = append(set.files, "/llms.txt", "/llms-full.txt", "/blog/rss.xml")
@@ -169,10 +175,10 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 	// keeps a file for.
 	licenses, _ := legal.Licenses(p.Root)
 	if l := c.Legal.License; l.Page && (l.Software != "" || l.Documentation != "" || len(licenses) > 0) {
-		set.pages = append(set.pages, "/legal/license")
+		set.pages = append(set.pages, page{address: "/legal/license"})
 	}
 	if c.Legal.Cookies.Policy {
-		set.pages = append(set.pages, "/legal/cookies")
+		set.pages = append(set.pages, page{address: "/legal/cookies"})
 	}
 	for _, api := range c.APIs {
 		set.subtrees = append(set.subtrees, "/api/"+api.EffectiveName())
@@ -185,13 +191,16 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 	}
 	err := walkContent(content, "", skip, nil, func(rel string) {
 		if address, ok := ContentAddress(rel); ok {
-			set.pages = append(set.pages, address)
+			set.pages = append(set.pages, page{address, path.Join(c.Site.Content, rel)})
 		}
 	})
 	if err != nil {
 		return siteAddresses{}, false, fmt.Errorf("reading the pages in %s: %w", content, err)
 	}
-	sort.Strings(set.pages)
+	sort.Slice(set.pages, func(i, j int) bool {
+		a, b := set.pages[i], set.pages[j]
+		return a.address < b.address || a.address == b.address && a.file < b.file
+	})
 	return set, true, nil
 }
 
@@ -262,19 +271,34 @@ func patternReaches(pattern string, address []string) bool {
 // a name the collection spells as nothing (an emoji) is no segment, and one
 // with a colon is more than one.
 func matchSegments(pattern, address []string, descendants bool) bool {
-	if len(pattern) == 0 {
-		return !slices.ContainsFunc(address, func(s string) bool { return s != unknownSegment })
+	// Every state is a pair of positions, so the answers are kept: several
+	// unknown segments would otherwise try the same pair over and over.
+	known := map[[2]int]bool{}
+	var match func(i, j int) bool
+	match = func(i, j int) bool {
+		if i == len(pattern) {
+			return !slices.ContainsFunc(address[j:], func(s string) bool { return s != unknownSegment })
+		}
+		if strings.HasPrefix(pattern[i], "**") {
+			return true
+		}
+		if j == len(address) {
+			return descendants
+		}
+		key := [2]int{i, j}
+		if answer, ok := known[key]; ok {
+			return answer
+		}
+		var answer bool
+		if address[j] == unknownSegment {
+			answer = match(i, j+1) || match(i+1, j)
+		} else {
+			answer = segmentMatches(pattern[i], address[j]) && match(i+1, j+1)
+		}
+		known[key] = answer
+		return answer
 	}
-	if strings.HasPrefix(pattern[0], "**") {
-		return true
-	}
-	if len(address) == 0 {
-		return descendants
-	}
-	if address[0] == unknownSegment {
-		return matchSegments(pattern, address[1:], descendants) || matchSegments(pattern[1:], address, descendants)
-	}
-	return segmentMatches(pattern[0], address[0]) && matchSegments(pattern[1:], address[1:], descendants)
+	return match(0, 0)
 }
 
 func segmentMatches(pattern, segment string) bool {
@@ -285,16 +309,19 @@ func segmentMatches(pattern, segment string) bool {
 // page itself or its payload (the _payload.json file beside it), the pages
 // below an API, or a generated file.
 func (s siteAddresses) firstMatch(pattern string) (string, bool) {
-	for _, page := range s.pages {
-		address, payload := segments(page), []string{"_payload.json"}
-		if page != "/" {
+	for _, p := range s.pages {
+		address, payload := segments(p.address), []string{"_payload.json"}
+		if p.address != "/" {
 			payload = append(slices.Clone(address), "_payload.json")
 		}
 		if patternMatches(pattern, address) || patternMatches(pattern, payload) {
-			if strings.Contains(page, unknownSegment) {
-				return fmt.Sprintf("may match the page %q, whose file name the command cannot spell as the theme does", page), true
+			switch {
+			case strings.Contains(p.address, unknownSegment):
+				return fmt.Sprintf("may match the page from %s, whose address the command cannot work out", p.file), true
+			case p.file != "":
+				return fmt.Sprintf("matches the page %q (from %s)", p.address, p.file), true
 			}
-			return fmt.Sprintf("matches the page %q", page), true
+			return fmt.Sprintf("matches the page %q", p.address), true
 		}
 	}
 	for _, subtree := range s.subtrees {
