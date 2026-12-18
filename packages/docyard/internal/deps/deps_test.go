@@ -390,6 +390,39 @@ func TestUnreadableNewerLockNamesTheFix(t *testing.T) {
 	}
 }
 
+// A lock that cannot be opened or read as a file needs the file fixed,
+// not a new lock.
+func TestUnreadableLockFileNamesTheFix(t *testing.T) {
+	t.Run("a directory", func(t *testing.T) {
+		p, path := project(t)
+		if err := os.Mkdir(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, mode := range map[string]Mode{"Write": Write, "Locked": Locked, "Offline": Offline} {
+			t.Run(name, func(t *testing.T) {
+				o, _ := options(path, mode, "1.1.0")
+				_, err := Resolve(p, o)
+				wantError(t, err, "docyard.lock cannot be read: is a directory; "+
+					"make it a file that this user can read")
+			})
+		}
+	})
+	t.Run("permission denied", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root reads any file")
+		}
+		p, path := project(t)
+		seed(t, path, "1.1.0", nil)
+		if err := os.Chmod(path, 0); err != nil {
+			t.Fatal(err)
+		}
+		o, _ := options(path, Locked, "1.1.0")
+		_, err := Resolve(p, o)
+		wantError(t, err, "docyard.lock cannot be read: permission denied; "+
+			"make it a file that this user can read")
+	})
+}
+
 func TestLockedDevelopmentBuildWarnsOnce(t *testing.T) {
 	for _, tt := range []struct{ name, locked, version string }{
 		{"no version in the lock", "", "dev"},

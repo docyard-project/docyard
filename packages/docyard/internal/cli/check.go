@@ -13,6 +13,7 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
@@ -29,11 +30,16 @@ func newCheckCmd(opts *options) *cobra.Command {
 		Short: "Check docyard.toml, the files it names, and the tools it needs",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, _, err := opts.load(cmd, opts.buildMode())
+			project, err := opts.project()
 			if err != nil {
 				return err
 			}
-			problems := checkPaths(project)
+			// A lock problem is one of the problems, so the report lists the others too.
+			var problems []error
+			if _, err := deps.Resolve(project, opts.depsOptions(cmd, opts.buildMode())); err != nil {
+				problems = append(problems, err)
+			}
+			problems = append(problems, checkPaths(project)...)
 			if _, err := site.Env(project, site.DefaultWorkspace(project.Root), nil, os.Getenv); err != nil {
 				problems = append(problems, err)
 			}

@@ -275,3 +275,83 @@ packages = [{ name = "mylib", prebuilt = [{ filename = "mylib-1.0.0-py3-none-any
 		}
 	})
 }
+
+// The help of --locked says which values of CI leave locked mode off.
+func TestLockedHelpNamesTheCIValues(t *testing.T) {
+	code, out, errOut := docyard(t, "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := "on when CI is set to anything but false or 0"; !strings.Contains(out, want) {
+		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+}
+
+// init --ci on a project whose workflow exists fails before it writes anything.
+func TestInitWithCIRefusesAnExistingWorkflowFirst(t *testing.T) {
+	root := checkedProject(t)
+	workflow := "on: push\n"
+	put(t, root, ".github/workflows/docs.yml", workflow)
+	code, _, errOut := docyard(t, "init", root, "--ci", "github-pages")
+	if code != 1 || !strings.Contains(errOut, "docs.yml already exists") {
+		t.Fatalf("exit %d, want 1 and an error naming the workflow:\n%s", code, errOut)
+	}
+	if exists(t, filepath.Join(root, "docyard.lock")) {
+		t.Fatal("init --ci wrote the lock before failing on the workflow")
+	}
+	if got := string(readFile(t, filepath.Join(root, ".github", "workflows", "docs.yml"))); got != workflow {
+		t.Fatalf("workflow changed:\n%s", got)
+	}
+}
+
+// check lists a lock problem with the others instead of stopping at it.
+func TestCheckListsALockProblemWithTheOthers(t *testing.T) {
+	t.Setenv("CI", "true")
+	root := t.TempDir()
+	put(t, root, "docyard.toml", "[site]\nassets = \"public\"\n")
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, errOut)
+	}
+	for _, want := range []string{"run docyard lock", "site.content", "site.assets"} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("report does not mention %s:\n%s", want, errOut)
+		}
+	}
+}
+
+// A file where the workflow's directory belongs fails init --ci the same way.
+func TestInitWithCIRefusesAnUnwritableWorkflowFirst(t *testing.T) {
+	root := checkedProject(t)
+	put(t, root, ".github", "not a directory\n")
+	code, _, errOut := docyard(t, "init", root, "--ci", "github-pages")
+	if code != 1 || !strings.Contains(errOut, ".github is not a directory") {
+		t.Fatalf("exit %d, want 1 and an error naming .github:\n%s", code, errOut)
+	}
+	if exists(t, filepath.Join(root, "docyard.lock")) {
+		t.Fatal("init --ci wrote the lock before failing on the workflow")
+	}
+}
+
+// A workflow that cannot be written for any other reason takes back the lock init wrote.
+func TestInitWithCILeavesNoLockWhenTheWorkflowFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into any directory")
+	}
+	root := checkedProject(t)
+	workflows := filepath.Join(root, ".github", "workflows")
+	if err := os.MkdirAll(workflows, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(workflows, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(workflows, 0o755) })
+	code, _, errOut := docyard(t, "init", root, "--ci", "github-pages")
+	if code != 1 || !strings.Contains(errOut, "permission denied") {
+		t.Fatalf("exit %d, want 1 and a permission error:\n%s", code, errOut)
+	}
+	if exists(t, filepath.Join(root, "docyard.lock")) {
+		t.Fatal("init --ci left the lock behind after the workflow failed")
+	}
+}

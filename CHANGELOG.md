@@ -67,6 +67,7 @@ and uses its section as the GitHub release notes.
   Outside CI they write a missing or out-of-date lock themselves.
   `CI=false` and `CI=0` turn locked mode off.
   `docyard site export` never writes the lock and fails without a current one.
+  `docyard check` reports a problem with the lock together with the other problems it finds.
   Every site built in CI or with the Nix module needs one;
   run `docyard lock` once after upgrading.
   `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.

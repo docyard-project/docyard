@@ -147,7 +147,7 @@ in a project's root describes the project.`,
 	root.PersistentFlags().StringVar(&opts.config, "config", "", "Path to the configuration file (default: docyard.toml, searched upwards; or $DOCYARD_CONFIG)")
 	root.PersistentFlags().StringVar(&opts.root, "root", "", "Project directory its paths refer to (default: the file's directory; or $DOCYARD_ROOT)")
 	root.PersistentFlags().StringVar(&opts.lock, "lock", "", "Path to docyard.lock (default: beside the configuration file; or $DOCYARD_LOCK)")
-	root.PersistentFlags().BoolVar(&opts.locked, "locked", false, "Never write docyard.lock and fail when it is missing, out of date, or names another Docyard version; on when CI is set")
+	root.PersistentFlags().BoolVar(&opts.locked, "locked", false, "Never write docyard.lock and fail when it is missing, out of date, or names another Docyard version; on when CI is set to anything but false or 0")
 	// Where the programs docyard runs are. This differs per machine, so it is
 	// given on the command line or in the environment, never in docyard.toml.
 	located := map[string]*string{}

@@ -45,6 +45,14 @@ func newInitCmd() *cobra.Command {
 			if existing && ci == "" {
 				return fmt.Errorf("%s already has a configuration; add --ci to write a workflow for it", root)
 			}
+			// The workflow is written last; a workflow that exists, or whose
+			// directory is a file, fails here, before any other file is written.
+			workflow := filepath.Join(root, ".github", "workflows", "docs.yml")
+			if ci != "" {
+				if err := writable(workflow); err != nil {
+					return err
+				}
+			}
 			if !existing {
 				if err := scaffold(cmd.ErrOrStderr(), root, ci); err != nil {
 					return err
@@ -54,14 +62,21 @@ func newInitCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := initLock(cmd.ErrOrStderr(), project); err != nil {
+			wrote, err := initLock(cmd.ErrOrStderr(), project)
+			if err != nil {
 				return err
 			}
 			if ci == "" {
 				return nil
 			}
-			path := filepath.Join(root, ".github", "workflows", "docs.yml")
-			return create(cmd.ErrOrStderr(), root, path, workflowFor(project.Config, ci))
+			if err := create(cmd.ErrOrStderr(), root, workflow, workflowFor(project.Config, ci)); err != nil {
+				// The lock goes with the workflow it was written for.
+				if wrote {
+					err = errors.Join(err, os.Remove(deps.DefaultLockPath(project.ConfigPath)))
+				}
+				return err
+			}
+			return nil
 		},
 	}
 	cmd.Flags().StringVar(&ci, "ci", "", "Write .github/workflows/docs.yml for "+strings.Join(ciProviders, ", "))
@@ -71,17 +86,18 @@ func newInitCmd() *cobra.Command {
 // initLock writes docyard.lock beside the configuration when there is none.
 // It ignores --lock and DOCYARD_LOCK: the new project's lock belongs to it.
 // A lock the project has stays as it is.
-func initLock(log io.Writer, p *config.Project) error {
-	_, err := os.Stat(deps.DefaultLockPath(p.ConfigPath))
+// wrote reports whether it wrote the file.
+func initLock(log io.Writer, p *config.Project) (wrote bool, err error) {
+	_, err = os.Stat(deps.DefaultLockPath(p.ConfigPath))
 	if err == nil || !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return false, err
 	}
 	res, err := deps.Lock(p, deps.Options{Version: version.Version, Log: log})
 	if err != nil {
-		return err
+		return false, err
 	}
 	noteUnversioned(log, res)
-	return nil
+	return true, nil
 }
 
 // scaffold writes a configuration, a first page, and the ignore rule for the
@@ -113,6 +129,26 @@ output = "dist"
 		}
 	}
 	return ignore(filepath.Join(root, ".gitignore"), "dist/")
+}
+
+// writable reports why create could not write path:
+// the file exists, or the nearest existing directory above it is a file.
+func writable(path string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("%s already exists; remove it to write a new one", path)
+	}
+	for dir := filepath.Dir(path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		info, err := os.Stat(dir)
+		switch {
+		case err != nil:
+			continue
+		case !info.IsDir():
+			return fmt.Errorf("%s is not a directory; %s cannot be written", dir, path)
+		default:
+			return nil
+		}
+	}
+	return nil
 }
 
 func create(log io.Writer, root, path, body string) error {

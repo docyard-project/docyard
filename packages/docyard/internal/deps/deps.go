@@ -148,8 +148,15 @@ func (r target) read() (*lock.File, error) {
 
 // unreadable describes a lock that exists but cannot be read,
 // and how to get a readable one:
+// a file it can open when opening or reading it failed,
 // a newer Docyard for its format, or else a repaired or new file.
 func (r target) unreadable(err error) error {
+	// lock.Read returns the error of opening or reading the file unwrapped,
+	// and wraps only the errors of its content.
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return fmt.Errorf("%s cannot be read: %s; make it a file that this user can read", r.name, pathErr.Err)
+	}
 	msg := strings.TrimPrefix(err.Error(), r.path+": ")
 	if errors.Is(err, lock.ErrNewerFormat) {
 		return fmt.Errorf("%s cannot be read: %s; upgrade Docyard to read it", r.name, msg)
