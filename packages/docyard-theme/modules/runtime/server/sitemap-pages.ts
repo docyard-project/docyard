@@ -17,7 +17,7 @@ export default defineNitroPlugin((nitroApp) => {
     "sitemap:input",
     async (ctx: { event?: H3Event; urls: unknown[] }) => {
       if (!ctx.event) return;
-      let docs: ContentPage[] = [];
+      let docs: ContentPage[];
       try {
         // Front matter outside the collection's schema, `unlisted` among it,
         // is kept in meta.
@@ -25,10 +25,14 @@ export default defineNitroPlugin((nitroApp) => {
           .select("path", "meta")
           .all();
       } catch (err) {
+        // The request fails, and the sitemap module caches only a sitemap it
+        // built, so the next request tries again rather than one without
+        // the content pages being kept for the cache's lifetime.
         console.error(
           "[docyard/sitemap] the content pages could not be read:",
           err,
         );
+        throw err;
       }
       // A loop rather than a spread: a large site has more pages than a call
       // takes arguments.

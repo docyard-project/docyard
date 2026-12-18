@@ -90,6 +90,21 @@ describe("sitemap-pages plugin", () => {
     ]);
   });
 
+  // The sitemap module caches a sitemap only when building it succeeds, so a
+  // failed query fails the request rather than keep a sitemap without the
+  // content pages for the cache's ten minutes.
+  it("fails when the content pages cannot be read", async () => {
+    state.docs = new Error("the database is unavailable");
+    state.apiPages = ["/api/pkg/f"];
+    const urls: unknown[] = [];
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(inputHook()({ event: {}, urls })).rejects.toThrow(
+      "the database is unavailable",
+    );
+    expect(urls).toEqual([]);
+    error.mockRestore();
+  });
+
   it("adds nothing without a request", async () => {
     state.docs = [{ path: "/guide", meta: {} }];
     const urls: unknown[] = [];
