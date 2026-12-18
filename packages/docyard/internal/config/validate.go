@@ -401,10 +401,18 @@ func (c *Config) validateRender(fail failer) {
 	if r.Mode == "ssr" && r.IsCloudflare() && r.ContentRuntime != "d1" {
 		fail("render.content_runtime: must be \"d1\" for server rendering on Cloudflare, which cannot run native SQLite")
 	}
-	// A hybrid server on Cloudflare reads content only from D1, so without it
-	// the site serves just the pages it prerendered, and a page a rule keeps
-	// from being prerendered answers 404.
-	if r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1" {
+	// A site serves just the pages it prerendered when it has no server (a
+	// static build) or its server cannot read content (hybrid on Cloudflare
+	// without D1, since that server reads content only from D1), so a page a
+	// rule keeps from being prerendered answers 404.
+	var notPrerendered string
+	switch {
+	case r.Mode == "static":
+		notPrerendered = "a static build serves only the pages it prerenders; render.mode = \"hybrid\" renders the others on request (with render.content_runtime = \"d1\" on Cloudflare)"
+	case r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1":
+		notPrerendered = "a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\""
+	}
+	if notPrerendered != "" {
 		patterns := make([]string, 0, len(r.RouteRules))
 		for pattern := range r.RouteRules {
 			patterns = append(patterns, pattern)
@@ -412,7 +420,7 @@ func (c *Config) validateRender(fail failer) {
 		sort.Strings(patterns)
 		for _, pattern := range patterns {
 			if r.RouteRules[pattern]["prerender"] == false && mayMatchContentPage(pattern) {
-				fail("render.route_rules: %q sets prerender = false, but a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\"", pattern)
+				fail("render.route_rules: %q sets prerender = false, but %s", pattern, notPrerendered)
 			}
 		}
 	}
@@ -429,12 +437,12 @@ func (c *Config) validateRender(fail failer) {
 	}
 }
 
-// mayMatchContentPage reports whether a route rule pattern can match a page
-// that reads the content collection: every page the theme renders does
-// (content pages, the API pages, which show a hand-written page of the same
-// address, the blog and papers listings, and the feeds), so only the routes
-// below a segment starting with "_" are left out, which belong to Nuxt and
-// its modules (/_nuxt/, /_og/, /__nuxt_content/).
+// mayMatchContentPage reports whether a route rule pattern can match a page,
+// one that reads the content collection included: every page the theme
+// renders does (content pages, the API pages, which show a hand-written page
+// of the same address, the blog and papers listings, and the feeds), so only
+// the routes below a segment starting with "_" are left out, which belong to
+// Nuxt and its modules (/_nuxt/, /_og/, /__nuxt_content/).
 func mayMatchContentPage(pattern string) bool {
 	return !strings.HasPrefix(strings.TrimLeft(pattern, "/"), "_")
 }
