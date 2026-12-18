@@ -67,6 +67,12 @@ and uses its section as the GitHub release notes.
   and a hybrid server on Cloudflare cannot read content without D1, so it did too.
   `sitemap.xml` lists these pages, except unlisted ones.
   The hybrid site's `sitemap.xml` is now prerendered as well.
+- A `render.route_rules` entry with `prerender = false` is rejected
+  for a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"`,
+  since its server cannot render a page it did not prerender and answered 404.
+  Only rules below a path segment starting with `_`, such as `/_og/**`, are exempt;
+  rules that turn prerendering on, and the same rules on `node` or with D1, are accepted.
 
 ## 1.0.7
 

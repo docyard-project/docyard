@@ -401,6 +401,21 @@ func (c *Config) validateRender(fail failer) {
 	if r.Mode == "ssr" && r.IsCloudflare() && r.ContentRuntime != "d1" {
 		fail("render.content_runtime: must be \"d1\" for server rendering on Cloudflare, which cannot run native SQLite")
 	}
+	// A hybrid server on Cloudflare reads content only from D1, so without it
+	// the site serves just the pages it prerendered, and a page a rule keeps
+	// from being prerendered answers 404.
+	if r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1" {
+		patterns := make([]string, 0, len(r.RouteRules))
+		for pattern := range r.RouteRules {
+			patterns = append(patterns, pattern)
+		}
+		sort.Strings(patterns)
+		for _, pattern := range patterns {
+			if r.RouteRules[pattern]["prerender"] == false && mayMatchContentPage(pattern) {
+				fail("render.route_rules: %q sets prerender = false, but a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\"", pattern)
+			}
+		}
+	}
 	if r.OGImages {
 		if r.Mode == "static" || !r.IsCloudflare() {
 			fail("render.og_images: only for a hybrid or ssr site on a Cloudflare target; a Node server and a static build always render social images")
@@ -412,6 +427,16 @@ func (c *Config) validateRender(fail failer) {
 	if r.Mode == "ssr" && c.Search.Backend == "pagefind" {
 		fail("search.backend: pagefind indexes prerendered pages, which render.mode = \"ssr\" does not produce")
 	}
+}
+
+// mayMatchContentPage reports whether a route rule pattern can match a page
+// that reads the content collection: every page the theme renders does
+// (content pages, the API pages, which show a hand-written page of the same
+// address, the blog and papers listings, and the feeds), so only the routes
+// below a segment starting with "_" are left out, which belong to Nuxt and
+// its modules (/_nuxt/, /_og/, /__nuxt_content/).
+func mayMatchContentPage(pattern string) bool {
+	return !strings.HasPrefix(strings.TrimLeft(pattern, "/"), "_")
 }
 
 func (c *Config) validateDeploy(fail failer) {

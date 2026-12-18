@@ -163,6 +163,8 @@ func TestLoadRejectsUnknownKeys(t *testing.T) {
 // replaces; each case names the key a user has to change.
 func TestValidateRejects(t *testing.T) {
 	cf := "[render]\ntarget = \"cloudflare-pages\"\n"
+	hybridPages := "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\n"
+	hybridWorkers := "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-workers\"\n"
 	sha := strings.Repeat("a", 64)
 	cases := []struct{ name, body, want string }{
 		{"bad render mode", "[render]\nmode = \"spa\"", "render.mode"},
@@ -222,6 +224,10 @@ func TestValidateRejects(t *testing.T) {
 		{"og images on a static site", cf + "og_images = true", "render.og_images: only for"},
 		{"image signing secret in the file", "[env]\nNUXT_OG_IMAGE_SECRET = \"x\"", "env.NUXT_OG_IMAGE_SECRET: a secret"},
 		{"og images without social cards", cf + "mode = \"hybrid\"\nog_images = true\n[site]\nog_image = { enabled = false }", "site.og_image.enabled"},
+		{"content opted out of prerendering on pages without d1", hybridPages + "[render.route_rules]\n\"/guide/**\" = { prerender = false }", "render.route_rules: \"/guide/**\""},
+		{"every route opted out on workers without d1", hybridWorkers + "[render.route_rules]\n\"/**\" = { prerender = false }", "render.content_runtime = \"d1\""},
+		{"api pages opted out on pages without d1", hybridPages + "[render.route_rules]\n\"/api/**\" = { prerender = false }", "render.route_rules: \"/api/**\""},
+		{"a page opted out without a leading slash", hybridPages + "[render.route_rules]\n\"guide\" = { prerender = false }", "render.route_rules: \"guide\""},
 		{"ssr cannot use pagefind", "[render]\nmode = \"ssr\"\n[search]\nbackend = \"pagefind\"", "pagefind"},
 		{"deploy provider must match target", "[render]\nmode = \"hybrid\"\ntarget = \"node\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"", "deploy.provider"},
 		{"github pages is static only", "[render]\nmode = \"ssr\"\n[deploy]\nprovider = \"github-pages\"", "static"},
@@ -317,13 +323,17 @@ func TestValidateAccepts(t *testing.T) {
 			"[[api]]\nlanguage = \"rust\"\nsrc = \"git+https://github.com/org/repo@v2.0.0#crates/core\"\n" +
 			"[[api]]\nlanguage = \"openapi\"\nsrc = \"https://example.com/pets.yaml\"\n" +
 			"[[api]]\nlanguage = \"python\"\nname = \"local\"\nsrc = \"src/local\"\nversions = [\"v*.*.+\", \"main\", \"release/2.x\"]",
-		"nested app, output inside it": "[site]\nnuxt_project = \"web\"\noutput = \"web/dist\"",
-		"ssr on cloudflare with d1":    "[render]\nmode = \"ssr\"\ntarget = \"cloudflare-workers\"\ncontent_runtime = \"d1\"\n[deploy]\nd1_database_id = \"x\"",
-		"static on a cloudflare host":  "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"",
-		"og images on cloudflare":      "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-workers\"\nog_images = true",
-		"push to another repository":   "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"demo/\"]",
-		"publish into a subdirectory":  "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"demo\"",
-		"prebuilt with uppercase hash": "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
+		"nested app, output inside it":              "[site]\nnuxt_project = \"web\"\noutput = \"web/dist\"",
+		"ssr on cloudflare with d1":                 "[render]\nmode = \"ssr\"\ntarget = \"cloudflare-workers\"\ncontent_runtime = \"d1\"\n[deploy]\nd1_database_id = \"x\"",
+		"static on a cloudflare host":               "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"",
+		"og images on cloudflare":                   "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-workers\"\nog_images = true",
+		"content opted out of prerendering on node": "[render]\nmode = \"hybrid\"\n[render.route_rules]\n\"/guide/**\" = { prerender = false }",
+		"content opted out of prerendering with d1": "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\ncontent_runtime = \"d1\"\n[render.route_rules]\n\"/guide/**\" = { prerender = false }\n[deploy]\nd1_database_id = \"x\"",
+		"prerendering turned on without d1":         "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-workers\"\n[render.route_rules]\n\"/extra/**\" = { prerender = true }\n\"/guide/**\" = { ssr = false }",
+		"internal route opted out without d1":       "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\n[render.route_rules]\n\"/_og/**\" = { prerender = false }\n\"/__nuxt_content/**\" = { prerender = false }",
+		"push to another repository":                "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"demo/\"]",
+		"publish into a subdirectory":               "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"demo\"",
+		"prebuilt with uppercase hash":              "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
