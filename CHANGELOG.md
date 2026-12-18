@@ -151,7 +151,9 @@ and uses its section as the GitHub release notes.
   and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
   without `content_runtime = "d1"`, where every pattern counts as a page
   except one whose first path segment starts with `_`, such as `/_og/**`,
-  and that does not end in `_payload.json`.
+  that does not end in `_payload.json`
+  and matches no content page, as `/_foo` matches the page of `docs/_foo.md`;
+  the error then names the content file.
   Neither can serve a page it did not prerender, so such a page answered 404.
   A pattern that matches no page or file of a static build is accepted,
   such as the folder of a sample copied in after the build.
