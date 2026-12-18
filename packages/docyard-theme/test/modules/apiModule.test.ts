@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
+import { planApis } from "../../app/utils/apiFile";
+import { readApiDir } from "../../modules/lib/apiDir";
 import { pythonLikeFile } from "../fixtures/apiFiles";
 
 // The module's calls into Nuxt, recorded.
@@ -120,6 +122,20 @@ describe("the API module and the sitemap", () => {
     );
     expect(template?.getContents()).toBe(
       'export default ["/api/pkg/v2.0/","/api/pkg/v1.4/"];\n',
+    );
+  });
+
+  // A server renders the API pages on request; the sitemap lists them.
+  it("hands the API pages to the server", () => {
+    setup("/");
+    const template = kit.serverTemplates.find(
+      (t) => t.filename === "#docyard/sitemap-api-pages.mjs",
+    );
+    const read = readApiDir(join(dir, "public/docyard"));
+    const pages = planApis(read.files, read.versionLists).pages;
+    expect(pages).toContain("/api/pkg/v2.0/Queue/put");
+    expect(template?.getContents()).toBe(
+      `export default ${JSON.stringify(pages)};\n`,
     );
   });
 });

@@ -70,5 +70,12 @@ export default defineNuxtModule({
       getContents: () =>
         `export default ${JSON.stringify(plan.directories)};\n`,
     });
+
+    // Every page of the current site's APIs, which the sitemap of a site that
+    // renders on request lists (see modules/sitemap.ts).
+    addServerTemplate({
+      filename: "#docyard/sitemap-api-pages.mjs",
+      getContents: () => `export default ${JSON.stringify(plan.pages)};\n`,
+    });
   },
 });

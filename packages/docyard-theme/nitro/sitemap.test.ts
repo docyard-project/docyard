@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  pageEntries,
   robotsTxt,
   servesOnRequest,
   sitemapOptions,
@@ -153,5 +154,37 @@ describe("sitemapOptions", () => {
     expect(servesOnRequest({ DOCYARD_RENDER_MODE: "ssr" })).toBe(true);
     expect(servesOnRequest({ DOCYARD_RENDER_MODE: "static" })).toBe(false);
     expect(servesOnRequest({})).toBe(false);
+  });
+});
+
+describe("pageEntries", () => {
+  it("lists each content page", () => {
+    expect(pageEntries(["/", "/guide"], [])).toEqual([
+      { loc: "/" },
+      { loc: "/guide" },
+    ]);
+  });
+
+  it("adds a listing that has entries", () => {
+    const both = pageEntries(["/blog/first", "/papers/one"], []);
+    expect(both).toContainEqual({ loc: "/blog" });
+    expect(both).toContainEqual({ loc: "/papers" });
+
+    const none = pageEntries(["/blogging"], []);
+    expect(none).not.toContainEqual({ loc: "/blog" });
+    expect(none).not.toContainEqual({ loc: "/papers" });
+
+    const own = pageEntries(["/blog", "/blog/first"], []);
+    expect(own.filter((e) => e.loc === "/blog")).toHaveLength(1);
+  });
+
+  // An API path keeps the escapes of its id ("%3A" is part of the name), so
+  // the sitemap module must not encode it again; a non-ASCII character is
+  // still encoded here.
+  it("keeps API paths as escaped and encodes the rest", () => {
+    expect(pageEntries([], ["/api/pkg/f%3Ag", "/api/pkg/über"])).toEqual([
+      { loc: "/api/pkg/f%3Ag", _encoded: true },
+      { loc: "/api/pkg/%C3%BCber", _encoded: true },
+    ]);
   });
 });

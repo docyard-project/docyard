@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addServerPlugin, createResolver, defineNuxtModule } from "@nuxt/kit";
-import { robotsTxt, sitemapOptions } from "../nitro/sitemap";
+import { robotsTxt, servesOnRequest, sitemapOptions } from "../nitro/sitemap";
 
 // What the theme adds to the sitemap of @nuxtjs/sitemap: the trailing slash
-// of directory index addresses, and a robots.txt that names the sitemap.
+// of directory index addresses, the pages a site that renders on request
+// serves, and a robots.txt that names the sitemap.
 export default defineNuxtModule({
   meta: { name: "docyard-sitemap" },
   setup(_options, nuxt) {
@@ -12,6 +13,12 @@ export default defineNuxtModule({
     const { resolve } = createResolver(import.meta.url);
 
     addServerPlugin(resolve("./runtime/server/sitemap-slashes"));
+
+    // A site that renders on request serves more than it prerenders: every
+    // content and API page, which the sitemap lists as well.
+    if (servesOnRequest(process.env)) {
+      addServerPlugin(resolve("./runtime/server/sitemap-pages"));
+    }
 
     // A crawler reads robots.txt only at the root of a host, so a site below
     // a path gets none. A project's own public/robots.txt, copied before this

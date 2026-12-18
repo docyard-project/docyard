@@ -129,3 +129,37 @@ export function withDirectorySlashes(
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+export interface PageEntry {
+  loc: string;
+  // Already percent-encoded; the sitemap module must not encode it again.
+  _encoded?: true;
+}
+
+// The listing pages that have no content file of their own: each is listed
+// when some content page lies below it.
+const LISTINGS = ["/blog", "/papers"];
+
+// The pages a site that renders on request serves beyond its prerendered
+// routes: each content path, the blog and papers listings when they have
+// entries, and each API page.
+export function pageEntries(
+  contentPaths: readonly string[],
+  apiPages: readonly string[],
+): PageEntry[] {
+  const content = new Set(contentPaths);
+  for (const listing of LISTINGS) {
+    if (contentPaths.some((path) => path.startsWith(`${listing}/`))) {
+      content.add(listing);
+    }
+  }
+  // An API path keeps the escapes of its item's id ("%3A" belongs to the
+  // name), so it is marked as encoded once its non-ASCII characters are.
+  const api = apiPages.map(
+    (path): PageEntry => ({
+      loc: path.replace(/[^\p{ASCII}]+/gu, encodeURIComponent),
+      _encoded: true,
+    }),
+  );
+  return [...[...content].map((loc) => ({ loc })), ...api];
+}

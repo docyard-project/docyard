@@ -93,12 +93,19 @@ export function parseApiVersions(
  * in a slash, so the prerenderer writes `<version>/index.html`.
  */
 export function apiPageRoutes(file: DocyardFile, mount: ApiMount): string[] {
-  const routes = new Set<string>([apiIndexHref(mount)]);
-  for (const item of file.items) {
-    const path = apiIdHref(mount, item.id);
-    if (!PRERENDER_UNSAFE.test(path)) routes.add(path);
-  }
-  return [...routes];
+  return apiPagePaths(file, mount).filter(
+    (path) => !PRERENDER_UNSAFE.test(path),
+  );
+}
+
+/**
+ * Every page path of an API file at `mount`, the ones the prerenderer cannot
+ * request (see PRERENDER_UNSAFE) included: a server renders those on request.
+ */
+function apiPagePaths(file: DocyardFile, mount: ApiMount): string[] {
+  const paths = new Set<string>([apiIndexHref(mount)]);
+  for (const item of file.items) paths.add(apiIdHref(mount, item.id));
+  return [...paths];
 }
 
 // The prerenderer decodes a route and encodes it again to request it. That
@@ -147,14 +154,23 @@ export interface ApiPlan {
    * is not one of them.
    */
   directories: string[];
+  /**
+   * Every page of the current site's APIs, every version included, as
+   * `apiIdHref` and `apiIndexHref` give it (still escaped): the pages a
+   * server renders on request, which its sitemap lists. Pages the
+   * prerenderer cannot request are among them; past site versions' pages
+   * and a versioned API's own path, which redirects, are not.
+   */
+  pages: string[];
   warnings: string[];
 }
 
 /**
- * What the build makes of the extracted files: the manifest and the
- * prerender routes. A version listed in `<name>.versions.json`
- * without a readable file is left out (the latest becomes the first one
- * left), and a versioned API with no readable version at all is dropped.
+ * What the build makes of the extracted files: the manifest, the
+ * prerender routes, and the pages for the sitemap. A version listed in
+ * `<name>.versions.json` without a readable file is left out (the latest
+ * becomes the first one left), and a versioned API with no readable version
+ * at all is dropped.
  */
 export function planApis(
   files: readonly ExtractedApi[],
@@ -162,6 +178,7 @@ export function planApis(
 ): ApiPlan {
   const routes: string[] = [];
   const directories: string[] = [];
+  const pages: string[] = [];
   const warnings: string[] = [];
   const apis: ApiManifestEntry[] = [];
   const sites: Record<string, ApiNavEntry[]> = {};
@@ -178,6 +195,7 @@ export function planApis(
     } else if (!mount.version && !listed.has(mount.name)) {
       apis.push({ name: mount.name, title: titleOf(file), versions: null });
       routes.push(...apiPageRoutes(file, mount));
+      pages.push(...apiPagePaths(file, mount));
     }
   }
 
@@ -217,6 +235,7 @@ export function planApis(
     for (const v of kept) {
       const mount = { name, version: v.slug, site: null };
       routes.push(...apiPageRoutes(byVersion.get(v.slug)!, mount));
+      pages.push(...apiPagePaths(byVersion.get(v.slug)!, mount));
       directories.push(apiIndexHref(mount));
     }
     const own = apiRoot({ name, version: null, site: null });
@@ -224,7 +243,7 @@ export function planApis(
   }
 
   apis.sort((a, b) => a.name.localeCompare(b.name));
-  return { manifest: { apis, sites }, routes, directories, warnings };
+  return { manifest: { apis, sites }, routes, directories, pages, warnings };
 }
 
 /** The route-parsing view of a manifest. */

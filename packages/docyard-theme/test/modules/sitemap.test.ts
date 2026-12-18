@@ -35,6 +35,7 @@ beforeEach(() => {
   for (const name of [
     "DOCYARD_SITEMAP",
     "DOCYARD_UNLISTED",
+    "DOCYARD_RENDER_MODE",
     "NUXT_PUBLIC_SITE_URL",
   ]) {
     vi.stubEnv(name, undefined);
@@ -109,6 +110,26 @@ describe("directory index addresses", () => {
       expect(kit.serverPlugins).toHaveLength(1);
       expect(kit.serverPlugins[0]).toMatch(/runtime\/server\/sitemap-slashes$/);
     }
+  });
+});
+
+describe("pages a server renders on request", () => {
+  const pagesPlugin = () =>
+    kit.serverPlugins.filter((p) => /runtime\/server\/sitemap-pages$/.test(p));
+
+  it("adds the content and API pages of a site that renders on request", () => {
+    vi.stubEnv("DOCYARD_SITEMAP", "1");
+    for (const mode of ["ssr", "hybrid"]) {
+      kit.serverPlugins.length = 0;
+      vi.stubEnv("DOCYARD_RENDER_MODE", mode);
+      setup("/");
+      expect(pagesPlugin()).toHaveLength(1);
+    }
+
+    kit.serverPlugins.length = 0;
+    vi.stubEnv("DOCYARD_RENDER_MODE", "static");
+    setup("/");
+    expect(pagesPlugin()).toEqual([]);
   });
 });
 

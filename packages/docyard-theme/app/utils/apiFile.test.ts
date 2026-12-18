@@ -320,6 +320,59 @@ describe("planApis", () => {
     );
     expect(plan.manifest.apis[0]?.versions?.latest).toBe("v2.0");
   });
+
+  // A server renders every page on request, so its sitemap lists them all,
+  // a page the prerenderer cannot request included.
+  it("lists every page of the current APIs", () => {
+    const withColon = pythonLikeFile();
+    const parent = withColon.items.find((it) => it.id === "pkg.Queue")!;
+    withColon.items.push({
+      ...parent,
+      id: "pkg.Queue.f%3Ag",
+      name: "f%3Ag",
+      path: [...parent.path, "f%3Ag"],
+      parent: parent.id,
+    });
+    const listed = planApis(
+      [
+        {
+          mount: { name: "pkg", version: null, site: null },
+          file: withColon,
+        },
+      ],
+      [],
+    );
+    expect(listed.pages).toContain("/api/pkg");
+    expect(listed.pages).toContain("/api/pkg/Queue/put");
+    expect(listed.pages).toContain("/api/pkg/Queue/f%3Ag");
+    expect(listed.routes).not.toContain("/api/pkg/Queue/f%3Ag");
+  });
+
+  // Past site versions are left out of the current sitemap, and a versioned
+  // API's own path only redirects to its latest version.
+  it("lists no past site version and no redirect root", () => {
+    const two = {
+      latest: "1.0",
+      versions: [
+        { slug: "1.0", version: "1.0.2", unreleased: false },
+        { slug: "0.9", version: "0.9.1", unreleased: false },
+      ],
+    };
+    const listed = planApis(
+      [
+        { mount: { name: "w", version: "1.0", site: null }, file: file("w") },
+        { mount: { name: "w", version: "0.9", site: null }, file: file("w") },
+        { mount: { name: "w", version: null, site: "v1" }, file: file("w") },
+      ],
+      [{ name: "w", versions: two }],
+    );
+    expect(listed.pages.some((p) => p.startsWith("/v1/"))).toBe(false);
+    expect(listed.pages).not.toContain("/api/w");
+    expect(listed.pages).not.toContain("/api/w/");
+    expect(listed.pages).toContain("/api/w/1.0/");
+    expect(listed.pages).toContain("/api/w/0.9/");
+    expect(listed.pages).toContain("/api/w/0.9/Queue/put");
+  });
 });
 
 describe("apiCatalog and apiMountOfPath", () => {
