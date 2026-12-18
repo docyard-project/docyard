@@ -28,3 +28,10 @@ export function siteAddress(
 ): string {
   return `${origin.replace(/\/+$/, "")}${base.replace(/\/+$/, "")}${path}`;
 }
+
+// A path as a header such as Link carries it: each run of characters
+// outside printable ASCII escaped, as a browser sends it, and the escapes
+// already in the path kept as they are.
+export function headerPath(path: string): string {
+  return path.replace(/[^\x21-\x7e]+/gu, (run) => encodeURIComponent(run));
+}

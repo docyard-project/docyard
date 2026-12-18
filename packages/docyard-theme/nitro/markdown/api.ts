@@ -74,6 +74,9 @@ export interface ApiPageInput {
   contentDescription?: string;
   // The published OpenAPI file, through link.
   specUrl: string | null;
+  // Set for a page of a past site version: its slug, and the page of the
+  // current version the archived banner links to, before link.
+  archived?: { slug: string; latestPath: string } | null;
   // linkRewriter of the page's site.
   link: (href: string) => string;
 }
@@ -103,6 +106,7 @@ export function apiPageToMarkdown(input: ApiPageInput): string | null {
   if (view.file.language === "openapi" && !view.item && view.file.spec) {
     return finish([
       `# ${escapeText(title)}`,
+      archivedLine(w, input.archived),
       subject ? kindLine(w, view, subject, input.versions) : "",
       ...openApiIndex(w, input.specUrl),
     ]);
@@ -118,8 +122,9 @@ export function apiPageToMarkdown(input: ApiPageInput): string | null {
     if (input.contentDescription?.trim()) {
       parts.push(blockquote(escapeText(input.contentDescription.trim())));
     }
-    parts.push(content, "---");
+    parts.push(archivedLine(w, input.archived), content, "---");
   } else if (subject) {
+    parts.push(archivedLine(w, input.archived));
     parts.push(kindLine(w, view, subject, input.versions));
     if (subject.summary) parts.push(prose(w, subject.summary));
     parts.push(factsLine(w, subject, !view.item));
@@ -141,6 +146,14 @@ export function apiPageToMarkdown(input: ApiPageInput): string | null {
     parts.push(...blockParts(w, view, subject, block));
   }
   return finish(parts);
+}
+
+// The line of the archived banner, which every page of a past site version
+// shows (see page.ts).
+function archivedLine(w: Writer, archived: ApiPageInput["archived"]): string {
+  if (!archived) return "";
+  const latest = destination(w.link(archived.latestPath));
+  return `You are viewing archived docs for **${escapeText(archived.slug)}**. [View latest](${latest})`;
 }
 
 function finish(parts: string[]): string {

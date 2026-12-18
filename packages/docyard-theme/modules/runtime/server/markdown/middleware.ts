@@ -10,20 +10,23 @@ import {
   showsContentPage,
 } from "../../../../app/utils/apiRoute";
 import { buildApiView } from "../../../../app/utils/apiView";
-import { pagePathOf, siteAddress } from "../../../../nitro/markdown/address";
+import {
+  headerPath,
+  pagePathOf,
+  siteAddress,
+} from "../../../../nitro/markdown/address";
 import { apiPageToMarkdown } from "../../../../nitro/markdown/api";
 import { bodyToMarkdown } from "../../../../nitro/markdown/content";
 import {
   blogListing,
   papersListing,
 } from "../../../../nitro/markdown/listings";
-import {
-  pageToMarkdown,
-  type StoredPage,
-} from "../../../../nitro/markdown/page";
+import { pageToMarkdown } from "../../../../nitro/markdown/page";
 import type { ApiRoute } from "../../../../app/utils/apiRoute";
-import type { MarkdownTarget } from "../../../../nitro/markdown/route";
-import { flatFrontmatter, pageFlag } from "../../../../nitro/markdown/settings";
+import {
+  archivedPage,
+  type MarkdownTarget,
+} from "../../../../nitro/markdown/route";
 import {
   buildPageContext,
   loadApiIndex,
@@ -58,7 +61,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(
     event,
     "link",
-    `<${siteAddress(ascii(page.htmlPath), site.base, site.settings.origin)}>; rel="canonical"`,
+    `<${siteAddress(headerPath(page.htmlPath), site.base, site.settings.origin)}>; rel="canonical"`,
   );
   return page.markdown;
 });
@@ -129,8 +132,10 @@ async function renderApi(
     : undefined;
   const written = listed ? await loadPage(event, listed.path) : null;
 
+  // The page index already turned the address off for a hand-written page
+  // with `markdown: false` (markdownPages).
   if (!index) {
-    if (!written || !writtenHasMarkdown(site, written)) return null;
+    if (!written) return null;
     const ctx = await buildPageContext(event, site, written);
     return { markdown: pageToMarkdown(written, ctx), htmlPath: route.path };
   }
@@ -154,23 +159,7 @@ async function renderApi(
     contentDescription: written?.description,
     specUrl: spec ? site.link(apiFileUrl(mount, spec)) : null,
     link: site.link,
+    archived: archivedPage(route.path, site.versionSlugs, site.manifest),
   });
   return markdown === null ? null : { markdown, htmlPath: route.path };
-}
-
-// A hand-written page shown in place of an API page turns its Markdown off
-// with `markdown: false`; the API page ignores its `unlisted`.
-function writtenHasMarkdown(site: MarkdownSite, page: StoredPage): boolean {
-  const own = flatFrontmatter(page).markdown;
-  return pageFlag(
-    site.settings,
-    own === undefined ? undefined : { markdown: own },
-    "markdown",
-  );
-}
-
-// A path for a header: a character outside ASCII escaped, as a browser
-// sends it.
-function ascii(path: string): string {
-  return /[^\x20-\x7e]/.test(path) ? encodeURI(path) : path;
 }

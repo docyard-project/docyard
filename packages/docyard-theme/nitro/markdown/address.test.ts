@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { markdownAddress, pagePathOf, siteAddress } from "./address";
+import {
+  headerPath,
+  markdownAddress,
+  pagePathOf,
+  siteAddress,
+} from "./address";
 
 describe("markdownAddress", () => {
   it("adds .md to a page path", () => {
@@ -48,5 +53,14 @@ describe("siteAddress", () => {
 
   it("accepts a base path without its trailing slash", () => {
     expect(siteAddress("/docs.md", "/repo", "")).toBe("/repo/docs.md");
+  });
+});
+
+describe("headerPath", () => {
+  it("escapes what a header cannot carry and keeps existing escapes", () => {
+    expect(headerPath("/guide")).toBe("/guide");
+    expect(headerPath("/über")).toBe("/%C3%BCber");
+    expect(headerPath("/api/pkg/f%3Ag")).toBe("/api/pkg/f%3Ag");
+    expect(headerPath("/a%20b c/ü%C3%BC")).toBe("/a%20b%20c/%C3%BC%C3%BC");
   });
 });

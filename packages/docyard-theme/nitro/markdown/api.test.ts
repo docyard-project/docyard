@@ -301,6 +301,35 @@ describe("apiPageToMarkdown", () => {
     expect(out).not.toMatch(/\/index\/(?:\.md)?\)/);
   });
 
+  it("names the archived site version under the title", () => {
+    const file = demo("docyard_demo_py");
+    const mount = { name: file.name, version: null, site: "v1" };
+    const link = linkRewriter({
+      base: "/",
+      origin: "",
+      hasMarkdown: () => true,
+      isPage: () => true,
+    });
+    const line = `You are viewing archived docs for **v1**. [View latest](/api/${file.name}.md)`;
+    const archived = { slug: "v1", latestPath: `/api/${file.name}` };
+    const index = page(file, [], { mount, link, archived });
+    expect(index.split("\n\n").slice(1, 2)).toEqual([line]);
+    const cls = item(file, (it) => it.kind === "class");
+    const itemPage = page(file, idSlug(cls.id), { mount, link, archived });
+    expect(itemPage.split("\n\n")[1]).toBe(line);
+    // With a hand-written page, the line follows its description.
+    const written = page(file, [], {
+      mount,
+      link,
+      archived,
+      contentPage: "Intro.",
+      contentTitle: "Overview",
+      contentDescription: "About it.",
+    });
+    expect(written).toContain(`# Overview\n\n> About it.\n\n${line}\n\nIntro.`);
+    expect(page(file, [], { mount, link })).not.toContain("archived docs");
+  });
+
   it("lists an OpenAPI index by tag", () => {
     const file = demo("widgets");
     const out = page(file, [], { specUrl: "/docyard/widgets.openapi.yaml" });

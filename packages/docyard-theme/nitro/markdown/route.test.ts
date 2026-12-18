@@ -136,6 +136,14 @@ describe("apiMarkdownRoute", () => {
     );
   });
 
+  it("accepts a page's address with its trailing slash", () => {
+    expect(apiMarkdownRoute("/api/w/2.0/", catalog)?.path).toBe("/api/w/2.0/");
+    expect(apiMarkdownRoute("/api/pkg/index/", catalog)?.path).toBe(
+      "/api/pkg/index/",
+    );
+    expect(apiMarkdownRoute("/api/w/", catalog)).toBeNull();
+  });
+
   it("accepts any spelling of an escape", () => {
     expect(apiMarkdownRoute("/api/pkg/f%3ag", catalog)?.slug).toEqual([
       "f%3Ag",
@@ -226,6 +234,13 @@ describe("markdownPages", () => {
     expect(pages.hasMarkdown("/api/w/2.0")).toBe(true);
     expect(pages.hasMarkdown("/api/w")).toBe(false);
     expect(pages.hasMarkdown("/api/w/9.9")).toBe(false);
+    // An announcement passes the page's address, slash included.
+    expect(pages.hasMarkdown("/api/w/2.0/")).toBe(true);
+    expect(pages.hasMarkdown("/api/pkg/index/")).toBe(true);
+    expect(pages.markdownOf("/api/w/2.0/")).toEqual({
+      kind: "api",
+      route: apiMarkdownRoute("/api/w/2.0", catalog),
+    });
     expect(pages.hasMarkdown("/api/pkg/Queue.put")).toBe(false);
     expect(pages.hasMarkdown("/api")).toBe(false);
   });
@@ -246,6 +261,19 @@ describe("markdownPages", () => {
     // the sitemap do; /api itself is a content page.
     expect(pages.hasMarkdown("/api/w/2.0")).toBe(true);
     expect(pages.hasMarkdown("/api")).toBe(false);
+  });
+
+  it("lets a hand-written page at an API item's address opt out", () => {
+    // The page shows there when the API's file cannot be read; its
+    // `markdown: false` turns off the address either way, as the
+    // middleware does.
+    const pages = markdownPages(
+      settings,
+      catalog,
+      index({ "/api/pkg/Queue": { markdown: false } }),
+    );
+    expect(pages.hasMarkdown("/api/pkg/Queue")).toBe(false);
+    expect(pages.hasMarkdown("/api/pkg/Other")).toBe(true);
   });
 
   it("finds a page by its escaped address", () => {

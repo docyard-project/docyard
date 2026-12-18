@@ -47,22 +47,28 @@ export function markdownTarget(
 }
 
 // The API page whose Markdown address is the page path plus ".md", or null.
-// That is the page whose canonical address the page path is, its trailing
-// slash aside: a version's index (`/api/w/2.0/`) and a page named index
-// (`/api/pkg/index/`) are found without their slash, while a versioned API's
-// own path, a version the API does not have, and the dotted form of an
-// item, which the API page redirects (apiRedirect), are not. As on the HTML page, only the structure decides, not how a
-// reserved character is spelled.
+// That is the page whose canonical address the page path is, with or
+// without its trailing slash: a version's index (`/api/w/2.0/`) and a page
+// named index (`/api/pkg/index/`) are found either way. A versioned API's
+// own path, a version the API does not have, and the dotted form of an item
+// are not, since the API page redirects them (apiRedirect). As on the HTML
+// page, only the structure decides, not how a reserved character is spelled.
 export function apiMarkdownRoute(
-  pagePath: string,
+  path: string,
   catalog: ApiCatalog,
 ): ApiRoute | null {
+  const pagePath = withoutTrailingSlash(path);
   const route = parseApiRoute(pagePath, catalog);
   if (!route?.mount) return null;
   const asPage = route.path.endsWith("/") ? `${pagePath}/` : pagePath;
   if (apiRedirect(asPage, catalog)) return null;
   const page = asPage === pagePath ? route : parseApiRoute(asPage, catalog);
   return page?.mount ? page : null;
+}
+
+// A path without its trailing slashes ("/" stays as it is).
+function withoutTrailingSlash(path: string): string {
+  return path.replace(/(.)\/+$/, "$1");
 }
 
 // A content page as the Markdown middleware and the LLM files know it.
@@ -102,7 +108,7 @@ function decoded(path: string): string | null {
 // a content page by its own front matter and the site's setting,
 // a listing when it lists a page (it has nothing to say otherwise),
 // and an API page at its Markdown address,
-// which a hand-written page shown above an API's index can turn off with
+// which the hand-written page at that address can turn off with
 // `markdown: false` (the API page ignores its `unlisted`).
 export function markdownPages(
   settings: MarkdownSettings,
@@ -119,7 +125,8 @@ export function markdownPages(
     [...index.keys()].some((path) => path.startsWith(prefix));
   const listings = { blog: lists("/blog/"), papers: lists("/papers/") };
 
-  const markdownOf = (pagePath: string): MarkdownTarget | null => {
+  const markdownOf = (path: string): MarkdownTarget | null => {
+    const pagePath = withoutTrailingSlash(path);
     const target = markdownTarget(markdownAddress(pagePath), catalog);
     if (!target) return null;
     switch (target.kind) {
@@ -138,10 +145,9 @@ export function markdownPages(
       case "api": {
         const route = apiMarkdownRoute(pagePath, catalog);
         if (!route) return null;
-        const own =
-          route.slug.length === 0
-            ? page(apiContentPath(route.path))?.frontmatter.markdown
-            : undefined;
+        // The hand-written page at the address: above an index, or in place
+        // of a page whose API file cannot be read (see showsContentPage).
+        const own = page(apiContentPath(route.path))?.frontmatter.markdown;
         const frontmatter = own === undefined ? undefined : { markdown: own };
         return pageFlag(settings, frontmatter, "markdown")
           ? { kind: "api", route }
