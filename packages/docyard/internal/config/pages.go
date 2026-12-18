@@ -62,7 +62,9 @@ func slugify(s string) string {
 // spells with a table of some 640 characters (and with its own idea of white
 // space), or a colon, which splits the path. It matches any pattern segment,
 // so a rule that might match the page is rejected rather than missed. It is
-// not a character an address can hold.
+// not a character an address can hold. It stands for any number of segments,
+// none included, because the collection may spell the name as nothing or as
+// several segments.
 const unknownSegment = "?"
 
 // spellable reports whether the address of a path segment can be computed.
@@ -152,7 +154,7 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 	set.files = append(set.files, "/llms.txt", "/llms-full.txt", "/blog/rss.xml")
 	// The sitemap needs the site URL, and robots.txt, which names it, the
 	// root of a host; a project's own robots.txt is copied as it is.
-	if !p.Preview && c.Site.WantsSitemap() && c.Site.URL != "" {
+	if c.Site.WantsSitemap() && c.Site.URL != "" {
 		set.files = append(set.files, "/sitemap.xml")
 		if c.Site.BasePath() == "/" {
 			set.files = append(set.files, "/robots.txt")
@@ -245,35 +247,38 @@ func segments(route string) []string {
 // with the given segments, as Nitro's route matcher does: * is one segment,
 // ** is any number of segments (none included), and :name is one segment.
 func patternMatches(pattern string, address []string) bool {
-	parts := segments(pattern)
-	for i, segment := range parts {
-		if strings.HasPrefix(segment, "**") {
-			return true
-		}
-		if i >= len(address) || !segmentMatches(segment, address[i]) {
-			return false
-		}
-	}
-	return len(parts) == len(address)
-}
-
-func segmentMatches(pattern, segment string) bool {
-	return segment == unknownSegment || pattern == "*" || strings.HasPrefix(pattern, ":") || pattern == segment
+	return matchSegments(segments(pattern), address, false)
 }
 
 // patternReaches reports whether a route rule pattern matches the page at the
 // address with the given segments or a page below it.
 func patternReaches(pattern string, address []string) bool {
-	parts := segments(pattern)
-	for i, segment := range parts {
-		if strings.HasPrefix(segment, "**") || i >= len(address) {
-			return true
-		}
-		if !segmentMatches(segment, address[i]) {
-			return false
-		}
+	return matchSegments(segments(pattern), address, true)
+}
+
+// matchSegments matches pattern segments against address segments. With
+// descendants, a pattern that goes on past the address matches a page below
+// it. An unknown segment stands for any number of segments, none included:
+// a name the collection spells as nothing (an emoji) is no segment, and one
+// with a colon is more than one.
+func matchSegments(pattern, address []string, descendants bool) bool {
+	if len(pattern) == 0 {
+		return !slices.ContainsFunc(address, func(s string) bool { return s != unknownSegment })
 	}
-	return len(parts) == len(address)
+	if strings.HasPrefix(pattern[0], "**") {
+		return true
+	}
+	if len(address) == 0 {
+		return descendants
+	}
+	if address[0] == unknownSegment {
+		return matchSegments(pattern, address[1:], descendants) || matchSegments(pattern[1:], address, descendants)
+	}
+	return segmentMatches(pattern[0], address[0]) && matchSegments(pattern[1:], address[1:], descendants)
+}
+
+func segmentMatches(pattern, segment string) bool {
+	return pattern == "*" || strings.HasPrefix(pattern, ":") || pattern == segment
 }
 
 // firstMatch describes a page or file that a route rule pattern matches: a

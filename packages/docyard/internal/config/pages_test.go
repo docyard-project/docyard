@@ -292,16 +292,39 @@ func TestStaticBuildAcceptsRulesForAMissingLicensePage(t *testing.T) {
 }
 
 func TestStaticBuildRejectsRulesThatMayMatchAPageItCannotSpell(t *testing.T) {
-	tree := []string{"docs/Привет/page.md", "docs/Đorđe.md", "docs/ok.md"}
-	for _, pattern := range []string{"/other/**", "/anything", "/*/page", "/Đorđe"} {
+	tree := []string{"docs/Привет/page.md", "docs/ok.md"}
+	for _, pattern := range []string{"/page", "/x/page", "/ok/page", "/*/page", "/a/**"} {
 		_, err := project(t, rule(pattern), tree...)
 		if err == nil || !strings.Contains(err.Error(), "may match the page") {
 			t.Errorf("%s: want an error that it may match a page, got %v", pattern, err)
 		}
 	}
 	// What it can spell still narrows the match.
-	if _, err := project(t, rule("/ok/deeper/**"), tree...); err != nil {
-		t.Errorf("rejected a rule below a page it can spell: %v", err)
+	for _, pattern := range []string{"/x/y", "/ok/deeper", "/page/more"} {
+		if _, err := project(t, rule(pattern), tree...); err != nil {
+			t.Errorf("rejected %s, which cannot match /?/page or /ok: %v", pattern, err)
+		}
+	}
+}
+
+// A name the collection spells as nothing is no segment, and one with a colon
+// is more than one, so the address the command computes has the wrong number
+// of segments: 🎉.md is /, and a:b.md is /a/b.
+func TestStaticBuildRejectsRulesForNamesThatChangeTheSegmentCount(t *testing.T) {
+	cases := []struct{ name, file, pattern string }{
+		{"an emoji is no segment", "🎉.md", "/"},
+		{"an emoji below a folder", "guide/🎉.md", "/guide"},
+		{"an emoji between folders", "guide/🎉/index.md", "/guide"},
+		{"a colon makes two segments", "a:b.md", "/a/b"},
+		{"a colon below a folder", "x/a:b.md", "/x/a/b"},
+		{"a colon makes three segments", "a:b:c.md", "/a/b/c"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := project(t, rule(c.pattern), "docs/"+c.file); err == nil {
+				t.Errorf("accepted %s", c.pattern)
+			}
+		})
 	}
 }
 
