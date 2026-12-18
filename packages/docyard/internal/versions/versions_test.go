@@ -1,8 +1,33 @@
 package versions
 
 import (
+	"runtime"
 	"testing"
 )
+
+// A target that starts at a root is rooted on every system: Windows does not
+// count "/etc/passwd" as absolute, yet a link to it reaches C:\etc\passwd.
+func TestRootedLink(t *testing.T) {
+	cases := map[string]bool{
+		"/etc/passwd": true,
+		`\etc\passwd`: true,
+		"/":           true,
+		"../a.md":     false,
+		"a/b.md":      false,
+		"./a.md":      false,
+		"a\\b.md":     false,
+	}
+	if runtime.GOOS == "windows" {
+		cases[`C:\Windows`] = true
+		cases[`C:Windows`] = true
+		cases[`\\host\share\x`] = true
+	}
+	for target, want := range cases {
+		if got := rootedLink(target); got != want {
+			t.Errorf("rootedLink(%q) = %v, want %v", target, got, want)
+		}
+	}
+}
 
 func TestParseSemver(t *testing.T) {
 	cases := []struct {

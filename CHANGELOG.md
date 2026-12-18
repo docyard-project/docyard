@@ -39,6 +39,12 @@ and uses its section as the GitHub release notes.
   but a search for one that fails for another reason,
   such as two configuration files in one directory,
   now fails as it does for every other command.
+- `docyard versions --extract`, and a build with `[versions]`,
+  refuse a symbolic link in a past version's content
+  whose target starts with `/` or `\` or names a drive, such as `C:`,
+  on every system.
+  On Windows such a target passed the check for links that leave the content folder,
+  and the link written pointed into the root of the current drive.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
   A `docyard.toml` that still sets `site.unlisted` fails to load

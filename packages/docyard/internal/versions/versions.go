@@ -323,7 +323,7 @@ func gitArchiveExtract(dir, tag, contentPath, destDir string) error {
 			continue
 		}
 		if hdr.Typeflag == tar.TypeSymlink {
-			if filepath.IsAbs(hdr.Linkname) {
+			if rootedLink(hdr.Linkname) {
 				return fmt.Errorf("absolute symlink target not allowed: %s", hdr.Linkname)
 			}
 			targetPath := filepath.Join(filepath.Dir(dest), hdr.Linkname)
@@ -365,4 +365,14 @@ func gitArchiveExtract(dir, tag, contentPath, destDir string) error {
 	}
 	completed = true
 	return <-done
+}
+
+// rootedLink reports whether a symlink target starts at the root of a drive
+// or file system rather than at the link's directory: it starts with a slash
+// or backslash, or names a volume (C:, \\host\share). Windows counts
+// neither "/etc/passwd" nor "C:etc" as absolute, yet a link to either leaves
+// the directory it is extracted to.
+func rootedLink(target string) bool {
+	return strings.HasPrefix(target, "/") || strings.HasPrefix(target, `\`) ||
+		filepath.VolumeName(target) != ""
 }
