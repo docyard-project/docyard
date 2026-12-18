@@ -113,3 +113,19 @@ describe("an unlisted site", () => {
     );
   });
 });
+
+// ── the sitemap ──────────────────────────────────────────────────────────────
+
+describe("the sitemap", () => {
+  const src = readFileSync(join(THEME_ROOT, "nuxt.config.ts"), "utf8");
+
+  it("is configured from the environment", () => {
+    expect(src).toMatch(/sitemap: sitemapOptions\(process\.env\)/);
+  });
+
+  it("loads before Nuxt Content", () => {
+    const sitemap = src.indexOf('"@nuxtjs/sitemap",');
+    expect(sitemap).toBeGreaterThan(0);
+    expect(sitemap).toBeLessThan(src.indexOf('"@nuxt/content",'));
+  });
+});

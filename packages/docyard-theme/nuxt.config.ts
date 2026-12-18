@@ -12,6 +12,7 @@ import {
   type RenderMode,
   type RenderTarget,
 } from "./nitro/resolve";
+import { sitemapOptions } from "./nitro/sitemap";
 
 const { resolve } = createResolver(import.meta.url);
 
@@ -235,6 +236,9 @@ export default defineNuxtConfig({
     compatibility: { runtime: { satori: "node", resvg: "node" } },
   },
 
+  // The command sets DOCYARD_SITEMAP for a listed site that has site.url.
+  sitemap: sitemapOptions(process.env),
+
   modules: [
     // Registers prerender routes and the manifest for API pages.
     resolve("./modules/module.ts"),
@@ -258,6 +262,8 @@ export default defineNuxtConfig({
     resolve("./modules/versions"),
     // Resolves/parses DESIGN.md tokens and generates CSS custom properties.
     resolve("./modules/design-md"),
+    // Listed before Nuxt Content, whose pages it reads as a sitemap source.
+    "@nuxtjs/sitemap",
     "@nuxt/content",
     ...optionalModule("@nuxt/eslint"),
     "@nuxt/icon",
