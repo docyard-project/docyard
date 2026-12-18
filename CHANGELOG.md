@@ -32,6 +32,8 @@ and uses its section as the GitHub release notes.
   not of the current directory's repository.
   `docyard extract python`, `rust`, `typescript`, and `openapi`
   likewise take their sources and output directory from `--root`.
+  A relative `--out` of `docyard versions --extract` is in the project too,
+  where it was in the current directory.
   `docyard versions` still reads the current directory's repository
   when no configuration file is found,
   but a search for one that fails for another reason,

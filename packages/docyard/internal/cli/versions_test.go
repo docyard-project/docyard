@@ -154,3 +154,21 @@ func TestVersionsReportsConflictingConfigurationFiles(t *testing.T) {
 		t.Errorf("the error does not name the conflict:\n%s", errOut)
 	}
 }
+
+// A relative --out is in the project, as the --out of docyard extract is.
+func TestVersionsExtractsToARelativeOutInTheProject(t *testing.T) {
+	project := taggedRepository(t, "v0.1.0")
+	elsewhere := t.TempDir()
+	chdir(t, elsewhere)
+
+	code, _, errOut := docyard(t, "versions", "--root", project, "--extract", "--out", "versions")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(project, "versions", "v0.1", "index.md")); err != nil {
+		t.Errorf("not extracted into the project: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(elsewhere, "versions")); err == nil {
+		t.Error("extracted into the working directory")
+	}
+}
