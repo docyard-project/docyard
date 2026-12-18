@@ -28,6 +28,16 @@ describe("citation links", () => {
     const cite = read("components/DocyardCite.global.vue");
     expect(cite).toMatch(/<NuxtLink\s+v-if="href\(key\)"/);
     expect(cite).toMatch(/<span v-else class="cite-label">/);
-    expect(cite).toContain("listsEntries.value");
+  });
+
+  // A bibliography block renders an entry only for a key its file holds, so
+  // a citation links only to keys of the files the page's blocks read.
+  it("links only keys that a bibliography block of the page lists", () => {
+    const cite = read("components/DocyardCite.global.vue");
+    expect(cite).toMatch(
+      /blockPaths\.value\.map\(\(path\) => useBibliography\(path\)\)/,
+    );
+    expect(cite).toContain("listedCitationKeys(");
+    expect(cite).toContain("listed.value.has(key)");
   });
 });

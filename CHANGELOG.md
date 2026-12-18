@@ -64,7 +64,8 @@ and uses its section as the GitHub release notes.
 - A citation on a page without a `::bibliography` or `::full-bibliography` block
   shows its label without a link,
   unless `bibliographyPath` names a references page.
-  It linked to an entry anchor that did not exist on the page.
+  So does a citation of a key that the page's bibliography files do not hold.
+  Both linked to an entry anchor that did not exist on the page.
 
 ## 1.0.7
 

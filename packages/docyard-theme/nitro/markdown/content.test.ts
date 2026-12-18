@@ -804,12 +804,23 @@ describe("numbers, citations, and bibliographies", () => {
       { text: formatInlineCite(SMITH, "apa", 1), url: "#ref-smith2023" },
     ]);
 
-    // A key missing from the bibliography reads as its key.
+    // A key missing from the bibliography reads as its key, without a link:
+    // the bibliography block lists no entry for it.
     const missing = md(
       listed([["docyard-cite", { bib: "nobody" }]]),
       floatsContext({ csl: "apa" }),
     );
-    expect(links(missing)).toEqual([{ text: "[nobody]", url: "#ref-nobody" }]);
+    expect(links(missing)).toEqual([]);
+    expect(texts(missing)).toBe("[nobody]");
+    // A references page of the site keeps the link.
+    expect(
+      links(
+        md(
+          [["docyard-cite", { bib: "nobody" }]],
+          floatsContext({ bibliographyPath: "/references" }),
+        ),
+      ),
+    ).toEqual([{ text: "[nobody]", url: "/references.md#ref-nobody" }]);
 
     // A references page of its own goes through the link function.
     const page = md(
@@ -874,6 +885,14 @@ describe("numbers, citations, and bibliographies", () => {
         ["/other.bib", [other]],
       ]),
     });
+    // A key found only in the block's own file links to its entry there.
+    expect(
+      links(md([cite, ["bibliography", { path: "/other.bib" }]], ctx)),
+    ).toEqual([{ text: "[x2]", url: "#ref-x2" }]);
+    // A block whose file did not load lists nothing to link to.
+    expect(
+      links(md([cite, ["bibliography", { path: "/gone.bib" }]], ctx)),
+    ).toEqual([]);
     expect(
       md([cite, ["bibliography", { path: "/other.bib", title: "Works" }]], ctx),
     ).toContain(

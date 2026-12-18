@@ -15,13 +15,14 @@ import {
   citationHref,
   DEFAULT_BIBLIOGRAPHY_PATH,
   formatInlineCite,
+  listedCitationKeys,
 } from "~/utils/csl";
 
 const props = defineProps<{ bib: string }>();
 
 const keys = computed(() => props.bib.split(/[\s,]+/).filter(Boolean));
 
-const { register, cited, listsEntries } = useCitations();
+const { register, cited, blockPaths } = useCitations();
 onMounted(() => register(keys.value));
 if (import.meta.server) register(keys.value);
 
@@ -31,10 +32,19 @@ const bibliographyPath = computed(
   () => appConfig.docyard.bibliographyPath ?? "",
 );
 
+// The keys the page's bibliography blocks list, from the files they read
+// (the same requests as the blocks themselves).
+const blocks = await Promise.all(
+  blockPaths.value.map((path) => useBibliography(path)),
+);
+const listed = computed(() =>
+  listedCitationKeys(blocks.map((block) => block.data.value)),
+);
+
 // No link when nothing lists the entry: no references page, and no
-// bibliography block on this page.
+// bibliography block on this page that holds the key.
 function href(key: string): string | null {
-  return citationHref(bibliographyPath.value, key, listsEntries.value);
+  return citationHref(bibliographyPath.value, key, listed.value.has(key));
 }
 
 const { data: entries } = await useBibliography(DEFAULT_BIBLIOGRAPHY_PATH);

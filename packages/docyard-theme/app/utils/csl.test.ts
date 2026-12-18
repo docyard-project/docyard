@@ -6,6 +6,7 @@ import {
   chicagoInline,
   bibliographyBlockPaths,
   citationHref,
+  listedCitationKeys,
   DEFAULT_BIBLIOGRAPHY_PATH,
   formatBibEntry,
   formatInlineCite,
@@ -320,6 +321,23 @@ describe("citationHref", () => {
     expect(citationHref("", "van-der-waals_2020", true)).toBe(
       "#ref-van-der-waals_2020",
     );
+  });
+});
+
+describe("listedCitationKeys", () => {
+  it("collects the keys of every loaded bibliography", () => {
+    expect([
+      ...listedCitationKeys([
+        [{ key: "a", type: "misc" }],
+        undefined,
+        null,
+        [
+          { key: "b", type: "misc" },
+          { key: "a", type: "misc" },
+        ],
+      ]),
+    ]).toEqual(["a", "b"]);
+    expect(listedCitationKeys([]).size).toBe(0);
   });
 });
 

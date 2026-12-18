@@ -2,33 +2,33 @@ import type { ComputedRef, InjectionKey } from "vue";
 import { bibliographyBlockPaths } from "../utils/csl";
 import type { MinimarkChild } from "../utils/leadParagraph";
 
-// Whether the page being rendered lists bibliography entries.
-const LISTS_ENTRIES: InjectionKey<ComputedRef<boolean>> = Symbol(
-  "docyard:lists-bibliography",
+// The files the bibliography blocks of the page being rendered read.
+const BLOCK_PATHS: InjectionKey<ComputedRef<string[]>> = Symbol(
+  "docyard:bibliography-blocks",
 );
 
 /**
- * Tell the citations of a page whether its body has a bibliography or full
- * bibliography block, so a citation links to `#ref-<key>` only when that
- * anchor exists. A page that renders a content body calls this before the body
- * renders: a citation comes before the block it links to, so the block cannot
- * announce itself in time.
+ * Tell the citations of a page which files its bibliography and full
+ * bibliography blocks read, so a citation links to `#ref-<key>` only when a
+ * block lists that entry. A page that renders a content body calls this
+ * before the body renders: a citation comes before the block it links to, so
+ * the block cannot announce itself in time.
  */
 export function providePageBibliography(
   body: () => readonly MinimarkChild[] | undefined,
 ): void {
   provide(
-    LISTS_ENTRIES,
-    computed(() => bibliographyBlockPaths(body() ?? []).length > 0),
+    BLOCK_PATHS,
+    computed(() => bibliographyBlockPaths(body() ?? [])),
   );
 }
 
 export function useCitations() {
   const route = useRoute();
   const cited = useState<string[]>(`docyard:cite:${route.path}`, () => []);
-  const listsEntries = inject(
-    LISTS_ENTRIES,
-    computed(() => false),
+  const blockPaths = inject(
+    BLOCK_PATHS,
+    computed(() => []),
   );
 
   function register(keys: string[]) {
@@ -37,5 +37,5 @@ export function useCitations() {
     }
   }
 
-  return { cited, register, listsEntries };
+  return { cited, register, blockPaths };
 }

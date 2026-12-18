@@ -372,18 +372,32 @@ function defaultEntry(e: BibEntry): string {
  *
  * `base` is `docyard.bibliographyPath` from app config: a dedicated references
  * page for sites whose citations are spread across many pages. Empty (the
- * default) links to a same-page anchor, which exists only when the citing page
- * lists its entries in a `::bibliography` or `::full-bibliography` block
- * (`listsEntries`); without one the citation is a plain label.
+ * default) links to a same-page anchor, which exists only when a
+ * `::bibliography` or `::full-bibliography` block of the citing page lists the
+ * entry (`listed`, from listedCitationKeys); otherwise the citation is a plain
+ * label.
  */
 export function citationHref(
   base: string,
   key: string,
-  listsEntries: boolean,
+  listed: boolean,
 ): string | null {
   const anchor = `#ref-${key}`;
   if (base) return `${base.replace(/\/+$/, "")}${anchor}`;
-  return listsEntries ? anchor : null;
+  return listed ? anchor : null;
+}
+
+// The keys a page's bibliography blocks can list: every entry of the files
+// they read (bibliographyBlockPaths), skipping files that did not load. A
+// block renders an anchor only for a key its file holds.
+export function listedCitationKeys(
+  files: Iterable<readonly BibEntry[] | null | undefined>,
+): Set<string> {
+  const keys = new Set<string>();
+  for (const entries of files) {
+    for (const entry of entries ?? []) keys.add(entry.key);
+  }
+  return keys;
 }
 
 // The file of each bibliography and full bibliography block in a body, in
