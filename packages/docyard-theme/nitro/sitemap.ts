@@ -241,19 +241,23 @@ export interface ContentPage {
 // routes: each content page but those with `unlisted: true` in their front
 // matter, which carry a robots noindex tag, each API page, and each of
 // `appRoutes` (see pageRoutes), which a static build of the same project
-// prerenders and lists. A listing such as the blog's is a page of its own
+// prerenders and lists. An app route at the address of an unlisted content
+// page is left out too: the home page route renders the content page at "/"
+// and takes its robots tag. A listing such as the blog's is a page of its own
 // without that tag, so it is listed even when its entries are unlisted.
 export function pageEntries(
   contentPages: readonly ContentPage[],
   apiPages: readonly string[],
   appRoutes: readonly string[],
 ): PageEntry[] {
-  const content = new Set(
-    contentPages
-      .filter((page) => page.meta?.unlisted !== true)
-      .map((page) => page.path),
-  );
-  for (const route of appRoutes) content.add(route);
+  const unlisted = new Set<string>();
+  const content = new Set<string>();
+  for (const page of contentPages) {
+    (page.meta?.unlisted === true ? unlisted : content).add(page.path);
+  }
+  for (const route of appRoutes) {
+    if (!unlisted.has(route)) content.add(route);
+  }
   // An API path keeps the escapes of its item's id ("%3A" belongs to the
   // name), so it is marked as encoded once its non-ASCII characters are.
   const api = apiPages.map(

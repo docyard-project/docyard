@@ -9,7 +9,8 @@ and uses its section as the GitHub release notes.
 - A site with `site.url` publishes `sitemap.xml` at its base path,
   listing every page of the current site version, API pages and blog posts included,
   but no page of a past version from `[versions]`
-  and no page with `unlisted: true` in its front matter.
+  and no page with `unlisted: true` in its front matter,
+  the home page included, in every render mode.
   A `static` site lists the pages it prerenders;
   a `hybrid` or `ssr` site lists every content page and every API page,
   including those its server renders on request.

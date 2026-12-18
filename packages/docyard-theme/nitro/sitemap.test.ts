@@ -301,6 +301,24 @@ describe("pageEntries", () => {
     expect(entries).toEqual([{ loc: "/blog" }]);
   });
 
+  // The home page route renders the content page at "/" and takes its robots
+  // tag, so an unlisted home page is left out, as a static build leaves it out.
+  it("leaves out an app route whose content page is unlisted", () => {
+    const entries = pageEntries(
+      [
+        { path: "/", meta: { unlisted: true } },
+        { path: "/guide", meta: {} },
+      ],
+      [],
+      ["/", "/blog", "/papers"],
+    );
+    expect(entries).toEqual([
+      { loc: "/guide" },
+      { loc: "/blog" },
+      { loc: "/papers" },
+    ]);
+  });
+
   // An API path keeps the escapes of its id ("%3A" is part of the name), so
   // the sitemap module must not encode it again; a non-ASCII character is
   // still encoded here.
