@@ -50,13 +50,23 @@ export default defineNuxtModule({
         }
         if (!file.endsWith(".html")) return;
         const images = socialImageUrls(route.contents ?? "");
-        if (images.length) pages.set(route.route, images);
+        // A page the prerenderer reaches both with and without the base
+        // path is one page.
+        if (images.length) {
+          pages.set(withoutBase(route.route, nitro.options.baseURL), images);
+        }
       });
       nitro.hooks.hook("prerender:done", () => {
         const publicDir: string = nitro.options.output.publicDir;
         const missing = missingCards(
           pages,
-          nitro.options.baseURL,
+          // The command sets NUXT_PUBLIC_SITE_URL to the origin of a site
+          // that has site.url; a page names an image on another host by an
+          // address with another origin.
+          {
+            origin: process.env.NUXT_PUBLIC_SITE_URL || undefined,
+            baseURL: nitro.options.baseURL,
+          },
           (file) => existsSync(join(publicDir, file)),
           causes,
         );

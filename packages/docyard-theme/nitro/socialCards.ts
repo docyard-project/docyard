@@ -42,22 +42,35 @@ export function socialImageUrls(html: string): string[] {
   return [...urls];
 }
 
+/** Where a site is served: its origin, if it has a URL, and its base path. */
+export interface SiteAddress {
+  origin?: string;
+  baseURL: string;
+}
+
+// Stands in for the origin of an address without one, which is the site's.
+const OWN_ORIGIN = "http://docyard.invalid";
+
 /**
  * The file below the public directory that holds the card at `url`, as the
- * prerenderer names it, or null for an image the prerenderer does not write.
- * The prerenderer decodes the address it is given with decodeURIComponent
- * and then decodeURI, and writes the file without the base path.
+ * prerenderer names it, or null for an image the prerenderer does not write,
+ * such as one on another host. The prerenderer decodes the address it is
+ * given with decodeURIComponent and then decodeURI, and writes the file
+ * without the base path.
  */
-export function cardFile(url: string, baseURL: string): string | null {
+export function cardFile(url: string, site: SiteAddress): string | null {
   let path: string;
   try {
-    path = decodeURI(
-      decodeURIComponent(new URL(url, "http://localhost").pathname),
-    );
+    const parsed = new URL(url, OWN_ORIGIN);
+    if (parsed.origin !== OWN_ORIGIN) {
+      const own = site.origin ? new URL(site.origin).origin : null;
+      if (parsed.origin !== own) return null;
+    }
+    path = decodeURI(decodeURIComponent(parsed.pathname));
   } catch {
     return null;
   }
-  path = withoutBase(path, baseURL);
+  path = withoutBase(path, site.baseURL);
   return path.startsWith(PRERENDERED) ? path : null;
 }
 
@@ -83,20 +96,20 @@ export interface MissingCard {
 
 /**
  * The cards that `pages` (each page's route and the social image addresses
- * it names) name but the build did not write. `written` tells whether the
+ * it names) name on `site` but the build did not write. `written` tells whether the
  * build wrote a file, and `causes` holds why the prerenderer did not write a
  * card, by the card's route without the base path (see withoutBase).
  */
 export function missingCards(
   pages: ReadonlyMap<string, readonly string[]>,
-  baseURL: string,
+  site: SiteAddress,
   written: (file: string) => boolean,
   causes: ReadonlyMap<string, string>,
 ): MissingCard[] {
   const missing: MissingCard[] = [];
   for (const [page, images] of pages) {
     for (const image of images) {
-      const file = cardFile(image, baseURL);
+      const file = cardFile(image, site);
       if (file === null || written(file)) continue;
       missing.push({
         page,
@@ -154,4 +167,50 @@ export function createSlots(count: number): Slots {
       return new Promise((resolve) => waiting.push(() => resolve(take())));
     },
   };
+}
+
+/** A request as the card throttle sees it. */
+export interface CardEvent {
+  path: string;
+  context: Record<string, unknown>;
+}
+
+/** The part of Nitro's runtime hooks the card throttle registers with. */
+export interface CardHooks {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  hook(name: string, fn: (...args: any[]) => unknown): unknown;
+}
+
+const SLOT = "docyardSocialCardSlot";
+
+/**
+ * Lets one card request at a time past Nitro's `request` hook, which runs
+ * before the request's handler, so a card's render starts only once the
+ * card before it is done. A request for anything else is not held up.
+ *
+ * The slot is freed when the response is sent (`beforeResponse`, or
+ * `afterResponse` if a hook before this one failed), or when the request
+ * ends in an error, which Nitro reports to the `error` hook tagged
+ * "request" (from h3's error handler, or a failing `request` hook) or
+ * tagged "request" and "response" (a failing response hook). An error a
+ * handler captures with `event.captureError` and goes on from carries no
+ * such tag unless the handler gives it one, and keeps the slot.
+ */
+export function throttleCards(hooks: CardHooks, slots = createSlots(1)): void {
+  const release = (event: CardEvent | undefined) => {
+    const free = event?.context[SLOT] as (() => void) | undefined;
+    free?.();
+  };
+  hooks.hook("request", async (event: CardEvent) => {
+    if (!isCardRequest(event.path)) return;
+    event.context[SLOT] = await slots.acquire();
+  });
+  hooks.hook("beforeResponse", (event: CardEvent) => release(event));
+  hooks.hook("afterResponse", (event: CardEvent) => release(event));
+  hooks.hook(
+    "error",
+    (_error: unknown, context: { event?: CardEvent; tags?: string[] }) => {
+      if (context.tags?.includes("request")) release(context.event);
+    },
+  );
 }

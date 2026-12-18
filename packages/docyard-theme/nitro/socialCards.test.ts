@@ -1,3 +1,4 @@
+import { createHooks } from "hookable";
 import { describe, it, expect } from "vitest";
 import {
   cardFile,
@@ -6,8 +7,16 @@ import {
   missingCards,
   missingCardsMessage,
   socialImageUrls,
+  throttleCards,
   withoutBase,
+  type CardEvent,
 } from "./socialCards";
+
+const ROOT = { origin: "https://example.org", baseURL: "/" };
+const BELOW = {
+  origin: "https://example.org",
+  baseURL: "/themes/pontoon/specimen/",
+};
 
 const CARD =
   "/_og/s/c_DocyardCard,title_CLI+Reference,description_Reference+for+the+docyard+command.,siteName_Docyard,section_Docs,p_Ii9kb2NzL2NsaSI.png";
@@ -53,30 +62,47 @@ describe("socialImageUrls", () => {
 
 describe("cardFile", () => {
   it("is the file the prerenderer writes for the card", () => {
-    expect(cardFile(`https://example.org${CARD}`, "/")).toBe(writtenAs(CARD));
+    expect(cardFile(`https://example.org${CARD}`, ROOT)).toBe(writtenAs(CARD));
   });
 
   it("drops the base path of a site below one", () => {
-    const base = "/themes/pontoon/specimen/";
+    const base = BELOW.baseURL;
     const url = `https://example.org/themes/pontoon/specimen${CARD}`;
-    expect(cardFile(url, base)).toBe(
+    expect(cardFile(url, BELOW)).toBe(
       writtenAs(`/themes/pontoon/specimen${CARD}`, base),
     );
-    expect(cardFile(url, base)).toBe(CARD);
+    expect(cardFile(url, BELOW)).toBe(CARD);
   });
 
   it("decodes escapes the way the prerenderer does", () => {
     const card = "/_og/s/c_DocyardCard,title_Fish+%26+Chips,p_x.png";
-    expect(cardFile(`https://example.org${card}`, "/")).toBe(writtenAs(card));
-    expect(cardFile(`https://example.org${card}`, "/")).toContain("Fish+&+");
+    expect(cardFile(`https://example.org${card}`, ROOT)).toBe(writtenAs(card));
+    expect(cardFile(`https://example.org${card}`, ROOT)).toContain("Fish+&+");
   });
 
   it("is null for an image the prerenderer does not write", () => {
     // Rendered on request by a server, or not a card at all.
-    expect(cardFile("https://example.org/_og/d/c_DocyardCard.png", "/")).toBe(
+    expect(cardFile("https://example.org/_og/d/c_DocyardCard.png", ROOT)).toBe(
       null,
     );
-    expect(cardFile("https://example.org/brand/card.png", "/")).toBe(null);
+    expect(cardFile("https://example.org/brand/card.png", ROOT)).toBe(null);
+  });
+
+  it("is null for an image on another host", () => {
+    expect(cardFile(`https://other.example${CARD}`, ROOT)).toBe(null);
+    expect(cardFile(`http://example.org${CARD}`, ROOT)).toBe(null);
+    // A site without a URL names its cards without an origin.
+    expect(cardFile(`https://example.org${CARD}`, { baseURL: "/" })).toBe(null);
+  });
+
+  it("takes an address without an origin for one on the site", () => {
+    expect(cardFile(CARD, { baseURL: "/" })).toBe(CARD);
+    expect(cardFile(CARD, ROOT)).toBe(CARD);
+  });
+
+  it("takes the site's URL with its path for the origin", () => {
+    const site = { origin: "https://example.org/docs/", baseURL: "/docs/" };
+    expect(cardFile(`https://example.org/docs${CARD}`, site)).toBe(CARD);
   });
 });
 
@@ -91,7 +117,7 @@ describe("withoutBase", () => {
       ),
     );
     expect(withoutBase(route, base)).toBe(
-      cardFile(`https://example.org/themes/pontoon/specimen${CARD}`, base),
+      cardFile(`https://example.org/themes/pontoon/specimen${CARD}`, BELOW),
     );
     expect(withoutBase(CARD, "/")).toBe(CARD);
   });
@@ -107,7 +133,7 @@ describe("missingCards", () => {
 
   it("passes when every card a page names was written", () => {
     const pages = new Map([["/docs/cli", [url(CARD)]]]);
-    expect(missingCards(pages, "/", () => true, new Map())).toEqual([]);
+    expect(missingCards(pages, ROOT, () => true, new Map())).toEqual([]);
   });
 
   it("names the page, the image and the prerenderer's error", () => {
@@ -118,7 +144,7 @@ describe("missingCards", () => {
     const written = new Set(["/_og/s/o_abc.png"]);
     const causes = new Map([[writtenAs(CARD), "[408] Request Timeout"]]);
     expect(
-      missingCards(pages, "/", (file) => written.has(file), causes),
+      missingCards(pages, ROOT, (file) => written.has(file), causes),
     ).toEqual([
       {
         page: "/docs/cli",
@@ -130,7 +156,7 @@ describe("missingCards", () => {
 
   it("says when the prerenderer wrote no file and reported no error", () => {
     const pages = new Map([["/", [url("/_og/s/o_abc.png")]]]);
-    expect(missingCards(pages, "/", () => false, new Map())).toEqual([
+    expect(missingCards(pages, ROOT, () => false, new Map())).toEqual([
       {
         page: "/",
         image: url("/_og/s/o_abc.png"),
@@ -139,11 +165,16 @@ describe("missingCards", () => {
     ]);
   });
 
+  it("ignores a card on another host", () => {
+    const pages = new Map([["/", [`https://other.example${CARD}`]]]);
+    expect(missingCards(pages, ROOT, () => false, new Map())).toEqual([]);
+  });
+
   it("ignores images the prerenderer does not write", () => {
     const pages = new Map([
       ["/", [url("/_og/d/c_DocyardCard.png"), url("/brand/card.png")]],
     ]);
-    expect(missingCards(pages, "/", () => false, new Map())).toEqual([]);
+    expect(missingCards(pages, ROOT, () => false, new Map())).toEqual([]);
   });
 });
 
@@ -244,5 +275,89 @@ describe("createSlots", () => {
     (await c)();
     a();
     expect(ran).toBe(true);
+  });
+});
+
+describe("throttleCards", () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const request = (path: string): CardEvent => ({ path, context: {} });
+
+  // Calls the `request` hook of `event` and tells whether it has returned.
+  function arrive(hooks: ReturnType<typeof createHooks>, event: CardEvent) {
+    const state = { passed: false };
+    const done = hooks.callHook("request", event).then(() => {
+      state.passed = true;
+    });
+    return { state, done };
+  }
+
+  async function twoCards() {
+    const hooks = createHooks();
+    throttleCards(hooks);
+    const first = request(CARD);
+    const second = request("/_og/s/o_second.png");
+    const a = arrive(hooks, first);
+    await a.done;
+    const b = arrive(hooks, second);
+    await tick();
+    return { hooks, first, second, b };
+  }
+
+  it("holds a second card until the first is sent", async () => {
+    const { hooks, first, b } = await twoCards();
+    expect(b.state.passed).toBe(false);
+    await hooks.callHook("beforeResponse", first, { body: "" });
+    await b.done;
+    expect(b.state.passed).toBe(true);
+  });
+
+  it("frees the slot when the response is done", async () => {
+    const { hooks, first, b } = await twoCards();
+    await hooks.callHook("afterResponse", first, { body: "" });
+    await b.done;
+    expect(b.state.passed).toBe(true);
+  });
+
+  it("frees the slot when the request ends in an error", async () => {
+    const { hooks, first, b } = await twoCards();
+    await hooks.callHook("error", new Error("render failed"), {
+      event: first,
+      tags: ["request"],
+    });
+    await b.done;
+    expect(b.state.passed).toBe(true);
+  });
+
+  it("keeps the slot for an error captured during the request", async () => {
+    const { hooks, first, b } = await twoCards();
+    // event.captureError(error) reports the error with the event alone.
+    await hooks.callHook("error", new Error("captured"), { event: first });
+    await tick();
+    expect(b.state.passed).toBe(false);
+    await hooks.callHook("beforeResponse", first, { body: "" });
+    await b.done;
+    expect(b.state.passed).toBe(true);
+  });
+
+  it("frees the slot once for both response hooks", async () => {
+    const { hooks, first, second, b } = await twoCards();
+    const third = arrive(hooks, request("/_og/s/o_third.png"));
+    await hooks.callHook("beforeResponse", first, { body: "" });
+    await hooks.callHook("afterResponse", first, { body: "" });
+    await b.done;
+    await tick();
+    // The second card holds the slot; the first card's two hooks freed it
+    // once, so the third still waits.
+    expect(third.state.passed).toBe(false);
+    await hooks.callHook("beforeResponse", second, { body: "" });
+    await third.done;
+    expect(third.state.passed).toBe(true);
+  });
+
+  it("never holds up a page", async () => {
+    const { hooks } = await twoCards();
+    const page = arrive(hooks, request("/docs/cli"));
+    await tick();
+    expect(page.state.passed).toBe(true);
   });
 });
