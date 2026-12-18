@@ -130,3 +130,17 @@ src = "pets.yaml"
 		t.Errorf("exit %d, output:\n%s", code, errOut)
 	}
 }
+
+func TestExtractOfOneAPIReadsFromTheProjectGivenByRoot(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "pets.yaml", spec)
+	chdir(t, t.TempDir())
+
+	code, _, errOut := docyard(t, "extract", "openapi", "--root", root, "--src", "pets.yaml", "--out", "json")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(root, "json", "pets.docs.json")); err != nil {
+		t.Errorf("the API was not written below the project root: %v", err)
+	}
+}

@@ -6,6 +6,11 @@ and uses its section as the GitHub release notes.
 
 ## 1.0.8
 
+- `docyard versions` reads the git tags of the project given by `--root`
+  (or `DOCYARD_ROOT`, or the directory of the configuration file),
+  not of the current directory's repository.
+  `docyard extract python`, `rust`, `typescript`, and `openapi`
+  likewise take their sources and output directory from `--root`.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
   A `docyard.toml` that still sets `site.unlisted` fails to load

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -20,6 +21,15 @@ type options struct {
 	root   string
 }
 
+func first(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 // project loads the configuration named by the flags, or else by
 // DOCYARD_CONFIG and DOCYARD_ROOT, or else found from the working directory.
 func (o *options) project() (*config.Project, error) {
@@ -27,19 +37,55 @@ func (o *options) project() (*config.Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	first := func(values ...string) string {
-		for _, v := range values {
-			if v != "" {
-				return v
-			}
-		}
-		return ""
-	}
 	return config.Resolve(config.Source{
 		ConfigPath: first(o.config, os.Getenv("DOCYARD_CONFIG")),
 		Root:       first(o.root, os.Getenv("DOCYARD_ROOT")),
 		Dir:        wd,
 	})
+}
+
+// explicitRoot is the directory --root or DOCYARD_ROOT names, as an absolute
+// path, or the working directory when neither is set. A command that needs
+// no configuration file takes its project directory from it.
+func (o *options) explicitRoot() (string, error) {
+	wd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	root := first(o.root, os.Getenv("DOCYARD_ROOT"))
+	switch {
+	case root == "":
+		return wd, nil
+	case filepath.IsAbs(root):
+		return filepath.Clean(root), nil
+	default:
+		return filepath.Join(wd, root), nil
+	}
+}
+
+// projectDir is the project directory of a command that reads no
+// configuration but still belongs to a project: --root, else DOCYARD_ROOT,
+// else the directory of the configuration file named by --config or
+// DOCYARD_CONFIG or found from the working directory, else the working
+// directory.
+func (o *options) projectDir() (string, error) {
+	if first(o.root, os.Getenv("DOCYARD_ROOT")) != "" {
+		return o.explicitRoot()
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	if path := first(o.config, os.Getenv("DOCYARD_CONFIG")); path != "" {
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(wd, path)
+		}
+		return filepath.Dir(path), nil
+	}
+	if path, err := config.Find(wd); err == nil {
+		return filepath.Dir(path), nil
+	}
+	return wd, nil
 }
 
 // New builds the command tree.
@@ -92,7 +138,7 @@ in a project's root describes the project.`,
 		newPypiCmd(opts),
 		newSchemaCmd(),
 		newSiteCmd(opts),
-		newVersionsCmd(),
+		newVersionsCmd(opts),
 	)
 	return root
 }

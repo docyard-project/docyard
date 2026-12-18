@@ -3,7 +3,6 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -11,14 +10,15 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/versions"
 )
 
-func newVersionsCmd() *cobra.Command {
+func newVersionsCmd(opts *options) *cobra.Command {
 	var o versions.Options
 	var extract bool
 	var out, content string
 	cmd := &cobra.Command{
 		Use:   "versions",
 		Short: "Discover versioned documentation slots from git tags",
-		Long: `Reads git tags from the current repository, applies a filter regex,
+		Long: `Reads git tags from the project's repository (--root, else the directory of
+docyard.toml, else the current directory), applies a filter regex,
 groups by granularity, and picks the highest patch release per group.
 With --extract, archives content from each tag into --out/<slug>/ and
 emits each slot's contentDir. Without it, emits only each slot's slug and tag.
@@ -26,11 +26,11 @@ emits each slot's contentDir. Without it, emits only each slot's slug and tag.
 docyard dev and docyard build do this themselves from [versions].`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			wd, err := os.Getwd()
+			dir, err := opts.projectDir()
 			if err != nil {
 				return err
 			}
-			o.Dir = wd
+			o.Dir = dir
 			slots, err := versions.Discover(o)
 			if err != nil {
 				return err
@@ -39,7 +39,7 @@ docyard dev and docyard build do this themselves from [versions].`,
 				if out == "" {
 					return fmt.Errorf("--out is required when --extract is set")
 				}
-				if slots, err = versions.Extract(wd, slots, content, out, cmd.ErrOrStderr()); err != nil {
+				if slots, err = versions.Extract(dir, slots, content, out, cmd.ErrOrStderr()); err != nil {
 					return err
 				}
 			}

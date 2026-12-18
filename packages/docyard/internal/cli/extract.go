@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
@@ -47,28 +46,28 @@ func newExtractCmd(opts *options) *cobra.Command {
 	all.Flags().Bool("strict", false, "Fail an API that reports warnings or errors (also [extract] strict)")
 	all.Flags().Bool("no-cache", false, "Extract every API even when its sources and tools are unchanged")
 
-	python := &cobra.Command{Use: "python", Short: "Extract a Python package's API", Args: cobra.NoArgs, RunE: runExtract(config.LangPython)}
+	python := &cobra.Command{Use: "python", Short: "Extract a Python package's API", Args: cobra.NoArgs, RunE: runExtract(opts, config.LangPython)}
 	python.Flags().String("src", "", "Directory containing the Python package, or a pypi: or git+ source (required)")
 	python.Flags().String("name", "", "Override API name (default: package directory name)")
 	python.Flags().String("entry", "", "Importable package name (default: the src directory name)")
 	python.Flags().String("docstring-style", "", "Docstring style: auto, google, numpy, or sphinx (default: auto)")
 	_ = python.MarkFlagRequired("src")
 
-	typescriptCmd := &cobra.Command{Use: "typescript", Short: "Extract a TypeScript module's API", Args: cobra.NoArgs, RunE: runExtract(config.LangTypeScript)}
+	typescriptCmd := &cobra.Command{Use: "typescript", Short: "Extract a TypeScript module's API", Args: cobra.NoArgs, RunE: runExtract(opts, config.LangTypeScript)}
 	typescriptCmd.Flags().String("src", "", "Entry .ts or .d.ts file, a directory containing index.ts, or an npm: or git+ source (required)")
 	typescriptCmd.Flags().String("name", "", "Override API name (default: entry basename)")
 	typescriptCmd.Flags().String("entry", "", "Entry file below a src directory")
 	typescriptCmd.Flags().String("tsconfig", "", "tsconfig.json to compile with")
 	_ = typescriptCmd.MarkFlagRequired("src")
 
-	rustCmd := &cobra.Command{Use: "rust", Short: "Extract a Rust crate's API", Args: cobra.NoArgs, RunE: runExtract(config.LangRust)}
+	rustCmd := &cobra.Command{Use: "rust", Short: "Extract a Rust crate's API", Args: cobra.NoArgs, RunE: runExtract(opts, config.LangRust)}
 	rustCmd.Flags().String("src", "", "Directory containing Cargo.toml, or a crates: or git+ source (required)")
 	rustCmd.Flags().String("name", "", "Override API name (default: crate package name)")
 	rustCmd.Flags().StringSlice("features", nil, "Cargo features to enable")
 	rustCmd.Flags().Bool("all-features", false, "Enable every cargo feature")
 	_ = rustCmd.MarkFlagRequired("src")
 
-	openapiCmd := &cobra.Command{Use: "openapi", Short: "Extract an OpenAPI 3.x spec as a docyard API", Args: cobra.NoArgs, RunE: runExtract(config.LangOpenAPI)}
+	openapiCmd := &cobra.Command{Use: "openapi", Short: "Extract an OpenAPI 3.x spec as a docyard API", Args: cobra.NoArgs, RunE: runExtract(opts, config.LangOpenAPI)}
 	openapiCmd.Flags().String("src", "", "OpenAPI 3.x spec file (.yaml, .yml, or .json), or its https:// address (required)")
 	openapiCmd.Flags().String("name", "", "Override API name (default: spec file name without the extension and a trailing .openapi or .swagger)")
 	_ = openapiCmd.MarkFlagRequired("src")
@@ -86,8 +85,8 @@ func newExtractCmd(opts *options) *cobra.Command {
 
 // runExtract returns the handler of a single-language extract command: the
 // flags become the [[api]] table a configuration file would hold, and the
-// working directory is the project root.
-func runExtract(language string) func(*cobra.Command, []string) error {
+// project root is --root, else DOCYARD_ROOT, else the working directory.
+func runExtract(opts *options, language string) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, _ []string) error {
 		str := func(name string) string {
 			v, _ := cmd.Flags().GetString(name)
@@ -116,14 +115,18 @@ func runExtract(language string) func(*cobra.Command, []string) error {
 		if err := api.Validate(); err != nil {
 			return err
 		}
-		wd, err := os.Getwd()
+		root, err := opts.explicitRoot()
 		if err != nil {
 			return err
 		}
+		out := str("out")
+		if !filepath.IsAbs(out) {
+			out = filepath.Join(root, out)
+		}
 		strict, _ := cmd.Flags().GetBool("strict")
 		// A single ad-hoc extraction has no project to hold a cache.
-		report := run.ExtractAPIs([]config.API{api}, wd, run.Options{Strict: strict})
-		return finishExtract(cmd, report, str("out"))
+		report := run.ExtractAPIs([]config.API{api}, root, run.Options{Strict: strict})
+		return finishExtract(cmd, report, out)
 	}
 }
 
