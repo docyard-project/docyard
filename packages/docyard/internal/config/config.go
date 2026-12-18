@@ -507,7 +507,9 @@ type Project struct {
 	Preview bool
 }
 
-// Resolve locates and loads a project's configuration.
+// Resolve locates and loads a project's configuration. When only the route
+// rules do not fit the project's files, the project is returned with the
+// error.
 func Resolve(src Source) (*Project, error) {
 	abs := func(p string) string {
 		if filepath.IsAbs(p) {
@@ -548,8 +550,11 @@ func Resolve(src Source) (*Project, error) {
 		return nil, err
 	}
 	project := &Project{Config: cfg, ConfigPath: path, Root: root}
+	// The route rules are checked against the project's files. The project
+	// goes with the error, which wraps a *RouteRulesError, so `docyard check`
+	// can report it among its other problems.
 	if err := project.ValidateRoutes(); err != nil {
-		return nil, err
+		return project, fmt.Errorf("%s:\n%w", path, err)
 	}
 	return project, nil
 }

@@ -30,10 +30,17 @@ func newCheckCmd(opts *options) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			project, err := opts.project()
-			if err != nil {
+			var problems []error
+			// A route rule that does not fit the project's files is one
+			// problem among the others.
+			var routes *config.RouteRulesError
+			switch {
+			case errors.As(err, &routes) && project != nil:
+				problems = append(problems, routes)
+			case err != nil:
 				return err
 			}
-			problems := checkPaths(project)
+			problems = append(problems, checkPaths(project)...)
 			if _, err := site.Env(project, site.DefaultWorkspace(project.Root), nil, os.Getenv); err != nil {
 				problems = append(problems, err)
 			}

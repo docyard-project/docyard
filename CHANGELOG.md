@@ -84,7 +84,10 @@ and uses its section as the GitHub release notes.
   where the pattern is checked against the pages of the project
   (the content files at the addresses the theme gives them,
   the home page, the blog and papers listings, the license and cookie pages,
-  and every page of each API),
+  every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
+  `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes),
+  with a file name the command cannot spell as the theme does
+  (beyond printable ASCII, or with a colon) standing for any name,
   and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
   without `content_runtime = "d1"`, where any pattern but Nuxt's own is rejected.
   Neither can serve a page it did not prerender, so such a page answered 404.

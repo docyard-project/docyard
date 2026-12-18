@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -18,6 +17,11 @@ import (
 // (the include glob of templates/site/content.config.ts).
 var pageExtensions = map[string]bool{".md": true, ".qmd": true, ".ipynb": true, ".mdoc": true, ".markdoc": true}
 
+// PageExtensions lists the file extensions of pages.
+func PageExtensions() []string {
+	return sortedKeys(pageExtensions)
+}
+
 var (
 	// A version-like name keeps its numbers: "1.2.x", "2024".
 	versionLikeName = regexp.MustCompile(`^\d+(?:\.\d+)*(?:\.x)?$`)
@@ -28,31 +32,15 @@ var (
 	whitespace      = regexp.MustCompile(`\s+`)
 )
 
-// slugReplacements are the characters the slug of a path segment spells out
-// before it drops the ones a slug does not keep.
+// slugReplacements are the ASCII characters the slug of a path segment spells
+// out before it drops the ones a slug does not keep.
 var slugReplacements = map[rune]string{
 	'$': "dollar", '%': "percent", '&': "and", '<': "less", '>': "greater", '|': "or",
-	'ß': "ss", 'Æ': "AE", 'æ': "ae", 'Ð': "D", 'ð': "d", 'Þ': "TH", 'þ': "th", 'Œ': "OE", 'œ': "oe",
 }
 
-func init() {
-	for letters, plain := range map[string]string{
-		"ÀÁÂÃÄÅĀĂĄ": "A", "àáâãäåāăą": "a", "ÇĆČ": "C", "çćč": "c", "ĎĐ": "D", "ďđ": "d",
-		"ÈÉÊËĒĖĘĚ": "E", "èéêëēėęě": "e", "ĞĢ": "G", "ğģ": "g", "ÌÍÎÏĨĪĮİ": "I", "ìíîïĩīįı": "i",
-		"ĶĻĽŁ": "L", "ķļľł": "l", "ÑŃŅŇ": "N", "ñńņň": "n", "ÒÓÔÕÖØŌŐ": "O", "òóôõöøōő": "o",
-		"ŔŘ": "R", "ŕř": "r", "ŚŞŠ": "S", "śşš": "s", "ŢŤ": "T", "ţť": "t", "ÙÚÛÜŨŪŮŰŲ": "U", "ùúûüũūůűų": "u",
-		"ÝŶŸ": "Y", "ýÿŷ": "y", "ŹŻŽ": "Z", "źżž": "z",
-	} {
-		for _, r := range letters {
-			slugReplacements[r] = plain
-		}
-	}
-}
-
-// slugify spells a path segment the way the content collection does: lower
-// case, with spaces and hyphens as hyphens, and without the characters a slug
-// does not keep. Only the Latin letters have their plain spelling here; any
-// other character that the collection spells out is dropped.
+// slugify spells an ASCII path segment the way the content collection does:
+// lower case, with spaces and hyphens as hyphens, and without the characters a
+// slug does not keep.
 func slugify(s string) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -69,6 +57,24 @@ func slugify(s string) string {
 	return strings.ToLower(slug)
 }
 
+// unknownSegment stands for a path segment whose address the command cannot
+// compute: one with a character beyond printable ASCII, which the collection
+// spells with a table of some 640 characters (and with its own idea of white
+// space), or a colon, which splits the path. It matches any pattern segment,
+// so a rule that might match the page is rejected rather than missed. It is
+// not a character an address can hold.
+const unknownSegment = "?"
+
+// spellable reports whether the address of a path segment can be computed.
+func spellable(segment string) bool {
+	for _, r := range segment {
+		if r < 0x20 || r > 0x7e || r == ':' {
+			return false
+		}
+	}
+	return true
+}
+
 // refineSegment drops the ordering number of a path segment ("2.docs" is
 // "docs") and turns an index file into the directory itself.
 func refineSegment(name string) string {
@@ -82,7 +88,8 @@ func refineSegment(name string) string {
 
 // ContentAddress is the address the content collection gives the page in the
 // file rel, a slash-separated path below the content directory, or false when
-// the collection does not read the file.
+// the collection does not read the file. A segment that cannot be computed
+// (see unknownSegment) is "?".
 func ContentAddress(rel string) (string, bool) {
 	ext := path.Ext(rel)
 	if !pageExtensions[ext] || ext == rel {
@@ -90,7 +97,11 @@ func ContentAddress(rel string) (string, bool) {
 	}
 	segments := strings.Split(strings.TrimSuffix(rel, ext), "/")
 	for i, segment := range segments {
-		segments[i] = slugify(refineSegment(segment))
+		if spellable(segment) {
+			segments[i] = slugify(refineSegment(segment))
+		} else {
+			segments[i] = unknownSegment
+		}
 	}
 	address := strings.TrimSuffix(strings.Join(segments, "/"), "/")
 	return "/" + strings.TrimPrefix(address, "/"), true
@@ -113,25 +124,45 @@ func (s Site) ContentExclude() []string {
 	return exclude
 }
 
-// siteAddresses are the addresses of the pages a build writes.
+// siteAddresses are the addresses of what a build writes.
 type siteAddresses struct {
 	// pages are the addresses of single pages.
 	pages []string
 	// subtrees are addresses whose page and every page below are written.
 	subtrees []string
+	// files are the addresses of files that are not pages.
+	files []string
 }
 
-// addresses lists the pages a build of the project writes: the content files
-// (as the content collection maps them), the home page, the blog and papers
-// listings, the pages the command generates, and the API pages. It reports
-// false when the project has pages it cannot know from its files: an
-// application of its own, or the content of other versions.
+// addresses lists what a static build of the project writes: the content
+// files (as the content collection maps them), the home page, the blog and
+// papers listings, the pages the command generates, the API pages, and the
+// generated files that are not pages. It reports false when the project has
+// pages it cannot know from its files: an application of its own, or the
+// content of other versions.
 func (p *Project) addresses() (siteAddresses, bool, error) {
 	c := p.Config
 	if c.Site.NuxtProject != "" || c.Versions != nil {
 		return siteAddresses{}, false, nil
 	}
-	set := siteAddresses{pages: []string{"/", "/blog", "/papers"}}
+	set := siteAddresses{
+		pages: []string{"/", "/blog", "/papers"},
+		files: slices.Clone(c.Render.Prerender),
+	}
+	set.files = append(set.files, "/llms.txt", "/llms-full.txt", "/blog/rss.xml")
+	// The sitemap needs the site URL, and robots.txt, which names it, the
+	// root of a host; a project's own robots.txt is copied as it is.
+	if !p.Preview && c.Site.WantsSitemap() && c.Site.URL != "" {
+		set.files = append(set.files, "/sitemap.xml")
+		if c.Site.BasePath() == "/" {
+			set.files = append(set.files, "/robots.txt")
+		}
+	}
+	if c.Site.Assets != "" {
+		if _, err := os.Stat(filepath.Join(p.Root, c.Site.Assets, "robots.txt")); err == nil {
+			set.files = append(set.files, "/robots.txt")
+		}
+	}
 	// The license page has a card for each license the project declares or
 	// keeps a file for.
 	licenses, _ := legal.Licenses(p.Root)
@@ -150,34 +181,58 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 	for _, glob := range c.Site.ContentExclude() {
 		skip[strings.TrimSuffix(glob, "/**")] = true
 	}
-	err := filepath.WalkDir(content, func(file string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if os.IsNotExist(err) && file == content {
-				return nil
-			}
-			return err
-		}
-		rel, err := filepath.Rel(content, file)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if rel == ".git" || rel == WorkspaceDir || d.Name() == "node_modules" || skip[rel] {
-				return filepath.SkipDir
-			}
-			return nil
-		}
+	err := walkContent(content, "", skip, nil, func(rel string) {
 		if address, ok := ContentAddress(rel); ok {
 			set.pages = append(set.pages, address)
 		}
-		return nil
 	})
 	if err != nil {
 		return siteAddresses{}, false, fmt.Errorf("reading the pages in %s: %w", content, err)
 	}
 	sort.Strings(set.pages)
 	return set, true, nil
+}
+
+// walkContent calls visit with the slash-separated path, below root, of every
+// file under root/rel. It follows symbolic links, as the content collection's
+// file search does, but not into a directory it is already inside. A missing
+// root has no files.
+func walkContent(root, rel string, skip map[string]bool, inside []string, visit func(rel string)) error {
+	dir := filepath.Join(root, filepath.FromSlash(rel))
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if slices.Contains(inside, real) {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	inside = append(inside, real)
+	for _, entry := range entries {
+		child := path.Join(rel, entry.Name())
+		info, err := os.Stat(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			continue // a link to nothing
+		}
+		switch {
+		case info.IsDir():
+			if child == ".git" || child == WorkspaceDir || entry.Name() == "node_modules" || skip[child] {
+				continue
+			}
+			if err := walkContent(root, child, skip, inside, visit); err != nil {
+				return err
+			}
+		default:
+			visit(child)
+		}
+	}
+	return nil
 }
 
 // segments splits an address or a route rule pattern into path segments; the
@@ -203,7 +258,7 @@ func patternMatches(pattern string, address []string) bool {
 }
 
 func segmentMatches(pattern, segment string) bool {
-	return pattern == "*" || strings.HasPrefix(pattern, ":") || pattern == segment
+	return segment == unknownSegment || pattern == "*" || strings.HasPrefix(pattern, ":") || pattern == segment
 }
 
 // patternReaches reports whether a route rule pattern matches the page at the
@@ -221,55 +276,77 @@ func patternReaches(pattern string, address []string) bool {
 	return len(parts) == len(address)
 }
 
-// firstPage returns the address of a page a route rule pattern matches, the
-// page itself or its payload (the _payload.json file beside it).
-func (s siteAddresses) firstPage(pattern string) (string, bool) {
+// firstMatch describes a page or file that a route rule pattern matches: a
+// page itself or its payload (the _payload.json file beside it), the pages
+// below an API, or a generated file.
+func (s siteAddresses) firstMatch(pattern string) (string, bool) {
 	for _, page := range s.pages {
 		address, payload := segments(page), []string{"_payload.json"}
 		if page != "/" {
 			payload = append(slices.Clone(address), "_payload.json")
 		}
 		if patternMatches(pattern, address) || patternMatches(pattern, payload) {
-			return page, true
+			if strings.Contains(page, unknownSegment) {
+				return fmt.Sprintf("may match the page %q, whose file name the command cannot spell as the theme does", page), true
+			}
+			return fmt.Sprintf("matches the page %q", page), true
 		}
 	}
 	for _, subtree := range s.subtrees {
 		if patternReaches(pattern, segments(subtree)) {
-			return subtree, true
+			return fmt.Sprintf("matches the page %q", subtree), true
+		}
+	}
+	for _, file := range s.files {
+		if patternMatches(pattern, segments(file)) {
+			return fmt.Sprintf("matches the file %q", file), true
 		}
 	}
 	return "", false
 }
 
+// RouteRulesError lists the route rules of a static build that keep a page or
+// a generated file from being written.
+type RouteRulesError struct {
+	Problems []string
+}
+
+func (e *RouteRulesError) Error() string { return strings.Join(e.Problems, "\n") }
+
 // ValidateRoutes reports the route rules of a static build that keep a page
 // from being prerendered, which needs the project's files; a static build
-// serves only the pages it prerenders.
+// serves only what it prerenders. The error is a *RouteRulesError.
 func (p *Project) ValidateRoutes() error {
 	r := p.Config.Render
 	if r.Mode != "static" {
+		return nil
+	}
+	var patterns []string
+	for _, pattern := range sortedKeys(r.RouteRules) {
+		if r.RouteRules[pattern]["prerender"] == false {
+			patterns = append(patterns, pattern)
+		}
+	}
+	if len(patterns) == 0 {
 		return nil
 	}
 	set, known, err := p.addresses()
 	if err != nil {
 		return err
 	}
-	const reason = "a static build serves only the pages it prerenders; render.mode = \"hybrid\" renders the others on request (with render.content_runtime = \"d1\" on Cloudflare)"
+	const reason = "a static build serves only what it prerenders; render.mode = \"hybrid\" renders the others on request (with render.content_runtime = \"d1\" on Cloudflare)"
 	var problems []string
-	for _, pattern := range sortedKeys(r.RouteRules) {
-		if r.RouteRules[pattern]["prerender"] != false {
-			continue
-		}
+	for _, pattern := range patterns {
 		if known {
-			if page, ok := set.firstPage(pattern); ok {
-				problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but it matches the page %q, and %s", pattern, page, reason))
+			if what, ok := set.firstMatch(pattern); ok {
+				problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but it %s, and %s", pattern, what, reason))
 			}
 		} else if mayMatchContentPage(pattern) {
 			problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but %s", pattern, reason))
 		}
 	}
-	sort.Strings(problems)
 	if len(problems) > 0 {
-		return fmt.Errorf("%s:\n%s", p.ConfigPath, strings.Join(problems, "\n"))
+		return &RouteRulesError{Problems: problems}
 	}
 	return nil
 }

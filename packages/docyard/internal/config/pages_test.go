@@ -1,9 +1,11 @@
 package config_test
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -11,50 +13,76 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 )
 
-// The addresses are what the content collection of the theme gives the same
-// file names (its path-meta transformer and slugify, run on them).
+// The fixture of file names and addresses is also read by the theme's test of
+// the content collection (packages/docyard-theme/nitro/contentAddresses.test.ts),
+// which computes each address with the collection's own code.
 func TestContentAddress(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "content-addresses.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct{ Exact [][2]string }
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.Exact) < 50 {
+		t.Fatalf("only %d cases in the fixture", len(fixture.Exact))
+	}
+	for _, c := range fixture.Exact {
+		if got, ok := config.ContentAddress(c[0]); !ok || got != c[1] {
+			t.Errorf("ContentAddress(%q) = %q, %v; want %q", c[0], got, ok, c[1])
+		}
+	}
+}
+
+// A name with a character beyond printable ASCII, or a colon, is spelled by
+// the collection in ways the command does not copy, so its segment stands for
+// any name ("?").
+func TestContentAddressMarksNamesItCannotSpell(t *testing.T) {
 	cases := []struct{ file, want string }{
-		{"index.md", "/"},
-		{"2.docs/index.md", "/docs"},
-		{"2.docs/5.nix.md", "/docs/nix"},
-		{"3.themes/almanac.md", "/themes/almanac"},
-		{"1.getting-started.md", "/getting-started"},
-		{"About Us.md", "/about-us"},
-		{"Café.md", "/cafe"},
-		{"a_b.md", "/a_b"},
-		{"A.B.md", "/a.b"},
-		{"v1.2.x/index.md", "/v1.2.x"},
-		{"1.0/page.md", "/1.0/page"},
-		{"2024.md", "/2024"},
-		{"10.2.intro.md", "/2.intro"},
-		{"faq (old).md", "/faq-(old)"},
-		{"index.draft.md", "/"},
-		{"page.draft.md", "/page"},
-		{"x/Y Z/Q!.md", "/x/y-z/q!"},
-		{"docs.v2/index.md", "/docs.v2"},
-		{"_hidden/x.md", "/_hidden/x"},
-		{".dot/x.md", "/.dot/x"},
-		{"a/2.b/3.index.qmd", "/a/b"},
-		{"100.md", "/100"},
-		{"a@b.md", "/a@b"},
-		{"a&b.md", "/aandb"},
-		{"a#b.md", "/ab"},
-		{"ü.ipynb", "/u"},
-		{"Ünïcode ß.md", "/unicode-ss"},
-		{"a--b.md", "/a-b"},
-		{"a - b.md", "/a-b"},
-		{"index/x.md", "/x"},
-		{"1.2.x/2.y.md", "/1.2.x/y"},
-		{"4.authoring/2.citations.qmd", "/authoring/citations"},
-		{"x.mdoc", "/x"},
-		{"y.markdoc", "/y"},
-		{"50%.md", "/50percent"},
-		{"ÆØÅ.md", "/aeoa"},
+		{"Đorđe.md", "/?"},
+		{"Привет.md", "/?"},
+		{"Привет/index.md", "/?"},
+		{"Привет/page.md", "/?/page"},
+		{"2.docs/Привет/3.page.md", "/docs/?/page"},
+		{"a\u00a0b.md", "/?"},
+		{"a\u2003b.md", "/?"},
+		{"a\vb.md", "/?"},
+		{"a:b.md", "/?"},
+		{"sub/a:b/c.md", "/sub/?/c"},
+		{"Café.md", "/?"},
+		{"it’s.md", "/?"},
+		{"a–b.md", "/?"},
+		{"Ķ.md", "/?"},
 	}
 	for _, c := range cases {
 		if got, ok := config.ContentAddress(c.file); !ok || got != c.want {
 			t.Errorf("ContentAddress(%q) = %q, %v; want %q", c.file, got, ok, c.want)
+		}
+	}
+}
+
+// The extensions of the pages the command counts are the ones the theme's
+// collection includes.
+func TestPageExtensionsAreTheCollectionsInclude(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "templates", "site", "content.config.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	includes := regexp.MustCompile(`include:\s*"\*\*/\*\.\{([^}]*)\}"`).FindAllStringSubmatch(string(raw), -1)
+	if len(includes) == 0 {
+		t.Fatal("no include glob in the content collection")
+	}
+	for _, m := range includes {
+		var want []string
+		for _, ext := range strings.Split(m[1], ",") {
+			want = append(want, "."+ext)
+		}
+		got := config.PageExtensions()
+		slices.Sort(want)
+		slices.Sort(got)
+		if !slices.Equal(want, got) {
+			t.Errorf("the collection includes %v, the command counts %v", want, got)
 		}
 	}
 }
@@ -260,5 +288,115 @@ func TestStaticBuildAcceptsRulesForAMissingLicensePage(t *testing.T) {
 	}
 	if _, err := project(t, rule("/legal/**"), "docs/guide.md", "LICENSE"); err == nil {
 		t.Error("accepted with a license file at the root")
+	}
+}
+
+func TestStaticBuildRejectsRulesThatMayMatchAPageItCannotSpell(t *testing.T) {
+	tree := []string{"docs/Привет/page.md", "docs/Đorđe.md", "docs/ok.md"}
+	for _, pattern := range []string{"/other/**", "/anything", "/*/page", "/Đorđe"} {
+		_, err := project(t, rule(pattern), tree...)
+		if err == nil || !strings.Contains(err.Error(), "may match the page") {
+			t.Errorf("%s: want an error that it may match a page, got %v", pattern, err)
+		}
+	}
+	// What it can spell still narrows the match.
+	if _, err := project(t, rule("/ok/deeper/**"), tree...); err != nil {
+		t.Errorf("rejected a rule below a page it can spell: %v", err)
+	}
+}
+
+// What the build writes besides pages counts as well.
+func TestStaticBuildRejectsRulesForGeneratedFiles(t *testing.T) {
+	site := "[site]\nurl = \"https://example.org\"\n"
+	cases := []struct{ name, toml, pattern, file string }{
+		{"llms.txt", "", "/llms.txt", "/llms.txt"},
+		{"llms-full.txt", "", "/llms-*", ""},
+		{"the blog feed", "", "/blog/rss.xml", "/blog/rss.xml"},
+		{"the sitemap", site, "/sitemap.xml", "/sitemap.xml"},
+		{"robots.txt", site, "/robots.txt", "/robots.txt"},
+		{"a route to prerender", "[render]\nprerender = [\"/extra.json\"]\n", "/extra.json", "/extra.json"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := project(t, c.toml+rule(c.pattern), "docs/guide.md")
+			if c.file == "" {
+				if err != nil {
+					t.Errorf("rejected %s: %v", c.pattern, err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), `matches the file "`+c.file+`"`) {
+				t.Errorf("want an error that it matches the file %s, got %v", c.file, err)
+			}
+		})
+	}
+	t.Run("a sitemap that is not written", func(t *testing.T) {
+		for _, toml := range []string{"", site + "sitemap = false\n"} {
+			if _, err := project(t, toml+rule("/sitemap.xml"), "docs/guide.md"); err != nil {
+				t.Errorf("rejected a rule for a sitemap the build does not write: %v", err)
+			}
+		}
+	})
+	t.Run("robots.txt below a path", func(t *testing.T) {
+		toml := "[site]\nurl = \"https://example.org/docs/\"\n" + rule("/robots.txt")
+		if _, err := project(t, toml, "docs/guide.md"); err != nil {
+			t.Errorf("rejected: %v", err)
+		}
+	})
+	t.Run("a robots.txt of the project", func(t *testing.T) {
+		toml := "[site]\nassets = \"public\"\n" + rule("/robots.txt")
+		if _, err := project(t, toml, "docs/guide.md", "public/robots.txt"); err == nil {
+			t.Error("accepted")
+		}
+	})
+}
+
+func TestStaticBuildFollowsLinksInTheContentDirectory(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "shared/linked.md", "x")
+	write(t, root, "docs/index.md", "x")
+	if err := os.Symlink(filepath.Join(root, "shared"), filepath.Join(root, "docs", "folder")); err != nil {
+		t.Skip("no symbolic links:", err)
+	}
+	// A link back to the directory above must not loop; one to nothing is skipped.
+	if err := os.Symlink(filepath.Join(root, "docs"), filepath.Join(root, "docs", "folder", "back")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "missing"), filepath.Join(root, "docs", "gone")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "shared", "linked.md"), filepath.Join(root, "docs", "alias.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, pattern := range []string{"/folder/linked", "/alias"} {
+		path := write(t, root, "docyard.toml", rule(pattern))
+		if _, err := config.Resolve(config.Source{ConfigPath: path, Dir: root}); err == nil {
+			t.Errorf("accepted %s, the address of a page behind a link", pattern)
+		}
+	}
+	path := write(t, root, "docyard.toml", rule("/folder/back/nothing"))
+	if _, err := config.Resolve(config.Source{ConfigPath: path, Dir: root}); err != nil {
+		t.Errorf("rejected a rule for no page: %v", err)
+	}
+}
+
+// The content directory is read only when a rule opts a route out.
+func TestStaticBuildReadsNoFilesWithoutAnOptOut(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "docs/guide.md", "x")
+	if err := os.Chmod(filepath.Join(root, "docs"), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(filepath.Join(root, "docs"), 0o755) })
+	if _, err := os.ReadDir(filepath.Join(root, "docs")); err == nil {
+		t.Skip("the directory is readable anyway (running as root)")
+	}
+	path := write(t, root, "docyard.toml", "[render.route_rules.\"/a/**\"]\nprerender = true\n")
+	if _, err := config.Resolve(config.Source{ConfigPath: path, Dir: root}); err != nil {
+		t.Errorf("read the content directory without an opt-out: %v", err)
+	}
+	path = write(t, root, "docyard.toml", rule("/a/**"))
+	if _, err := config.Resolve(config.Source{ConfigPath: path, Dir: root}); err == nil {
+		t.Error("an unreadable content directory was taken for an empty one")
 	}
 }
