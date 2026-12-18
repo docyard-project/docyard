@@ -76,6 +76,14 @@ and uses its section as the GitHub release notes.
   and a `docyard.package` without a version.
   The starters in `templates/` come with a lock.
   `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
+- `site.design` may name a DESIGN.md in a Git repository
+  (`git+https://…@<tag>#path/DESIGN.md`).
+  `docyard.lock` pins its commit;
+  `docyard update design` moves it.
+  `--source design=<dir>` uses a working copy instead,
+  and `docyard site export` reads it from the source cache or `--source` without network access.
+  `docyard check` prints the commit of the design, or the directory `--source` gave,
+  and the settings it supplies.
 - The tree of a git source, or of a local source read at a tag, is the same on every machine:
   the user's git attributes file (`core.attributesFile`, or `~/.config/git/attributes`)
   no longer drops or rewrites files in it.

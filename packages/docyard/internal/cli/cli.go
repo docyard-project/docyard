@@ -19,10 +19,11 @@ import (
 
 // options are the flags every command that reads a project shares.
 type options struct {
-	config string
-	root   string
-	lock   string
-	locked bool
+	config  string
+	root    string
+	lock    string
+	locked  bool
+	sources []string
 }
 
 func first(values ...string) string {
@@ -49,14 +50,20 @@ func (o *options) project() (*config.Project, error) {
 }
 
 // depsOptions is how the flags, or else DOCYARD_LOCK, ask deps to treat the lock:
-// its path, the running Docyard, and where messages go.
-func (o *options) depsOptions(cmd *cobra.Command, mode deps.Mode) deps.Options {
+// its path, the directories --source puts in place of locked trees,
+// the running Docyard, and where messages go.
+func (o *options) depsOptions(cmd *cobra.Command, mode deps.Mode) (deps.Options, error) {
+	sources, err := deps.ParseSources(o.sources)
+	if err != nil {
+		return deps.Options{}, err
+	}
 	return deps.Options{
 		LockPath: first(o.lock, os.Getenv("DOCYARD_LOCK")),
 		Mode:     mode,
+		Sources:  sources,
 		Version:  version.Version,
 		Log:      cmd.ErrOrStderr(),
-	}
+	}, nil
 }
 
 // buildMode is the lock mode of build, dev, deploy, and check:
@@ -74,7 +81,11 @@ func (o *options) load(cmd *cobra.Command, mode deps.Mode) (*config.Project, *de
 	if err != nil {
 		return nil, nil, err
 	}
-	res, err := deps.Resolve(p, o.depsOptions(cmd, mode))
+	do, err := o.depsOptions(cmd, mode)
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := deps.Resolve(p, do)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -148,6 +159,7 @@ in a project's root describes the project.`,
 	root.PersistentFlags().StringVar(&opts.root, "root", "", "Project directory its paths refer to (default: the file's directory; or $DOCYARD_ROOT)")
 	root.PersistentFlags().StringVar(&opts.lock, "lock", "", "Path to docyard.lock (default: beside the configuration file; or $DOCYARD_LOCK)")
 	root.PersistentFlags().BoolVar(&opts.locked, "locked", false, "Never write docyard.lock and fail when it is missing, out of date, or names another Docyard version; on when CI is set to anything but false or 0")
+	root.PersistentFlags().StringArrayVar(&opts.sources, "source", nil, "Use this directory instead of the locked source <role> (design), given as role=dir; repeatable")
 	// Where the programs docyard runs are. This differs per machine, so it is
 	// given on the command line or in the environment, never in docyard.toml.
 	located := map[string]*string{}

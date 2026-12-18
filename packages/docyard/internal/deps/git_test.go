@@ -529,3 +529,14 @@ func TestWriteModeRepinsAShortCommit(t *testing.T) {
 	}
 	wantDesignIn(t, p, cachedTree(t, r, r.Head(), cache))
 }
+
+// Peek mode reads no tree, so a --source directory has nothing to replace.
+func TestPeekModeRefusesASourceDirectory(t *testing.T) {
+	r := designRepo(t)
+	load, path := designProject(t, r.Src()+"@design-v1#brand/DESIGN.md")
+	work := t.TempDir()
+	o := gitOptions(path, Peek, t.TempDir())
+	o.Sources = map[string]string{"design": work}
+	_, err := Resolve(load(), o)
+	wantError(t, err, "--source design="+work+": this command reads no source's tree, so there is nothing to replace")
+}

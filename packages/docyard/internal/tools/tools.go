@@ -24,7 +24,7 @@ var purpose = map[string]string{
 	"bun":    "the Bun that installs the site's dependencies",
 	"npm":    "the npm that installs the site's dependencies when there is no Bun",
 	"cargo":  "the cargo that extracts Rust APIs",
-	"git":    "the git that reads past versions and publishes",
+	"git":    "the git that fetches git sources, reads past versions, and publishes",
 	"uv":     "the uv that builds packages for the Python index",
 }
 

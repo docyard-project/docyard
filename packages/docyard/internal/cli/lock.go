@@ -29,7 +29,11 @@ the file: builds in CI or with --locked fail without it.`,
 			if err != nil {
 				return err
 			}
-			res, err := deps.Lock(project, opts.depsOptions(cmd, deps.Write))
+			do, err := opts.depsOptions(cmd, deps.Write)
+			if err != nil {
+				return err
+			}
+			res, err := deps.Lock(project, do)
 			if err != nil {
 				return err
 			}
@@ -52,7 +56,11 @@ moves only forward.`,
 			if err != nil {
 				return err
 			}
-			res, err := deps.Update(project, names, opts.depsOptions(cmd, deps.Write))
+			do, err := opts.depsOptions(cmd, deps.Write)
+			if err != nil {
+				return err
+			}
+			res, err := deps.Update(project, names, do)
 			if err != nil {
 				return err
 			}

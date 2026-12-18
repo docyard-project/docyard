@@ -37,7 +37,11 @@ uses git's own access, such as a deploy key.`,
 			if err := deployable(project.Config); err != nil {
 				return err
 			}
-			if _, err := deps.Resolve(project, opts.depsOptions(cmd, opts.buildMode())); err != nil {
+			do, err := opts.depsOptions(cmd, opts.buildMode())
+			if err != nil {
+				return err
+			}
+			if _, err := deps.Resolve(project, do); err != nil {
 				return err
 			}
 			if !noBuild {

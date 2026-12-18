@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,14 +35,23 @@ func newCheckCmd(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			do, err := opts.depsOptions(cmd, opts.buildMode())
+			if err != nil {
+				return err
+			}
 			// A lock problem is one of the problems, so the report lists the others too.
 			var problems []error
-			if _, err := deps.Resolve(project, opts.depsOptions(cmd, opts.buildMode())); err != nil {
-				problems = append(problems, err)
+			res, resolveErr := deps.Resolve(project, do)
+			if resolveErr != nil {
+				problems = append(problems, resolveErr)
 			}
 			problems = append(problems, checkPaths(project)...)
-			if _, err := site.Env(project, site.DefaultWorkspace(project.Root), nil, os.Getenv); err != nil {
-				problems = append(problems, err)
+			// A git design that did not resolve is still its src, not a file;
+			// the lock's problem already covers it.
+			if resolveErr == nil || !strings.HasPrefix(project.Config.Site.Design, "git+") {
+				if _, err := site.Env(project, site.DefaultWorkspace(project.Root), nil, os.Getenv); err != nil {
+					problems = append(problems, err)
+				}
 			}
 			if !skipTools {
 				problems = append(problems, checkTools(project.Config)...)
@@ -49,6 +59,7 @@ func newCheckCmd(opts *options) *cobra.Command {
 			if len(problems) > 0 {
 				return fmt.Errorf("%s:\n%w", project.ConfigPath, errors.Join(problems...))
 			}
+			printOrigins(cmd.OutOrStdout(), res.Origins)
 			fmt.Fprintf(cmd.OutOrStdout(), "ok: %s\n", project.ConfigPath)
 			return nil
 		},
@@ -155,4 +166,21 @@ func pythonImports(module string) bool {
 		return false
 	}
 	return exec.Command(path, "-c", "import "+module).Run() == nil
+}
+
+// printOrigins writes where each remote source that supplied settings came
+// from, and the settings it supplied, one per indented line:
+// the first 12 hex digits of its locked commit,
+// or the directory --source put in its place.
+func printOrigins(w io.Writer, origins []deps.Origin) {
+	for _, o := range origins {
+		if o.Dir != "" {
+			fmt.Fprintf(w, "%s: %s from %s\n", o.Role, o.Src, o.Dir)
+		} else {
+			fmt.Fprintf(w, "%s: %s at %s\n", o.Role, o.Src, o.Commit[:12])
+		}
+		for _, key := range o.Keys {
+			fmt.Fprintf(w, "  %s\n", key)
+		}
+	}
 }

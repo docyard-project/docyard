@@ -36,6 +36,7 @@ const (
 	// Peek is for extract all: read the lock if current,
 	// never write, never fetch, never fail on it,
 	// and leave the project's design as written.
+	// It refuses Options.Sources, since it reads no tree.
 	Peek
 )
 
@@ -199,6 +200,11 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		}
 		return res, nil
 	case Peek:
+		for _, role := range gitRoles {
+			if dir, ok := o.Sources[role]; ok {
+				return nil, fmt.Errorf("--source %s=%s: this command reads no source's tree, so there is nothing to replace", role, dir)
+			}
+		}
 		return peek(newTarget(p, o), want), nil
 	}
 	return nil, fmt.Errorf("unknown lock mode %d", o.Mode)

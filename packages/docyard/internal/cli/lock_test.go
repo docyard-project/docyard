@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 )
 
@@ -353,5 +354,168 @@ func TestInitWithCILeavesNoLockWhenTheWorkflowFails(t *testing.T) {
 	}
 	if exists(t, filepath.Join(root, "docyard.lock")) {
 		t.Fatal("init --ci left the lock behind after the workflow failed")
+	}
+}
+
+// designFiles are the files of a design repository.
+var designFiles = map[string]string{
+	"brand/DESIGN.md": "# Brand\n",
+	"brand/extra.css": "a { color: red }\n",
+}
+
+// privateCache gives the test a source cache of its own,
+// through the user cache directory, and returns it.
+func privateCache(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CACHE_HOME", dir)
+	return dir
+}
+
+// gitDesignProject makes a design repository tagged design-v1
+// and a project whose site.design is in it, and returns the project,
+// the design's src, and the repository.
+func gitDesignProject(t *testing.T) (root, src string, r *gittest.Repo) {
+	t.Helper()
+	r = gittest.New(t, designFiles)
+	r.Tag(t, "design-v1")
+	src = r.Src() + "@design-v1#brand/DESIGN.md"
+	root = checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\ndesign = \""+src+"\"\n")
+	return root, src, r
+}
+
+// workTree writes the design's files into a new directory,
+// as a working copy of the repository.
+func workTree(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range designFiles {
+		put(t, dir, name, body)
+	}
+	return dir
+}
+
+// failingGit makes git a program that logs each call and fails,
+// and returns the flag that names it and the log.
+func failingGit(t *testing.T) (flag, log string) {
+	t.Helper()
+	log = gittest.Failing(t)
+	return "--git=" + filepath.Join(filepath.Dir(log), "git"), log
+}
+
+func noGitCalls(t *testing.T, log string) {
+	t.Helper()
+	if calls := gittest.Calls(t, log); len(calls) != 0 {
+		t.Errorf("git ran: %q", calls)
+	}
+}
+
+func TestCheckNamesTheDesignsCommit(t *testing.T) {
+	privateCache(t)
+	root, src, r := gitDesignProject(t)
+	code, out, errOut := docyard(t, "check", "--root", root, "--skip-tools")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	want := "design: " + src + " at " + r.Head()[:12] + "\n  site.design\nok: "
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout lacks %q:\n%s", want, out)
+	}
+}
+
+// check names the directory --source put in place of the locked tree,
+// not the locked commit.
+func TestCheckNamesTheSourceDirectory(t *testing.T) {
+	privateCache(t)
+	root, src, _ := gitDesignProject(t)
+	work := workTree(t)
+	code, out, errOut := docyard(t, "check", "--root", root, "--skip-tools", "--source", "design="+work)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	want := "design: " + src + " from " + work + "\n  site.design\nok: "
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout lacks %q:\n%s", want, out)
+	}
+}
+
+// A git design whose lock is out of date is reported once, by the lock,
+// and not again as a design that is not a file.
+func TestCheckReportsAStaleGitDesignOnce(t *testing.T) {
+	privateCache(t)
+	t.Setenv("CI", "true")
+	root, _, _ := gitDesignProject(t)
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools")
+	if code != 1 || !strings.Contains(errOut, "docyard.lock is missing; run docyard lock") {
+		t.Fatalf("exit %d, want 1 and an error naming docyard lock:\n%s", code, errOut)
+	}
+	if strings.Contains(errOut, "is neither a file") {
+		t.Errorf("check reports the design a second time:\n%s", errOut)
+	}
+}
+
+func TestSiteExportReadsTheCache(t *testing.T) {
+	privateCache(t)
+	root, _, _ := gitDesignProject(t)
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	git, log := failingGit(t)
+	code, _, errOut := docyard(t, "site", "export", filepath.Join(t.TempDir(), "app"), "--root", root, git)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	noGitCalls(t, log)
+}
+
+func TestSiteExportWithASourceDirectory(t *testing.T) {
+	privateCache(t)
+	root, _, _ := gitDesignProject(t)
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	// Another machine, whose cache does not hold the design.
+	privateCache(t)
+	git, log := failingGit(t)
+	app := filepath.Join(t.TempDir(), "app")
+	code, _, errOut := docyard(t, "site", "export", app, "--root", root, git)
+	if code != 1 || !strings.Contains(errOut, "--source design=") {
+		t.Fatalf("without --source: exit %d, want 1 and an error naming --source design=:\n%s", code, errOut)
+	}
+	code, _, errOut = docyard(t, "site", "export", app, "--root", root, git, "--source", "design="+workTree(t))
+	if code != 0 {
+		t.Fatalf("with --source: exit %d: %s", code, errOut)
+	}
+	noGitCalls(t, log)
+}
+
+// extract all reads no design, so --source has nothing to replace there.
+func TestExtractAllRefusesASourceDirectory(t *testing.T) {
+	privateCache(t)
+	root, _, _ := gitDesignProject(t)
+	work := workTree(t)
+	code, _, errOut := docyard(t, "extract", "all", "--root", root, "--source", "design="+work)
+	if code != 1 || !strings.Contains(errOut, "--source design="+work+": ") {
+		t.Fatalf("exit %d, want 1 and an error naming --source:\n%s", code, errOut)
+	}
+}
+
+func TestSourceFlagNamesABadValue(t *testing.T) {
+	root := checkedProject(t)
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools", "--source", "nope")
+	if code != 1 || !strings.Contains(errOut, "--source nope: write role=dir") {
+		t.Fatalf("exit %d:\n%s", code, errOut)
+	}
+}
+
+func TestSourceFlagHelp(t *testing.T) {
+	code, out, errOut := docyard(t, "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := "Use this directory instead of the locked source <role> (design), given as role=dir; repeatable"; !strings.Contains(out, want) {
+		t.Errorf("help lacks %q:\n%s", want, out)
 	}
 }
