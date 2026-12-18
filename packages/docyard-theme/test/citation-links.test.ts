@@ -40,4 +40,18 @@ describe("citation links", () => {
     expect(cite).toContain("listedCitationKeys(");
     expect(cite).toContain("listed.value.has(key)");
   });
+
+  // useBibliography calls usePublicFile, which needs the component's
+  // context; the default bibliography and the block files are requested
+  // together, so every call runs before the component's only await.
+  it("requests every bibliography before its first await", () => {
+    const cite = read("components/DocyardCite.global.vue");
+    const script = cite
+      .slice(cite.indexOf("<script"))
+      .replace(/^\s*\/\/.*$/gm, "");
+    expect(script.match(/\bawait\b/g)).toHaveLength(1);
+    expect(script).toMatch(
+      /await Promise\.all\(\[\s*useBibliography\(DEFAULT_BIBLIOGRAPHY_PATH\),\s*\.\.\.blockPaths\.value\.map\(\(path\) => useBibliography\(path\)\),?\s*\]\)/,
+    );
+  });
 });

@@ -197,8 +197,8 @@ function blogPostLine(
   return line ? [paragraph(line)] : [];
 }
 
-// The header (the paper's title, authors, venue and date, links), then the
-// abstract and the citation.
+// The header (venue and date, which the HTML shows above the title, then
+// the authors and links), then the abstract and the citation.
 function paperTemplate(
   pageTitle: string,
   paper: Paper,
@@ -206,10 +206,10 @@ function paperTemplate(
   ctx: PageContext,
 ): Template {
   const before: FlowContent[] = [];
-  const authors = (paper.authors ?? []).map((a) => a.name).join(", ");
-  if (authors) before.push(paragraph(authors));
   const where = [paper.venue, paper.date].filter(Boolean).join(" · ");
   if (where) before.push(paragraph(where));
+  const authors = (paper.authors ?? []).map((a) => a.name).join(", ");
+  if (authors) before.push(paragraph(authors));
   before.push(...linkList(paper.links ?? [], ctx.link));
   if (paper.abstract) {
     before.push(heading2("Abstract"), paragraph(paper.abstract));

@@ -145,14 +145,16 @@ describe("pageToMarkdown", () => {
       }),
       context({ link: (href) => `@${href}` }),
     );
-    // The header (title, authors, venue and date, links), the abstract,
-    // the citation, then the body, as the template shows them.
-    expect(out.startsWith("# Paper\n")).toBe(true);
+    // The header (venue and date, title, authors, links), the abstract,
+    // the citation, then the body, as the template shows them. The venue
+    // and date sit above the title in the HTML, so they come right after
+    // the heading.
+    expect(out.startsWith("# Paper\n\nV · 2025\n\nA, B\n")).toBe(true);
     expect(out).not.toContain("Title");
     inOrder(out, [
       "# Paper",
-      "A, B",
       "V · 2025",
+      "A, B",
       "- [PDF](@/p.pdf)",
       "## Abstract\n\nAbs",
       "```bibtex\n@misc{p}\n```",

@@ -32,11 +32,14 @@ const bibliographyPath = computed(
   () => appConfig.docyard.bibliographyPath ?? "",
 );
 
-// The keys the page's bibliography blocks list, from the files they read
-// (the same requests as the blocks themselves).
-const blocks = await Promise.all(
-  blockPaths.value.map((path) => useBibliography(path)),
-);
+// The default bibliography, for the labels, and the files the page's
+// bibliography blocks read (the same requests as the blocks themselves),
+// for the keys they list. Every request starts before the only await, so
+// each useBibliography runs in the component's context.
+const [{ data: entries }, ...blocks] = await Promise.all([
+  useBibliography(DEFAULT_BIBLIOGRAPHY_PATH),
+  ...blockPaths.value.map((path) => useBibliography(path)),
+]);
 const listed = computed(() =>
   listedCitationKeys(blocks.map((block) => block.data.value)),
 );
@@ -46,8 +49,6 @@ const listed = computed(() =>
 function href(key: string): string | null {
   return citationHref(bibliographyPath.value, key, listed.value.has(key));
 }
-
-const { data: entries } = await useBibliography(DEFAULT_BIBLIOGRAPHY_PATH);
 
 function label(key: string, _i: number): string {
   if (!csl.value) return `[${key}]`;
