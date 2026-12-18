@@ -152,6 +152,31 @@ MY_FLAG = "1"
 	}
 }
 
+func TestLoadReadsNestedRouteRules(t *testing.T) {
+	cfg, err := load(t, `
+[render.route_rules]
+"/assets/**" = { headers = { cache-control = "public, max-age=31536000" } }
+"/old" = { redirect = { to = "/new", statusCode = 301 } }
+"/feed.xml" = { cache = { maxAge = 3600, varies = ["accept"] }, swr = 60 }
+`)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	rules := cfg.Render.RouteRules
+	headers, _ := rules["/assets/**"]["headers"].(map[string]any)
+	if headers["cache-control"] != "public, max-age=31536000" {
+		t.Errorf("headers not read: %#v", rules["/assets/**"])
+	}
+	redirect, _ := rules["/old"]["redirect"].(map[string]any)
+	if redirect["to"] != "/new" || redirect["statusCode"] != int64(301) {
+		t.Errorf("redirect not read: %#v", rules["/old"])
+	}
+	cache, _ := rules["/feed.xml"]["cache"].(map[string]any)
+	if cache["maxAge"] != int64(3600) || rules["/feed.xml"]["swr"] != int64(60) {
+		t.Errorf("cache not read: %#v", rules["/feed.xml"])
+	}
+}
+
 func TestLoadRejectsUnknownKeys(t *testing.T) {
 	_, err := load(t, "[site]\ntitel = \"typo\"\n")
 	if err == nil || !strings.Contains(err.Error(), "site.titel") {
@@ -229,6 +254,26 @@ func TestValidateRejects(t *testing.T) {
 		{"api pages opted out on pages without d1", hybridPages + "[render.route_rules]\n\"/api/**\" = { prerender = false }", "render.route_rules: \"/api/**\""},
 		{"a page opted out without a leading slash", hybridPages + "[render.route_rules]\n\"guide\" = { prerender = false }", "render.route_rules: \"guide\""},
 		{"page opted out of a static build", "[render.route_rules]\n\"/guide/**\" = { prerender = false }", "render.mode = \"hybrid\""},
+		{"unknown route rule key", "[render.route_rules]\n\"/a\" = { heders = { x = \"y\" } }", "render.route_rules.\"/a\": unknown key \"heders\"; the keys are cache, cors, headers, isr, prerender, redirect, ssr, swr"},
+		{"route rule key that nitro has but docyard does not pass", "[render.route_rules]\n\"/a\" = { proxy = \"https://x.example\" }", "unknown key \"proxy\""},
+		{"unknown key in a cache rule", "[render.route_rules]\n\"/a\" = { cache = { maxAg = 60 } }", "render.route_rules.\"/a\".cache: unknown key \"maxAg\""},
+		{"unknown key in a redirect rule", "[render.route_rules]\n\"/a\" = { redirect = { to = \"/b\", status = 301 } }", "render.route_rules.\"/a\".redirect: unknown key \"status\""},
+		{"headers that is not a table", "[render.route_rules]\n\"/a\" = { headers = \"x: y\" }", "render.route_rules.\"/a\".headers: must be a table of header names to strings"},
+		{"header value that is not a string", "[render.route_rules]\n\"/a\" = { headers = { max-age = 5 } }", "render.route_rules.\"/a\".headers.max-age: must be a string"},
+		{"prerender that is not a boolean", "[render.route_rules]\n\"/a\" = { prerender = \"no\" }", "render.route_rules.\"/a\".prerender: must be true or false"},
+		{"ssr that is not a boolean", "[render.route_rules]\n\"/a\" = { ssr = 0 }", "render.route_rules.\"/a\".ssr: must be true or false"},
+		{"cors that is not a boolean", "[render.route_rules]\n\"/a\" = { cors = \"*\" }", "render.route_rules.\"/a\".cors: must be true or false"},
+		{"redirect without a target", "[render.route_rules]\n\"/a\" = { redirect = { statusCode = 301 } }", "render.route_rules.\"/a\".redirect.to: required"},
+		{"redirect status that is not a redirect", "[render.route_rules]\n\"/a\" = { redirect = { to = \"/b\", statusCode = 200 } }", "render.route_rules.\"/a\".redirect.statusCode: must be an integer from 300 to 399"},
+		{"redirect that is a number", "[render.route_rules]\n\"/a\" = { redirect = 301 }", "render.route_rules.\"/a\".redirect: must be a string or a table"},
+		{"cache that is true", "[render.route_rules]\n\"/a\" = { cache = true }", "render.route_rules.\"/a\".cache: must be false or a table"},
+		{"cache maxAge that is negative", "[render.route_rules]\n\"/a\" = { cache = { maxAge = -1 } }", "render.route_rules.\"/a\".cache.maxAge: must be a whole number of seconds, 0 or more"},
+		{"cache maxAge that is a string", "[render.route_rules]\n\"/a\" = { cache = { maxAge = \"1h\" } }", "render.route_rules.\"/a\".cache.maxAge: must be a whole number of seconds, 0 or more"},
+		{"cache swr that is a number", "[render.route_rules]\n\"/a\" = { cache = { swr = 5 } }", "render.route_rules.\"/a\".cache.swr: must be true or false"},
+		{"cache varies that is not a list of strings", "[render.route_rules]\n\"/a\" = { cache = { varies = [1] } }", "render.route_rules.\"/a\".cache.varies: must be a list of strings"},
+		{"swr that is a string", "[render.route_rules]\n\"/a\" = { swr = \"60\" }", "render.route_rules.\"/a\".swr: must be true, false, or a whole number of seconds"},
+		{"isr that is negative", "[render.route_rules]\n\"/a\" = { isr = -5 }", "render.route_rules.\"/a\".isr: must be true, false, or a whole number of seconds"},
+		{"route rule that is not a table", "[render.route_rules]\n\"/a\" = 1", "render.route_rules.\"/a\": must be a table"},
 		{"home payload opted out of a static build", "[render.route_rules]\n\"/_payload.json\" = { prerender = false }", "render.route_rules: \"/_payload.json\""},
 		{"page opted out of a static cloudflare build", cf + "[render.route_rules]\n\"/**\" = { prerender = false }", "render.route_rules: \"/**\""},
 		{"ssr cannot use pagefind", "[render]\nmode = \"ssr\"\n[search]\nbackend = \"pagefind\"", "pagefind"},
@@ -336,9 +381,16 @@ func TestValidateAccepts(t *testing.T) {
 		"internal route opted out of a static build": "[render.route_rules]\n\"/_og/**\" = { prerender = false }",
 		"prerendering turned on in a static build":   "[render]\nmode = \"static\"\n[render.route_rules]\n\"/extra/**\" = { prerender = true }",
 		"internal route opted out without d1":        "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\n[render.route_rules]\n\"/_og/**\" = { prerender = false }\n\"/__nuxt_content/**\" = { prerender = false }",
-		"push to another repository":                 "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"demo/\"]",
-		"publish into a subdirectory":                "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"demo\"",
-		"prebuilt with uppercase hash":               "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
+		"nested route rule values": "[render]\nmode = \"hybrid\"\n[render.route_rules]\n" +
+			"\"/assets/**\" = { headers = { cache-control = \"public, max-age=31536000, immutable\", x-robots-tag = \"noindex\" } }\n" +
+			"\"/old/**\" = { redirect = { to = \"/new\", statusCode = 301 } }\n" +
+			"\"/go\" = { redirect = \"/new\" }\n" +
+			"\"/feed.xml\" = { cache = { maxAge = 3600, staleMaxAge = 60, swr = true, base = \"feeds\", name = \"feed\", group = \"g\", varies = [\"accept\"], headersOnly = true } }\n" +
+			"\"/api/**\" = { cache = false, cors = true, ssr = false }\n" +
+			"\"/a\" = { swr = 60 }\n\"/b\" = { swr = true }\n\"/c\" = { isr = 600 }\n\"/d\" = { isr = false }",
+		"push to another repository":   "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"demo/\"]",
+		"publish into a subdirectory":  "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"demo\"",
+		"prebuilt with uppercase hash": "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

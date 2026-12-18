@@ -447,6 +447,9 @@ func Load(path string) (*Config, error) {
 			// An unlisted site became unlisted pages.
 			case len(k) == 2 && k[0] == "site" && k[1] == "unlisted":
 				replaced = append(replaced, "site.unlisted: replaced by unlisted: true in a page's front matter")
+			// The decoder reports the nested values of a route rule, which
+			// Config.Validate checks key by key.
+			case len(k) > 3 && k[0] == "render" && k[1] == "route_rules":
 			default:
 				keys = append(keys, k.String())
 			}
@@ -462,6 +465,12 @@ func Load(path string) (*Config, error) {
 		problems = append(problems, replaced...)
 		if len(problems) > 0 {
 			return nil, fmt.Errorf("%s: %s", path, strings.Join(problems, "\n"))
+		}
+	}
+	// The decoder leaves a rule that is not a table empty.
+	for _, pattern := range sortedKeys(cfg.Render.RouteRules) {
+		if meta.Type("render", "route_rules", pattern) != "Hash" {
+			return nil, fmt.Errorf("%s: render.route_rules.%q: must be a table of route rule options", path, pattern)
 		}
 	}
 	if v := cfg.Versions; v != nil {

@@ -67,6 +67,14 @@ and uses its section as the GitHub release notes.
   and a hybrid server on Cloudflare cannot read content without D1, so it did too.
   `sitemap.xml` lists these pages, except unlisted ones.
   The hybrid site's `sitemap.xml` is now prerendered as well.
+- `render.route_rules` entries can now carry nested values,
+  such as `headers = { "cache-control" = "public, max-age=3600" }`,
+  `redirect = { to = "/new", statusCode = 301 }`, or `cache = { maxAge = 3600 }`.
+  Before, such an entry was rejected as an unknown key.
+  The options are `prerender`, `ssr`, `cors`, `headers`, `redirect`, `cache`, `swr`, and `isr`;
+  their values are checked and reach Nitro unchanged.
+  An entry with any other option, or a value of the wrong type, is rejected with an error that names it.
+  An entry that is not a table is rejected too; it used to be read as an empty rule.
 - A `render.route_rules` entry with `prerender = false` is rejected
   in a `static` build on every target,
   and for a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`

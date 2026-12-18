@@ -380,7 +380,72 @@
         "prerender": { "type": "array", "items": { "type": "string" } },
         "route_rules": {
           "type": "object",
-          "additionalProperties": { "type": "object" }
+          "description": "Nitro route rules by route pattern, passed to Nitro unchanged.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "prerender": { "type": "boolean" },
+              "ssr": { "type": "boolean" },
+              "cors": { "type": "boolean" },
+              "headers": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              },
+              "redirect": {
+                "oneOf": [
+                  { "type": "string" },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["to"],
+                    "properties": {
+                      "to": { "type": "string" },
+                      "statusCode": {
+                        "type": "integer",
+                        "minimum": 300,
+                        "maximum": 399
+                      }
+                    }
+                  }
+                ]
+              },
+              "cache": {
+                "oneOf": [
+                  { "const": false },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxAge": { "type": "integer", "minimum": 0 },
+                      "staleMaxAge": { "type": "integer", "minimum": -1 },
+                      "swr": { "type": "boolean" },
+                      "headersOnly": { "type": "boolean" },
+                      "base": { "type": "string" },
+                      "name": { "type": "string" },
+                      "group": { "type": "string" },
+                      "varies": {
+                        "type": "array",
+                        "items": { "type": "string" }
+                      }
+                    }
+                  }
+                ]
+              },
+              "swr": {
+                "oneOf": [
+                  { "type": "boolean" },
+                  { "type": "integer", "minimum": 0 }
+                ]
+              },
+              "isr": {
+                "oneOf": [
+                  { "type": "boolean" },
+                  { "type": "integer", "minimum": 0 }
+                ]
+              }
+            }
+          }
         },
         "content_runtime": {
           "type": "string",

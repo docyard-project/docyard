@@ -307,7 +307,7 @@ func checkProjectFile(name string) error {
 	return nil
 }
 
-func sortedKeys(m map[string]string) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -412,6 +412,7 @@ func (c *Config) validateRender(fail failer) {
 	case r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1":
 		notPrerendered = "a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\""
 	}
+	validateRouteRules(r.RouteRules, fail)
 	if notPrerendered != "" {
 		patterns := make([]string, 0, len(r.RouteRules))
 		for pattern := range r.RouteRules {
