@@ -10,6 +10,7 @@ import {
   canonicalUrl,
   missingItemRedirect,
   parseApiRoute,
+  showsContentPage,
   versionCanonicalPath,
   versionLabel,
   versionSwitchPath,
@@ -454,6 +455,25 @@ describe("apiContentPath", () => {
   it("keeps any other path", () => {
     expect(apiContentPath("/api/pkg")).toBe("/api/pkg");
     expect(apiContentPath("/api")).toBe("/api");
+  });
+});
+
+describe("showsContentPage", () => {
+  // The API page shows a hand-written page above an API's index, and in
+  // place of a page it cannot read.
+  it("shows the hand-written page at an index", () => {
+    expect(showsContentPage(parse("/api/pkg"), { notFound: false })).toBe(true);
+    expect(showsContentPage(parse("/api"), null)).toBe(true);
+    expect(showsContentPage(null, null)).toBe(true);
+  });
+  it("shows it at an item only when the API cannot be read", () => {
+    expect(showsContentPage(parse("/api/pkg/Queue"), { notFound: false })).toBe(
+      false,
+    );
+    expect(showsContentPage(parse("/api/pkg/Queue"), { notFound: true })).toBe(
+      false,
+    );
+    expect(showsContentPage(parse("/api/pkg/Queue"), null)).toBe(true);
   });
 });
 

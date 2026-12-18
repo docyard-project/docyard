@@ -245,7 +245,9 @@ export function openApiViewerConfig(options: ViewerOptions) {
     agent: { disabled: true },
     mcp: { disabled: true },
     generateTagSlug: ({ name }: { name?: string }) => tagSlug(name ?? ""),
-    // The site owns the document title.
-    setPageTitle: () => (typeof document === "undefined" ? "" : document.title),
+    // The site owns the document title. The server, where the Markdown of
+    // an API page reads this module too, has no document.
+    setPageTitle: () =>
+      (globalThis as { document?: { title: string } }).document?.title ?? "",
   };
 }

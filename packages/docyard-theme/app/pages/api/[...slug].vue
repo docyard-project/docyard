@@ -17,6 +17,7 @@ import {
   canonicalUrl,
   missingItemRedirect,
   parseApiRoute,
+  showsContentPage,
   versionCanonicalPath,
 } from "~/utils/apiRoute";
 import { nestedModules, pageBlocks, pageOutline } from "~/utils/apiSections";
@@ -101,7 +102,7 @@ const { data: inLatest } = await useAsyncData(
 const { data: contentPage } = await useAsyncData(
   `api-content:${pageKey}`,
   () =>
-    slug.value.length === 0 || !view.value
+    showsContentPage(apiRoute.value, view.value)
       ? queryCollection("content").path(apiContentPath(route.path)).first()
       : Promise.resolve(null),
 );

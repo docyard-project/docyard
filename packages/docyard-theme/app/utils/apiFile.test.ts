@@ -6,6 +6,7 @@ import {
   apiNavLinks,
   apiPageRoutes,
   inSearchIndex,
+  latestSitePath,
   siteApiPages,
   siteSwitchPath,
   parseApiFile,
@@ -610,6 +611,23 @@ describe("siteSwitchPath", () => {
   it("leaves paths outside the APIs to the caller", () => {
     expect(siteSwitchPath("/guide/install", "v1.0", SWITCH)).toBeNull();
     expect(siteSwitchPath("/api", "v1.0", SWITCH)).toBeNull();
+  });
+});
+
+describe("latestSitePath", () => {
+  // The archived banner's "View latest" link.
+  it("leads a past version's page to the same page of the current one", () => {
+    expect(latestSitePath("/v1.0/guide/install", "v1.0", SWITCH)).toBe(
+      "/guide/install",
+    );
+    expect(latestSitePath("/v1.0", "v1.0", SWITCH)).toBe("/");
+    expect(latestSitePath("/v1.0/", "v1.0", SWITCH)).toBe("/");
+  });
+
+  it("leads a past version's API page to the current API's index", () => {
+    expect(latestSitePath("/v1.0/api/pkg/Queue", "v1.0", SWITCH)).toBe(
+      "/api/pkg/v2.0/",
+    );
   });
 });
 

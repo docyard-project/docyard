@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { siteSwitchPath } from "../utils/apiFile";
+import { latestSitePath } from "../utils/apiFile";
 
-const { isLatest, currentSlug, basePath } = useVersion();
+const { isLatest, currentSlug } = useVersion();
 const route = useRoute();
 const { manifest } = useApiManifest();
-// An API page leads to its API's index on the current site (see
-// siteSwitchPath).
-const latestPath = computed(
-  () => siteSwitchPath(route.path, null, manifest) ?? basePath.value,
+// The same page on the current site; an API page leads to its API's index
+// there (see latestSitePath). The page's Markdown links to the same place.
+const latestPath = computed(() =>
+  currentSlug.value
+    ? latestSitePath(route.path, currentSlug.value, manifest)
+    : route.path,
 );
 </script>
 

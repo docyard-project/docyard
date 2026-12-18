@@ -179,6 +179,19 @@ export function apiContentPath(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
 
+/**
+ * Whether the API page shows the hand-written page at its address
+ * (`apiContentPath`): above an API's index, at a path below /api that names
+ * none of the site's APIs (`route` without a mount, or null), and at any page
+ * of an API whose file cannot be read (`view` null).
+ */
+export function showsContentPage(
+  route: Pick<ApiRoute, "slug"> | null,
+  view: object | null | undefined,
+): boolean {
+  return (route?.slug.length ?? 0) === 0 || !view;
+}
+
 /** A redirect of the API page: where to and with which status. */
 export interface ApiRedirect {
   path: string;

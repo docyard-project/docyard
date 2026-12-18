@@ -355,6 +355,22 @@ export function siteSwitchPath(
 }
 
 /**
+ * Where the archived banner of the page at `path` in the past site version
+ * `slug` leads: the same page of the current site version, or, from an API
+ * page, the API's index there (see siteSwitchPath).
+ */
+export function latestSitePath(
+  path: string,
+  slug: string,
+  manifest: ApiManifest,
+): string {
+  return (
+    siteSwitchPath(path, null, manifest) ??
+    (path.slice(`/${slug}`.length) || "/")
+  );
+}
+
+/**
  * The APIs of a site version (`site`, or null for the current one) as the
  * sidebar and the search link them: a versioned API at its latest version.
  */
