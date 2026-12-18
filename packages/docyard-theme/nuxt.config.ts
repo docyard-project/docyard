@@ -265,8 +265,9 @@ export default defineNuxtConfig({
       resolve("./modules/page-aliases"),
       { aliases: resolvePageAliases(renderMode, renderTarget) ?? false },
     ],
-    // Prerenders every content page, linked or not, where a server cannot
-    // render one on request (see resolveContentPrerender).
+    // Prerenders every content page, linked or not, where no server can
+    // render one on request: a static build, and a hybrid one on Cloudflare
+    // without D1 (see resolveContentPrerender).
     [
       resolve("./modules/prerender-content"),
       {

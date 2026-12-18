@@ -31,9 +31,9 @@ const render = (mode, target, extra = "") =>
   `[render]\nmode = "${mode}"\ntarget = "${target}"\n${extra}`;
 
 // Pages whose og:image the server must answer with a 1200 by 600 PNG. Nothing
-// links to /direct, so a static build has no such page, and a server renders
-// it, and its image, on request: an ssr server, and a hybrid one on Node,
-// which does not prerender it. A Cloudflare server renders social images only
+// links to /direct, so a server renders it, and its image, on request: an ssr
+// server, and a hybrid one on Node, which does not prerender it. A static
+// build prerenders it with every other content page. A Cloudflare server renders social images only
 // with render.og_images; without it, pages name none.
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
@@ -74,6 +74,8 @@ const CASES = {
   "static-node": {
     toml: render("static", "node"),
     socialImages: SOCIAL_IMAGES,
+    fromFile: ["/direct", "/hidden"],
+    sitemapListed: ["/direct"],
   },
   "hybrid-node": {
     toml: render("hybrid", "node"),
@@ -122,6 +124,8 @@ const CASES = {
       render("static", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
     socialImages: SOCIAL_IMAGES,
+    fromFile: ["/direct", "/hidden"],
+    sitemapListed: ["/direct"],
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
@@ -242,9 +246,11 @@ async function fetchPage(url) {
 }
 
 // Whether a response came from a file: a static handler names the file's
-// version (ETag), while the renderer names Nuxt (X-Powered-By).
+// version (ETag) or its time (Last-Modified, all `docyard preview` gives a
+// static build), while the renderer names Nuxt (X-Powered-By) and neither.
 const fromFile = (headers) =>
-  headers.has("etag") && !headers.has("x-powered-by");
+  (headers.has("etag") || headers.has("last-modified")) &&
+  !headers.has("x-powered-by");
 const rendered = (headers) => headers.get("x-powered-by") === "Nuxt";
 
 async function fetchHeaders(url) {

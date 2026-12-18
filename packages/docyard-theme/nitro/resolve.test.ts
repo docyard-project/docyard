@@ -115,10 +115,11 @@ describe("resolvePageAliases", () => {
 
 describe("resolveContentPrerender", () => {
   it.each([
-    // A static build prerenders what its crawler reaches, as before.
-    ["static", "node", "build", false],
-    ["static", "cloudflare-pages", "build", false],
-    ["static", "cloudflare-workers", "build", false],
+    // A static build has no server, so a page it does not prerender is
+    // missing from the site.
+    ["static", "node", "build", true],
+    ["static", "cloudflare-pages", "build", true],
+    ["static", "cloudflare-workers", "build", true],
     // A Node server reads the content database it ships, so it renders a
     // page the crawler did not reach on request.
     ["hybrid", "node", "build", false],

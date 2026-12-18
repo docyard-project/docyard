@@ -59,12 +59,14 @@ and uses its section as the GitHub release notes.
   and, for a site below a path, every file past those 95, such as the API's `.docs.json` file;
   without `content_runtime = "d1"` the server answered a content page with 404.
   The same holds for the pages an `ssr` site lists in `render.prerender`.
-- A `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
-  without `content_runtime = "d1"` prerenders every content page,
-  including pages no other page links to, such as one with `navigation: false`.
-  Its server cannot read content without D1,
-  so it answered such a page with 404.
-  Its `sitemap.xml` is now prerendered as well, and lists those pages.
+- A `static` site, and a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"`, prerender every content page,
+  including pages no other page links to,
+  such as one with `navigation: false` or an `unlisted: true` page reached by its address.
+  A static build left such a page out, so its host answered 404,
+  and a hybrid server on Cloudflare cannot read content without D1, so it did too.
+  `sitemap.xml` lists these pages, except unlisted ones.
+  The hybrid site's `sitemap.xml` is now prerendered as well.
 
 ## 1.0.7
 
