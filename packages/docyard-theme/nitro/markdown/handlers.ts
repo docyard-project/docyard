@@ -1,7 +1,12 @@
 // The hast-util-to-mdast handlers of the Markdown converter, keyed by tag name:
 // one per component, and the standard tags that Markdown writes differently
 // from the library's defaults. Elements without a handler keep their children.
-import type { Element, ElementContent, Root as HastRoot } from "hast";
+import type {
+  Element,
+  ElementContent,
+  Root as HastRoot,
+  RootContent as HastRootContent,
+} from "hast";
 import { defaultHandlers, type Handle, type State } from "hast-util-to-mdast";
 import type {
   Blockquote,
@@ -40,7 +45,7 @@ type LinkFn = (href: string) => string;
 
 // --- Reading hast elements -------------------------------------------------
 
-function isElement(node: ElementContent | undefined): node is Element {
+function isElement(node: HastRootContent | undefined): node is Element {
   return node?.type === "element";
 }
 

@@ -888,7 +888,7 @@ function demoPage(name: string): MinimarkChild[] {
   return JSON.parse(readFileSync(url, "utf8")) as MinimarkChild[];
 }
 
-// Text outside fenced code, so a code sample may show component syntax.
+// Text outside fenced code, so a code sample may show MDC block syntax.
 function outsideFences(markdown: string): string {
   return markdown.replace(/^(`{3,}|~{3,}).*\n[\s\S]*?^\1[ \t]*$/gm, "");
 }
@@ -919,10 +919,8 @@ describe("demo pages", () => {
         link: linkRewriter({ base: "/", origin: "", hasMarkdown: () => true }),
       });
       expect(componentSyntax(out[name]), name).toEqual([]);
-      expect(out[name], name).not.toMatch(/<docyard-|<u-/);
-      expect(outsideFences(out[name]), name).not.toMatch(
-        /^::|<docyard-|<u-|katex|<span/m,
-      );
+      expect(out[name], name).not.toMatch(/<docyard-|<u-|katex|<span/);
+      expect(outsideFences(out[name]), name).not.toMatch(/^::/m);
     }
     expect(out.components).toContain("> [!NOTE]");
     expect(out.components).toContain("```mermaid\n");
