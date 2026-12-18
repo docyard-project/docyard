@@ -659,3 +659,36 @@ func TestExtractAllReadsTheAPIPin(t *testing.T) {
 		t.Errorf("extract all warned about a current pin:\n%s", errOut)
 	}
 }
+
+// build, dev, and deploy extract a remote API at its pin: here the pinned
+// commit holds no OpenAPI document, and the tag moved to one that does.
+// Extraction comes before any Node work; a bun that fails at once keeps
+// a build that got past extraction from installing anything.
+func TestBuildCommandsExtractAtThePin(t *testing.T) {
+	privateCache(t)
+	bun := filepath.Join(t.TempDir(), "bun")
+	if err := os.WriteFile(bun, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DOCYARD_BUN", bun)
+	r := gittest.New(t, map[string]string{"pets.yaml": "not: an openapi document\n"})
+	r.Tag(t, "v1")
+	pinned := r.Head()
+	root := checkedProject(t)
+	put(t, root, "docyard.toml", "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n\n"+
+		"[[api]]\nlanguage = \"openapi\"\nname = \"pets\"\nsrc = \""+r.Src()+"@v1#pets.yaml\"\n")
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	r.Commit(t, map[string]string{"pets.yaml": spec})
+	r.Tag(t, "v1")
+
+	for _, command := range []string{"build", "dev", "deploy"} {
+		t.Run(command, func(t *testing.T) {
+			code, _, errOut := docyard(t, command, "--root", root)
+			if want := "docyard.lock pins api:pets at " + pinned; code != 1 || !strings.Contains(errOut, want) {
+				t.Fatalf("exit %d, want a failure naming %q:\n%s", code, want, errOut)
+			}
+		})
+	}
+}
