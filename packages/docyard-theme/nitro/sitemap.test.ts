@@ -208,13 +208,13 @@ describe("pageEntries", () => {
   });
 
   // These escapes come out of a prerendered route unchanged, or belong to a
-  // page that is never prerendered; "%7E" read as "~" would start an id's
-  // tag suffix and name another item.
+  // page that is never prerendered ("%3A", "%2E", "%7E").
   it("keeps every other escape", () => {
     for (const path of [
       "/api/pkg/Queue/%5Bkey%3A%20string%5D",
       "/api/pkg/a%3Cb%3E",
       "/api/pkg/%7Edrop",
+      "/api/pkg/Queue/a%7Eb",
       "/api/pkg/%5BSymbol%2Eiterator%5D",
     ]) {
       expect(pageEntries([], [path])).toEqual([{ loc: path, _encoded: true }]);

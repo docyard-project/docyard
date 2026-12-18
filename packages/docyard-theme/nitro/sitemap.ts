@@ -146,12 +146,11 @@ const LISTINGS = ["/blog", "/papers"];
 // Applied to the escape of each ASCII character an id escapes, that turns
 // exactly these into their characters: ! ' ( ) * | here, and "~" (%7E), "."
 // (%2E), and the reserved characters that decodeURI keeps escaped (: ; = ?
-// @ & + , #), which then gain a second escape. The reserved ones and "." are
-// in PRERENDER_UNSAFE, so their pages are never prerendered and keep their
-// escapes. A "~" spelled as itself would start an id's tag suffix and name
-// another item, so %7E stays as well. Writing these six as characters gives
-// the entry for a prerendered page the same address as the module's own,
-// and the module merges the two; the page reads them as the same name.
+// @ & + , #), which then gain a second escape. Those others are in
+// PRERENDER_UNSAFE, so their pages are never prerendered and keep their
+// escapes. Writing these six as characters gives the entry for a prerendered
+// page the same address as the module's own, and the module merges the two;
+// the page reads them as the same name.
 const DECODED_WHEN_PRERENDERED = /%(?:21|27|28|29|2A|7C)/gi;
 
 // The pages a site that renders on request serves beyond its prerendered

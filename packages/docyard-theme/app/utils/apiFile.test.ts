@@ -167,10 +167,14 @@ describe("apiPageRoutes and names the prerenderer cannot request", () => {
     add("%5Bkey%3A%20string%5D");
     add("%5BSymbol%2Eiterator%5D");
     add("%5Bx%5D");
+    // A "~" followed by lowercase letters or digits starts an id's tag
+    // suffix, so the decoded "a~b" names item "a" tagged "b".
+    add("a%7Eb");
     const routes = apiPageRoutes(file, plain);
     expect(routes).toContain("/api/pkg/Queue/%5Bx%5D");
     expect(routes).not.toContain("/api/pkg/Queue/%5Bkey%3A%20string%5D");
     expect(routes).not.toContain("/api/pkg/Queue/%5BSymbol%2Eiterator%5D");
+    expect(routes).not.toContain("/api/pkg/Queue/a%7Eb");
     expect(routes).toContain("/api/pkg/Queue/put");
   });
 });
@@ -326,13 +330,15 @@ describe("planApis", () => {
   it("lists every page of the current APIs", () => {
     const withColon = pythonLikeFile();
     const parent = withColon.items.find((it) => it.id === "pkg.Queue")!;
-    withColon.items.push({
-      ...parent,
-      id: "pkg.Queue.f%3Ag",
-      name: "f%3Ag",
-      path: [...parent.path, "f%3Ag"],
-      parent: parent.id,
-    });
+    for (const segment of ["f%3Ag", "a%7Eb"]) {
+      withColon.items.push({
+        ...parent,
+        id: `pkg.Queue.${segment}`,
+        name: segment,
+        path: [...parent.path, segment],
+        parent: parent.id,
+      });
+    }
     const listed = planApis(
       [
         {
@@ -346,6 +352,8 @@ describe("planApis", () => {
     expect(listed.pages).toContain("/api/pkg/Queue/put");
     expect(listed.pages).toContain("/api/pkg/Queue/f%3Ag");
     expect(listed.routes).not.toContain("/api/pkg/Queue/f%3Ag");
+    expect(listed.pages).toContain("/api/pkg/Queue/a%7Eb");
+    expect(listed.routes).not.toContain("/api/pkg/Queue/a%7Eb");
   });
 
   // Past site versions are left out of the current sitemap, and a versioned

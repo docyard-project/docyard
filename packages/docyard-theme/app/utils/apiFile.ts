@@ -110,11 +110,14 @@ function apiPagePaths(file: DocyardFile, mount: ApiMount): string[] {
 
 // The prerenderer decodes a route and encodes it again to request it. That
 // turns an escaped reserved character into one with its "%" escaped again
-// ("%3A" becomes "%253A") and an escaped dot into a path separator, so the
-// request never finds its item. A page whose name needs such an escape (an
-// index signature such as `[key: string]`, a symbol key) is left out of the
-// prerendered list; a server still renders it on demand.
-export const PRERENDER_UNSAFE = /%(?:23|24|26|2[bBcCeEfF]|3[aAbBdDfF]|40)/;
+// ("%3A" becomes "%253A"), an escaped dot into a path separator, and an
+// escaped "~" into the start of a tag suffix ("a%7Eb" becomes "a~b", item
+// "a" tagged "b"), so the request never finds its item. A page whose name
+// needs such an escape (an index signature such as `[key: string]`, a symbol
+// key) is left out of the prerendered list; a server still renders it on
+// demand.
+export const PRERENDER_UNSAFE =
+  /%(?:23|24|26|2[bBcCeEfF]|3[aAbBdDfF]|40|7[eE])/;
 
 /** An API of the sidebar: its URL segment and its display title. */
 export interface ApiNavEntry {
