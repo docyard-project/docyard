@@ -1,0 +1,297 @@
+// Package deps resolves a project's docyard.lock for the command line:
+// it writes missing and out-of-date entries, or, in locked mode,
+// fails on them and on another Docyard version.
+//
+// It is the one place that writes the lock.
+// Whether a command runs locked is decided by the command line
+// and passed in as Options.Mode.
+package deps
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
+)
+
+// Mode says what Resolve may do with the lock.
+type Mode int
+
+const (
+	// Write is for build, dev, deploy, and check outside CI:
+	// write missing and stale entries.
+	Write Mode = iota
+	// Locked is for --locked or CI: never write;
+	// fail on a missing or stale lock or another Docyard version.
+	Locked
+	// Offline is for site export: Locked, and never fetch.
+	Offline
+	// Peek is for extract all: read the lock if current,
+	// never write, never fetch, never fail on it,
+	// and leave the project's design as written.
+	Peek
+)
+
+// Options configures Resolve, Lock, and Update.
+type Options struct {
+	// LockPath is the lock file; "" uses DefaultLockPath.
+	LockPath string
+	// Mode applies to Resolve; Lock and Update always write.
+	Mode Mode
+	// Sources maps a role to a directory that replaces its fetched tree
+	// (--source role=dir).
+	Sources map[string]string
+	// SourceDir holds fetched sources; "" uses run.DefaultSourceDir().
+	SourceDir string
+	// Version is the running Docyard, version.Version.
+	Version string
+	// Log receives warnings and "docyard: wrote docyard.lock"; nil discards them.
+	Log io.Writer
+}
+
+// Result is what Resolve, Lock, and Update found.
+type Result struct {
+	// Lock is the lock as read or written.
+	// In Peek mode it is nil when there is no readable file.
+	Lock *lock.File
+	// Wrote reports whether the file was written.
+	Wrote bool
+	// Origins lists the remote sources that supplied the project's settings.
+	Origins []Origin
+	// APIPins holds the current entries of remote API sources.
+	APIPins map[string]lock.Entry
+}
+
+// Origin is one remote source and the settings it supplied.
+type Origin struct {
+	Role, Src, Commit string
+	Keys              []string
+}
+
+// DefaultLockPath is docyard.lock beside the configuration file.
+func DefaultLockPath(configPath string) string {
+	return filepath.Join(filepath.Dir(configPath), lock.FileName)
+}
+
+// LockedByEnv reports whether the CI environment variable asks for Locked mode:
+// it is set to anything but "false" or "0".
+func LockedByEnv(getenv func(string) string) bool {
+	switch getenv("CI") {
+	case "", "false", "0":
+		return false
+	}
+	return true
+}
+
+// Resolve reads the project's lock as o.Mode allows.
+func Resolve(p *config.Project, o Options) (*Result, error) {
+	return resolve(p, o, wanted(p))
+}
+
+// Lock creates the project's lock or completes it,
+// and removes entries the project no longer uses.
+// It sets the Docyard version only when the lock names none
+// and o.Version is a release.
+// It writes the file only when its content changed.
+func Lock(p *config.Project, o Options) (*Result, error) {
+	return lockFile(p, o, wanted(p))
+}
+
+// Update moves the named entries of the lock: "docyard" sets the
+// Docyard version to o.Version, forward or back.
+// Without names, every entry moves and the version moves only forward.
+func Update(p *config.Project, names []string, o Options) (*Result, error) {
+	return update(p, names, o, wanted(p))
+}
+
+// wanted lists the lock entries the project needs, by name.
+// No source is locked yet, so only the Docyard version is recorded.
+func wanted(*config.Project) map[string]lock.Want {
+	return map[string]lock.Want{}
+}
+
+// target is one call's lock path, the name to show for it, and its log.
+type target struct {
+	path, name string
+	log        io.Writer
+}
+
+func newTarget(p *config.Project, o Options) target {
+	r := target{path: o.LockPath, name: lock.FileName, log: o.Log}
+	if r.path == "" {
+		r.path = DefaultLockPath(p.ConfigPath)
+	}
+	if r.path != DefaultLockPath(p.ConfigPath) {
+		r.name = r.path
+	}
+	if r.log == nil {
+		r.log = io.Discard
+	}
+	return r
+}
+
+func (r target) warn(format string, args ...any) {
+	fmt.Fprintf(r.log, "docyard: warning: "+format+"\n", args...)
+}
+
+// read returns the lock, or nil when the file does not exist.
+func (r target) read() (*lock.File, error) {
+	f, err := lock.Read(r.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return f, err
+}
+
+func (r target) write(f *lock.File) error {
+	if err := lock.Write(r.path, f); err != nil {
+		return err
+	}
+	fmt.Fprintf(r.log, "docyard: wrote %s\n", r.name)
+	return nil
+}
+
+func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, error) {
+	switch o.Mode {
+	case Write:
+		res, err := lockFile(p, o, want)
+		if err != nil {
+			return nil, err
+		}
+		warnAboutVersion(newTarget(p, o), res.Lock, o.Version)
+		return res, nil
+	case Locked, Offline:
+		return locked(newTarget(p, o), o, want)
+	case Peek:
+		return peek(newTarget(p, o), want), nil
+	}
+	return nil, fmt.Errorf("unknown lock mode %d", o.Mode)
+}
+
+// locked checks the lock without writing it.
+func locked(r target, o Options, want map[string]lock.Want) (*Result, error) {
+	f, err := r.read()
+	if err != nil {
+		return nil, err
+	}
+	if f == nil {
+		return nil, fmt.Errorf("%s is missing; run docyard lock and commit the file", r.name)
+	}
+	if problems := f.Problems(want); len(problems) > 0 {
+		lines := make([]string, len(problems))
+		for i, pr := range problems {
+			lines[i] = fmt.Sprintf("%s: %s is out of date (%s); run docyard lock", r.name, pr.Key, pr.Reason)
+		}
+		return nil, errors.New(strings.Join(lines, "\n"))
+	}
+	if err := checkVersion(r, f, o.Version); err != nil {
+		return nil, err
+	}
+	return &Result{Lock: f}, nil
+}
+
+// peek reads the lock without writing it or failing on it,
+// and warns about each remote API the lock does not pin.
+func peek(r target, want map[string]lock.Want) *Result {
+	f, err := r.read()
+	if err != nil {
+		r.warn("%v; reading no pins from it", err)
+	}
+	pins := f
+	if pins == nil {
+		pins = lock.New()
+	}
+	for _, pr := range pins.Problems(want) {
+		if strings.HasPrefix(pr.Key, "api:") && pr.Reason != "no longer used" {
+			r.warn("%s does not pin %s; extracting from the source as written", r.name, pr.Key)
+		}
+	}
+	return &Result{Lock: f}
+}
+
+// lockFile reads the lock, or starts a new one, and completes it.
+func lockFile(p *config.Project, o Options, want map[string]lock.Want) (*Result, error) {
+	r := newTarget(p, o)
+	f, changed, err := complete(r, want)
+	if err != nil {
+		return nil, err
+	}
+	if fillVersion(f, o.Version) {
+		changed = true
+	}
+	return finish(r, f, changed)
+}
+
+// complete reads the lock, or starts a new one,
+// and removes the entries the project no longer uses.
+// changed reports whether the file needs writing.
+func complete(r target, want map[string]lock.Want) (f *lock.File, changed bool, err error) {
+	f, err = r.read()
+	if err != nil {
+		return nil, false, err
+	}
+	if f == nil {
+		f, changed = lock.New(), true
+	}
+	for _, pr := range f.Problems(want) {
+		if pr.Reason == "no longer used" {
+			delete(f.Sources, pr.Key)
+			changed = true
+		}
+	}
+	return f, changed, nil
+}
+
+func finish(r target, f *lock.File, changed bool) (*Result, error) {
+	if changed {
+		if err := r.write(f); err != nil {
+			return nil, err
+		}
+	}
+	return &Result{Lock: f, Wrote: changed}, nil
+}
+
+func update(p *config.Project, names []string, o Options, want map[string]lock.Want) (*Result, error) {
+	moveDocyard := false
+	for _, name := range names {
+		if name == "docyard" {
+			moveDocyard = true
+			continue
+		}
+		if _, ok := want[name]; !ok {
+			keys := make([]string, 0, len(want))
+			for k := range want {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			held := append([]string{"docyard"}, keys...)
+			return nil, fmt.Errorf("unknown name %q; the lock holds %s", name, strings.Join(held, ", "))
+		}
+	}
+	if moveDocyard && !lock.IsRelease(o.Version) {
+		return nil, errors.New("this is a development build, which has no version to write; " +
+			"run docyard update docyard with a release")
+	}
+
+	r := newTarget(p, o)
+	f, changed, err := complete(r, want)
+	if err != nil {
+		return nil, err
+	}
+	if fillVersion(f, o.Version) {
+		changed = true
+	}
+	if moveDocyard || len(names) == 0 && movesForward(f.Docyard, o.Version) {
+		if f.Docyard != o.Version {
+			f.Docyard = o.Version
+			changed = true
+		}
+	}
+	return finish(r, f, changed)
+}
