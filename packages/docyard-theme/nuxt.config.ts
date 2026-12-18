@@ -423,7 +423,7 @@ export default defineNuxtConfig({
 
   // Top-level so Nuxt ecosystem modules (sitemap, robots, SEO) can inspect
   // these rules during their build hooks, not just Nitro itself.
-  routeRules: { ...resolveRouteRules(renderMode), ...extraRouteRules },
+  routeRules: resolveRouteRules(renderMode, extraRouteRules),
 
   ssr: render.ssr,
 

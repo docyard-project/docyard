@@ -35,6 +35,37 @@ describe("resolveRender", () => {
     expect(resolveRouteRules("ssr")).toEqual({});
     expect(resolveRouteRules("static")).toEqual({});
   });
+
+  it("keeps the base rule of a pattern the project also sets", () => {
+    const headers = { "x-frame-options": "DENY" };
+    expect(resolveRouteRules("hybrid", { "/**": { headers } })).toEqual({
+      "/**": { prerender: true, headers },
+    });
+  });
+
+  it("lets the project's option win over the base rule's", () => {
+    expect(
+      resolveRouteRules("hybrid", { "/**": { prerender: false } }),
+    ).toEqual({ "/**": { prerender: false } });
+  });
+
+  it("adds the project's other patterns without touching the base rule", () => {
+    expect(
+      resolveRouteRules("hybrid", { "/admin/**": { ssr: false } }),
+    ).toEqual({
+      "/**": { prerender: true },
+      "/admin/**": { ssr: false },
+    });
+    expect(resolveRouteRules("ssr", { "/a": { swr: 60 } })).toEqual({
+      "/a": { swr: 60 },
+    });
+  });
+
+  it("does not change the rules it was given", () => {
+    const extra = { "/**": { headers: { a: "b" } } };
+    resolveRouteRules("hybrid", extra);
+    expect(extra).toEqual({ "/**": { headers: { a: "b" } } });
+  });
 });
 
 describe("resolveOgImage", () => {

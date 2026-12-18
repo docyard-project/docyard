@@ -48,11 +48,25 @@ export function resolveRender(
   };
 }
 
-/** Base route rules: hybrid force-prerenders everything the crawler reaches. */
+/**
+ * The route rules of the site: the base rules of the render mode (hybrid
+ * force-prerenders everything the crawler reaches) and the project's own
+ * (`render.route_rules`). A pattern in both gets the options of both, the
+ * project's value winning on a shared option, so a rule for "/**" that sets
+ * headers keeps the base rule's prerendering.
+ */
 export function resolveRouteRules(
   mode: RenderMode,
-): Record<string, { prerender: true }> {
-  return mode === "hybrid" ? { "/**": { prerender: true } } : {};
+  extra: Record<string, Record<string, unknown>> = {},
+): Record<string, Record<string, unknown>> {
+  const base: Record<string, Record<string, unknown>> = mode === "hybrid"
+    ? { "/**": { prerender: true } }
+    : {};
+  const rules = { ...base };
+  for (const [pattern, rule] of Object.entries(extra)) {
+    rules[pattern] = { ...base[pattern], ...rule };
+  }
+  return rules;
 }
 
 export interface ResolvedOgImage {
