@@ -11,6 +11,8 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
+	"github.com/docyard-project/docyard/packages/docyard/internal/source"
+	"github.com/docyard-project/docyard/packages/docyard/internal/source/sourcetest"
 )
 
 // putLock writes an empty, current docyard.lock into root.
@@ -610,10 +612,23 @@ func TestDeployWithoutBuildingWritesAMissingEntry(t *testing.T) {
 func TestDeployWithoutBuildingReadsNoTree(t *testing.T) {
 	privateCache(t)
 	root, src, _ := gitDesignProject(t)
-	put(t, root, "docyard.toml", "[site]\ndesign = \""+src+"\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n")
+	// Remote APIs from git and from a registry are pinned too,
+	// and publishing fetches neither.
+	api := gittest.New(t, map[string]string{"pets.yaml": spec})
+	api.Tag(t, "v1")
+	reg := sourcetest.New(t)
+	reg.Point(t, &source.PyPIURL)
+	reg.PyPIWheel(t, "demo", "1.0", map[string]string{"demo/__init__.py": ""})
+	put(t, root, "docyard.toml", "[site]\ndesign = \""+src+"\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n\n"+
+		"[[api]]\nlanguage = \"openapi\"\nname = \"pets\"\nsrc = \""+api.Src()+"@v1#pets.yaml\"\n\n"+
+		"[[api]]\nlanguage = \"python\"\nsrc = \"pypi:demo@1.0\"\n")
 	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
 		t.Fatalf("lock: exit %d: %s", code, errOut)
 	}
+	if data := string(readFile(t, filepath.Join(root, "docyard.lock"))); !strings.Contains(data, `"api:pets"`) || !strings.Contains(data, `"api:demo"`) {
+		t.Fatalf("the lock does not pin both APIs:\n%s", data)
+	}
+	requests := len(reg.Requests())
 	cache := privateCache(t)
 	git, log := failingGit(t)
 	for _, extra := range [][]string{nil, {"--locked"}} {
@@ -627,6 +642,9 @@ func TestDeployWithoutBuildingReadsNoTree(t *testing.T) {
 	noGitCalls(t, log)
 	if sources := filepath.Join(cache, "docyard", "sources"); exists(t, sources) {
 		t.Errorf("deploy wrote %s", sources)
+	}
+	if got := reg.Requests()[requests:]; len(got) != 0 {
+		t.Errorf("deploy asked the registry for %q", got)
 	}
 }
 
