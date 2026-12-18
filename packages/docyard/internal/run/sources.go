@@ -56,6 +56,9 @@ type job struct {
 	entry string
 	// err is why the version could not be made local; nil when it was.
 	err error
+	// pinned, for an API docyard.lock pins, says what it pins and how to pin
+	// it again; a failed extraction adds it.
+	pinned string
 }
 
 // plan turns one [[api]] table into its extractions. An unversioned local API
@@ -92,7 +95,13 @@ func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, 
 		}
 		j, err := fetchJob(api, spec, version, checksum, root, sourceDir)
 		if err != nil {
-			return nil, nil, pinFailed(spec, version, key, err)
+			if pin != nil {
+				err = pinFailed(spec, version, key, err)
+			}
+			return nil, nil, err
+		}
+		if pin != nil {
+			j.pinned = pinHint(key, version)
 		}
 		return []job{j}, nil, nil
 	}
@@ -117,6 +126,8 @@ func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, 
 		if err == nil {
 			if j, err = fetchJob(api, spec, at, checksum, root, sourceDir); err != nil && pin != nil {
 				err = pinFailed(spec, at, key, err)
+			} else if pin != nil {
+				j.pinned = pinHint(key, at)
 			}
 		}
 		if err != nil {
@@ -210,9 +221,15 @@ func pinFailed(spec source.Spec, version, key string, err error) error {
 		return checksumMismatch(spec, version, key, changed.Published, changed.Pinned)
 	}
 	if spec.Kind == source.KindGit {
-		return fmt.Errorf("%w; docyard.lock pins %s at %s: run docyard update %s to pin it again", err, key, version, key)
+		return fmt.Errorf("%w; %s", err, pinHint(key, version))
 	}
 	return err
+}
+
+// pinHint says what docyard.lock pins an API to and how to pin it again,
+// for a pinned source that cannot be read or extracted.
+func pinHint(key, at string) string {
+	return fmt.Sprintf("docyard.lock pins %s at %s: run docyard update %s to pin it again", key, at, key)
 }
 
 // checksumMismatch is the error of a registry release whose checksum got

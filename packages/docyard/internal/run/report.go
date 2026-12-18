@@ -359,6 +359,9 @@ func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result
 		}
 		f, err := extractAPI(j.api, j.root, buildDir, j.rev)
 		if err != nil {
+			if j.pinned != "" {
+				err = fmt.Errorf("%w; %s", err, j.pinned)
+			}
 			return fail(err)
 		}
 		f.Name = j.name

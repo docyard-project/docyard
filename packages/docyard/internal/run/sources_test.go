@@ -750,3 +750,28 @@ func TestPinnedGitFailureNamesUpdate(t *testing.T) {
 	}
 	wantError(t, jobs[0].err, "v1.0.0", "docyard update api:pets")
 }
+
+// Only a pinned API is told to run docyard update: an unpinned git source
+// that cannot be fetched names no pin, and a pinned one whose extractor fails
+// on the fetched tree names the update as its fetch failure does.
+func TestPinHintOnlyForPinnedAPIs(t *testing.T) {
+	r := gittest.New(t, map[string]string{"pets.yaml": "not: an openapi document\n"})
+	r.Tag(t, "v1")
+	missing := config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@absent#pets.yaml"}
+	_, _, err := plan(missing, t.TempDir(), t.TempDir(), "", nil)
+	if err == nil || strings.Contains(err.Error(), "docyard.lock") {
+		t.Errorf("unpinned: got %v, want a fetch error that names no pin", err)
+	}
+
+	api := config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@v1#pets.yaml"}
+	pin, err := ResolveAPI(api, t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{SourceDir: t.TempDir()}
+	if err := ExtractAPIs([]config.API{api}, t.TempDir(), opts).Err(); err == nil || strings.Contains(err.Error(), "docyard.lock") {
+		t.Errorf("unpinned extraction: got %v, want an extractor error that names no pin", err)
+	}
+	opts.Pins = map[string]lock.Entry{"api:pets": pin}
+	wantError(t, ExtractAPIs([]config.API{api}, t.TempDir(), opts).Err(), pin.Commit, "docyard update api:pets")
+}
