@@ -117,29 +117,74 @@ func parseRefs(out, sep string, fields func([]string) (name, object, peeled stri
 	return refs, nil
 }
 
-// resolveRemote finds the commit version names in the repository at url: a
-// full commit as is, otherwise a tag, then a branch. tag reports whether
-// version is a tag.
-func resolveRemote(s Spec, version string) (commit string, tag bool, err error) {
+// ResolveGit finds the commit s names now and the ref that names it:
+// "refs/heads/<default branch>" without a version, "refs/tags/<tag>" or
+// "refs/heads/<branch>" for a name, and "" for a full commit, which it
+// returns without contacting the repository.
+func ResolveGit(s Spec) (commit, ref string, err error) {
+	if s.Kind != KindGit {
+		return "", "", fmt.Errorf("%s is not a git source", s)
+	}
+	if s.Version == "" {
+		return defaultBranch(s)
+	}
+	return resolveRemote(s, s.Version)
+}
+
+// defaultBranch finds the branch the repository's HEAD names, and its commit.
+func defaultBranch(s Spec) (commit, ref string, err error) {
+	out, err := git("", "ls-remote", "--symref", "--end-of-options", s.URL, "HEAD")
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %w", at(s), err)
+	}
+	// "ref: refs/heads/main\tHEAD", then "<commit>\tHEAD".
+	for _, line := range strings.Split(out, "\n") {
+		object, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || name != "HEAD" {
+			continue
+		}
+		if target, ok := strings.CutPrefix(object, "ref: "); ok {
+			ref = target
+		} else if fullCommit.MatchString(object) {
+			commit = object
+		}
+	}
+	if !strings.HasPrefix(ref, "refs/heads/") || commit == "" {
+		return "", "", fmt.Errorf("%s: the repository has no default branch; name a tag, branch, or commit after @", at(s))
+	}
+	return commit, ref, nil
+}
+
+// resolveRemote finds the commit version names in the repository at url,
+// and the ref that names it: a full commit as is with no ref, otherwise a
+// tag ("refs/tags/<version>"), then a branch ("refs/heads/<version>").
+func resolveRemote(s Spec, version string) (commit, ref string, err error) {
 	if fullCommit.MatchString(version) {
-		return version, false, nil
+		return version, "", nil
 	}
 	refs, err := remoteRefs(s.URL)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	for _, branch := range []bool{false, true} {
 		for _, r := range refs {
 			if r.Name == version && r.Branch == branch {
-				return r.Commit, !branch, nil
+				if branch {
+					return r.Commit, "refs/heads/" + version, nil
+				}
+				return r.Commit, "refs/tags/" + version, nil
 			}
 		}
 	}
 	if shortCommit.MatchString(version) {
-		return "", false, fmt.Errorf("%s: the repository has no tag or branch %q; a commit is written with all 40 hex digits", label(s, version), version)
+		return "", "", fmt.Errorf("%s: the repository has no tag or branch %q; a commit is written with all 40 hex digits", label(s, version), version)
 	}
-	return "", false, fmt.Errorf("%s: the repository has no tag or branch %q", label(s, version), version)
+	return "", "", fmt.Errorf("%s: the repository has no tag or branch %q", label(s, version), version)
 }
+
+// gitBase is the directory in cacheDir that holds the trees fetched from the
+// repository at url, one directory per commit.
+func gitBase(cacheDir, url string) string { return filepath.Join(cacheDir, "git", shortHash(url)) }
 
 // tagRecord is the file, beside the cached trees of a repository in base,
 // that records the commit a tag named when it was fetched.
@@ -187,14 +232,16 @@ func writeTagRecord(base, tag, commit string) {
 // recorded, so a pinned tag whose tree is cached builds without the
 // repository; a branch is looked up on every call.
 func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
-	base := filepath.Join(cacheDir, "git", shortHash(s.URL))
+	base := gitBase(cacheDir, s.URL)
 	commit, ok := readTagRecord(base, version)
 	tag := false
 	if !ok || !dirExists(filepath.Join(base, commit)) {
+		var ref string
 		var err error
-		if commit, tag, err = resolveRemote(s, version); err != nil {
+		if commit, ref, err = resolveRemote(s, version); err != nil {
 			return Fetched{}, err
 		}
+		tag = strings.HasPrefix(ref, "refs/tags/")
 	}
 	dir := filepath.Join(base, commit)
 	err := cached(dir, func(tmp string) error {
@@ -218,6 +265,21 @@ func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
 		writeTagRecord(base, version, commit)
 	}
 	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Rev: commit, Top: dir}, nil
+}
+
+// CachedGit returns the tree of commit when the cache holds it, and never
+// contacts the repository. The tree is the one fetchGit wrote, and Path is
+// the spec's #path in it, which the caller checks. A commit that is not 40
+// hex digits is never cached.
+func CachedGit(s Spec, commit, cacheDir string) (Fetched, bool) {
+	if s.Kind != KindGit || !fullCommit.MatchString(commit) {
+		return Fetched{}, false
+	}
+	dir := filepath.Join(gitBase(cacheDir, s.URL), commit)
+	if !dirExists(dir) {
+		return Fetched{}, false
+	}
+	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Rev: commit, Top: dir}, true
 }
 
 // fetchLocal writes out the tree of the repository holding repo at version.

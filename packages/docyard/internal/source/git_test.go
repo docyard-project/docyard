@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -272,5 +273,136 @@ func TestTagRecordIsTrustedOnlyForACachedCommit(t *testing.T) {
 	writeTagRecord(base, "v1.0.0", "../../escape")
 	if c, ok := readTagRecord(base, "v1.0.0"); ok {
 		t.Errorf("a record of %q was trusted", c)
+	}
+}
+
+// mustParse parses a src string the test wrote.
+func mustParse(t *testing.T, src string) Spec {
+	t.Helper()
+	s, err := Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func resolveGit(t *testing.T, src string) (string, string) {
+	t.Helper()
+	commit, ref, err := ResolveGit(mustParse(t, src))
+	if err != nil {
+		t.Fatalf("%s: %v", src, err)
+	}
+	return commit, ref
+}
+
+func TestResolveGitDefaultBranch(t *testing.T) {
+	// The machine's default for new repositories must not decide.
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[init]\n\tdefaultBranch = trunk\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+
+	r := gittest.New(t, map[string]string{"a.txt": "one"})
+	if commit, ref := resolveGit(t, r.Src()); commit != r.Head() || ref != "refs/heads/main" {
+		t.Errorf("main: got %s %q, want %s refs/heads/main", commit, ref, r.Head())
+	}
+	m := gittest.NewOnBranch(t, "master", map[string]string{"a.txt": "one"})
+	if commit, ref := resolveGit(t, m.Src()+"#a.txt"); commit != m.Head() || ref != "refs/heads/master" {
+		t.Errorf("master: got %s %q, want %s refs/heads/master", commit, ref, m.Head())
+	}
+}
+
+func TestResolveGitWithoutADefaultBranch(t *testing.T) {
+	needGit(t)
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "-q", "--bare")
+	_, _, err := ResolveGit(mustParse(t, "git+file://"+dir))
+	wantErr(t, err, "file://"+dir, "no default branch")
+}
+
+func TestResolveGitTagAndBranch(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "one"})
+	first := r.Head()
+	r.Tag(t, "v1")
+	r.Branch(t, "feature/x")
+	second := r.Commit(t, map[string]string{"a.txt": "two"})
+	// A branch with a tag's name: the tag wins.
+	r.Branch(t, "v1")
+	for _, tc := range []struct{ version, commit, ref string }{
+		{"v1", first, "refs/tags/v1"},
+		{"feature/x", first, "refs/heads/feature/x"},
+		{"main", second, "refs/heads/main"},
+	} {
+		if commit, ref := resolveGit(t, r.Src()+"@"+tc.version); commit != tc.commit || ref != tc.ref {
+			t.Errorf("@%s: got %s %q, want %s %q", tc.version, commit, ref, tc.commit, tc.ref)
+		}
+	}
+}
+
+func TestResolveGitFullCommit(t *testing.T) {
+	log := fakeGit(t)
+	commit := strings.Repeat("0f", 20)
+	got, ref, err := ResolveGit(mustParse(t, "git+file:///nowhere/repo.git@"+commit))
+	if err != nil || got != commit || ref != "" {
+		t.Errorf("got %s %q, %v; want %s and no ref", got, ref, err, commit)
+	}
+	if calls := gittest.Calls(t, log); len(calls) != 0 {
+		t.Errorf("git ran for a full commit: %q", calls)
+	}
+}
+
+func TestResolveGitMissingRef(t *testing.T) {
+	r := gittest.New(t, nil)
+	_, _, err := ResolveGit(mustParse(t, r.Src()+"@nope"))
+	wantErr(t, err, r.URL(), `has no tag or branch "nope"`)
+}
+
+func TestCachedGit(t *testing.T) {
+	r := gittest.New(t, map[string]string{"lib/a.py": "one"})
+	spec := mustParse(t, r.Src()+"#lib")
+	commit := r.Head()
+	cache := t.TempDir()
+	if f, ok := CachedGit(spec, commit, cache); ok {
+		t.Fatalf("an empty cache holds %+v", f)
+	}
+	f, err := Fetch(spec, commit, "", "", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	log := gittest.Failing(t)
+	got, ok := CachedGit(spec, commit, cache)
+	if !ok || got != f {
+		t.Errorf("got %+v, %v; want %+v", got, ok, f)
+	}
+	if read(t, filepath.Join(got.Path, "a.py")) != "one" {
+		t.Errorf("Path %s does not hold the tree's lib", got.Path)
+	}
+	if calls := gittest.Calls(t, log); len(calls) != 0 {
+		t.Errorf("git ran for a cached tree: %q", calls)
+	}
+
+	// The #path is joined, not checked: Fetch and the callers name a
+	// missing one.
+	if got, ok := CachedGit(mustParse(t, r.Src()+"#docs"), commit, cache); !ok || got.Path != filepath.Join(f.Root, "docs") {
+		t.Errorf("another #path: got %+v, %v; want Root/docs", got, ok)
+	}
+
+	// Another commit, another repository, and a commit that is not 40 hex
+	// digits are not cached.
+	for _, tc := range []struct {
+		name   string
+		spec   Spec
+		commit string
+	}{
+		{"another commit", spec, strings.Repeat("0f", 20)},
+		{"another repository", mustParse(t, r.Src()+"-other#lib"), commit},
+		{"a short commit", spec, commit[:12]},
+		{"a path for a commit", spec, "../" + filepath.Base(filepath.Dir(f.Top)) + "/" + commit},
+	} {
+		if f, ok := CachedGit(tc.spec, tc.commit, cache); ok {
+			t.Errorf("%s: cached as %+v", tc.name, f)
+		}
 	}
 }
