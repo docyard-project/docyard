@@ -437,12 +437,6 @@
                   { "type": "boolean" },
                   { "type": "integer", "minimum": 0 }
                 ]
-              },
-              "isr": {
-                "oneOf": [
-                  { "type": "boolean" },
-                  { "type": "integer", "minimum": 0 }
-                ]
               }
             }
           }

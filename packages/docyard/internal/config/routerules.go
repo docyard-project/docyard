@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 )
 
@@ -18,21 +17,19 @@ var routeRuleKeys = map[string]func(path string, v any, fail failer){
 	"redirect":  checkRedirect,
 	"cache":     checkCache,
 	"swr":       checkSeconds,
-	"isr":       checkSeconds,
 }
 
 // validateRouteRules checks the options of every render.route_rules entry.
 func validateRouteRules(rules map[string]map[string]any, fail failer) {
-	patterns := make([]string, 0, len(rules))
-	for pattern := range rules {
-		patterns = append(patterns, pattern)
-	}
-	sort.Strings(patterns)
-	for _, pattern := range patterns {
+	for _, pattern := range sortedKeys(rules) {
 		rule := rules[pattern]
 		path := fmt.Sprintf("render.route_rules.%q", pattern)
 		for _, key := range sortedKeys(rule) {
 			check, ok := routeRuleKeys[key]
+			if key == "isr" {
+				fail("%s.isr: has no effect on a Node or Cloudflare target, which is all Docyard builds for; incremental regeneration is for Vercel and Netlify (use swr or cache instead)", path)
+				continue
+			}
 			if !ok {
 				fail("%s: unknown key %q; the keys are %s", path, key, strings.Join(sortedKeys(routeRuleKeys), ", "))
 				continue
@@ -54,7 +51,7 @@ func isSeconds(v any) bool {
 	return ok && n >= 0
 }
 
-// checkSeconds checks swr and isr, which are on or off, or a number of seconds.
+// checkSeconds checks swr, which is on or off, or a number of seconds.
 func checkSeconds(path string, v any, fail failer) {
 	if _, ok := v.(bool); ok || isSeconds(v) {
 		return
@@ -70,20 +67,21 @@ func checkHeaders(path string, v any, fail failer) {
 	}
 	for _, name := range sortedKeys(headers) {
 		if _, ok := headers[name].(string); !ok {
-			fail("%s.%s: must be a string", path, name)
+			fail("%s.%q: must be a string", path, name)
 		}
 	}
 }
+
+// redirectKeys are the options of a redirect rule written as a table.
+var redirectKeys = map[string]bool{"to": true, "statusCode": true}
 
 func checkRedirect(path string, v any, fail failer) {
 	switch r := v.(type) {
 	case string:
 	case map[string]any:
 		for _, key := range sortedKeys(r) {
-			switch key {
-			case "to", "statusCode":
-			default:
-				fail("%s: unknown key %q; the keys are statusCode, to", path, key)
+			if !redirectKeys[key] {
+				fail("%s: unknown key %q; the keys are %s", path, key, strings.Join(sortedKeys(redirectKeys), ", "))
 			}
 		}
 		if _, ok := r["to"].(string); !ok {

@@ -73,10 +73,11 @@ and uses its section as the GitHub release notes.
   such as `headers = { "cache-control" = "public, max-age=3600" }`,
   `redirect = { to = "/new", statusCode = 301 }`, or `cache = { maxAge = 3600 }`.
   Before, such an entry was rejected as an unknown key.
-  The options are `prerender`, `ssr`, `cors`, `headers`, `redirect`, `cache`, `swr`, and `isr`;
+  The options are `prerender`, `ssr`, `cors`, `headers`, `redirect`, `cache`, and `swr`;
   their values are checked and reach Nitro unchanged.
   An entry with any other option, or a value of the wrong type, is rejected with an error that names it.
   An entry that is not a table is rejected too; it used to be read as an empty rule.
+  `isr` is rejected, since it has no effect on a Node or Cloudflare target.
 - A `render.route_rules` entry with `prerender = false` is rejected
   in a `static` build on every target,
   and for a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`

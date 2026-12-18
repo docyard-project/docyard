@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// The schema lists the options a route rule and its cache option accept,
+// The schema lists the options a route rule, its cache option, and its
+// redirect option accept,
 // which validation checks, so the two lists must agree.
 func TestSchemaListsTheRouteRuleKeys(t *testing.T) {
 	var root struct {
@@ -52,5 +53,24 @@ func TestSchemaListsTheRouteRuleKeys(t *testing.T) {
 	slices.Sort(cacheGot)
 	if want := sortedKeys(cacheKeys); !slices.Equal(cacheGot, want) {
 		t.Errorf("schema cache keys %v, validation keys %v", cacheGot, want)
+	}
+
+	var redirect struct {
+		OneOf []struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"oneOf"`
+	}
+	if err := json.Unmarshal(rule["redirect"], &redirect); err != nil {
+		t.Fatal(err)
+	}
+	var redirectGot []string
+	for _, option := range redirect.OneOf {
+		for key := range option.Properties {
+			redirectGot = append(redirectGot, key)
+		}
+	}
+	slices.Sort(redirectGot)
+	if want := sortedKeys(redirectKeys); !slices.Equal(redirectGot, want) {
+		t.Errorf("schema redirect keys %v, validation keys %v", redirectGot, want)
 	}
 }
