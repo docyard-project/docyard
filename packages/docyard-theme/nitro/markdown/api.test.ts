@@ -175,6 +175,7 @@ describe("apiPageToMarkdown", () => {
           "See [the queue](docyard:pkg.Queue).",
           "Also [this](<docyard:pkg.Queue>) and <docyard:pkg.Queue>.",
           "Code `[x](docyard:pkg.Queue)` stays.",
+          "Call [put](docyard:pkg.Queue#m-put(x)) (then more).",
           "",
           "```md",
           "[y](docyard:pkg.Queue)",
@@ -199,6 +200,9 @@ describe("apiPageToMarkdown", () => {
       "Also [this](/api/pkg/Queue.md) and [docyard:pkg.Queue](/api/pkg/Queue.md).",
     );
     expect(out).toContain("Code `[x](docyard:pkg.Queue)` stays.");
+    expect(out).toContain(
+      "Call [put](</api/pkg/Queue.md#m-put(x)>) (then more).",
+    );
     expect(out).toContain("```md\n[y](docyard:pkg.Queue)\n```");
     expect(out).toContain("[ref]: /api/pkg/Queue.md");
     expect(out).toContain("A [queue](/api/pkg/Queue.md#m-put).");
@@ -369,15 +373,36 @@ describe("apiPageToMarkdown", () => {
     );
   });
 
+  it("quotes a hand-written page's description under its title", () => {
+    const file = pythonLikeFile();
+    const out = page(file, [], {
+      contentPage: "Intro text",
+      contentTitle: "Overview",
+      contentDescription: "One *line*",
+    });
+    expect(
+      out.startsWith("# Overview\n\n> One \\*line\\*\n\nIntro text\n\n---\n"),
+    ).toBe(true);
+    // Only a hand-written page brings its description.
+    expect(page(file, [], { contentDescription: "One line" })).not.toContain(
+      "One line",
+    );
+    expect(
+      page(file, [], { contentPage: "Intro text", contentDescription: " " }),
+    ).toMatch(/^# pkg\n\nIntro text\n/);
+  });
+
   it("shows no hand-written page on an OpenAPI index", () => {
     const file = demo("widgets");
     const out = page(file, [], {
       contentPage: "Intro text",
       contentTitle: "Overview",
+      contentDescription: "One line",
       specUrl: "/spec.yaml",
     });
     expect(out.startsWith(`# ${file.title}\n`)).toBe(true);
     expect(out).not.toContain("Intro text");
+    expect(out).not.toContain("One line");
     expect(out).not.toContain("\n---\n");
   });
 

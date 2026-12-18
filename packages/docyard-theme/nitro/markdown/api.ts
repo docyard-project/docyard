@@ -68,6 +68,10 @@ export interface ApiPageInput {
   // The hand-written page's title, which the HTML header shows instead of
   // the API's.
   contentTitle?: string;
+  // The hand-written page's description, which the HTML header shows under
+  // the title (as written: the API page does not hide one derived from the
+  // first paragraph).
+  contentDescription?: string;
   // The published OpenAPI file, through link.
   specUrl: string | null;
   // linkRewriter of the page's site.
@@ -111,6 +115,9 @@ export function apiPageToMarkdown(input: ApiPageInput): string | null {
     `# ${escapeText((content && input.contentTitle) || title)}`,
   ];
   if (content) {
+    if (input.contentDescription?.trim()) {
+      parts.push(blockquote(escapeText(input.contentDescription.trim())));
+    }
     parts.push(content, "---");
   } else if (subject) {
     parts.push(kindLine(w, view, subject, input.versions));
@@ -648,10 +655,11 @@ function typeText(
 }
 
 // A `docyard:` link target in prose: an inline link's destination
-// (`](docyard:x)`, `](<docyard:x>)`), a reference definition's
+// (`](docyard:x)`, `](<docyard:x>)`; a bare one may hold balanced
+// parentheses, two levels deep, as CommonMark allows any depth), a reference definition's
 // (`[r]: docyard:x`, `[r]: <docyard:x>`), or an autolink (`<docyard:x>`).
 const DOCYARD_TARGET =
-  /(\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]*)(?:<(docyard:[^\s<>]*)>|(docyard:[^\s)<>]*))|<(docyard:[^\s<>]*)>/gm;
+  /(\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]*)(?:<(docyard:[^\s<>]*)>|(docyard:(?:[^\s()<>]|\((?:[^\s()<>]|\([^\s()<>]*\))*\))*))|<(docyard:[^\s<>]*)>/gm;
 
 // Prose of the API file with each `docyard:` target replaced by the address
 // of the item's page. Code (fences and code spans) stays as written, and a
