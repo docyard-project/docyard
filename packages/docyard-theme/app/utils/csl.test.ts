@@ -5,9 +5,11 @@ import {
   chicagoEntry,
   chicagoInline,
   citationHref,
+  DEFAULT_BIBLIOGRAPHY_PATH,
   formatBibEntry,
   formatInlineCite,
   ieeeEntry,
+  isNumberedCslStyle,
   mlaEntry,
   mlaInline,
   vancouverEntry,
@@ -118,9 +120,10 @@ describe("Chicago author-date", () => {
 });
 
 describe("IEEE", () => {
-  it("formats article with number prefix", () => {
-    const result = ieeeEntry(article, 1);
-    expect(result).toMatch(/^\[1\]/);
+  it("formats article", () => {
+    const result = ieeeEntry(article);
+    // The bibliography's label shows the number, so the entry does not.
+    expect(result).toMatch(/^J\. Smith/);
     expect(result).toContain("J. Smith");
     expect(result).toContain("J. Doe");
     expect(result).toContain('"A Study of Things,"');
@@ -131,7 +134,7 @@ describe("IEEE", () => {
   });
 
   it("uses et al. for 4+ authors", () => {
-    const result = ieeeEntry(manyAuthors, 2);
+    const result = ieeeEntry(manyAuthors);
     expect(result).toContain("et al.");
   });
 
@@ -142,8 +145,8 @@ describe("IEEE", () => {
 
 describe("Vancouver", () => {
   it("formats article", () => {
-    const result = vancouverEntry(article, 1);
-    expect(result).toMatch(/^1\./);
+    const result = vancouverEntry(article);
+    expect(result).toMatch(/^Smith J/);
     expect(result).toContain("Smith J");
     expect(result).toContain("Doe J");
     expect(result).toContain("A Study of Things");
@@ -154,7 +157,7 @@ describe("Vancouver", () => {
   });
 
   it("truncates after 6 authors with et al", () => {
-    const result = vancouverEntry(manyAuthors, 1);
+    const result = vancouverEntry(manyAuthors);
     expect(result).toContain("et al");
   });
 
@@ -190,17 +193,32 @@ describe("MLA", () => {
 
 describe("formatBibEntry dispatch", () => {
   it("null style returns the default format", () => {
-    const result = formatBibEntry(article, null, 1);
+    const result = formatBibEntry(article, null);
     expect(result).toContain("Smith, John and Doe, Jane");
     expect(result).toContain('"A Study of Things."');
   });
 
   it("apa style dispatches correctly", () => {
-    expect(formatBibEntry(article, "apa", 1)).toContain("Smith, J.");
+    expect(formatBibEntry(article, "apa")).toContain("Smith, J.");
   });
 
-  it("ieee style dispatches with number", () => {
-    expect(formatBibEntry(article, "ieee", 7)).toMatch(/^\[7\]/);
+  it("ieee style dispatches without a number", () => {
+    expect(formatBibEntry(article, "ieee")).toBe(ieeeEntry(article));
+    expect(formatBibEntry(article, "vancouver")).toBe(vancouverEntry(article));
+  });
+});
+
+describe("numbered styles", () => {
+  it("numbers IEEE and Vancouver only", () => {
+    expect(isNumberedCslStyle("ieee")).toBe(true);
+    expect(isNumberedCslStyle("vancouver")).toBe(true);
+    for (const style of ["apa", "chicago", "mla", null, undefined] as const) {
+      expect(isNumberedCslStyle(style)).toBe(false);
+    }
+  });
+
+  it("reads citations from /references.bib by default", () => {
+    expect(DEFAULT_BIBLIOGRAPHY_PATH).toBe("/references.bib");
   });
 });
 
@@ -244,14 +262,9 @@ describe("missing-field fallbacks", () => {
     expect(mlaInline(minimal)).toBe("(?)");
   });
 
-  it("IEEE entry with no fields returns numbered string", () => {
-    const result = ieeeEntry(minimal, 4);
-    expect(result).toMatch(/^\[4\]/);
-  });
-
-  it("Vancouver entry with no fields starts with number", () => {
-    const result = vancouverEntry(minimal, 2);
-    expect(result).toMatch(/^2\./);
+  it("IEEE and Vancouver entries with no fields are empty", () => {
+    expect(ieeeEntry(minimal)).toBe("");
+    expect(vancouverEntry(minimal)).toBe("");
   });
 
   it("institution-only Chicago entry includes institution", () => {

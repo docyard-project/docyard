@@ -3,25 +3,26 @@
   <section v-else-if="allEntries?.length" class="bibliography">
     <ul>
       <li
-        v-for="{ entry, num, label } in numberedEntries"
+        v-for="{ entry, label } in numberedEntries"
         :id="`ref-${entry.key}`"
         :key="entry.key"
       >
         <span class="bib-key">{{ label }}</span>
-        <CslEntry :entry="entry" :style-name="csl" :num="num" />
+        <CslEntry :entry="entry" :style-name="csl" />
       </li>
     </ul>
   </section>
 </template>
 
 <script setup lang="ts">
+import { DEFAULT_BIBLIOGRAPHY_PATH, isNumberedCslStyle } from "../utils/csl";
 import CslEntry from "./CslEntry.vue";
 
 const props = withDefaults(
   defineProps<{
     path?: string;
   }>(),
-  { path: "/references.bib" },
+  { path: DEFAULT_BIBLIOGRAPHY_PATH },
 );
 
 const appConfig = useAppConfig();
@@ -32,18 +33,21 @@ const { data: allEntries, error: bibError } = await useBibliography(props.path);
 
 // For numbered styles (IEEE/Vancouver), entries cited in the document keep
 // their inline citation number; uncited entries are numbered after them.
+// Other styles label each entry with its key.
 const numberedEntries = computed(() => {
   if (!allEntries.value) return [];
-  const isNumbered = csl.value === "ieee" || csl.value === "vancouver";
-  const citedMap = isNumbered
-    ? new Map(cited.value.map((key, i) => [key, i + 1]))
-    : new Map<string, number>();
-  let next = (cited.value.length || 0) + 1;
-  return allEntries.value.map((entry) => {
-    const num = citedMap.get(entry.key) ?? next++;
-    const label = isNumbered ? `[${num}]` : `[${entry.key}]`;
-    return { entry, num, label };
-  });
+  if (!isNumberedCslStyle(csl.value)) {
+    return allEntries.value.map((entry) => ({
+      entry,
+      label: `[${entry.key}]`,
+    }));
+  }
+  const citedMap = new Map(cited.value.map((key, i) => [key, i + 1]));
+  let next = cited.value.length + 1;
+  return allEntries.value.map((entry) => ({
+    entry,
+    label: `[${citedMap.get(entry.key) ?? next++}]`,
+  }));
 });
 </script>
 

@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
-import {
-  bibliographyPaths,
-  citedKeys,
-  DEFAULT_BIBLIOGRAPHY,
-  linkRewriter,
-} from "./links";
+import { bibliographyPaths, citedKeys, linkRewriter } from "./links";
+import { DEFAULT_BIBLIOGRAPHY_PATH } from "../../app/utils/csl";
 
 const hasMarkdown = (p: string) => p !== "/benchmarks" && p !== "/private";
+// No page of these sites has an extension in its name.
+const isPage = () => false;
 
 describe("linkRewriter", () => {
   it("points page links to their Markdown", () => {
-    const link = linkRewriter({ base: "/", origin: "", hasMarkdown });
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown, isPage });
     expect(link("/guide")).toBe("/guide.md");
     expect(link("/guide#setup")).toBe("/guide.md#setup");
     expect(link("/")).toBe("/index.md");
@@ -21,14 +19,14 @@ describe("linkRewriter", () => {
   });
 
   it("keeps the HTML address of a page without Markdown", () => {
-    const link = linkRewriter({ base: "/", origin: "", hasMarkdown });
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown, isPage });
     expect(link("/benchmarks")).toBe("/benchmarks");
     expect(link("/private#x")).toBe("/private#x");
     expect(link("/benchmarks/")).toBe("/benchmarks/");
   });
 
   it("keeps files and other sites", () => {
-    const link = linkRewriter({ base: "/", origin: "", hasMarkdown });
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown, isPage });
     expect(link("/references.bib")).toBe("/references.bib");
     expect(link("/_nb/ab.png")).toBe("/_nb/ab.png");
     expect(link("https://x.org/a")).toBe("https://x.org/a");
@@ -45,6 +43,7 @@ describe("linkRewriter", () => {
       base: "/repo/",
       origin: "https://example.org",
       hasMarkdown,
+      isPage,
     });
     expect(link("/guide")).toBe("https://example.org/repo/guide.md");
     expect(link("/benchmarks")).toBe("https://example.org/repo/benchmarks");
@@ -66,6 +65,9 @@ describe("linkRewriter", () => {
     expect(link("/releases/v1.2#notes")).toBe("/releases/v1.2.md#notes");
     expect(link("/releases/v1.3")).toBe("/releases/v1.3");
     expect(link("/references.bib")).toBe("/references.bib");
+    // A trailing slash makes a path a page.
+    expect(link("/v1.2/")).toBe("/v1.2.md");
+    expect(link("/v1.2/#x")).toBe("/v1.2.md#x");
   });
 });
 
@@ -97,7 +99,7 @@ describe("bibliographyPaths", () => {
         ["bibliography", { path: "/other.bib" }],
         ["full-bibliography", {}],
       ]),
-    ).toEqual([DEFAULT_BIBLIOGRAPHY, "/other.bib"]);
+    ).toEqual([DEFAULT_BIBLIOGRAPHY_PATH, "/other.bib"]);
     expect(bibliographyPaths([["bibliography", { path: "/x.bib" }]])).toEqual([
       "/x.bib",
     ]);

@@ -1,4 +1,5 @@
 // The addresses links get in a page's Markdown, and the citations of a page.
+import { DEFAULT_BIBLIOGRAPHY_PATH } from "../../app/utils/csl";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownAddress, siteAddress } from "./address";
 
@@ -11,13 +12,13 @@ export interface LinkOptions {
   hasMarkdown: (pagePath: string) => boolean;
   // Whether a path is a page the site knows (in the page index or an API
   // catalog), so a dotted last segment (`/releases/v1.2`) does not make it a
-  // file. Without it, every path with an extension is a file.
-  isPage?: (pagePath: string) => boolean;
+  // file.
+  isPage: (pagePath: string) => boolean;
 }
 
 // A scheme ("https:", "mailto:") or a link to another host ("//host").
 const OTHER_SITE = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-// A last path segment with an extension.
+// A last path segment with an extension (a trailing slash makes a page).
 const FILE_NAME = /[^/]\.[^/.]+$/;
 
 // A link of a site page: "#x", relative links, and links with a scheme or
@@ -27,7 +28,7 @@ const FILE_NAME = /[^/]\.[^/.]+$/;
 // hasMarkdown is true, its own address otherwise, the query dropped and the
 // fragment kept.
 export function linkRewriter(options: LinkOptions): (href: string) => string {
-  const { base, origin, hasMarkdown, isPage = () => false } = options;
+  const { base, origin, hasMarkdown, isPage } = options;
   return (href) => {
     if (!href.startsWith("/") || OTHER_SITE.test(href)) return href;
     const end = href.search(/[?#]/);
@@ -35,16 +36,13 @@ export function linkRewriter(options: LinkOptions): (href: string) => string {
     const hash = href.indexOf("#");
     const fragment = hash === -1 ? "" : href.slice(hash);
     const pagePath = path.replace(/(.)\/+$/, "$1");
-    if (FILE_NAME.test(pagePath) && !isPage(pagePath)) {
+    if (FILE_NAME.test(path) && !isPage(pagePath)) {
       return siteAddress(href, base, origin);
     }
     const address = hasMarkdown(pagePath) ? markdownAddress(pagePath) : path;
     return siteAddress(address, base, origin) + fragment;
   };
 }
-
-// The file a citation reads its entry from, and a bibliography's default.
-export const DEFAULT_BIBLIOGRAPHY = "/references.bib";
 
 // The keys of every docyard-cite node in tree order, each once, as the HTML
 // numbers them in render order.
@@ -71,10 +69,12 @@ export function bibliographyPaths(value: readonly MinimarkChild[]): string[] {
   const visit = (node: MinimarkChild) => {
     if (typeof node === "string" || !Array.isArray(node)) return;
     const [tag, props, ...children] = node;
-    if (tag === "docyard-cite") paths.add(DEFAULT_BIBLIOGRAPHY);
+    if (tag === "docyard-cite") paths.add(DEFAULT_BIBLIOGRAPHY_PATH);
     if (tag === "bibliography" || tag === "full-bibliography") {
       paths.add(
-        typeof props?.path === "string" ? props.path : DEFAULT_BIBLIOGRAPHY,
+        typeof props?.path === "string"
+          ? props.path
+          : DEFAULT_BIBLIOGRAPHY_PATH,
       );
     }
     children.forEach(visit);

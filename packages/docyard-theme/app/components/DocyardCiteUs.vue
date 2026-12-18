@@ -30,7 +30,7 @@ const entry = computed<BibEntry | undefined>(() => {
 });
 
 const copyText = computed(() =>
-  entry.value ? formatBibEntry(entry.value, appConfig.docyard?.csl, 1) : "",
+  entry.value ? formatBibEntry(entry.value, appConfig.docyard?.csl) : "",
 );
 
 function download(filename: string, contents: string) {

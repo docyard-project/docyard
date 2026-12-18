@@ -8,7 +8,11 @@
 </template>
 
 <script setup lang="ts">
-import { citationHref, formatInlineCite } from "~/utils/csl";
+import {
+  citationHref,
+  DEFAULT_BIBLIOGRAPHY_PATH,
+  formatInlineCite,
+} from "~/utils/csl";
 
 const props = defineProps<{ bib: string }>();
 
@@ -28,7 +32,7 @@ function href(key: string): string {
   return citationHref(bibliographyPath.value, key);
 }
 
-const { data: entries } = await useBibliography();
+const { data: entries } = await useBibliography(DEFAULT_BIBLIOGRAPHY_PATH);
 
 function label(key: string, _i: number): string {
   if (!csl.value) return `[${key}]`;

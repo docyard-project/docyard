@@ -20,7 +20,7 @@ export interface ConvertContext {
   crossrefs: ReadonlyMap<string, CrossrefEntry>;
   // The entries of each bibliography file the body reads, by public path
   // (bibliographyPaths in links.ts lists them); a file missing here failed
-  // to load. Citations read DEFAULT_BIBLIOGRAPHY.
+  // to load. Citations read DEFAULT_BIBLIOGRAPHY_PATH.
   bibliographies: ReadonlyMap<string, readonly BibEntry[]>;
   // appConfig.docyard.csl
   csl: CslStyle | null;

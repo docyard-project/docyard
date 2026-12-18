@@ -11,7 +11,6 @@ import { formatBibEntry } from "../utils/csl";
 const props = defineProps<{
   entry: BibEntry;
   styleName: CslStyle | null;
-  num: number;
 }>();
 
 function escapeHtml(s: string): string {
@@ -23,7 +22,7 @@ function escapeHtml(s: string): string {
 }
 
 const rendered = computed(() => {
-  const text = formatBibEntry(props.entry, props.styleName, props.num);
+  const text = formatBibEntry(props.entry, props.styleName);
   // HTML-escape first so BibTeX field values cannot inject markup.
   // Then layer in known-safe markup: italic spans and https-only links.
   return escapeHtml(text)

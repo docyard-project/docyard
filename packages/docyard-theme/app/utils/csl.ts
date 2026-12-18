@@ -2,6 +2,18 @@ import type { BibEntry } from "./bibtex";
 
 export type CslStyle = "apa" | "chicago" | "ieee" | "vancouver" | "mla";
 
+// The file citations read their entries from, and the default path of the
+// bibliography blocks.
+export const DEFAULT_BIBLIOGRAPHY_PATH = "/references.bib";
+
+// Whether a style labels a bibliography entry and a citation with its number
+// ("[1]") rather than its key.
+export function isNumberedCslStyle(
+  style: CslStyle | null | undefined,
+): boolean {
+  return style === "ieee" || style === "vancouver";
+}
+
 interface Author {
   last: string;
   first: string;
@@ -150,7 +162,7 @@ function ieeeAuthors(authors: Author[]): string {
   return fmt(authors[0]!) + " et al.";
 }
 
-export function ieeeEntry(e: BibEntry, num: number): string {
+export function ieeeEntry(e: BibEntry): string {
   const authors = e.author ? parseAuthors(e.author) : [];
   const who = authors.length ? ieeeAuthors(authors) + "," : "";
   const title = e.title ? ` "${e.title},"` : "";
@@ -179,7 +191,7 @@ export function ieeeEntry(e: BibEntry, num: number): string {
     : e.url
       ? ` [Online]. Available: ${e.url}.`
       : "";
-  return `[${num}] ${who}${title}${venue}${doi}`.trim();
+  return `${who}${title}${venue}${doi}`.trim();
 }
 
 // ── Vancouver ────────────────────────────────────────────────────────────────
@@ -191,7 +203,7 @@ function vancouverAuthors(authors: Author[]): string {
   return authors.slice(0, 6).map(fmt).join(", ") + ", et al";
 }
 
-export function vancouverEntry(e: BibEntry, num: number): string {
+export function vancouverEntry(e: BibEntry): string {
   const authors = e.author ? parseAuthors(e.author) : [];
   const who = authors.length ? vancouverAuthors(authors) + "." : "";
   const title = e.title ? ` ${e.title}.` : "";
@@ -221,7 +233,7 @@ export function vancouverEntry(e: BibEntry, num: number): string {
     : e.url
       ? ` Available from: ${e.url}.`
       : "";
-  return `${num}. ${who}${title}${venue}${doi}`.trim();
+  return `${who}${title}${venue}${doi}`.trim();
 }
 
 // ── MLA ──────────────────────────────────────────────────────────────────────
@@ -281,12 +293,12 @@ export function mlaInline(e: BibEntry): string {
 
 /**
  * Format a bibliography entry as a string for the given CSL style.
- * `num` is the citation number (1-based), used by IEEE and Vancouver.
+ * The number of a numbered style is the bibliography's label, not part of
+ * the entry.
  */
 export function formatBibEntry(
   e: BibEntry,
   style: CslStyle | null | undefined,
-  num: number,
 ): string {
   switch (style) {
     case "apa":
@@ -294,9 +306,9 @@ export function formatBibEntry(
     case "chicago":
       return chicagoEntry(e);
     case "ieee":
-      return ieeeEntry(e, num);
+      return ieeeEntry(e);
     case "vancouver":
-      return vancouverEntry(e, num);
+      return vancouverEntry(e);
     case "mla":
       return mlaEntry(e);
     default:

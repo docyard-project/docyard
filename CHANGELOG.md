@@ -56,6 +56,11 @@ and uses its section as the GitHub release notes.
   reached the server,
   which without `content_runtime = "d1"` answered a content page with 404.
   The same holds for the pages an `ssr` site lists in `render.prerender`.
+- A bibliography in the IEEE or Vancouver style shows each entry's number once.
+  It showed it twice,
+  as `[1] [1] J. Smith, …` in IEEE and `[1] 1. Smith J. …` in Vancouver.
+  The citation a "Cite us" block copies in these styles
+  no longer starts with `[1]` or `1.`.
 
 ## 1.0.7
 

@@ -1,6 +1,7 @@
 import { parseBibTeX } from "../utils/bibtex";
+import { DEFAULT_BIBLIOGRAPHY_PATH } from "../utils/csl";
 
-export function useBibliography(path = "/references.bib") {
+export function useBibliography(path = DEFAULT_BIBLIOGRAPHY_PATH) {
   const read = usePublicFile();
   return useAsyncData(`docyard:bib:${path}`, async () => {
     try {

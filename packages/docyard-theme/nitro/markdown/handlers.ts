@@ -33,12 +33,13 @@ import { toBibtex } from "../../app/utils/citationExport";
 import { CROSSREF_LABELS } from "../../app/utils/crossrefIndex";
 import {
   citationHref,
+  DEFAULT_BIBLIOGRAPHY_PATH,
   formatBibEntry,
   formatInlineCite,
+  isNumberedCslStyle,
 } from "../../app/utils/csl";
 import { webLink } from "../../app/utils/licenseCard";
 import type { ConvertContext } from "./content";
-import { DEFAULT_BIBLIOGRAPHY } from "./links";
 
 type FlowContent = BlockContent | FootnoteDefinition;
 type LinkFn = (href: string) => string;
@@ -546,26 +547,26 @@ function bibEntryText(value: string): Html {
   };
 }
 
-// The numbered styles label an entry with its number, the others with its key.
-function isNumbered(ctx: ConvertContext): boolean {
-  return ctx.csl === "ieee" || ctx.csl === "vancouver";
+// An empty link target with the id of a float or bibliography entry, so the
+// fragments of cross-references and citations find it in the Markdown.
+function anchor(id: string): Html {
+  return { type: "html", value: `<a id="${escapeHtml(id, true)}"></a>` };
 }
 
-// One list item per entry: an anchor citations link to, the label, and the
-// entry in the site's style, as Bibliography and FullBibliography show them.
+// One list item per entry: an anchor citations link to, the label (the
+// number in a numbered style, else the key), and the entry in the site's
+// style, as Bibliography and FullBibliography show them.
 function bibliographyList(
   ctx: ConvertContext,
   rows: readonly { entry: BibEntry; num: number }[],
 ): List[] {
   return lineList(
     rows.map(({ entry, num }) => {
-      const label = isNumbered(ctx) ? `[${num}]` : `[${entry.key}]`;
+      const label = isNumberedCslStyle(ctx.csl) ? `[${num}]` : `[${entry.key}]`;
+      const { value } = anchor(`ref-${entry.key}`);
       return [
-        {
-          type: "html",
-          value: `<a id="ref-${escapeHtml(entry.key, true)}"></a>${label} `,
-        } satisfies Html,
-        bibEntryText(formatBibEntry(entry, ctx.csl, num)),
+        { type: "html", value: `${value}${label} ` } satisfies Html,
+        bibEntryText(formatBibEntry(entry, ctx.csl)),
       ];
     }),
   );
@@ -889,16 +890,17 @@ export function markdownHandlers(
       );
     },
 
-    // The formula with its number as a TeX tag.
+    // The formula with its number as a TeX tag, after its anchor on a line
+    // of its own.
     "docyard-equation"(state, node) {
       const number = floatNumber(node);
       const content = state.all(node);
       const math = content.findLast(
         (child): child is Math => child.type === "math",
       );
-      if (!math) return [...content, paragraph(`(${number})`)];
-      math.value = `${math.value} \\tag{${number}}`;
-      return content;
+      if (math) math.value = `${math.value} \\tag{${number}}`;
+      else content.push(paragraph(`(${number})`));
+      return [...floatAnchor(node), ...content];
     },
 
     "docyard-figure"(_state, node) {
@@ -910,6 +912,7 @@ export function markdownHandlers(
           ? [paragraph([{ type: "image", url: ctx.link(src), alt: alt ?? "" }])]
           : []),
         paragraph([
+          ...floatAnchor(node),
           emphasis(alt ? `Figure ${number}: ${alt}` : `Figure ${number}`),
         ]),
       ];
@@ -920,6 +923,7 @@ export function markdownHandlers(
       const number = floatNumber(node);
       return [
         paragraph([
+          ...floatAnchor(node),
           emphasis(caption ? `Table ${number}: ${caption}` : `Table ${number}`),
         ]),
         ...flow(state, node),
@@ -930,7 +934,7 @@ export function markdownHandlers(
       const keys = (stringProp(node, "bib") ?? "")
         .split(/[\s,]+/)
         .filter(Boolean);
-      const entries = ctx.bibliographies.get(DEFAULT_BIBLIOGRAPHY) ?? [];
+      const entries = ctx.bibliographies.get(DEFAULT_BIBLIOGRAPHY_PATH) ?? [];
       return keys.flatMap((key, i) => {
         const entry = entries.find((e) => e.key === key);
         const label =
@@ -948,7 +952,7 @@ export function markdownHandlers(
     // The cited entries in the order of first citation, under a heading.
     bibliography(_state, node) {
       const entries = ctx.bibliographies.get(
-        stringProp(node, "path") ?? DEFAULT_BIBLIOGRAPHY,
+        stringProp(node, "path") ?? DEFAULT_BIBLIOGRAPHY_PATH,
       );
       if (!entries) return paragraph(BIBLIOGRAPHY_ERROR);
       const rows = cited.flatMap((key, i) => {
@@ -969,11 +973,11 @@ export function markdownHandlers(
     // their numbers and the others are numbered after them.
     "full-bibliography"(_state, node) {
       const entries = ctx.bibliographies.get(
-        stringProp(node, "path") ?? DEFAULT_BIBLIOGRAPHY,
+        stringProp(node, "path") ?? DEFAULT_BIBLIOGRAPHY_PATH,
       );
       if (!entries) return paragraph(BIBLIOGRAPHY_ERROR);
       const numbers = new Map(
-        isNumbered(ctx) ? cited.map((key, i) => [key, i + 1]) : [],
+        isNumberedCslStyle(ctx.csl) ? cited.map((key, i) => [key, i + 1]) : [],
       );
       let next = cited.length + 1;
       return bibliographyList(
@@ -1001,6 +1005,12 @@ export function markdownHandlers(
       return undefined;
     },
   };
+
+  // The anchor of a figure, table, or equation, when it has an id.
+  function floatAnchor(node: Element): Html[] {
+    const id = stringProp(node, "id");
+    return id ? [anchor(id)] : [];
+  }
 
   // The number of a figure, table, or equation, "?" when it has none.
   function floatNumber(node: Element): number | "?" {
