@@ -109,8 +109,12 @@ type Site struct {
 	CSS    []string `toml:"css"`
 	Output string   `toml:"output"`
 
-	// Design is a built-in preset name, a path to a DESIGN.md file, "none",
+	// Design is a built-in preset name, a path to a DESIGN.md file,
+	// a DESIGN.md in a git repository (git+https://...@<tag>#brand/DESIGN.md,
+	// whose commit docyard.lock pins), "none",
 	// or empty: the project's DESIGN.md if it has one, else the default preset.
+	// deps.Resolve replaces a git design with the absolute path of that file
+	// in the fetched tree.
 	Design string `toml:"design"`
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
 	Navigation string `toml:"navigation"`

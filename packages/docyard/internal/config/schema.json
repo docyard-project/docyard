@@ -51,7 +51,7 @@
         },
         "design": {
           "type": "string",
-          "description": "A preset name, a path to a DESIGN.md file, or \"none\". Empty uses DESIGN.md in the project root, else the default preset."
+          "description": "A preset name, a path to a DESIGN.md file, a DESIGN.md in a Git repository (git+https://github.com/org/site@design-v1#brand/DESIGN.md, whose commit docyard.lock pins), or \"none\". Empty uses DESIGN.md in the project root, else the default preset."
         },
         "navigation": {
           "type": "string",

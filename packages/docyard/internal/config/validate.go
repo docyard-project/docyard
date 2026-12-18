@@ -334,6 +334,14 @@ func (c *Config) validateSite(fail failer) {
 		}
 	}
 
+	if strings.HasPrefix(s.Design, "git+") {
+		if spec, err := source.Parse(s.Design); err != nil {
+			fail("site.design: %v", err)
+		} else if !strings.HasSuffix(spec.Sub, ".md") {
+			fail("site.design: a git design names its DESIGN.md with #path, such as git+https://github.com/org/site@design-v1#brand/DESIGN.md")
+		}
+	}
+
 	if !s.Logo.ShowsText() && !s.Logo.HasImage() {
 		fail("site.logo.text: false hides the site title, so it needs site.logo.light or site.logo.dark")
 	}

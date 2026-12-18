@@ -1,6 +1,7 @@
 // Package deps resolves a project's docyard.lock for the command line:
 // it writes missing and out-of-date entries, or, in locked mode,
-// fails on them and on another Docyard version.
+// fails on them and on another Docyard version,
+// and it makes the locked tree of each git source local.
 //
 // It is the one place that writes the lock.
 // Whether a command runs locked is decided by the command line
@@ -68,10 +69,13 @@ type Result struct {
 	APIPins map[string]lock.Entry
 }
 
-// Origin is one remote source and the settings it supplied.
+// Origin is one remote source and the settings it supplied:
+// the tree of Commit, or the directory Dir that --source put in its place.
 type Origin struct {
 	Role, Src, Commit string
-	Keys              []string
+	// Dir is the --source directory used instead of the locked tree, or "".
+	Dir  string
+	Keys []string
 }
 
 // DefaultLockPath is docyard.lock beside the configuration file.
@@ -107,10 +111,13 @@ func Update(p *config.Project, names []string, o Options) (*Result, error) {
 	return update(p, names, o, wanted(p))
 }
 
-// wanted lists the lock entries the project needs, by name.
-// No source is locked yet, so only the Docyard version is recorded.
-func wanted(*config.Project) map[string]lock.Want {
-	return map[string]lock.Want{}
+// wanted lists the lock entries the project needs, by name:
+// "design" for a git design. It reads the configuration as written,
+// so it runs before Resolve points site.design at the fetched file.
+func wanted(p *config.Project) map[string]lock.Want {
+	want := map[string]lock.Want{}
+	gitWants(p, want)
+	return want
 }
 
 // target is one call's lock path, the name to show for it, and its log.
@@ -182,7 +189,15 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		warnAboutVersion(newTarget(p, o), res.Lock, o.Version)
 		return res, nil
 	case Locked, Offline:
-		return locked(newTarget(p, o), o, want)
+		r := newTarget(p, o)
+		res, err := locked(r, o, want)
+		if err != nil {
+			return nil, err
+		}
+		if res.Origins, err = newResolver(r, o, o.Mode == Offline).apply(p, res.Lock, want); err != nil {
+			return nil, err
+		}
+		return res, nil
 	case Peek:
 		return peek(newTarget(p, o), want), nil
 	}
@@ -231,16 +246,45 @@ func peek(r target, want map[string]lock.Want) *Result {
 }
 
 // lockFile reads the lock, or starts a new one, and completes it.
+// It resolves the git sources whose entries are missing or stale,
+// and makes the tree of each local before it writes the file.
 func lockFile(p *config.Project, o Options, want map[string]lock.Want) (*Result, error) {
+	return write(p, o, want, moveNone, nil)
+}
+
+// write completes the lock, moves the entries move names,
+// sets the version if the lock has none, makes the git sources' trees local,
+// and writes the file if it changed.
+// moveVersion, if not nil, says whether to set the version to o.Version,
+// given the version the lock names.
+func write(p *config.Project, o Options, want map[string]lock.Want, move func(string) bool, moveVersion func(locked string) bool) (*Result, error) {
 	r := newTarget(p, o)
 	f, changed, err := complete(r, want)
 	if err != nil {
 		return nil, err
 	}
+	pinned, err := pin(f, want, move)
+	if err != nil {
+		return nil, err
+	}
+	changed = changed || pinned
 	if fillVersion(f, o.Version) {
 		changed = true
 	}
-	return finish(r, f, changed)
+	if moveVersion != nil && moveVersion(f.Docyard) && f.Docyard != o.Version {
+		f.Docyard = o.Version
+		changed = true
+	}
+	origins, err := newResolver(r, o, false).apply(p, f, want)
+	if err != nil {
+		return nil, err
+	}
+	res, err := finish(r, f, changed)
+	if err != nil {
+		return nil, err
+	}
+	res.Origins = origins
+	return res, nil
 }
 
 // complete reads the lock, or starts a new one,
@@ -294,19 +338,8 @@ func update(p *config.Project, names []string, o Options, want map[string]lock.W
 			"run docyard update docyard with a release")
 	}
 
-	r := newTarget(p, o)
-	f, changed, err := complete(r, want)
-	if err != nil {
-		return nil, err
+	moveVersion := func(locked string) bool {
+		return moveDocyard || len(names) == 0 && movesForward(locked, o.Version)
 	}
-	if fillVersion(f, o.Version) {
-		changed = true
-	}
-	if moveDocyard || len(names) == 0 && movesForward(f.Docyard, o.Version) {
-		if f.Docyard != o.Version {
-			f.Docyard = o.Version
-			changed = true
-		}
-	}
-	return finish(r, f, changed)
+	return write(p, o, want, moveNamed(names), moveVersion)
 }

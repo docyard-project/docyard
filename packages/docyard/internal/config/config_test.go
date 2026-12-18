@@ -172,6 +172,8 @@ func TestValidateRejects(t *testing.T) {
 		{"hidden title without a logo", "[site]\nlogo = { text = false }", "site.logo.text"},
 		{"site stylesheet outside the project", "[site]\ncss = [\"../x.css\"]", "site.css"},
 		{"site stylesheet that is not css", "[site]\ncss = [\"theme.scss\"]", "site.css"},
+		{"git design without a path", "[site]\ndesign = \"git+https://x/r@v1\"", "site.design"},
+		{"git design that is not markdown", "[site]\ndesign = \"git+https://x/r@v1#brand\"", "site.design"},
 		{"bad deploy provider", "[deploy]\nprovider = \"s3\"", "deploy.provider"},
 		{"bad api language", "[[api]]\nlanguage = \"cobol\"\nsrc = \"a\"", "api[0].language"},
 		{"api without source", "[[api]]\nlanguage = \"python\"", "api[0].src"},
@@ -310,6 +312,7 @@ func TestValidateAccepts(t *testing.T) {
 			"[[api]]\nlanguage = \"rust\"\nsrc = \"d\"\nall_features = true",
 		"nuxt app at the root":       "[site]\nnuxt_project = \".\"",
 		"sitemap off":                "[site]\nsitemap = false",
+		"git design":                 "[site]\ndesign = \"git+https://x/r@v1#brand/DESIGN.md\"",
 		"logo without the title":     "[site]\nlogo = { dark = \"/d.svg\", text = false }",
 		"legal license declarations": "[legal.license]\nsoftware = \"MIT AND Apache-2.0\"\ndocumentation = \"CC0-1.0\"\n[legal.cookies]\ncontact = \"privacy@example.org\"",
 		"remote sources": "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torchmatch@1.4.2\"\n" +
