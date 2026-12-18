@@ -96,9 +96,10 @@ export interface MissingCard {
 
 /**
  * The cards that `pages` (each page's route and the social image addresses
- * it names) name on `site` but the build did not write. `written` tells whether the
- * build wrote a file, and `causes` holds why the prerenderer did not write a
- * card, by the card's route without the base path (see withoutBase).
+ * it names) name on `site` but the build did not write. `written` tells
+ * whether the build wrote a file, and `causes` holds why the prerenderer did
+ * not write a card, by the card's route without the base path (see
+ * withoutBase).
  */
 export function missingCards(
   pages: ReadonlyMap<string, readonly string[]>,

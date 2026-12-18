@@ -7,8 +7,8 @@ import { pageEntries, type ContentPage } from "../../../nitro/sitemap";
 
 // Adds the pages a site that renders on request serves to its sitemap: the
 // content pages but the unlisted ones, the API pages, and the app's page
-// routes that a static build prerenders (the blog and papers listings). Past site versions are left out by the sitemap's own exclude
-// list.
+// routes that a static build prerenders (the blog and papers listings). The
+// sitemap's own exclude list leaves out past site versions.
 export default defineNitroPlugin((nitroApp) => {
   // The sitemap module declares its hooks only while it is enabled, so the
   // hook name is cast.

@@ -140,8 +140,10 @@ export function withDirectorySlashes(
 // slash, so "/docs/" came out as https://example.org/docs/docs. This lists
 // that entry at "/", which the module merges with the home page's own. Every
 // other base-prefixed route keeps the base's slash, so the module strips the
-// base itself; a page's own path never ends in "/", so one that equals the
-// base without its slash stays a page of its own.
+// base itself. Only a page whose own path ends in "/", an API version's index
+// or an API item named index (such as /api/shop/v1.0/), could equal the base
+// too, and only on a site whose base path is that address; it would be listed
+// as the home page.
 export function withBaseFreeHome(
   urls: readonly unknown[],
   baseURL: string,
