@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
+import { newestFirst } from "~/utils/newestFirst";
 
 interface PaperEntry {
   path: string;
@@ -14,18 +15,19 @@ const { data: docs, error } = await useAsyncData("papers-index", () =>
   queryCollection("content").where("path", "LIKE", "/papers/%").all(),
 );
 
-const papers = computed<PaperEntry[]>(() => {
-  return (docs.value ?? [])
-    .map((d) => {
+const papers = computed<PaperEntry[]>(() =>
+  newestFirst(
+    (docs.value ?? []).map((d) => {
       const meta = (d as { meta?: Record<string, unknown> }).meta ?? {};
       return {
         path: d.path,
         title: d.title ?? "",
         paper: meta.paper as PaperEntry["paper"],
       };
-    })
-    .sort((a, b) => (b.paper?.date ?? "").localeCompare(a.paper?.date ?? ""));
-});
+    }),
+    (entry) => entry.paper?.date,
+  ),
+);
 
 useSeoMeta({ title: "Papers" });
 

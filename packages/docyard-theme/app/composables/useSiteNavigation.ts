@@ -1,4 +1,5 @@
 import type { ContentNavigationItem } from "@nuxt/content";
+import { currentSiteNavigation } from "../utils/siteNavigation";
 
 /**
  * The site navigation tree the header, sidebar, and footer read through
@@ -46,21 +47,10 @@ export async function useSiteNavigation(
   // so an archived view merges them into its own tree.
   return computed<ContentNavigationItem[]>(() => {
     const content = allNavigation.value ?? [];
-    if (!isMultiVersion.value) {
-      return mergeApiNav(content, apiNodes.value).filter(
-        (item) => item.path !== "/",
-      );
-    }
-    if (isLatest.value) {
-      return mergeApiNav(content, apiNodes.value).filter(
-        (item) =>
-          item.path !== "/" &&
-          !versions.value.some(
-            (v) =>
-              item.path &&
-              (item.path === `/${v.slug}` ||
-                item.path.startsWith(`/${v.slug}/`)),
-          ),
+    if (!isMultiVersion.value || isLatest.value) {
+      return currentSiteNavigation(
+        mergeApiNav(content, apiNodes.value),
+        isMultiVersion.value ? versions.value.map((v) => v.slug) : [],
       );
     }
     const slug = currentSlug.value;

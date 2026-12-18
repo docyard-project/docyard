@@ -2,6 +2,7 @@ import { createError, defineEventHandler, getRequestURL, setHeader } from "h3";
 import { queryCollection } from "@nuxt/content/nitro";
 import { useAppConfig, useRuntimeConfig } from "nitropack/runtime";
 import { getSiteConfig } from "#site-config/server/composables/getSiteConfig";
+import { newestFirst } from "../../../app/utils/newestFirst";
 import { buildRssFeed, feedSiteUrl } from "../../../nitro/rssFeed";
 
 export default defineEventHandler(async (event) => {
@@ -18,8 +19,8 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const posts = docs
-    .map((d) => {
+  const posts = newestFirst(
+    docs.map((d) => {
       const meta = (d as { meta?: Record<string, unknown> }).meta ?? {};
       return {
         title: d.title ?? "",
@@ -27,8 +28,9 @@ export default defineEventHandler(async (event) => {
         description: d.description,
         date: meta.date as string | undefined,
       };
-    })
-    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+    }),
+    (post) => post.date,
+  );
 
   const appConfig = useAppConfig(event);
   const siteUrl = feedSiteUrl(

@@ -4,6 +4,7 @@ import type { DocyardHeroLink } from "~/components/DocyardHero.global.vue";
 import { resolvePageType } from "~/utils/pageType";
 import { isAutoDerivedDescription } from "~/utils/leadParagraph";
 import { unlistedHead } from "~/utils/unlisted";
+import { firstNavigationPath } from "~/utils/siteNavigation";
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
 
 const { data: page } = await useAsyncData("index", () =>
@@ -83,17 +84,12 @@ const lead = computed(() => hero.value.lead || visibleDescription.value);
 const specs = computed(() => hero.value.specs ?? []);
 
 // Default CTAs: "Get started" → the first navigation section, "GitHub" → the
-// configured repo. The injected navigation already excludes the root; a
-// directory group without its own page (page === false) resolves to its first
-// child so the link always lands somewhere real.
+// configured repo. The injected navigation already excludes the root and the
+// past site versions (currentSiteNavigation); the landing page's Markdown
+// takes the same entry.
 const fallbackLinks = computed<DocyardHeroLink[]>(() => {
   const links: DocyardHeroLink[] = [];
-  const first = navigation?.value?.[0];
-  const firstPath = first
-    ? first.page === false
-      ? (first.children?.[0]?.path ?? first.path)
-      : first.path
-    : undefined;
+  const firstPath = firstNavigationPath(navigation?.value ?? []);
   if (firstPath) {
     links.push({
       label: "Get started",
