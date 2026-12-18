@@ -69,7 +69,7 @@ function project(toml) {
   };
   put(
     "docyard.toml",
-    `[site]\ntitle = "Render check"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n${toml}`,
+    `[site]\ntitle = "Render check"\nurl = "https://example.org"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n${toml}`,
   );
   put(
     "pets.yaml",
@@ -83,12 +83,25 @@ function project(toml) {
     "docs/guide.md",
     "---\ntitle: Guide\n---\n\nA second page rendered by the server [@knuth1984].\n\n::bibliography\n::\n",
   );
+  // Unlisted: served, but never in the sitemap.
+  put(
+    "docs/hidden.md",
+    "---\ntitle: Hidden\nunlisted: true\n---\n\nAn unlisted page.\n",
+  );
   put(
     "assets/references.bib",
     "@book{knuth1984, author = {Donald E. Knuth}, title = {The TeXbook}, publisher = {Addison-Wesley}, year = {1984}}\n",
   );
   return root;
 }
+
+// What the sitemap must list in every mode, and what it must not.
+const SITEMAP_LISTED = [
+  "<loc>https://example.org/</loc>",
+  "<loc>https://example.org/guide</loc>",
+  "<loc>https://example.org/api/pets</loc>",
+];
+const SITEMAP_ABSENT = ["/hidden"];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -141,6 +154,35 @@ async function check(name, { toml }, port) {
         const body = res.body.slice(0, 600).replace(/\s+/g, " ");
         return `GET ${page.path}: status ${res.status}, expected text ${res.body.includes(page.text) ? "present" : "missing"}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
       }
+    }
+    const failure = (path, res, why) => {
+      const body = res.body.slice(0, 600).replace(/\s+/g, " ");
+      return `GET ${path}: status ${res.status}, ${why}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+    };
+    const sitemap = await fetchPage(`${base}/sitemap.xml`);
+    if (sitemap.status !== 200) {
+      return failure("/sitemap.xml", sitemap, "expected status 200");
+    }
+    const missing = SITEMAP_LISTED.filter((loc) => !sitemap.body.includes(loc));
+    if (missing.length) {
+      return failure("/sitemap.xml", sitemap, `missing ${missing.join(", ")}`);
+    }
+    const listed = SITEMAP_ABSENT.filter((path) =>
+      sitemap.body.includes(`https://example.org${path}</loc>`),
+    );
+    if (listed.length) {
+      return failure(
+        "/sitemap.xml",
+        sitemap,
+        `lists unlisted ${listed.join(", ")}`,
+      );
+    }
+    const robots = await fetchPage(`${base}/robots.txt`);
+    if (
+      robots.status !== 200 ||
+      !robots.body.includes("Sitemap: https://example.org/sitemap.xml")
+    ) {
+      return failure("/robots.txt", robots, "expected the Sitemap line");
     }
     passed = true;
     return null;
