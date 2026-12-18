@@ -89,7 +89,10 @@ and uses its section as the GitHub release notes.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.
-  `docyard init --lock <path>` writes the new project's lock there.
+  `docyard init --lock <path>` writes the new project's lock there;
+  `init` ignores `DOCYARD_LOCK`, which names the lock of another project.
+  `docyard extract all` takes `--lock` but not `--locked`,
+  since it never writes the lock or fails on it.
 - The tree of a git source, or of a local source read at a tag,
   no longer depends on the machine's git settings:
   the user's and the system's attributes files (`core.attributesFile`, `~/.config/git/attributes`),

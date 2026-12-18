@@ -23,7 +23,8 @@ func newExtractCmd(opts *options) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			// Extraction reads the lock's pins when they are current,
-			// and never writes or fails on it.
+			// and never writes or fails on it,
+			// so it takes --lock but not --locked.
 			project, _, err := opts.load(cmd, deps.Peek)
 			if err != nil {
 				return err
@@ -82,7 +83,7 @@ func newExtractCmd(opts *options) *cobra.Command {
 		c.Flags().Bool("strict", false, "Fail when the extraction reports warnings or errors")
 	}
 
-	extract.AddCommand(takes(all, "lock", "locked"), python, rustCmd, typescriptCmd, openapiCmd)
+	extract.AddCommand(takes(all, "lock"), python, rustCmd, typescriptCmd, openapiCmd)
 	return extract
 }
 

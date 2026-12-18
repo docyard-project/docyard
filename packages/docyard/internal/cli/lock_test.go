@@ -314,6 +314,17 @@ func TestLockedHelpNamesTheCIValues(t *testing.T) {
 	}
 }
 
+// The help of --lock says that init does not read DOCYARD_LOCK.
+func TestLockHelpSaysInitIgnoresTheEnvironment(t *testing.T) {
+	code, out, errOut := docyard(t, "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := "Path to docyard.lock (default: beside the configuration file; or $DOCYARD_LOCK, which init ignores)"; !strings.Contains(out, want) {
+		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+}
+
 // init --ci on a project whose workflow exists fails before it writes anything.
 func TestInitWithCIRefusesAnExistingWorkflowFirst(t *testing.T) {
 	root := checkedProject(t)
@@ -545,7 +556,8 @@ func TestCommandsRefuseLockFlagsTheyDoNotUse(t *testing.T) {
 		want string
 	}{
 		{[]string{"preview", "--source", "design=" + dir}, "docyard preview does not take --source; build, check, deploy, dev, lock, site export, and update do"},
-		{[]string{"preview", "--locked"}, "docyard preview does not take --locked; build, check, deploy, dev, extract all, lock, site export, and update do"},
+		{[]string{"preview", "--locked"}, "docyard preview does not take --locked; build, check, deploy, dev, lock, site export, and update do"},
+		{[]string{"extract", "all", "--locked"}, "docyard extract all does not take --locked; "},
 		{[]string{"preview", "--lock", "x.lock"}, "docyard preview does not take --lock; "},
 		{[]string{"design", "preview", "--locked"}, "docyard design preview does not take --locked"},
 		{[]string{"extract", "python", "--lock", "x.lock"}, "docyard extract python does not take --lock"},
@@ -562,6 +574,34 @@ func TestCommandsRefuseLockFlagsTheyDoNotUse(t *testing.T) {
 		if code != 1 || !strings.Contains(errOut, tt.want) {
 			t.Errorf("%q: exit %d, want 1 and %q:\n%s", tt.args, code, tt.want, errOut)
 		}
+	}
+}
+
+// deploy --no-build outside locked mode completes the lock:
+// it resolves a missing entry, and still makes no tree local.
+func TestDeployWithoutBuildingWritesAMissingEntry(t *testing.T) {
+	privateCache(t)
+	root, src, r := gitDesignProject(t)
+	put(t, root, "docyard.toml", "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n")
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	put(t, root, "docyard.toml", "[site]\ndesign = \""+src+"\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n")
+	cache := privateCache(t)
+	code, _, errOut := docyard(t, "deploy", "--no-build", "--root", root)
+	// It gets as far as publishing, which needs the built site.
+	if code != 1 || !strings.Contains(errOut, "does not exist; build the site first") {
+		t.Fatalf("exit %d, want the publish step's error:\n%s", code, errOut)
+	}
+	f, err := lock.Read(filepath.Join(root, lock.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := f.Sources["design"]; e.Src != src || e.Commit != r.Head() {
+		t.Errorf("the design entry is %+v, want %s at %s", e, src, r.Head())
+	}
+	if sources := filepath.Join(cache, "docyard", "sources"); exists(t, sources) {
+		t.Errorf("deploy wrote %s", sources)
 	}
 }
 
