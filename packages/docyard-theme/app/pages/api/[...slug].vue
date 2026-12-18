@@ -23,6 +23,7 @@ import {
 import { nestedModules, pageBlocks, pageOutline } from "~/utils/apiSections";
 import { siblingSurround } from "~/utils/apiSurround";
 import { openApiProse } from "~/utils/openApiSummary";
+import { flatFrontmatter } from "../../../nitro/markdown/settings";
 
 // The pages of every API: /api/<name>/… (an unversioned API),
 // /api/<name>/<version>/… (a versioned one), and /<site>/api/<name>/… (an
@@ -104,6 +105,20 @@ const { data: contentPage } = await useAsyncData(
   () =>
     showsContentPage(apiRoute.value, view.value)
       ? queryCollection("content").path(apiContentPath(route.path)).first()
+      : Promise.resolve(null),
+);
+
+// A hand-written page at the address of an API page that does not show it
+// can still turn the page's Markdown off (`markdown: false`), as the
+// Markdown server reads it; only its front matter is read.
+const { data: hiddenPage } = await useAsyncData(
+  `api-markdown:${pageKey}`,
+  () =>
+    mount.value && !showsContentPage(apiRoute.value, view.value)
+      ? queryCollection("content")
+          .path(apiContentPath(pageKey))
+          .select("path", "meta")
+          .first()
       : Promise.resolve(null),
 );
 
@@ -309,6 +324,24 @@ const selector = computed(() =>
     ? { mount: mount.value, versions: versions.value }
     : null,
 );
+// The Markdown of the page and its page actions. An API page has Markdown
+// at its canonical address, which the hand-written page there can turn off;
+// a hand-written page below /api that names no API is a content page.
+const contentFrontmatter = usePageFrontmatter(contentPage);
+const { markdownHref, showActions } = usePageMarkdown(
+  () => {
+    if (!generated.value && !contentPage.value) return null;
+    return mount.value ? pageKey : (contentPage.value?.path ?? null);
+  },
+  () => (contentPage.value ? contentFrontmatter.value : undefined),
+  () => {
+    const own = contentPage.value ?? hiddenPage.value;
+    return own
+      ? [{ path: own.path, frontmatter: flatFrontmatter({ ...own }) }]
+      : [];
+  },
+);
+
 const webhook = computed(
   () =>
     !!view.value?.item &&
@@ -326,6 +359,9 @@ const webhook = computed(
   >
     <template v-if="selector" #links>
       <ApiVersionSelect v-bind="selector" :id="itemId" />
+    </template>
+    <template v-if="showActions" #actions>
+      <DocsPageActions :markdown-href="markdownHref" />
     </template>
   </DocsOpenApi>
 
@@ -377,6 +413,8 @@ const webhook = computed(
             <DocsApiIndex v-if="!view.item" :view="view" :blocks="blocks" />
             <DocsApiItem v-else :view="view" :blocks="blocks" />
           </template>
+
+          <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
 
           <USeparator v-if="surround[0] || surround[1]" />
           <DocsSurround :surround="surround" />

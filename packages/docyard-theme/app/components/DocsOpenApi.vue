@@ -130,6 +130,9 @@ const specVersion = computed(() => props.fileMeta.generator.toolVersion);
           </ul>
         </section>
       </template>
+
+      <!-- The API page's page actions. -->
+      <slot name="actions" />
     </div>
 
     <section class="dy-openapi-viewer" aria-label="Interactive API reference">

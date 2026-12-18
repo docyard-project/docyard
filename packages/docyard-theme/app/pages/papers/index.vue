@@ -32,6 +32,14 @@ const papers = computed<PaperEntry[]>(() =>
 useSeoMeta({ title: "Papers" });
 
 const showRail = useTocRail();
+
+// The listing has Markdown when it lists a page, as the Markdown server
+// decides; it has no front matter of its own.
+const { markdownHref, showActions } = usePageMarkdown(
+  "/papers",
+  undefined,
+  () => (docs.value ?? []).map((d) => ({ path: d.path, frontmatter: {} })),
+);
 </script>
 
 <template>
@@ -75,6 +83,8 @@ const showRail = useTocRail();
             </NuxtLink>
           </li>
         </ul>
+
+        <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
       </div>
 
       <template v-if="showRail" #right>

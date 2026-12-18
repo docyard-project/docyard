@@ -128,6 +128,12 @@ publishPageToc(
 );
 
 useDocyardOgImage(title, description, section.value || undefined);
+
+// The Markdown of the page and its page actions (after the 404 check above).
+const { markdownHref, showActions } = usePageMarkdown(
+  page.value.path,
+  frontmatter,
+);
 </script>
 
 <template>
@@ -147,12 +153,14 @@ useDocyardOgImage(title, description, section.value || undefined);
         :author="frontmatter.author"
         :tags="frontmatter.tags"
       />
+      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
     </div>
     <div
       v-else-if="page && pageType === 'paper' && frontmatter.paper"
       :data-badge="frontmatter.badge"
     >
       <DocyardTemplatePaper :page="page" :paper="frontmatter.paper" />
+      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
     </div>
     <div
       v-else-if="page && pageType === 'legal'"
@@ -163,6 +171,7 @@ useDocyardOgImage(title, description, section.value || undefined);
         :title="page.title!"
         :last-updated="frontmatter.lastUpdated"
       />
+      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
     </div>
     <div
       v-else-if="page && pageType === 'contact'"
@@ -173,6 +182,7 @@ useDocyardOgImage(title, description, section.value || undefined);
         :title="page.title!"
         :contact="frontmatter.contact"
       />
+      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
     </div>
     <div
       v-else-if="page && pageType === 'about'"
@@ -186,6 +196,7 @@ useDocyardOgImage(title, description, section.value || undefined);
         :team="frontmatter.team"
         :timeline="frontmatter.timeline"
       />
+      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
     </div>
     <div
       v-else-if="page"
@@ -238,6 +249,8 @@ useDocyardOgImage(title, description, section.value || undefined);
               v-if="bottomPlacement === 'article'"
               :links="links"
             />
+
+            <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
 
             <USeparator v-if="surround[0] || surround[1]" />
 

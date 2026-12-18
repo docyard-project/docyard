@@ -144,6 +144,9 @@ useSeoMeta({
 });
 
 useDocyardOgImage(title, description);
+
+// The Markdown of the page and its page actions (after the 404 check above).
+const { markdownHref, showActions } = usePageMarkdown("/", frontmatter);
 </script>
 
 <template>
@@ -152,11 +155,10 @@ useDocyardOgImage(title, description);
     :data-design="frontmatter.design"
     :class="frontmatter.class"
   >
-    <DocyardTemplatePaper
-      v-if="pageType === 'paper' && frontmatter.paper"
-      :page="page"
-      :paper="frontmatter.paper"
-    />
+    <template v-if="pageType === 'paper' && frontmatter.paper">
+      <DocyardTemplatePaper :page="page" :paper="frontmatter.paper" />
+      <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
+    </template>
     <div v-else class="dy-landing" :class="{ 'dy-landing--column': inColumn }">
       <UContainer>
         <!-- Without a hero the title shows as on a docs page. -->
@@ -224,6 +226,8 @@ useDocyardOgImage(title, description);
               v-if="bottomPlacement === 'article'"
               :links="tocLinks"
             />
+
+            <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
           </UPageBody>
         </div>
 
@@ -251,6 +255,8 @@ useDocyardOgImage(title, description);
           <Suspense>
             <ContentRenderer v-if="page" :value="page" />
           </Suspense>
+
+          <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
         </UPageBody>
       </UContainer>
     </div>

@@ -62,6 +62,12 @@ useHead({
 });
 
 const showRail = useTocRail();
+
+// The listing has Markdown when it lists a page, as the Markdown server
+// decides; it has no front matter of its own.
+const { markdownHref, showActions } = usePageMarkdown("/blog", undefined, () =>
+  (docs.value ?? []).map((d) => ({ path: d.path, frontmatter: {} })),
+);
 </script>
 
 <template>
@@ -102,6 +108,8 @@ const showRail = useTocRail();
             {{ p }}
           </NuxtLink>
         </nav>
+
+        <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
       </div>
 
       <template v-if="showRail" #right>
