@@ -341,7 +341,7 @@ func TestResolveGitTagAndBranch(t *testing.T) {
 }
 
 func TestResolveGitFullCommit(t *testing.T) {
-	log := fakeGit(t)
+	log := gittest.Failing(t)
 	commit := strings.Repeat("0f", 20)
 	got, ref, err := ResolveGit(mustParse(t, "git+file:///nowhere/repo.git@"+commit))
 	if err != nil || got != commit || ref != "" {
@@ -350,6 +350,21 @@ func TestResolveGitFullCommit(t *testing.T) {
 	if calls := gittest.Calls(t, log); len(calls) != 0 {
 		t.Errorf("git ran for a full commit: %q", calls)
 	}
+}
+
+func TestResolveGitLightweightTag(t *testing.T) {
+	dir, c1, _, _ := upstream(t)
+	if commit, ref := resolveGit(t, "git+file://"+dir+"@v1.0.0"); commit != c1 || ref != "refs/tags/v1.0.0" {
+		t.Errorf("got %s %q, want %s refs/tags/v1.0.0", commit, ref, c1)
+	}
+}
+
+// A repository whose HEAD is detached names no default branch.
+func TestResolveGitDetachedHead(t *testing.T) {
+	dir, _, _, _ := upstream(t)
+	gitRun(t, dir, "checkout", "-q", "--detach")
+	_, _, err := ResolveGit(mustParse(t, "git+file://"+dir))
+	wantErr(t, err, "file://"+dir, "no default branch", "name a tag, branch, or commit after @")
 }
 
 func TestResolveGitMissingRef(t *testing.T) {

@@ -72,7 +72,8 @@ and uses its section as the GitHub release notes.
   run `docyard lock` once after upgrading.
   The Nix module refuses, when it evaluates, a project without `docyard.lock`,
   a lock that names another Docyard release than `docyard.package`,
-  and a lock that names no Docyard version.
+  a lock that names no Docyard version,
+  and a `docyard.package` without a version.
   The starters in `templates/` come with a lock.
   `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
 

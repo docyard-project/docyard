@@ -102,7 +102,9 @@ func (r *Repo) Branch(t testing.TB, name string) {
 // run runs the real git in dir and returns its trimmed output.
 func run(t testing.TB, dir string, args ...string) string {
 	t.Helper()
-	fixed := []string{"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}
+	fixed := []string{"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+		// Git reads these from XDG_CONFIG_HOME even without a global configuration.
+		"-c", "core.excludesFile=/dev/null", "-c", "core.attributesFile=/dev/null"}
 	cmd := proc.Command(realGit, append(fixed, args...)...)
 	cmd.Dir = dir
 	cmd.Env = environment()

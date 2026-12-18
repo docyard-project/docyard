@@ -33,7 +33,14 @@ func trackedLocks(t *testing.T, root string) []string {
 	}
 	cmd := exec.Command(git, "ls-files", "-z", "--", "*"+FileName)
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	// Without git's own variables (a hook that runs the tests sets GIT_DIR and
+	// GIT_INDEX_FILE), and without the user's and the system's configuration.
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "GIT_") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -86,5 +93,19 @@ func TestRepositoryLocksAreWrittenAsWriteWritesThem(t *testing.T) {
 				t.Errorf("Write writes it as\n%s\nnot as\n%s", written, data)
 			}
 		})
+	}
+}
+
+// A hook that runs the tests sets git's own variables, such as GIT_DIR,
+// for the repository it runs in; trackedLocks reads the repository at root.
+func TestTrackedLocksIgnoresInheritedGitVariables(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "not-a-repository"))
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(t.TempDir(), "index"))
+	if found := trackedLocks(t, root); !slices.Contains(found, "demo/docyard.lock") {
+		t.Errorf("got %q, want demo/docyard.lock among them", found)
 	}
 }

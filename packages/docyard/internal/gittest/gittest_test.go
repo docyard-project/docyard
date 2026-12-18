@@ -1,7 +1,9 @@
 package gittest
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -114,5 +116,32 @@ func TestRecorderLogsAndRunsGit(t *testing.T) {
 	}
 	if calls := Calls(t, log); !slices.Equal(calls, []string{"ls-remote --heads " + r.URL()}) {
 		t.Errorf("calls %q", calls)
+	}
+}
+
+// The user's ignore and attributes files, which git reads from
+// XDG_CONFIG_HOME even without a global configuration, change nothing.
+func TestRepoIgnoresTheUsersIgnoreAndAttributesFiles(t *testing.T) {
+	config := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		p := filepath.Join(config, "git", name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ignore", "*.css\n")
+	write("attributes", "* ident\n")
+	t.Setenv("XDG_CONFIG_HOME", config)
+
+	r := New(t, map[string]string{"brand/extra.css": "a {}\n", "id.txt": "$Id: kept $\n"})
+	if got := run(t, r.bare, "show", "HEAD:brand/extra.css"); got != "a {}" {
+		t.Errorf("brand/extra.css holds %q, want %q", got, "a {}")
+	}
+	if got := run(t, r.bare, "show", "HEAD:id.txt"); got != "$Id: kept $" {
+		t.Errorf("id.txt holds %q, want %q", got, "$Id: kept $")
 	}
 }
