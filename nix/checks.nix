@@ -45,6 +45,11 @@
       root = ./fixture-locks/other-version;
       settings.site.title = "x";
     };
+    # A package the lock cannot be checked against.
+    package-without-version = {
+      root = example;
+      package = pkgs.writeShellScriptBin "docyard" "";
+    };
     versions = {
       root = bare;
       settings.versions = {};

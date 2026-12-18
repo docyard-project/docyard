@@ -109,7 +109,8 @@
   lockedDocyard =
     lock.docyard or (throw "docyard: docyard.lock names no Docyard version; run docyard update docyard with a release");
   # nix/package.nix sets the version to "<release>-<revision>".
-  packageVersion = cfg.package.version;
+  packageVersion =
+    cfg.package.version or (throw "docyard: docyard.package has no version, so docyard.lock cannot be checked against it; use the docyard package of the Docyard flake, or a package that sets version");
   packageRelease = lib.head (lib.splitString "-" packageVersion);
 
   # Settings a pure build cannot honor. Each is refused rather than dropped.

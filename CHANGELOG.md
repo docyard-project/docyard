@@ -70,8 +70,9 @@ and uses its section as the GitHub release notes.
   `docyard check` reports a problem with the lock together with the other problems it finds.
   Every site built in CI or with the Nix module needs one;
   run `docyard lock` once after upgrading.
-  The Nix module refuses, when it evaluates, a project without `docyard.lock`
-  and a lock that names another Docyard release than `docyard.package`.
+  The Nix module refuses, when it evaluates, a project without `docyard.lock`,
+  a lock that names another Docyard release than `docyard.package`,
+  and a lock that names no Docyard version.
   The starters in `templates/` come with a lock.
   `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
 
