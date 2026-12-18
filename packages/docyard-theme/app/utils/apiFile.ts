@@ -140,6 +140,13 @@ export interface ApiPlan {
    * its slash) included: the API page redirects it to the latest version.
    */
   routes: string[];
+  /**
+   * The index of each version of each versioned API of the current site, as
+   * `apiIndexHref` gives it (ending in "/"). The sitemap gives these
+   * addresses their slash back. A versioned API's own path redirects, so it
+   * is not one of them.
+   */
+  directories: string[];
   warnings: string[];
 }
 
@@ -154,6 +161,7 @@ export function planApis(
   versionLists: readonly { name: string; versions: ApiVersions }[],
 ): ApiPlan {
   const routes: string[] = [];
+  const directories: string[] = [];
   const warnings: string[] = [];
   const apis: ApiManifestEntry[] = [];
   const sites: Record<string, ApiNavEntry[]> = {};
@@ -209,13 +217,14 @@ export function planApis(
     for (const v of kept) {
       const mount = { name, version: v.slug, site: null };
       routes.push(...apiPageRoutes(byVersion.get(v.slug)!, mount));
+      directories.push(apiIndexHref(mount));
     }
     const own = apiRoot({ name, version: null, site: null });
     routes.push(own, `${own}/`);
   }
 
   apis.sort((a, b) => a.name.localeCompare(b.name));
-  return { manifest: { apis, sites }, routes, warnings };
+  return { manifest: { apis, sites }, routes, directories, warnings };
 }
 
 /** The route-parsing view of a manifest. */

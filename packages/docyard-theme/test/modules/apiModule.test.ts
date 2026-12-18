@@ -10,6 +10,7 @@ const kit = vi.hoisted(() => ({
   prerender: [] as string[],
   routeRules: [] as [string, unknown][],
   pages: [] as { name?: string; path: string; file?: string }[],
+  serverTemplates: [] as { filename: string; getContents: () => string }[],
 }));
 
 vi.mock("@nuxt/kit", () => ({
@@ -20,6 +21,8 @@ vi.mock("@nuxt/kit", () => ({
     kit.routeRules.push([path, rule]),
   extendPages: (fn: (pages: typeof kit.pages) => void) => fn(kit.pages),
   addTemplate: () => {},
+  addServerTemplate: (template: (typeof kit.serverTemplates)[number]) =>
+    kit.serverTemplates.push(template),
 }));
 
 const { default: apiModule } = await import("../../modules/module");
@@ -31,6 +34,7 @@ beforeEach(() => {
   kit.prerender.length = 0;
   kit.routeRules.length = 0;
   kit.pages.length = 0;
+  kit.serverTemplates.length = 0;
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -103,5 +107,19 @@ describe("the API pages of past site versions", () => {
     expect(isApiPage(r, "/v1.0/api/guide/a.b")).toBe(false);
     expect(isApiPage(r, "/v1.0/api")).toBe(false);
     expect(isApiPage(r, "/v1.0/api/")).toBe(false);
+  });
+});
+
+describe("the API module and the sitemap", () => {
+  // The sitemap module writes a version's index without its slash, which
+  // the server plugin gives back.
+  it("hands the directory indexes to the server", () => {
+    setup("/");
+    const template = kit.serverTemplates.find(
+      (t) => t.filename === "#docyard/sitemap-directories.mjs",
+    );
+    expect(template?.getContents()).toBe(
+      'export default ["/api/pkg/v2.0/","/api/pkg/v1.4/"];\n',
+    );
   });
 });

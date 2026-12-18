@@ -237,6 +237,37 @@ describe("planApis", () => {
     expect(plan.routes).not.toContain("/api/pkg/Queue");
   });
 
+  // The sitemap module writes these without their slash; the sitemap gives
+  // it back.
+  it("lists the version indexes as directories", () => {
+    const two = {
+      latest: "1.0",
+      versions: [
+        { slug: "1.0", version: "1.0.2", unreleased: false },
+        { slug: "0.9", version: "0.9.1", unreleased: false },
+      ],
+    };
+    const withVersions = planApis(
+      [
+        { mount: { name: "w", version: "1.0", site: null }, file: file("w") },
+        { mount: { name: "w", version: "0.9", site: null }, file: file("w") },
+        { mount: { name: "w", version: null, site: "v1" }, file: file("w") },
+      ],
+      [{ name: "w", versions: two }],
+    );
+    expect(withVersions.directories).toEqual(["/api/w/1.0/", "/api/w/0.9/"]);
+    expect(withVersions.directories).not.toContain("/api/w/");
+    expect(withVersions.directories.some((d) => d.startsWith("/v1/"))).toBe(
+      false,
+    );
+
+    const plain = planApis(
+      [{ mount: { name: "a", version: null, site: null }, file: file("a") }],
+      [],
+    );
+    expect(plain.directories).toEqual([]);
+  });
+
   it("offers only the versions that have a file, and drops an API with none", () => {
     const partial = planApis(
       [

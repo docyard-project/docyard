@@ -1,5 +1,81 @@
 import { describe, it, expect } from "vitest";
-import { servesOnRequest, sitemapOptions } from "./sitemap";
+import {
+  robotsTxt,
+  servesOnRequest,
+  sitemapOptions,
+  withDirectorySlashes,
+} from "./sitemap";
+
+describe("robotsTxt", () => {
+  it("allows everything and names the sitemap", () => {
+    const expected =
+      "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap.xml\n";
+    expect(robotsTxt("https://example.org")).toBe(expected);
+    expect(robotsTxt("https://example.org/")).toBe(expected);
+  });
+});
+
+describe("withDirectorySlashes", () => {
+  const loc = (address: string) => `<loc>${address}</loc>`;
+
+  it("gives the home page below a path its slash", () => {
+    expect(
+      withDirectorySlashes(
+        loc("https://example.org/docs/sample"),
+        "/docs/sample/",
+        [],
+      ),
+    ).toBe(loc("https://example.org/docs/sample/"));
+  });
+
+  it("gives a version index its slash, at the root and below a path", () => {
+    expect(
+      withDirectorySlashes(loc("https://example.org/api/w/1.0"), "/", [
+        "/api/w/1.0/",
+      ]),
+    ).toBe(loc("https://example.org/api/w/1.0/"));
+    expect(
+      withDirectorySlashes(
+        loc("https://example.org/docs/sample/api/w/1.0"),
+        "/docs/sample/",
+        ["/api/w/1.0/"],
+      ),
+    ).toBe(loc("https://example.org/docs/sample/api/w/1.0/"));
+  });
+
+  it("leaves other addresses alone", () => {
+    for (const address of [
+      "https://example.org/docs/sample/guide",
+      "https://example.org/docs/samples",
+      "https://example.org/docs/sample/api/w/1.0/item",
+      "https://example.org/docs/sample/api/w/1.01",
+      "https://example.org/docs/sample/api/w/1.0/",
+    ]) {
+      expect(
+        withDirectorySlashes(loc(address), "/docs/sample/", ["/api/w/1.0/"]),
+      ).toBe(loc(address));
+    }
+  });
+
+  it("changes nothing at the root without directories", () => {
+    const xml = [
+      loc("https://example.org"),
+      loc("https://example.org/"),
+      loc("https://example.org/guide"),
+    ].join("\n");
+    expect(withDirectorySlashes(xml, "/", [])).toBe(xml);
+  });
+
+  it("matches a directory with a non-ASCII letter in its encoded form", () => {
+    expect(
+      withDirectorySlashes(
+        loc("https://example.org/api/w/%C3%A9t%C3%A9"),
+        "/",
+        ["/api/w/été/"],
+      ),
+    ).toBe(loc("https://example.org/api/w/%C3%A9t%C3%A9/"));
+  });
+});
 
 describe("sitemapOptions", () => {
   it("is off unless the command turns it on", () => {

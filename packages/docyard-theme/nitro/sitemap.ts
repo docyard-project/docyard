@@ -85,3 +85,47 @@ export function sitemapOptions(env: Env): SitemapOptions {
     credits: false,
   };
 }
+
+// The robots.txt of a site at the root of its host: everything allowed, the
+// sitemap named.
+export function robotsTxt(origin: string): string {
+  const sitemap = new URL("/sitemap.xml", origin).href;
+  return `User-agent: *\nAllow: /\n\nSitemap: ${sitemap}\n`;
+}
+
+// The sitemap module writes every address without a trailing slash, while a
+// static build serves a directory index (the home page below a path, an API
+// version's index) at the address with one. This gives those addresses their
+// slash back: the home page (the base path) and each path in `directories`,
+// which are relative to the base path and end in "/".
+export function withDirectorySlashes(
+  xml: string,
+  baseURL: string,
+  directories: readonly string[],
+): string {
+  const base = baseURL.replace(/\/+$/, "");
+  const addresses = [
+    base,
+    ...directories.map((dir) => `${base}/${dir.replace(/^\/+/, "")}`),
+  ]
+    .map((path) => path.replace(/\/+$/, ""))
+    // At the root the home page is the origin itself, which needs no change.
+    .filter((path) => path !== "")
+    // The module percent-encodes a non-ASCII character of a <loc>.
+    .map((path) => path.replace(/[^\p{ASCII}]+/gu, encodeURIComponent));
+  let out = xml;
+  for (const address of addresses) {
+    const pattern = new RegExp(
+      `<loc>(https?://[^/<]+)${escapeRegExp(address)}</loc>`,
+      "g",
+    );
+    out = out.replace(pattern, (_, origin: string) => {
+      return `<loc>${origin}${address}/</loc>`;
+    });
+  }
+  return out;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

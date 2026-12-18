@@ -256,6 +256,9 @@ export default defineNuxtConfig({
     // Builds the static Pagefind index after prerender when the Pagefind search
     // backend is selected (gated on DOCYARD_SEARCH_BACKEND inside the module).
     resolve("./modules/pagefind"),
+    // Gives directory index addresses of the sitemap their trailing slash and
+    // writes a robots.txt that names the sitemap (see modules/sitemap.ts).
+    resolve("./modules/sitemap"),
     // Loads sharp on the main thread in dev so reloaded Nitro workers can use it.
     resolve("./modules/preload-sharp"),
     // Exposes DOCYARD_VERSIONS to runtime app config for version picker/banner.

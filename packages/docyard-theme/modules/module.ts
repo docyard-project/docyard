@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   addPrerenderRoutes,
+  addServerTemplate,
   addTemplate,
   createResolver,
   defineNuxtModule,
@@ -60,6 +61,14 @@ export default defineNuxtModule({
       filename: "docyard-api-manifest.mjs",
       getContents: () =>
         `export const manifest = ${JSON.stringify(plan.manifest)};\n`,
+    });
+
+    // The index addresses of the API versions, which the sitemap gives their
+    // slash back (see modules/sitemap.ts).
+    addServerTemplate({
+      filename: "#docyard/sitemap-directories.mjs",
+      getContents: () =>
+        `export default ${JSON.stringify(plan.directories)};\n`,
     });
   },
 });
