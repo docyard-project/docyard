@@ -25,7 +25,7 @@ and uses its section as the GitHub release notes.
 - The theme depends on `@nuxtjs/sitemap` 8.6,
   and on `nuxt-og-image` ~6.8.0 instead of ^6.6.0.
   An application of its own (`site.nuxt_project`) that lists `nuxt-og-image` itself
-  should list the same range, so that one copy of the module serves both.
+  should list the same range.
 - `docyard versions` reads the git tags of the project given by `--root`
   (or `DOCYARD_ROOT`, or the directory of the configuration file),
   not of the current directory's repository.
@@ -33,8 +33,9 @@ and uses its section as the GitHub release notes.
   likewise take their sources and output directory from `--root`.
   `docyard versions` still reads the current directory's repository
   when no configuration file is found,
-  but two configuration files in one directory, or one that cannot be read,
-  now fail as they do for every other command.
+  but a search for one that fails for another reason,
+  such as two configuration files in one directory,
+  now fails as it does for every other command.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
   A `docyard.toml` that still sets `site.unlisted` fails to load
@@ -100,8 +101,6 @@ and uses its section as the GitHub release notes.
   Its address was `<parent>/index`, which a build wrote to the file `<parent>/index.html`:
   an item named `index` at the top of an API version replaced the version's index page,
   and Cloudflare redirected any such address to `<parent>/`.
-  An API named `index` has its index page at `/api/index/`,
-  and `docyard design preview --check` looks for such a page there.
   `docyard preview` of a static build now answers an address with a trailing slash
   from the directory's `index.html` first, as static hosts do.
 - Links, `sitemap.xml`, and the search index spell the name in an API page's address
@@ -147,18 +146,22 @@ and uses its section as the GitHub release notes.
   the home page, the blog and papers listings, the license and cookie pages,
   every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
   `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes),
-  with a file name the command cannot spell as the theme does
+  with a file or folder name the command cannot spell as the theme does
   (beyond printable ASCII, or with a colon) standing for any number of path segments,
   and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
-  without `content_runtime = "d1"`, where any pattern but Nuxt's own is rejected.
+  without `content_runtime = "d1"`, where every pattern counts as a page
+  except one whose first path segment starts with `_`, such as `/_og/**`,
+  and that does not end in `_payload.json`.
   Neither can serve a page it did not prerender, so such a page answered 404.
-  A pattern that matches no page of a static build is accepted,
-  such as the folder of a sample copied in after the build,
-  and so are rules below a path segment starting with `_`, such as `/_og/**`,
-  except a rule for a page's `_payload.json`, which a static build writes;
-  rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
+  A pattern that matches no page or file of a static build is accepted,
+  such as the folder of a sample copied in after the build.
+  The static check makes no exception for `_`:
+  `/_og/**` is rejected there when a page matches it,
+  such as a page whose first path segment comes from a name that cannot be spelled.
+  Rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
   A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
-  has pages its files do not show, so there every pattern but Nuxt's own is rejected.
+  has pages its files do not show, so there every pattern counts as a page,
+  with the same exception for `_` as on Cloudflare.
   Both checks run whenever a command loads the project, `docyard check` included.
   The error of a static build names the pattern, the page or file it matches,
   and the content file that gives a matched page.
