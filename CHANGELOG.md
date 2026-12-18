@@ -106,6 +106,9 @@ and uses its section as the GitHub release notes.
   so its first use downloads it again,
   which needs network access once;
   without it the fetch fails and says so.
+- Extraction through the Python and Rust packages reads `docyard.lock` beside `docyard.toml`
+  and fails on a lock it cannot read or that a newer Docyard wrote,
+  as the command line does.
 
 ## 1.0.7
 

@@ -2,6 +2,7 @@ package run
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -94,8 +95,8 @@ func TestOpenAPIDefaultNameAndSourceLocations(t *testing.T) {
 }
 
 // ExtractAll, which the language bindings call, extracts a remote API at
-// the pin of docyard.lock beside the configuration, and without a lock it
-// can read, at the source as written.
+// the pin of docyard.lock beside the configuration, fails on a lock it
+// cannot read, and without a lock extracts the source as written.
 func TestExtractAllReadsTheLock(t *testing.T) {
 	// The fetched trees go to the user cache directory.
 	t.Setenv("HOME", t.TempDir())
@@ -146,8 +147,20 @@ src = "`+r.Src()+`@v1#pets.yaml"
 	if got := summary(); got != "List pets" {
 		t.Errorf("with the lock: extracted %q, want the pinned commit's List pets", got)
 	}
-	write(t, root, lock.FileName, "not json")
+	for _, tc := range []struct{ content, want string }{
+		{"not json", "delete it and run docyard lock"},
+		{`{"lockVersion": 2, "sources": {}}`, "upgrade Docyard"},
+	} {
+		write(t, root, lock.FileName, tc.content)
+		_, err := ExtractAll(cfg)
+		if err == nil || !strings.Contains(err.Error(), "docyard.lock cannot be read") || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("with the lock %s: got %v, want an error naming docyard.lock and %q", tc.content, err, tc.want)
+		}
+	}
+	if err := os.Remove(filepath.Join(root, lock.FileName)); err != nil {
+		t.Fatal(err)
+	}
 	if got := summary(); got != "List cats" {
-		t.Errorf("with a lock that cannot be read: extracted %q, want the tag's List cats", got)
+		t.Errorf("without a lock: extracted %q, want the tag's List cats", got)
 	}
 }
