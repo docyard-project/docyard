@@ -194,3 +194,50 @@ func TestHTTPSEntryIsTheAddress(t *testing.T) {
 		t.Errorf("the source cache holds %v", entries)
 	}
 }
+
+// Write mode pins a git API again when its entry names a commit that is not
+// 40 hex digits (edited by hand), as it does for the design,
+// for an API with and without versions.
+func TestWriteModeRepinsAShortAPICommit(t *testing.T) {
+	lib := libRepo(t)
+	lib.Tag(t, "v1.0.0")
+	tagged := lib.Head()
+	for _, tt := range []struct {
+		name, table string
+		short       func(e *lock.Entry)
+		commit      func(e lock.Entry) string
+	}{
+		{"unversioned", "src = \"" + lib.Src() + "@v1#lib.yaml\"\n",
+			func(e *lock.Entry) { e.Commit = e.Commit[:12] },
+			func(e lock.Entry) string { return e.Commit }},
+		{"versioned", "src = \"" + lib.Src() + "#lib.yaml\"\nversions = [\"v*.*.+\"]\n",
+			func(e *lock.Entry) { e.Selected[0].Commit = e.Selected[0].Commit[:12] },
+			func(e lock.Entry) string { return e.Selected[0].Commit }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			load, path := apiProject(t, "[site]\n\n[[api]]\nlanguage = \"openapi\"\nname = \"lib\"\n"+tt.table)
+			cache := t.TempDir()
+			if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+				t.Fatal(err)
+			}
+			f := readLock(t, path)
+			e := f.Sources["api:lib"]
+			if got := tt.commit(e); got != tagged {
+				t.Fatalf("locked at %q, want %s", got, tagged)
+			}
+			tt.short(&e)
+			f.Sources["api:lib"] = e
+			if err := lock.Write(path, f); err != nil {
+				t.Fatal(err)
+			}
+
+			res, err := Resolve(load(), gitOptions(path, Write, cache))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := tt.commit(readLock(t, path).Sources["api:lib"]); !res.Wrote || got != tagged {
+				t.Errorf("Wrote %v, the lock names %q; want the full commit %s", res.Wrote, got, tagged)
+			}
+		})
+	}
+}

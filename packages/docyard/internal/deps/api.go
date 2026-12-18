@@ -10,6 +10,25 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 )
 
+// shortCommit reports whether e, the entry of a git API, names a commit
+// that is not 40 hex digits, for the API or for one of its versions,
+// as only a hand edit writes.
+func shortCommit(api config.API, e lock.Entry) bool {
+	spec, err := source.Parse(api.Src)
+	if err != nil || spec.Kind != source.KindGit {
+		return false
+	}
+	if api.Versions == nil {
+		return !fullCommit.MatchString(e.Commit)
+	}
+	for _, sel := range e.Selected {
+		if !fullCommit.MatchString(sel.Commit) {
+			return true
+		}
+	}
+	return false
+}
+
 // remote reports whether an [[api]] table reads a remote source,
 // which docyard.lock pins.
 func remote(api config.API) bool {
@@ -33,7 +52,8 @@ func apiWants(p *config.Project, want map[string]lock.Want) error {
 }
 
 // pinAPIs resolves each remote [[api]] table whose entry is missing, stale,
-// or named by move, with run.ResolveAPI, which fetches what it pins into the
+// names a commit that is not 40 hex digits (see shortCommit),
+// or is named by move, with run.ResolveAPI, which fetches what it pins into the
 // source cache, and reports whether an entry changed.
 func pinAPIs(p *config.Project, f *lock.File, want map[string]lock.Want, move func(string) bool, r *resolver) (bool, error) {
 	stale := map[string]bool{}
@@ -43,7 +63,13 @@ func pinAPIs(p *config.Project, f *lock.File, want map[string]lock.Want, move fu
 	changed := false
 	for i, api := range p.Config.APIs {
 		key := run.PinKey(api)
-		if _, ok := want[key]; !ok || !remote(api) || !stale[key] && !move(key) {
+		if _, ok := want[key]; !ok || !remote(api) {
+			continue
+		}
+		if e, ok := f.Sources[key]; ok && shortCommit(api, e) {
+			stale[key] = true
+		}
+		if !stale[key] && !move(key) {
 			continue
 		}
 		cache, err := r.cacheDir()

@@ -78,8 +78,8 @@ func pin(f *lock.File, want map[string]lock.Want, move func(role string) bool) (
 	for _, pr := range f.Problems(want) {
 		stale[pr.Key] = pr.Reason != lock.NoLongerUsed
 	}
-	for role, e := range f.Sources {
-		if _, ok := want[role]; ok && !fullCommit.MatchString(e.Commit) {
+	for _, role := range gitRoles {
+		if e, ok := f.Sources[role]; ok && !fullCommit.MatchString(e.Commit) {
 			stale[role] = true
 		}
 	}
