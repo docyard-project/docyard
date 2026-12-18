@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join, resolve as resolvePath } from "node:path";
 import { addServerHandler, createResolver, defineNuxtModule } from "@nuxt/kit";
 import { planApis } from "../app/utils/apiFile";
-import { llmsApis, llmsPages } from "../nitro/markdown/llms";
+import { llmsApis, llmsFiles, llmsPages } from "../nitro/markdown/llms";
 import { markdownSettings } from "../nitro/markdown/settings";
 import { readApiDir } from "./lib/apiDir";
 import { readContentRows, type ContentRow } from "./lib/contentRows";
@@ -77,9 +77,10 @@ export default defineNuxtModule({
       });
     }
 
-    // The files are written when they list something: a content page of
-    // the current site version, or, with the site's llms setting on, an API.
-    // The handlers answer 404 otherwise, so the build does not request them.
+    // The files are written when they list something (llmsFiles): both for a
+    // content page of the current site version, llms.txt alone when only
+    // APIs are listed (with the site's llms setting on). The handlers answer
+    // 404 otherwise, so the build does not request them.
     nuxt.hook("prerender:routes", ({ routes }) => {
       const versions =
         (
@@ -98,8 +99,10 @@ export default defineNuxtModule({
         const plan = planApis(read.files, read.versionLists);
         return llmsApis(settings, plan.manifest).length > 0;
       };
-      if (!listsPage && !listsApi()) return;
-      for (const { name } of files) routes.add(`/${name}`);
+      const written = llmsFiles(listsPage, !listsPage && listsApi());
+      for (const { name } of files) {
+        if (written.includes(name)) routes.add(`/${name}`);
+      }
     });
   },
 });

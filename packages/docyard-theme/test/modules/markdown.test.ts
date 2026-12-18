@@ -186,7 +186,11 @@ describe("the Markdown module", () => {
 
   it("writes the LLM files for a site with an API", () => {
     write("public/docyard/pkg.docs.json", JSON.stringify(pythonLikeFile()));
+    // No page is listed, so there is no full text to write.
+    expect(setup().prerendered()).toEqual(["/llms.txt"]);
+    content.rows = [{ path: "/guide", meta: {} }];
     expect(setup().prerendered()).toEqual(["/llms-full.txt", "/llms.txt"]);
+    content.rows = [];
     vi.stubEnv("DOCYARD_LLMS", "0");
     expect(setup().prerendered()).toEqual([]);
   });

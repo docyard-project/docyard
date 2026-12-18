@@ -26,10 +26,24 @@ function entryLine(entry: LlmsEntry): string {
   return `- [${linkText(entry.title)}](${entry.href})${description ? `: ${description}` : ""}`;
 }
 
+// The LLM files a site writes: both when a content page is listed, only
+// llms.txt when only APIs are (llms-full.txt holds content pages alone), and
+// neither when nothing is.
+export function llmsFiles(listsPage: boolean, listsApi: boolean): string[] {
+  if (listsPage) return ["llms.txt", "llms-full.txt"];
+  return listsApi ? ["llms.txt"] : [];
+}
+
+// An address without its trailing slash, as a page and an API's index
+// differ when the index has no Markdown address.
+function withoutSlash(href: string): string {
+  return href.replace(/(.)\/+$/, "$1");
+}
+
 // llms.txt: the site's title, its description when set, the pages, the APIs
-// when there are any, and the link to llms-full.txt. A page whose address is
-// also an API's (the hand-written page above an API's index) is listed once,
-// under the API.
+// when there are any, and, when a page is listed, the link to llms-full.txt.
+// A page whose address is also an API's (the hand-written page above an
+// API's index) is listed once, under the API.
 export function llmsTxt(input: {
   title: string;
   description: string;
@@ -39,8 +53,10 @@ export function llmsTxt(input: {
   apis: readonly LlmsEntry[];
   fullHref: string;
 }): string {
-  const apiHrefs = new Set(input.apis.map((api) => api.href));
-  const pages = input.pages.filter((page) => !apiHrefs.has(page.href));
+  const apiHrefs = new Set(input.apis.map((api) => withoutSlash(api.href)));
+  const pages = input.pages.filter(
+    (page) => !apiHrefs.has(withoutSlash(page.href)),
+  );
   const description = line(input.description);
   const blocks = [`# ${line(input.title)}`];
   if (description) blocks.push(`> ${description}`);
@@ -50,7 +66,9 @@ export function llmsTxt(input: {
   };
   section("Documentation", pages);
   section("API reference", input.apis);
-  section("Full text", [{ title: "llms-full.txt", href: input.fullHref }]);
+  if (input.pages.length > 0) {
+    section("Full text", [{ title: "llms-full.txt", href: input.fullHref }]);
+  }
   return `${blocks.join("\n\n")}\n`;
 }
 
@@ -73,16 +91,24 @@ function inPastVersion(path: string, versionSlugs: readonly string[]): boolean {
   return versionSlugs.includes(path.split("/")[1] ?? "");
 }
 
-// The content pages in the LLM files, in navigation order (by stem, as Nuxt
-// Content orders its navigation), then by path: the pages of the current
-// site version whose front matter and the site's settings put them in the
-// LLM files (pageFlag), whatever the Markdown setting says.
+// The key that orders pages as Nuxt Content's navigation does: its stem, in
+// which every section's pages follow one another, with a final `index`
+// segment (`guide/index`, `2.guide/1.index`) dropped, so that a section's
+// index page comes before the section's other pages and the root's first.
+function navigationKey(stem: unknown): string {
+  return String(stem ?? "").replace(/(^|\/)(?:\d+\.)?index$/, "$1");
+}
+
+// The content pages in the LLM files, in navigation order (navigationKey),
+// then by path: the pages of the current site version whose front matter and
+// the site's settings put them in the LLM files (pageFlag), whatever the
+// Markdown setting says.
 export function llmsPages<T extends LlmsPage>(
   settings: MarkdownSettings,
   pages: readonly T[],
   versionSlugs: readonly string[],
 ): T[] {
-  const key = (page: T) => String(page.stem ?? "");
+  const key = (page: T) => navigationKey(page.stem);
   return pages
     .filter(
       (page) =>

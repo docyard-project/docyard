@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiManifest } from "../../app/utils/apiFile";
 import {
   llmsApis,
+  llmsFiles,
   llmsFullTxt,
   llmsPageEntry,
   llmsPages,
@@ -72,6 +73,31 @@ describe("llmsTxt", () => {
     expect(text.match(/\/api\/pkg\.md/g)).toHaveLength(1);
   });
 
+  it("lists a page at a versioned API's index once, slash or not", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [{ title: "About w", href: "/api/w/2.0" }],
+      apis: [{ title: "w", href: "/api/w/2.0/" }],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("About w");
+    expect(text).not.toContain("## Documentation");
+  });
+
+  it("links the full text only when a page is listed", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [],
+      apis: [{ title: "pkg", href: "/api/pkg.md" }],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("## Full text");
+    expect(text).not.toContain("llms-full.txt");
+    expect(text).toBe("# Docs\n\n## API reference\n\n- [pkg](/api/pkg.md)\n");
+  });
+
   it("keeps titles and descriptions on their line", () => {
     const text = llmsTxt({
       title: "Docs",
@@ -123,6 +149,35 @@ describe("llmsPages", () => {
       "/c",
       "/guide/x",
       "/b",
+    ]);
+  });
+
+  it("puts a section's index page first among its pages, and the root first", () => {
+    const pages = [
+      page("/guide/a", "guide/a"),
+      page("/guide", "guide/index"),
+      page("/guide/z", "guide/z"),
+      page("/about", "about"),
+      page("/", "index"),
+    ];
+    expect(llmsPages(on, pages, []).map((p) => p.path)).toEqual([
+      "/",
+      "/about",
+      "/guide",
+      "/guide/a",
+      "/guide/z",
+    ]);
+    const numbered = [
+      page("/guide/a", "2.guide/1.a"),
+      page("/guide", "2.guide/1.index"),
+      page("/start", "1.start"),
+      page("/", "0.index"),
+    ];
+    expect(llmsPages(on, numbered, []).map((p) => p.path)).toEqual([
+      "/",
+      "/start",
+      "/guide",
+      "/guide/a",
     ]);
   });
 
@@ -228,5 +283,14 @@ describe("llmsPageEntry", () => {
     expect(
       llmsPageEntry({ path: "/x", title: "X" }, link).description,
     ).toBeUndefined();
+  });
+});
+
+describe("llmsFiles", () => {
+  it("writes llms-full.txt only when a page is listed", () => {
+    expect(llmsFiles(true, false)).toEqual(["llms.txt", "llms-full.txt"]);
+    expect(llmsFiles(true, true)).toEqual(["llms.txt", "llms-full.txt"]);
+    expect(llmsFiles(false, true)).toEqual(["llms.txt"]);
+    expect(llmsFiles(false, false)).toEqual([]);
   });
 });

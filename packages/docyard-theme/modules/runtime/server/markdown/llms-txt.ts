@@ -1,17 +1,22 @@
 import { defineEventHandler, setResponseHeader, setResponseStatus } from "h3";
 import { useAppConfig } from "#imports";
 import { siteAddress } from "../../../../nitro/markdown/address";
-import { llmsPageEntry, llmsTxt } from "../../../../nitro/markdown/llms";
+import {
+  llmsFiles,
+  llmsPageEntry,
+  llmsTxt,
+} from "../../../../nitro/markdown/llms";
 import { loadLlmsListing } from "./data";
 
 // The site's llms.txt: its title and description, the content pages and API
 // indexes in the LLM files at their Markdown addresses (their own addresses
-// when they have no Markdown), and the link to llms-full.txt. 404 when it
-// would list nothing.
+// when they have no Markdown), and the link to llms-full.txt when a page is
+// listed. 404 when it would list nothing.
 export default defineEventHandler(async (event) => {
   const { site, pages, apis } = await loadLlmsListing(event);
+  const written = llmsFiles(pages.length > 0, apis.length > 0);
   setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
-  if (pages.length === 0 && apis.length === 0) {
+  if (!written.includes("llms.txt")) {
     setResponseStatus(event, 404);
     return `Not found: ${siteAddress("/llms.txt", site.base, "")}\n`;
   }
