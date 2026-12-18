@@ -372,10 +372,10 @@ func (e *RouteRulesError) Error() string { return strings.Join(e.Problems, "\n")
 // against the content pages. The error is a *RouteRulesError.
 func (p *Project) ValidateRoutes() error {
 	r := p.Config.Render
-	static := r.Mode == "static"
-	if !static && !(r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1") {
+	if !r.PrerendersEveryContentPage() {
 		return nil
 	}
+	static := r.Mode == "static"
 	var patterns []string
 	for _, pattern := range sortedKeys(r.RouteRules) {
 		if r.RouteRules[pattern]["prerender"] == false {

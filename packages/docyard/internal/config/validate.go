@@ -407,7 +407,7 @@ func (c *Config) validateRender(fail failer) {
 	// keeps from being prerendered answers 404. (A static build has no server;
 	// Project.ValidateRoutes checks it, with the project's pages, and checks
 	// the rules this leaves alone against the content pages.)
-	if r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1" {
+	if r.Mode != "static" && r.PrerendersEveryContentPage() {
 		for _, pattern := range sortedKeys(r.RouteRules) {
 			if r.RouteRules[pattern]["prerender"] == false && mayMatchContentPage(pattern) {
 				fail("render.route_rules: %q sets prerender = false, but a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\"", pattern)

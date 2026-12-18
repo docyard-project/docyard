@@ -1,0 +1,16 @@
+{
+  "comment": "Whether a build prerenders every content page, by render.mode, render.target, and render.content_runtime. The command (Render.PrerendersEveryContentPage) and the theme (resolveContentPrerender) are both tested against it.",
+  "cases": [
+    { "mode": "static", "target": "node", "contentRuntime": "build", "every": true },
+    { "mode": "static", "target": "cloudflare-pages", "contentRuntime": "build", "every": true },
+    { "mode": "static", "target": "cloudflare-workers", "contentRuntime": "build", "every": true },
+    { "mode": "hybrid", "target": "node", "contentRuntime": "build", "every": false },
+    { "mode": "hybrid", "target": "cloudflare-pages", "contentRuntime": "build", "every": true },
+    { "mode": "hybrid", "target": "cloudflare-pages", "contentRuntime": "d1", "every": false },
+    { "mode": "hybrid", "target": "cloudflare-workers", "contentRuntime": "build", "every": true },
+    { "mode": "hybrid", "target": "cloudflare-workers", "contentRuntime": "d1", "every": false },
+    { "mode": "ssr", "target": "node", "contentRuntime": "build", "every": false },
+    { "mode": "ssr", "target": "cloudflare-pages", "contentRuntime": "d1", "every": false },
+    { "mode": "ssr", "target": "cloudflare-workers", "contentRuntime": "d1", "every": false }
+  ]
+}

@@ -346,6 +346,16 @@ func (r Render) IsCloudflare() bool {
 	return r.Target == "cloudflare-pages" || r.Target == "cloudflare-workers"
 }
 
+// PrerendersEveryContentPage reports whether the build prerenders every
+// content page, linked or not, because nothing renders one on request: a
+// static build has no server, and the server of a hybrid site on Cloudflare
+// reads content only from D1. The theme decides the same in
+// resolveContentPrerender (testdata/content-prerender.json holds the cases
+// both are tested with).
+func (r Render) PrerendersEveryContentPage() bool {
+	return r.Mode == "static" || r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1"
+}
+
 // RendersSocialImagesOnRequest reports whether the site's server renders the
 // social image of a page on request, at an address signed with a secret: a
 // Node server always does, and a Cloudflare one with render.og_images. A
