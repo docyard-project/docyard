@@ -7,6 +7,7 @@ import remarkCrossref from "./remark/crossref";
 import rehypeCrossrefFloats from "./remark/crossref-floats";
 import { variablesHighlightTheme } from "./modules/runtime/utils/syntax-theme";
 import {
+  resolveContentPrerender,
   resolveOgImage,
   resolvePageAliases,
   resolveRender,
@@ -264,6 +265,19 @@ export default defineNuxtConfig({
       resolve("./modules/page-aliases"),
       { aliases: resolvePageAliases(renderMode, renderTarget) ?? false },
     ],
+    // Prerenders every content page, linked or not, where no server can
+    // render one on request: a static build, and a hybrid one on Cloudflare
+    // without D1 (see resolveContentPrerender).
+    [
+      resolve("./modules/prerender-content"),
+      {
+        enabled: resolveContentPrerender(
+          renderMode,
+          renderTarget,
+          contentRuntime,
+        ),
+      },
+    ],
     // Loads sharp on the main thread in dev so reloaded Nitro workers can use it.
     resolve("./modules/preload-sharp"),
     // Exposes DOCYARD_VERSIONS to runtime app config for version picker/banner.
@@ -401,7 +415,7 @@ export default defineNuxtConfig({
 
   // Top-level so Nuxt ecosystem modules (sitemap, robots, SEO) can inspect
   // these rules during their build hooks, not just Nitro itself.
-  routeRules: { ...resolveRouteRules(renderMode), ...extraRouteRules },
+  routeRules: resolveRouteRules(renderMode, extraRouteRules),
 
   ssr: render.ssr,
 
@@ -437,10 +451,10 @@ export default defineNuxtConfig({
   // native add-on of resvg-js breaks nothing.
   //
   // The stub covers better-sqlite3 (the @nuxt/content default SQLite
-  // driver). This is acceptable because in hybrid mode all content routes are
-  // prerendered, and runtime content queries on Cloudflare use
-  // render.contentRuntime = "d1" (the supported edge path), not the native
-  // SQLite driver.
+  // driver). This is acceptable because without render.content_runtime = "d1"
+  // a hybrid build prerenders every content page (see
+  // resolveContentPrerender), and runtime content queries on Cloudflare use
+  // D1 (the supported edge path), not the native SQLite driver.
   hooks: isCfTarget
     ? {
         "nitro:config"(nitroConfig) {

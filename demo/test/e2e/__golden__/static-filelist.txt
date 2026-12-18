@@ -608,7 +608,6 @@ api/docyard_demo_rs/error/ParseError/position/_payload.json
 api/docyard_demo_rs/error/Result.html
 api/docyard_demo_rs/error/Result/_payload.json
 api/docyard_demo_rs/error/_payload.json
-api/docyard_demo_rs/index.html
 api/docyard_demo_rs/index/Grid.html
 api/docyard_demo_rs/index/Grid/_payload.json
 api/docyard_demo_rs/index/Placed.html
@@ -676,6 +675,7 @@ api/docyard_demo_rs/index/grid/cell/CellState/Occupied/0/_payload.json
 api/docyard_demo_rs/index/grid/cell/CellState/Occupied/_payload.json
 api/docyard_demo_rs/index/grid/cell/CellState/_payload.json
 api/docyard_demo_rs/index/grid/cell/_payload.json
+api/docyard_demo_rs/index/index.html
 api/docyard_demo_rs/ops.html
 api/docyard_demo_rs/ops/_payload.json
 api/docyard_demo_rs/ops/bounding_box.html

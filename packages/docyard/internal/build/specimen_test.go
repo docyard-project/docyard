@@ -148,3 +148,18 @@ func TestPreviewIsUnlistedWithoutASitemap(t *testing.T) {
 		}
 	}
 }
+
+// A route ending in a slash is written as its directory's index.html, as
+// the prerenderer writes it.
+func TestRouteFileOfADirectoryAddress(t *testing.T) {
+	for route, want := range map[string]string{
+		"/":            "index.html",
+		"/guide":       "guide.html",
+		"/api/index/":  filepath.FromSlash("api/index/index.html"),
+		"/api/widgets": filepath.FromSlash("api/widgets.html"),
+	} {
+		if got := routeFile(route); got != want {
+			t.Errorf("routeFile(%q) = %q, want %q", route, got, want)
+		}
+	}
+}

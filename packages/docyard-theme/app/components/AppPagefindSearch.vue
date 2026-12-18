@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, CommandPaletteItem } from "@nuxt/ui";
-import type { PagefindResultData } from "../utils/pagefind";
+import { pagefindAddress, type PagefindResultData } from "../utils/pagefind";
 import { entryDescription, searchApiEntries } from "../utils/apiSearch";
 import { SEARCH_TEXT } from "../utils/searchStrings";
 
@@ -54,7 +54,8 @@ function stripHtml(value: string): string {
 
 function navigate(url: string) {
   open.value = false;
-  let path = url.replace(/^https?:\/\/[^/]+/, ""); // drop any origin
+  // Pagefind names the page's file; the router takes its address.
+  let path = pagefindAddress(url).replace(/^https?:\/\/[^/]+/, ""); // drop any origin
   // Pagefind URLs include the site base; strip it so the base-aware Vue Router
   // matches the route on subpath deploys (e.g. GitHub Pages project sites).
   const base = useRuntimeConfig().app.baseURL;

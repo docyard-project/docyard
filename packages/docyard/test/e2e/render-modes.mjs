@@ -9,7 +9,8 @@
 //                 uses the next port
 //
 // The Cloudflare cases need several gigabytes of memory to build. Cases run
-// one after another; CI runs one per job. No Cloudflare account is used: D1 is the local one.
+// one after another; CI runs one per job. No Cloudflare account is used: D1
+// is the local one.
 // No npm dependencies; plain Node ESM.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -31,28 +32,68 @@ const render = (mode, target, extra = "") =>
   `[render]\nmode = "${mode}"\ntarget = "${target}"\n${extra}`;
 
 // Pages whose og:image the server must answer with a 1200 by 600 PNG. Nothing
-// links to /direct, so a static build has no such page, and a server renders
-// it, and its image, on request: an ssr server, and a hybrid one on Node,
-// which does not prerender it. A Cloudflare server renders social images only
-// with render.og_images; without it, pages name none.
+// links to /direct, so a server renders it, and its image, on request: an ssr
+// server, and a hybrid one on Node, which does not prerender it. A static
+// build prerenders it with every other content page. A Cloudflare server
+// renders social images only with render.og_images; without it, pages name
+// none.
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 
-// An API page whose name the address escapes.
+// API pages whose names the address escapes as encodeURIComponent does,
+// which is the one spelling Cloudflare's static assets serve a file at
+// without a redirect: "<" and ">" escaped, "(" and ")" as themselves, "$"
+// escaped (an API id escapes "(" and ")" and keeps "$").
 const ESCAPED = "/api/pets/default/find%20pets%3Call%3E";
+const PARENTHESES = "/api/pets/default/count(pets)";
+const DOLLAR = "/api/pets/default/total%24";
+
+// Pages named index, each next to another index page: an operation in the
+// default group, a tag at the top of an unversioned API, and a tag at the top
+// of a version, next to the version's own index. Each address ends in a
+// slash, so each page has a file of its own (<address>index.html).
+const NAMED_INDEX = "/api/pets/default/index/";
+const TOP_INDEX = "/api/pets/index/";
+const VERSION_INDEX = "/api/shop/v1.0.0/";
+const VERSION_NAMED_INDEX = "/api/shop/v1.0.0/index/";
+const INDEX_PAGES = [
+  NAMED_INDEX,
+  TOP_INDEX,
+  VERSION_INDEX,
+  VERSION_NAMED_INDEX,
+];
 
 // Pages a server answers from their prerendered files (`fromFile`), and pages
 // it renders on request (`rendered`). A server must not render a page again
 // that the build prerendered, whatever its address: the prerenderer writes
 // `<path>.html`, which a static host serves at `<path>`. Without D1 a
-// Cloudflare server cannot render a content page, so the Cloudflare cases
-// check no rendered page.
-const HYBRID_FROM_FILE = ["/", "/guide", "/guide/", "/api/pets", ESCAPED];
+// Cloudflare server cannot render a content page, so a hybrid build there
+// prerenders every content page, linked or not (/direct), and the Cloudflare
+// cases check no rendered page.
+const HYBRID_FROM_FILE = [
+  "/",
+  "/guide",
+  "/guide/",
+  "/api/pets",
+  ESCAPED,
+  PARENTHESES,
+  DOLLAR,
+  ...INDEX_PAGES,
+];
+const CLOUDFLARE_FROM_FILE = [...HYBRID_FROM_FILE, "/direct"];
+// Past the paths _routes.json lists (see hybrid-pages).
+const PAGES_FROM_FILE = [
+  "/many/p120",
+  "/many/p120/_payload.json",
+  "/many/p001",
+  ...CLOUDFLARE_FROM_FILE,
+];
 
 const CASES = {
   "static-node": {
     toml: render("static", "node"),
     socialImages: SOCIAL_IMAGES,
+    fromFile: ["/direct", "/hidden", PARENTHESES, DOLLAR, ...INDEX_PAGES],
   },
   "hybrid-node": {
     toml: render("hybrid", "node"),
@@ -75,20 +116,30 @@ const CASES = {
     toml: render("hybrid", "cloudflare-pages"),
     noSocialImages: SOCIAL_IMAGES,
     manyPages: 120,
-    fromFile: ["/many/p120", "/many/p001", ...HYBRID_FROM_FILE],
+    fromFile: PAGES_FROM_FILE,
+  },
+  // Pages writes the files below the base path, and the server sees the
+  // path with it.
+  "hybrid-pages-below": {
+    toml: render("hybrid", "cloudflare-pages"),
+    below: "/docs",
+    noSocialImages: SOCIAL_IMAGES,
+    manyPages: 120,
+    fromFile: PAGES_FROM_FILE,
   },
   "hybrid-workers": {
     toml:
       render("hybrid", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
     noSocialImages: SOCIAL_IMAGES,
-    fromFile: HYBRID_FROM_FILE,
+    fromFile: CLOUDFLARE_FROM_FILE,
   },
   "static-workers": {
     toml:
       render("static", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
     socialImages: SOCIAL_IMAGES,
+    fromFile: ["/direct", "/hidden", PARENTHESES, DOLLAR, ...INDEX_PAGES],
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
@@ -114,9 +165,13 @@ const PAGES = [
   // The extracted API reference and the file it reads.
   { path: "/api/pets", text: "pets" },
   { path: "/docyard/pets.docs.json", text: "List pets" },
+  // Each page named index shows its own item, not its parent's index.
+  { path: TOP_INDEX, text: "Pets by rank." },
+  { path: VERSION_NAMED_INDEX, text: "Items by rank." },
+  { path: VERSION_INDEX, text: "Shop" },
 ];
 
-function project(toml, manyPages = 0) {
+function project(toml, manyPages = 0, below = "") {
   const root = mkdtempSync(join(tmpdir(), "docyard-render-"));
   const put = (name, body) => {
     mkdirSync(dirname(join(root, name)), { recursive: true });
@@ -124,11 +179,17 @@ function project(toml, manyPages = 0) {
   };
   put(
     "docyard.toml",
-    `[site]\ntitle = "Render check"\nurl = "https://example.org"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n${toml}`,
+    `[site]\ntitle = "Render check"\nurl = "https://example.org${below}${below ? "/" : ""}"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n[[api]]\nlanguage = "openapi"\nname = "shop"\nsrc = "shop.yaml"\nversions = ["v*.*.*"]\n\n${toml}`,
   );
+  const ok = '{ "200": { description: ok } }';
   put(
     "pets.yaml",
-    'openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\npaths:\n  /pets:\n    get: { summary: List pets, responses: { "200": { description: ok } } }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: { "200": { description: ok } } }\n',
+    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n`,
+  );
+  // A versioned API takes its versions from the project's git tags.
+  put(
+    "shop.yaml",
+    `openapi: "3.0.0"\ninfo: { title: Shop, version: "1.0.0" }\ntags:\n  - { name: index, description: Items by rank. }\npaths:\n  /items:\n    get: { operationId: items, summary: List items, responses: ${ok} }\n  /items/top:\n    get: { tags: [index], operationId: top, summary: Top items, responses: ${ok} }\n`,
   );
   for (let i = 1; i <= manyPages; i++) {
     const n = String(i).padStart(3, "0");
@@ -156,14 +217,34 @@ function project(toml, manyPages = 0) {
     "assets/references.bib",
     "@book{knuth1984, author = {Donald E. Knuth}, title = {The TeXbook}, publisher = {Addison-Wesley}, year = {1984}}\n",
   );
+  const git = (...args) => {
+    const run = spawnSync(
+      "git",
+      ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...args],
+      { cwd: root, encoding: "utf8" },
+    );
+    if (run.status !== 0) throw new Error(`git ${args[0]}: ${run.stderr}`);
+  };
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "project");
+  git("tag", "v1.0.0");
   return root;
 }
 
-// What the sitemap must list in every mode, and what it must not.
+// What the sitemap must list in every mode, and what it must not. Every
+// mode lists /direct, which nothing links to: a static build and a hybrid
+// one on Cloudflare without D1 prerender every content page, and a server
+// that renders pages on request lists them all. An API page is listed at the
+// address its links use.
 const SITEMAP_LISTED = [
-  "<loc>https://example.org/</loc>",
-  "<loc>https://example.org/guide</loc>",
-  "<loc>https://example.org/api/pets</loc>",
+  "/",
+  "/guide",
+  "/api/pets",
+  "/direct",
+  PARENTHESES,
+  DOLLAR,
+  ...INDEX_PAGES,
 ];
 const SITEMAP_ABSENT = ["/hidden"];
 
@@ -173,6 +254,16 @@ function socialImage(html) {
     if (!/\sproperty="og:image"/.test(tag)) continue;
     const content = tag.match(/\scontent="([^"]*)"/);
     if (content) return content[1].replaceAll("&amp;", "&");
+  }
+  return null;
+}
+
+// The address in a page's canonical link.
+function canonicalLink(html) {
+  for (const tag of html.match(/<link\b[^>]*>/g) ?? []) {
+    if (!/\srel="canonical"/.test(tag)) continue;
+    const href = tag.match(/\shref="([^"]*)"/);
+    if (href) return href[1].replaceAll("&amp;", "&");
   }
   return null;
 }
@@ -212,9 +303,11 @@ async function fetchPage(url) {
 }
 
 // Whether a response came from a file: a static handler names the file's
-// version (ETag), while the renderer names Nuxt (X-Powered-By).
+// version (ETag) or its time (Last-Modified, all `docyard preview` gives a
+// static build), while the renderer names Nuxt (X-Powered-By) and neither.
 const fromFile = (headers) =>
-  headers.has("etag") && !headers.has("x-powered-by");
+  (headers.has("etag") || headers.has("last-modified")) &&
+  !headers.has("x-powered-by");
 const rendered = (headers) => headers.get("x-powered-by") === "Nuxt";
 
 async function fetchHeaders(url) {
@@ -237,12 +330,13 @@ async function check(
     socialImages = [],
     noSocialImages = [],
     manyPages = 0,
+    below = "",
     fromFile: filePages = [],
     rendered: renderedPages = [],
   },
   port,
 ) {
-  const root = project(toml, manyPages);
+  const root = project(toml, manyPages, below);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
     encoding: "utf8",
@@ -267,7 +361,10 @@ async function check(
   const exited = new Promise((resolve) => server.once("exit", resolve));
   let passed = false;
   try {
-    const base = `http://127.0.0.1:${port}`;
+    // The case's paths are below the site's base path (`below`).
+    const origin = `http://127.0.0.1:${port}`;
+    const base = origin + below;
+    const site = `https://example.org${below}`;
     let first = { status: 0 };
     for (let i = 0; i < 60 && first.status === 0; i++) {
       if (server.exitCode !== null) break;
@@ -286,16 +383,31 @@ async function check(
       const body = res.body.slice(0, 600).replace(/\s+/g, " ");
       return `GET ${path}: status ${res.status}, ${why}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
     };
+    // A page named index and the index next to it are two pages, each
+    // answered at its own address with its own canonical link.
+    for (const path of INDEX_PAGES) {
+      const res = await fetchPage(base + path);
+      const canonical = res.status === 200 ? canonicalLink(res.body) : null;
+      if (canonical !== site + path) {
+        return failure(
+          path,
+          res,
+          `canonical link is ${canonical ?? "missing"}`,
+        );
+      }
+    }
     const sitemap = await fetchPage(`${base}/sitemap.xml`);
     if (sitemap.status !== 200) {
       return failure("/sitemap.xml", sitemap, "expected status 200");
     }
-    const missing = SITEMAP_LISTED.filter((loc) => !sitemap.body.includes(loc));
+    const missing = SITEMAP_LISTED.map(
+      (path) => `<loc>${site}${path}</loc>`,
+    ).filter((loc) => !sitemap.body.includes(loc));
     if (missing.length) {
       return failure("/sitemap.xml", sitemap, `missing ${missing.join(", ")}`);
     }
     const listed = SITEMAP_ABSENT.filter((path) =>
-      sitemap.body.includes(`https://example.org${path}</loc>`),
+      sitemap.body.includes(`${site}${path}</loc>`),
     );
     if (listed.length) {
       return failure(
@@ -304,10 +416,13 @@ async function check(
         `lists unlisted ${listed.join(", ")}`,
       );
     }
-    const robots = await fetchPage(`${base}/robots.txt`);
+    // A crawler reads robots.txt only at the root of a host, so a site below
+    // a path has none.
+    const robots = below ? null : await fetchPage(`${base}/robots.txt`);
     if (
-      robots.status !== 200 ||
-      !robots.body.includes("Sitemap: https://example.org/sitemap.xml")
+      robots &&
+      (robots.status !== 200 ||
+        !robots.body.includes("Sitemap: https://example.org/sitemap.xml"))
     ) {
       return failure("/robots.txt", robots, "expected the Sitemap line");
     }
@@ -320,16 +435,27 @@ async function check(
         .join(", ") || "none";
     for (const path of filePages) {
       const res = await fetchHeaders(base + path);
-      // A static host answers "<path>/" with the page or with a redirect to
-      // "<path>".
+      // A static host may answer "<path>/" with a redirect to "<path>" for a
+      // page whose address has no slash; the address redirected to must then
+      // come from a file. A page's own address, spelled as its links spell
+      // it, is answered without a redirect.
       const location = res.headers.get("location");
-      const redirect =
-        path.endsWith("/") &&
-        (res.status === 307 || res.status === 308) &&
-        location !== null &&
-        new URL(location, base).pathname === path.slice(0, -1);
-      if (!redirect && (res.status !== 200 || !fromFile(res.headers))) {
-        return `GET ${path}: status ${res.status}, expected the prerendered file; headers ${head(res)}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      const slashless =
+        path.endsWith("/") && path !== "/" && !INDEX_PAGES.includes(path)
+          ? below + path.slice(0, -1)
+          : null;
+      const redirectedTo =
+        (res.status === 307 || res.status === 308) && location !== null
+          ? new URL(location, base)
+          : null;
+      const redirected =
+        redirectedTo !== null &&
+        slashless !== null &&
+        redirectedTo.pathname === slashless;
+      const answer = redirected ? await fetchHeaders(redirectedTo.href) : res;
+      if (answer.status !== 200 || !fromFile(answer.headers)) {
+        const what = redirected ? `${path} redirected to ${location}` : path;
+        return `GET ${what}: status ${answer.status}, expected the prerendered file; headers ${head(answer)}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
       }
     }
     for (const path of renderedPages) {
@@ -345,7 +471,7 @@ async function check(
         return failure(path, page, `og:image is ${image ?? "missing"}`);
       }
       const imagePath = image.slice("https://example.org".length);
-      const res = await fetchBytes(base + imagePath);
+      const res = await fetchBytes(origin + imagePath);
       const size = pngSize(res.bytes);
       if (
         res.status !== 200 ||

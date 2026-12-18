@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  resolveContentPrerender,
   resolveOgImage,
   resolvePageAliases,
   resolveRender,
@@ -33,6 +34,37 @@ describe("resolveRender", () => {
     expect(resolveRouteRules("hybrid")).toEqual({ "/**": { prerender: true } });
     expect(resolveRouteRules("ssr")).toEqual({});
     expect(resolveRouteRules("static")).toEqual({});
+  });
+
+  it("keeps the base rule of a pattern the project also sets", () => {
+    const headers = { "x-frame-options": "DENY" };
+    expect(resolveRouteRules("hybrid", { "/**": { headers } })).toEqual({
+      "/**": { prerender: true, headers },
+    });
+  });
+
+  it("lets the project's option win over the base rule's", () => {
+    expect(
+      resolveRouteRules("hybrid", { "/**": { prerender: false } }),
+    ).toEqual({ "/**": { prerender: false } });
+  });
+
+  it("adds the project's other patterns without touching the base rule", () => {
+    expect(
+      resolveRouteRules("hybrid", { "/admin/**": { ssr: false } }),
+    ).toEqual({
+      "/**": { prerender: true },
+      "/admin/**": { ssr: false },
+    });
+    expect(resolveRouteRules("ssr", { "/a": { swr: 60 } })).toEqual({
+      "/a": { swr: 60 },
+    });
+  });
+
+  it("does not change the rules it was given", () => {
+    const extra = { "/**": { headers: { a: "b" } } };
+    resolveRouteRules("hybrid", extra);
+    expect(extra).toEqual({ "/**": { headers: { a: "b" } } });
   });
 });
 
@@ -95,18 +127,44 @@ describe("resolvePageAliases", () => {
     ["static", "node", null],
     ["static", "cloudflare-pages", null],
     ["static", "cloudflare-workers", null],
-    // Nitro's static handler looks a request up by its decoded path.
-    ["hybrid", "node", { encoded: false }],
-    ["ssr", "node", { encoded: false }],
+    // Nitro's static handler looks a request up by its decoded path, below
+    // the base path.
+    ["hybrid", "node", { encoded: false, withBase: false }],
+    ["ssr", "node", { encoded: false, withBase: false }],
     // The Pages function hands a request to the static assets when its
-    // still-encoded path is in the manifest.
-    ["hybrid", "cloudflare-pages", { encoded: true }],
-    ["ssr", "cloudflare-pages", { encoded: true }],
+    // still-encoded path, base path included, is in the manifest.
+    ["hybrid", "cloudflare-pages", { encoded: true, withBase: true }],
+    ["ssr", "cloudflare-pages", { encoded: true, withBase: true }],
     // Workers answer a request from the static assets before the server
     // runs, so a request that reaches the server has no file.
     ["hybrid", "cloudflare-workers", null],
     ["ssr", "cloudflare-workers", null],
   ] as const)("(%s,%s) -> %j", (mode, target, expected) => {
     expect(resolvePageAliases(mode, target)).toEqual(expected);
+  });
+});
+
+describe("resolveContentPrerender", () => {
+  it.each([
+    // A static build has no server, so a page it does not prerender is
+    // missing from the site.
+    ["static", "node", "build", true],
+    ["static", "cloudflare-pages", "build", true],
+    ["static", "cloudflare-workers", "build", true],
+    // A Node server reads the content database it ships, so it renders a
+    // page the crawler did not reach on request.
+    ["hybrid", "node", "build", false],
+    // On Cloudflare only D1 holds content a server can query, so without it
+    // every content page is prerendered.
+    ["hybrid", "cloudflare-pages", "build", true],
+    ["hybrid", "cloudflare-workers", "build", true],
+    ["hybrid", "cloudflare-pages", "d1", false],
+    ["hybrid", "cloudflare-workers", "d1", false],
+    // An ssr server renders every page on request.
+    ["ssr", "node", "build", false],
+    ["ssr", "cloudflare-pages", "d1", false],
+    ["ssr", "cloudflare-workers", "d1", false],
+  ] as const)("(%s,%s,%s) -> %s", (mode, target, runtime, expected) => {
+    expect(resolveContentPrerender(mode, target, runtime)).toBe(expected);
   });
 });

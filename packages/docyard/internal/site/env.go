@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -80,7 +79,7 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 			}
 			env["DOCYARD_SITE_CSS"] = jsonValue(files)
 		}
-		if exclude := contentExclude(c.Site); len(exclude) > 0 {
+		if exclude := c.Site.ContentExclude(); len(exclude) > 0 {
 			env["DOCYARD_CONTENT_EXCLUDE"] = jsonValue(exclude)
 		}
 	}
@@ -143,22 +142,6 @@ func designEnv(env map[string]string, p *config.Project) error {
 	}
 	usePath(file)
 	return nil
-}
-
-// contentExclude lists the generated and static directories that lie inside the
-// content directory, so they are not read back as pages.
-func contentExclude(s config.Site) []string {
-	var exclude []string
-	content := path.Clean(s.Content)
-	for _, dir := range []string{s.Output, s.Assets, s.Components} {
-		if dir == "" {
-			continue
-		}
-		if rel, ok := strings.CutPrefix(path.Clean(dir), content+"/"); ok {
-			exclude = append(exclude, rel+"/**")
-		}
-	}
-	return exclude
 }
 
 func orEmpty(rules map[string]map[string]any) map[string]map[string]any {

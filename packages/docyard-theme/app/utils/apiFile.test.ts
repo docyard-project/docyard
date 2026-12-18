@@ -179,6 +179,46 @@ describe("apiPageRoutes and names the prerenderer cannot request", () => {
   });
 });
 
+describe("apiPageRoutes and addresses", () => {
+  const withItems = (...segments: string[]) => {
+    const file = pythonLikeFile();
+    const root = file.items.find((it) => it.id === file.root)!;
+    for (const segment of segments) {
+      file.items.push({
+        ...root,
+        id: `${file.root}.${segment}`,
+        name: segment,
+        path: [segment],
+        parent: root.id,
+      });
+    }
+    return file;
+  };
+
+  // The route of a page named index ends in a slash, so the prerenderer
+  // writes index/index.html, not the file of the version's index.
+  it("gives a page named index its own file", () => {
+    const routes = apiPageRoutes(withItems("index"), {
+      name: "pkg",
+      version: "v2.0",
+      site: null,
+    });
+    expect(routes).toContain("/api/pkg/v2.0/");
+    expect(routes).toContain("/api/pkg/v2.0/index/");
+    expect(routes).not.toContain("/api/pkg/v2.0/index");
+  });
+
+  // The prerenderer requests a route as encodeURI spells its decodeURI, which
+  // keeps "%24" as it is and escapes its "%" again, so "$" goes as itself.
+  it("names a page the prerenderer can request as it requests it", () => {
+    const routes = apiPageRoutes(withItems("%28%29", "$", "a%7Cb"), plain);
+    expect(routes).toContain("/api/pkg/()");
+    expect(routes).toContain("/api/pkg/$");
+    expect(routes).toContain("/api/pkg/a%7Cb");
+    expect(routes).not.toContain("/api/pkg/%24");
+  });
+});
+
 describe("planApis", () => {
   const file = (name: string, title?: string) => ({
     ...pythonLikeFile(),
@@ -270,6 +310,32 @@ describe("planApis", () => {
       [],
     );
     expect(plain.directories).toEqual([]);
+  });
+
+  it("lists the pages named index as directories too", () => {
+    const named = pythonLikeFile();
+    const root = named.items.find((it) => it.id === named.root)!;
+    named.items.push({
+      ...root,
+      id: `${named.root}.index`,
+      name: "index",
+      path: ["index"],
+      parent: root.id,
+    });
+    const one = { latest: "v2.0", versions: [versions.versions[0]!] };
+    const withIndex = planApis(
+      [
+        { mount: { name: "a", version: null, site: null }, file: named },
+        { mount: { name: "w", version: "v2.0", site: null }, file: named },
+      ],
+      [{ name: "w", versions: one }],
+    );
+    expect(withIndex.directories).toEqual([
+      "/api/a/index/",
+      "/api/w/v2.0/",
+      "/api/w/v2.0/index/",
+    ]);
+    expect(withIndex.pages).toContain("/api/w/v2.0/index/");
   });
 
   it("offers only the versions that have a file, and drops an API with none", () => {

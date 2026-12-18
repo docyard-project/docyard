@@ -149,7 +149,10 @@ export function buildBreadcrumbTrail(
     const isLast = index === segments.length - 1;
     if (index < skipped && !isLast) return;
     const prefix = "/" + segments.slice(0, index + 1).join("/");
-    const entry = nav.get(prefix);
+    const to = options.href ? options.href(prefix) : prefix;
+    // The navigation lists a page at its address, which `href` gives when
+    // the path spells it otherwise (an API name escaped differently).
+    const entry = nav.get(prefix) ?? nav.get(normalizePath(to));
     const fallback =
       options.fallback === "identifier"
         ? identifierLabel(segment)
@@ -173,7 +176,6 @@ export function buildBreadcrumbTrail(
         ? options.linkUnknown(prefix)
         : Boolean(options.linkUnknown);
     const linkable = entry ? entry.hasPage : unknownLinkable;
-    const to = options.href ? options.href(prefix) : prefix;
     trail.push(linkable ? { label, to, ...symbol } : { label, ...symbol });
   });
   return trail;

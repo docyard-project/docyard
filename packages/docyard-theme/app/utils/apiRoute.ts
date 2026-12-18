@@ -1,4 +1,4 @@
-import { apiItemPath, canonicalSlug } from "./apiId";
+import { addressSegment, canonicalSlug, idSlug } from "./apiId";
 
 /** Where every generated API of the current site version lives. */
 export const API_PREFIX = "/api";
@@ -53,25 +53,36 @@ export function apiRoot(mount: ApiMount): string {
   return `${site}${API_PREFIX}/${mount.name}${version}`;
 }
 
+// The prerenderer writes a page whose route ends in "/index" as
+// `<parent>/index.html`, the file of a version's index, and Cloudflare's
+// static assets serve that file at "<parent>/" only. Such a page's address
+// ends in "/index/" instead, which every host serves from
+// `<parent>/index/index.html`.
+function pageAddress(path: string): string {
+  return path.endsWith("/index") ? `${path}/` : path;
+}
+
 /**
  * The URL of an API's index page. A version's index keeps its trailing slash,
  * so a static build writes `v2.0/index.html` rather than a file named `v2.0`.
  */
 export function apiIndexHref(mount: ApiMount): string {
-  return mount.version ? `${apiRoot(mount)}/` : apiRoot(mount);
+  return mount.version ? `${apiRoot(mount)}/` : pageAddress(apiRoot(mount));
 }
 
 /** URL of the item `id` in the API at `mount`. */
 export function apiIdHref(mount: ApiMount, id: string): string {
-  const path = apiItemPath(apiRoot(mount), id);
-  return path === apiRoot(mount) ? apiIndexHref(mount) : path;
+  return apiSlugHref(mount, idSlug(id));
 }
 
-/** URL of the item whose URL segments below the API root are `slug`. */
+/**
+ * URL of the item whose id segments below the API root are `slug`, each
+ * spelled as `addressSegment` spells it. A page named index ends in a slash.
+ */
 export function apiSlugHref(mount: ApiMount, slug: readonly string[]): string {
   return slug.length === 0
     ? apiIndexHref(mount)
-    : `${apiRoot(mount)}/${slug.join("/")}`;
+    : pageAddress(`${apiRoot(mount)}/${slug.map(addressSegment).join("/")}`);
 }
 
 /**
@@ -104,7 +115,8 @@ export interface ApiRoute {
  * a separator) and normalizes it: empty segments are dropped, dotted segments
  * (such as `Widget.name`) are split, and percent-escapes are normalized to the
  * escaped form of `normalizeSegment`. An item has no trailing slash; a
- * version's index has one. A versioned API's own path leads to its latest
+ * version's index and a page named index have one (see apiSlugHref). A
+ * versioned API's own path leads to its latest
  * version. `canonical` is false when the structure differs, so the page can
  * redirect to `path`. Returns null for a path outside the APIs, which
  * includes a path below an `api` folder that names none of that site
@@ -147,16 +159,16 @@ export function parseApiRoute(
   const mount: ApiMount = { name, version: versions ? parts[1]! : null, site };
   const skip = versions ? 2 : 1;
   const { slug, canonical: slugCanonical } = canonicalSlug(parts.slice(skip));
+  const path = apiSlugHref(mount, slug);
   // Only the structure decides (no empty or dotted segments, a slash after a
-  // version's index only); how a reserved character is spelled differs
-  // between the server and the browser.
-  const expected =
-    versions && slug.length === 0 ? [...parts, ""] : parts.slice();
+  // version's index or a page named index only); how a reserved character
+  // is spelled differs between the server and the browser.
+  const expected = path.endsWith("/") ? [...parts, ""] : parts.slice();
   const canonical =
     slugCanonical &&
     rest.length === expected.length &&
     rest.every((s, i) => (s === "") === (expected[i] === ""));
-  return { mount, slug, canonical, path: apiSlugHref(mount, slug) };
+  return { mount, slug, canonical, path };
 }
 
 /**

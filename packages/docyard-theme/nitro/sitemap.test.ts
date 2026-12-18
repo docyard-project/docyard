@@ -7,6 +7,7 @@ import {
   robotsTxt,
   servesOnRequest,
   sitemapOptions,
+  withAssetSpelling,
   withBaseFreeHome,
   withDirectorySlashes,
 } from "./sitemap";
@@ -82,6 +83,47 @@ describe("withDirectorySlashes", () => {
   });
 });
 
+// Cloudflare's static assets redirect a request for a file to the spelling
+// encodeURIComponent gives each decoded segment of its path, which the
+// sitemap module's "$" and "|" are not.
+describe("withAssetSpelling", () => {
+  const loc = (address: string) => `<loc>${address}</loc>`;
+
+  it("escapes a dollar sign and a vertical bar in an address", () => {
+    expect(
+      withAssetSpelling(
+        [
+          loc("https://example.org/api/pkg/$"),
+          loc("https://example.org/api/pkg/a|b/c$d"),
+        ].join("\n"),
+      ),
+    ).toBe(
+      [
+        loc("https://example.org/api/pkg/%24"),
+        loc("https://example.org/api/pkg/a%7Cb/c%24d"),
+      ].join("\n"),
+    );
+  });
+
+  it("changes the path only, not the origin", () => {
+    expect(withAssetSpelling(loc("https://user$x@example.org/$"))).toBe(
+      loc("https://user$x@example.org/%24"),
+    );
+  });
+
+  it("leaves the characters encodeURIComponent keeps, and the rest of the file", () => {
+    const xml = [
+      "<urlset>",
+      loc("https://example.org/api/pkg/C/()"),
+      loc("https://example.org/api/pkg/n!/q'/s*"),
+      loc("https://example.org/api/pkg/%3Cb%3E"),
+      "<lastmod>$|</lastmod>",
+      "</urlset>",
+    ].join("\n");
+    expect(withAssetSpelling(xml)).toBe(xml);
+  });
+});
+
 describe("sitemapOptions", () => {
   it("is off unless the command turns it on", () => {
     expect(sitemapOptions({}).enabled).toBe(false);
@@ -129,12 +171,36 @@ describe("sitemapOptions", () => {
     expect(sitemapOptions({ DOCYARD_RENDER_MODE: "ssr" }).zeroRuntime).toBe(
       false,
     );
+    // A hybrid site on Cloudflare renders content pages on request only
+    // with D1; without it every content page is prerendered, and the
+    // sitemap with them.
     expect(
       sitemapOptions({
         DOCYARD_RENDER_MODE: "hybrid",
         DOCYARD_RENDER_TARGET: "cloudflare-pages",
+        DOCYARD_CONTENT_RUNTIME: "d1",
       }).zeroRuntime,
     ).toBe(false);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-workers",
+        DOCYARD_CONTENT_RUNTIME: "d1",
+      }).zeroRuntime,
+    ).toBe(false);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-pages",
+        DOCYARD_CONTENT_RUNTIME: "build",
+      }).zeroRuntime,
+    ).toBe(true);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-workers",
+      }).zeroRuntime,
+    ).toBe(true);
   });
 
   it("leaves out past site versions", () => {
@@ -247,17 +313,17 @@ describe("pageEntries", () => {
 
   // A hybrid build prerenders most API pages, and the sitemap module lists
   // such a page at the address it builds from the prerendered route
-  // (encodePath of the decoded route). That address spells these six escapes
-  // as their characters, so the entry here does the same and the module
-  // merges the two into one.
+  // (encodePath of the decoded route). That address spells "$" and "|" as
+  // themselves, so the entry here does the same and the module merges the
+  // two into one; withAssetSpelling escapes them again in the sitemap.
   it("spells the escapes the module decodes in a prerendered route as characters", () => {
     const cases: [string, string][] = [
-      ["/api/pkg/n%21", "/api/pkg/n!"],
-      ["/api/pkg/q%27", "/api/pkg/q'"],
-      ["/api/pkg/C/%28%29", "/api/pkg/C/()"],
-      ["/api/pkg/C/new%28%29", "/api/pkg/C/new()"],
-      ["/api/pkg/s%2A", "/api/pkg/s*"],
+      ["/api/pkg/n!", "/api/pkg/n!"],
+      ["/api/pkg/C/()", "/api/pkg/C/()"],
+      ["/api/pkg/%24", "/api/pkg/$"],
+      ["/api/pkg/a%24b~2", "/api/pkg/a$b~2"],
       ["/api/pkg/a%7Cb", "/api/pkg/a|b"],
+      ["/api/pkg/index/", "/api/pkg/index/"],
     ];
     for (const [path, loc] of cases) {
       expect(pageEntries([], [path], [])).toEqual([{ loc, _encoded: true }]);

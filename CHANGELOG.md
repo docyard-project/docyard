@@ -51,10 +51,13 @@ and uses its section as the GitHub release notes.
   passes the repository secret `NUXT_OG_IMAGE_SECRET` to `docyard deploy`.
 - The server of a `hybrid` site answers a request for a prerendered page from the page's file,
   as a static host does.
-  On the `node` target it rendered every prerendered page but the home page again on each request.
+  On the `node` target it rendered every prerendered page again on each request,
+  except the home page and directory indexes such as an API version's index.
   On `cloudflare-pages`, every prerendered page past roughly the first 95 files of the build
   reached the server,
-  which without `content_runtime = "d1"` answered a content page with 404.
+  and so did a page whose address escapes a character,
+  and, for a site below a path, every file past those 95, such as the API's `.docs.json` file;
+  without `content_runtime = "d1"` the server answered a content page with 404.
   The same holds for the pages an `ssr` site lists in `render.prerender`.
 - A bibliography in the IEEE or Vancouver style shows each entry's number once.
   It showed it twice,
@@ -66,6 +69,61 @@ and uses its section as the GitHub release notes.
   unless `bibliographyPath` names a references page.
   So does a citation of a key that the page's bibliography files do not hold.
   Both linked to an entry anchor that did not exist on the page.
+- A `static` site, and a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"`, prerender every content page,
+  including pages no other page links to,
+  such as one with `navigation: false` or an `unlisted: true` page reached by its address.
+  A static build left such a page out, so its host answered 404,
+  and a hybrid server on Cloudflare cannot read content without D1, so it did too.
+  `sitemap.xml` lists these pages, except unlisted ones.
+  The hybrid site's `sitemap.xml` is now prerendered as well.
+  A build that cannot read its content pages while prerendering fails,
+  rather than leave out the pages no other page links to.
+- An API item named `index`, such as an OpenAPI tag or operation,
+  has its own page at `<parent>/index/`, such as `/api/shop/v1.0/index/`.
+  Its address was `<parent>/index`, which a build wrote to the file `<parent>/index.html`:
+  an item named `index` at the top of an API version replaced the version's index page,
+  and Cloudflare redirected any such address to `<parent>/`.
+  `docyard preview` of a static build now answers an address with a trailing slash
+  from the directory's `index.html` first, as static hosts do.
+- Links, `sitemap.xml`, and the search index spell the name in an API page's address
+  as Cloudflare's static assets serve it without a redirect:
+  `(`, `)`, `!`, `'`, and `*` as themselves, `$` and `|` escaped as `%24` and `%7C`.
+  Links spelled `()` as `%28%29` and kept `$`, and `sitemap.xml` kept `$` and `|`,
+  so on Cloudflare Workers following such an address cost a redirect.
+- A Pagefind search result (`search.backend = "pagefind"`) leads to the page's address,
+  without `.html` and with its name spelled as the site's links spell it.
+  It led to the name of the page's file, such as `/guide.html` or `/api/pets/total$.html`,
+  which is not the page's address.
+- `render.route_rules` entries can now carry nested values,
+  such as `headers = { "cache-control" = "public, max-age=3600" }`,
+  `redirect = { to = "/new", statusCode = 301 }`, or `cache = { maxAge = 3600 }`.
+  Before, such an entry was rejected as an unknown key.
+  The options are `prerender`, `ssr`, `cors`, `headers`, `redirect`, `cache`, and `swr`;
+  their values are checked and reach Nitro unchanged.
+  An entry with any other option, or a value of the wrong type, is rejected with an error that names it.
+  An entry that is not a table is rejected too; it used to be read as an empty rule.
+  `isr` is rejected, since it has no effect on a Node or Cloudflare target.
+- A `render.route_rules` entry with `prerender = false` is rejected
+  when it matches a page that the build would then leave out:
+  in a `static` build on every target,
+  where the pattern is checked against the pages of the project
+  (the content files at the addresses the theme gives them,
+  the home page, the blog and papers listings, the license and cookie pages,
+  every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
+  `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes),
+  with a file name the command cannot spell as the theme does
+  (beyond printable ASCII, or with a colon) standing for any name,
+  and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"`, where any pattern but Nuxt's own is rejected.
+  Neither can serve a page it did not prerender, so such a page answered 404.
+  A pattern that matches no page of a static build is accepted,
+  such as the folder of a sample copied in after the build,
+  and so are rules below a path segment starting with `_`, such as `/_og/**`,
+  except a rule for a page's `_payload.json`, which a static build writes;
+  rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
+  A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
+  has pages its files do not show, so there every pattern but Nuxt's own is rejected.
 
 ## 1.0.7
 

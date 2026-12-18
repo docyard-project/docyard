@@ -90,12 +90,16 @@ export function parseApiVersions(
  * Every page route of an API file at `mount`: the index and one route per
  * item (the root's own route is the index). Nothing is reachable only by
  * typing its URL, so every one of them is prerendered. A version's index ends
- * in a slash, so the prerenderer writes `<version>/index.html`.
+ * in a slash, so the prerenderer writes `<version>/index.html`, and so does a
+ * page named index (`index/index.html`). The prerenderer requests a route as
+ * encodeURI spells its decodeURI, which keeps "%24" and escapes its "%"
+ * again, so a "$" goes as itself; the crawler skips the "%24" a link spells
+ * (PRERENDER_UNSAFE), so the page is prerendered once.
  */
 export function apiPageRoutes(file: DocyardFile, mount: ApiMount): string[] {
-  return apiPagePaths(file, mount).filter(
-    (path) => !PRERENDER_UNSAFE.test(path),
-  );
+  return apiPagePaths(file, mount)
+    .map((path) => path.replace(/%24/g, "$"))
+    .filter((route) => !PRERENDER_UNSAFE.test(route));
 }
 
 /**
@@ -151,10 +155,10 @@ export interface ApiPlan {
    */
   routes: string[];
   /**
-   * The index of each version of each versioned API of the current site, as
-   * `apiIndexHref` gives it (ending in "/"). The sitemap gives these
-   * addresses their slash back. A versioned API's own path redirects, so it
-   * is not one of them.
+   * The pages of the current site's APIs whose address ends in "/": the
+   * index of each version of each versioned API, and each page named index.
+   * The sitemap gives these addresses their slash back. A versioned API's
+   * own path redirects, so it is not one of them.
    */
   directories: string[];
   /**
@@ -180,7 +184,6 @@ export function planApis(
   versionLists: readonly { name: string; versions: ApiVersions }[],
 ): ApiPlan {
   const routes: string[] = [];
-  const directories: string[] = [];
   const pages: string[] = [];
   const warnings: string[] = [];
   const apis: ApiManifestEntry[] = [];
@@ -239,13 +242,13 @@ export function planApis(
       const mount = { name, version: v.slug, site: null };
       routes.push(...apiPageRoutes(byVersion.get(v.slug)!, mount));
       pages.push(...apiPagePaths(byVersion.get(v.slug)!, mount));
-      directories.push(apiIndexHref(mount));
     }
     const own = apiRoot({ name, version: null, site: null });
     routes.push(own, `${own}/`);
   }
 
   apis.sort((a, b) => a.name.localeCompare(b.name));
+  const directories = pages.filter((path) => path.endsWith("/"));
   return { manifest: { apis, sites }, routes, directories, pages, warnings };
 }
 

@@ -153,12 +153,7 @@ func checkRoutes(kind site.SpecimenKind, dir string) error {
 	}
 	var missing []string
 	for _, route := range routes {
-		// A static build writes a page as route.html, the home page as index.html.
-		file := filepath.FromSlash(route) + ".html"
-		if route == "/" {
-			file = "index.html"
-		}
-		if _, err := os.Stat(filepath.Join(dir, file)); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, routeFile(route))); err != nil {
 			missing = append(missing, route)
 		}
 	}
@@ -166,6 +161,16 @@ func checkRoutes(kind site.SpecimenKind, dir string) error {
 		return errors.New("the design left these specimen pages out of the build: " + strings.Join(missing, ", "))
 	}
 	return nil
+}
+
+// routeFile is the file a static build writes a route as: route.html, or
+// the directory's index.html for a route ending in a slash (the home page,
+// a page named index).
+func routeFile(route string) string {
+	if strings.HasSuffix(route, "/") {
+		return filepath.FromSlash(strings.TrimPrefix(route, "/") + "index.html")
+	}
+	return filepath.FromSlash(strings.TrimPrefix(route, "/")) + ".html"
 }
 
 // devArgs are the flags passed on to Nuxt's development server.

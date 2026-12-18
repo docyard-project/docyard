@@ -471,6 +471,9 @@ func Load(path string) (*Config, error) {
 			// An unlisted site became unlisted pages.
 			case len(k) == 2 && k[0] == "site" && k[1] == "unlisted":
 				replaced = append(replaced, "site.unlisted: replaced by unlisted: true in a page's front matter")
+			// The decoder reports the nested values of a route rule, which
+			// Config.Validate checks key by key.
+			case len(k) > 3 && k[0] == "render" && k[1] == "route_rules":
 			default:
 				keys = append(keys, k.String())
 			}
@@ -486,6 +489,12 @@ func Load(path string) (*Config, error) {
 		problems = append(problems, replaced...)
 		if len(problems) > 0 {
 			return nil, fmt.Errorf("%s: %s", path, strings.Join(problems, "\n"))
+		}
+	}
+	// The decoder leaves a rule that is not a table empty.
+	for _, pattern := range sortedKeys(cfg.Render.RouteRules) {
+		if meta.Type("render", "route_rules", pattern) != "Hash" {
+			return nil, fmt.Errorf("%s: render.route_rules.%q: must be a table of route rule options", path, pattern)
 		}
 	}
 	if v := cfg.Versions; v != nil {
@@ -522,7 +531,9 @@ type Project struct {
 	Preview bool
 }
 
-// Resolve locates and loads a project's configuration.
+// Resolve locates and loads a project's configuration. When only the route
+// rules do not fit the project's files, the project is returned with the
+// error.
 func Resolve(src Source) (*Project, error) {
 	abs := func(p string) string {
 		if filepath.IsAbs(p) {
@@ -562,7 +573,14 @@ func Resolve(src Source) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Project{Config: cfg, ConfigPath: path, Root: root}, nil
+	project := &Project{Config: cfg, ConfigPath: path, Root: root}
+	// The route rules are checked against the project's files. The project
+	// goes with the error, which wraps a *RouteRulesError, so `docyard check`
+	// can report it among its other problems.
+	if err := project.ValidateRoutes(); err != nil {
+		return project, fmt.Errorf("%s:\n%w", path, err)
+	}
+	return project, nil
 }
 
 // Find returns the configuration file in dir or its closest parent that has one.

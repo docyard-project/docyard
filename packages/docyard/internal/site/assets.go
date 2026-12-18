@@ -113,6 +113,18 @@ func UnpackSpecimen(kind SpecimenKind, dir string) error {
 // navigation ("1.guide"), which is no part of its address.
 var orderPrefix = regexp.MustCompile(`(^|/)\d+\.`)
 
+// apiIndexRoute is the address of an API's index page. The theme gives a page
+// whose address would end in "/index" the address "<parent>/index/", which
+// the prerenderer writes as <parent>/index/index.html, so it is not written as
+// the <parent>/index.html of another page (see apiSlugHref in the theme).
+func apiIndexRoute(name string) string {
+	route := "/api/" + name
+	if strings.HasSuffix(route, "/index") {
+		route += "/"
+	}
+	return route
+}
+
 // SpecimenRoutes lists the pages a specimen builds into, so a build that
 // silently dropped one (Nuxt exits with status 0 when a page fails to render)
 // can be told from a complete one. The theme adds the blog index of the full
@@ -141,7 +153,7 @@ func SpecimenRoutes(kind SpecimenKind) ([]string, error) {
 		}
 		if file, ok := strings.CutPrefix(rel, "api/"); ok {
 			if api, ok := strings.CutSuffix(file, ".docs.json"); ok {
-				routes = append(routes, "/api/"+api)
+				routes = append(routes, apiIndexRoute(api))
 			}
 		}
 		return nil
