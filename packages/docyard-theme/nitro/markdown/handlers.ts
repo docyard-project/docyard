@@ -41,8 +41,8 @@ import {
 import { webLink } from "../../app/utils/licenseCard";
 import type { ConvertContext } from "./content";
 
-type FlowContent = BlockContent | FootnoteDefinition;
-type LinkFn = (href: string) => string;
+export type FlowContent = BlockContent | FootnoteDefinition;
+export type LinkFn = (href: string) => string;
 
 // --- Reading hast elements -------------------------------------------------
 
@@ -104,18 +104,18 @@ function slot(node: Element, name: string): Element | undefined {
 
 // --- Building mdast ----------------------------------------------------------
 
-function text(value: string): Text {
+export function text(value: string): Text {
   return { type: "text", value };
 }
 
-function strong(children: PhrasingContent[] | string): Strong {
+export function strong(children: PhrasingContent[] | string): Strong {
   return {
     type: "strong",
     children: typeof children === "string" ? [text(children)] : children,
   };
 }
 
-function paragraph(children: PhrasingContent[] | string): Paragraph {
+export function paragraph(children: PhrasingContent[] | string): Paragraph {
   return {
     type: "paragraph",
     children: typeof children === "string" ? [text(children)] : children,
@@ -126,7 +126,7 @@ function emphasis(value: string): Emphasis {
   return { type: "emphasis", children: [text(value)] };
 }
 
-function link(url: string, children: PhrasingContent[] | string): Link {
+export function link(url: string, children: PhrasingContent[] | string): Link {
   return {
     type: "link",
     url,
@@ -134,7 +134,7 @@ function link(url: string, children: PhrasingContent[] | string): Link {
   };
 }
 
-function fence(value: string, lang: string | null): Code {
+export function fence(value: string, lang: string | null): Code {
   return { type: "code", lang, meta: null, value: value.replace(/\n$/, "") };
 }
 
@@ -158,7 +158,7 @@ function list(items: ListItem[], ordered = false): List {
 }
 
 // A list of one-paragraph items.
-function lineList(lines: PhrasingContent[][]): List[] {
+export function lineList(lines: PhrasingContent[][]): List[] {
   return lines.length > 0
     ? [list(lines.map((line) => listItem([paragraph(line)])))]
     : [];
@@ -328,6 +328,46 @@ export function timelineList(milestones: readonly Milestone[]): List[] {
       ];
     }),
   );
+}
+
+export interface BlogCardData {
+  path?: string;
+  title?: string;
+  date?: string;
+  description?: string;
+}
+
+// "[title](path): date. description", as a blog card shows a post.
+export function blogCardLine(
+  post: BlogCardData,
+  linkFn: LinkFn,
+): PhrasingContent[] {
+  const title = post.title ?? post.path ?? "";
+  const line: PhrasingContent[] = [
+    post.path ? link(linkFn(post.path), title) : text(title),
+  ];
+  const rest = [post.date, post.description].filter(Boolean).join(". ");
+  if (rest) line.push(text(`: ${rest}`));
+  return line;
+}
+
+// A "Cite us" citation: BibTeX as written, or built from its fields.
+export interface CitationData {
+  bibtex?: string;
+  structured?: Omit<BibEntry, "type"> & { type?: string };
+}
+
+// The citation of a "Cite us" block in a `bibtex` fence.
+export function citationFence(citation: CitationData): Code | undefined {
+  if (citation.bibtex) return fence(citation.bibtex.trim(), "bibtex");
+  if (citation.structured) {
+    const entry = {
+      ...citation.structured,
+      type: citation.structured.type ?? "misc",
+    };
+    return fence(toBibtex(entry), "bibtex");
+  }
+  return undefined;
 }
 
 // "- Email: <address>", "- Address: …", "- Hours: …", then one item per link.
@@ -856,16 +896,17 @@ export function markdownHandlers(
     },
 
     "docyard-blog-card"(_state, node) {
-      const path = stringProp(node, "path");
-      const title = stringProp(node, "title") ?? path ?? "";
-      const line: PhrasingContent[] = [
-        path ? link(ctx.link(path), title) : text(title),
-      ];
-      const rest = [stringProp(node, "date"), stringProp(node, "description")]
-        .filter(Boolean)
-        .join(". ");
-      if (rest) line.push(text(`: ${rest}`));
-      return paragraph(line);
+      return paragraph(
+        blogCardLine(
+          {
+            path: stringProp(node, "path"),
+            title: stringProp(node, "title"),
+            date: stringProp(node, "date"),
+            description: stringProp(node, "description"),
+          },
+          ctx.link,
+        ),
+      );
     },
 
     "docyard-license-grid"(_state, node) {
@@ -990,19 +1031,7 @@ export function markdownHandlers(
     },
 
     "docyard-cite-us"(_state, node) {
-      const citation = objectProp<{
-        bibtex?: string;
-        structured?: Omit<BibEntry, "type"> & { type?: string };
-      }>(node, "citation");
-      if (citation?.bibtex) return fence(citation.bibtex.trim(), "bibtex");
-      if (citation?.structured) {
-        const entry = {
-          ...citation.structured,
-          type: citation.structured.type ?? "misc",
-        };
-        return fence(toBibtex(entry), "bibtex");
-      }
-      return undefined;
+      return citationFence(objectProp<CitationData>(node, "citation") ?? {});
     },
   };
 
