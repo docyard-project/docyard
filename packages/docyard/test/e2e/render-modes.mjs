@@ -49,8 +49,9 @@ const NAMED_INDEX = "/api/pets/default/index";
 // it renders on request (`rendered`). A server must not render a page again
 // that the build prerendered, whatever its address: the prerenderer writes
 // `<path>.html`, which a static host serves at `<path>`. Without D1 a
-// Cloudflare server cannot render a content page, so the Cloudflare cases
-// check no rendered page.
+// Cloudflare server cannot render a content page, so a hybrid build there
+// prerenders every content page, linked or not (/direct), and the Cloudflare
+// cases check no rendered page.
 const HYBRID_FROM_FILE = [
   "/",
   "/guide",
@@ -60,12 +61,13 @@ const HYBRID_FROM_FILE = [
   ID_ESCAPED,
   NAMED_INDEX,
 ];
+const CLOUDFLARE_FROM_FILE = [...HYBRID_FROM_FILE, "/direct"];
 // Past the paths _routes.json lists (see hybrid-pages).
 const PAGES_FROM_FILE = [
   "/many/p120",
   "/many/p120/_payload.json",
   "/many/p001",
-  ...HYBRID_FROM_FILE,
+  ...CLOUDFLARE_FROM_FILE,
 ];
 
 const CASES = {
@@ -95,6 +97,7 @@ const CASES = {
     noSocialImages: SOCIAL_IMAGES,
     manyPages: 120,
     fromFile: PAGES_FROM_FILE,
+    sitemapListed: ["/direct"],
   },
   // Pages writes the files below the base path, and the server sees the
   // path with it.
@@ -104,13 +107,15 @@ const CASES = {
     noSocialImages: SOCIAL_IMAGES,
     manyPages: 120,
     fromFile: PAGES_FROM_FILE,
+    sitemapListed: ["/direct"],
   },
   "hybrid-workers": {
     toml:
       render("hybrid", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
     noSocialImages: SOCIAL_IMAGES,
-    fromFile: HYBRID_FROM_FILE,
+    fromFile: CLOUDFLARE_FROM_FILE,
+    sitemapListed: ["/direct"],
   },
   "static-workers": {
     toml:
@@ -187,7 +192,8 @@ function project(toml, manyPages = 0, below = "") {
   return root;
 }
 
-// What the sitemap must list in every mode, and what it must not.
+// What the sitemap must list in every mode, and what it must not. A case
+// adds the pages its sitemap lists besides (`sitemapListed`).
 const SITEMAP_LISTED = ["/", "/guide", "/api/pets"];
 const SITEMAP_ABSENT = ["/hidden"];
 
@@ -264,6 +270,7 @@ async function check(
     below = "",
     fromFile: filePages = [],
     rendered: renderedPages = [],
+    sitemapListed = [],
   },
   port,
 ) {
@@ -318,9 +325,9 @@ async function check(
     if (sitemap.status !== 200) {
       return failure("/sitemap.xml", sitemap, "expected status 200");
     }
-    const missing = SITEMAP_LISTED.map(
-      (path) => `<loc>${site}${path}</loc>`,
-    ).filter((loc) => !sitemap.body.includes(loc));
+    const missing = [...SITEMAP_LISTED, ...sitemapListed]
+      .map((path) => `<loc>${site}${path}</loc>`)
+      .filter((loc) => !sitemap.body.includes(loc));
     if (missing.length) {
       return failure("/sitemap.xml", sitemap, `missing ${missing.join(", ")}`);
     }

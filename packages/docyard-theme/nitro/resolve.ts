@@ -156,3 +156,24 @@ export function resolvePageAliases(
   // so a request that reaches the server has no file.
   return null;
 }
+
+/**
+ * Whether the build prerenders every content page, linked or not, by handing
+ * the prerenderer each path of the content collection (see
+ * modules/prerender-content.ts). `contentRuntime` is render.content_runtime.
+ * The crawler reaches only the pages something links to, and a page outside
+ * the navigation may have no link at all.
+ */
+export function resolveContentPrerender(
+  mode: RenderMode,
+  target: RenderTarget,
+  contentRuntime: string,
+): boolean {
+  // On Cloudflare a server queries content only from D1: @nuxt/content
+  // switches its database to D1 there, and Workers run no native SQLite. A
+  // hybrid site without D1 therefore serves exactly the content pages it
+  // prerendered, so it prerenders all of them. A Node server reads the
+  // database it ships and renders the others on request; ssr on Cloudflare
+  // requires D1, and a static build has no server.
+  return mode === "hybrid" && target !== "node" && contentRuntime !== "d1";
+}

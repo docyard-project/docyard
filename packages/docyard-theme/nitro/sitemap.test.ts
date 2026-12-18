@@ -129,12 +129,36 @@ describe("sitemapOptions", () => {
     expect(sitemapOptions({ DOCYARD_RENDER_MODE: "ssr" }).zeroRuntime).toBe(
       false,
     );
+    // A hybrid site on Cloudflare renders content pages on request only
+    // with D1; without it every content page is prerendered, and the
+    // sitemap with them.
     expect(
       sitemapOptions({
         DOCYARD_RENDER_MODE: "hybrid",
         DOCYARD_RENDER_TARGET: "cloudflare-pages",
+        DOCYARD_CONTENT_RUNTIME: "d1",
       }).zeroRuntime,
     ).toBe(false);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-workers",
+        DOCYARD_CONTENT_RUNTIME: "d1",
+      }).zeroRuntime,
+    ).toBe(false);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-pages",
+        DOCYARD_CONTENT_RUNTIME: "build",
+      }).zeroRuntime,
+    ).toBe(true);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-workers",
+      }).zeroRuntime,
+    ).toBe(true);
   });
 
   it("leaves out past site versions", () => {

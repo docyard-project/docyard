@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  resolveContentPrerender,
   resolveOgImage,
   resolvePageAliases,
   resolveRender,
@@ -109,5 +110,29 @@ describe("resolvePageAliases", () => {
     ["ssr", "cloudflare-workers", null],
   ] as const)("(%s,%s) -> %j", (mode, target, expected) => {
     expect(resolvePageAliases(mode, target)).toEqual(expected);
+  });
+});
+
+describe("resolveContentPrerender", () => {
+  it.each([
+    // A static build prerenders what its crawler reaches, as before.
+    ["static", "node", "build", false],
+    ["static", "cloudflare-pages", "build", false],
+    ["static", "cloudflare-workers", "build", false],
+    // A Node server reads the content database it ships, so it renders a
+    // page the crawler did not reach on request.
+    ["hybrid", "node", "build", false],
+    // On Cloudflare only D1 holds content a server can query, so without it
+    // every content page is prerendered.
+    ["hybrid", "cloudflare-pages", "build", true],
+    ["hybrid", "cloudflare-workers", "build", true],
+    ["hybrid", "cloudflare-pages", "d1", false],
+    ["hybrid", "cloudflare-workers", "d1", false],
+    // An ssr server renders every page on request.
+    ["ssr", "node", "build", false],
+    ["ssr", "cloudflare-pages", "d1", false],
+    ["ssr", "cloudflare-workers", "d1", false],
+  ] as const)("(%s,%s,%s) -> %s", (mode, target, runtime, expected) => {
+    expect(resolveContentPrerender(mode, target, runtime)).toBe(expected);
   });
 });

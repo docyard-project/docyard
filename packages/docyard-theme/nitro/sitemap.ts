@@ -64,9 +64,15 @@ export function sitemapOptions(env: Env): SitemapOptions {
   return {
     // A `docyard design preview` build (DOCYARD_UNLISTED) has no sitemap.
     enabled: env.DOCYARD_SITEMAP === "1" && env.DOCYARD_UNLISTED !== "1",
-    // Static sites prerender the sitemap. A hybrid site on Cloudflare, and any
-    // ssr site, builds it on request.
-    zeroRuntime: !(mode === "ssr" || (mode === "hybrid" && cloudflare)),
+    // Static and hybrid sites prerender the sitemap. An ssr site, and a
+    // hybrid one on Cloudflare with D1, which renders content pages on
+    // request, builds it on request. Without D1 a hybrid site on Cloudflare
+    // prerenders every content page (see resolveContentPrerender) and cannot
+    // query content on request.
+    zeroRuntime: !(
+      mode === "ssr" ||
+      (mode === "hybrid" && cloudflare && env.DOCYARD_CONTENT_RUNTIME === "d1")
+    ),
     // Only the prerender source is used, so the sitemap lists the pages the build
     // actually renders.
     excludeAppSources: [
