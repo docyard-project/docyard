@@ -71,3 +71,35 @@ func TestHandlerAtTheRoot(t *testing.T) {
 		t.Errorf("= %d %q", code, body)
 	}
 }
+
+// An address with a trailing slash names a directory's index, which a static
+// host looks up before a file of the same name: an API version's index
+// (v1/index.html) and an item named index (v1/index/index.html) are two
+// pages.
+func TestHandlerServesADirectoryIndexAtTheSlash(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"api/x/v1/index.html":       "version index",
+		"api/x/v1/index/index.html": "item named index",
+		"guide.html":                "guide page",
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := Handler(dir, "/")
+	for path, want := range map[string]string{
+		"/api/x/v1/":       "version index",
+		"/api/x/v1":        "version index",
+		"/api/x/v1/index/": "item named index",
+		"/guide/":          "guide page",
+	} {
+		if code, body, _ := get(t, h, path); code != 200 || body != want {
+			t.Errorf("GET %s = %d %q, want 200 %q", path, code, body, want)
+		}
+	}
+}

@@ -10,7 +10,8 @@ import (
 )
 
 // Handler serves the files in dir under the base path (with leading and
-// trailing slashes): pages without their ".html", and 404.html for the rest.
+// trailing slashes): pages without their ".html", a directory's index at the
+// address with a trailing slash, and 404.html for the rest.
 func Handler(dir, base string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rel, ok := strings.CutPrefix(r.URL.Path, base)
@@ -25,7 +26,14 @@ func Handler(dir, base string) http.Handler {
 		// Cleaning a rooted path cannot climb above it.
 		clean := strings.TrimPrefix(path.Clean("/"+rel), "/")
 		file := filepath.Join(dir, filepath.FromSlash(clean))
-		for _, candidate := range []string{file, file + ".html", filepath.Join(file, "index.html")} {
+		candidates := []string{file, file + ".html", filepath.Join(file, "index.html")}
+		// A trailing slash names a directory's index, which a static host
+		// looks up first: "v1/index/" is v1/index/index.html, not the
+		// v1/index.html of "v1/".
+		if strings.HasSuffix(rel, "/") || rel == "" {
+			candidates = []string{filepath.Join(file, "index.html"), file + ".html"}
+		}
+		for _, candidate := range candidates {
 			if serve(w, r, candidate) {
 				return
 			}
