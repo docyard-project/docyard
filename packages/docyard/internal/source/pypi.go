@@ -52,25 +52,28 @@ type pypiDist struct {
 // fetchPyPI unpacks one file of a release: a pure-Python wheel, else any
 // wheel, else the sdist. A wheel's compiled modules each need a .pyi stub; an
 // sdist must hold Python modules.
-func fetchPyPI(s Spec, version, cacheDir string) (Fetched, error) {
+func fetchPyPI(s Spec, version, cacheDir, want string) (Fetched, error) {
 	name := label(s, version)
 	dir := filepath.Join(cacheDir, "pypi", pypiKey(s.Name), version)
 	fill := func(tmp string) (string, error) {
-		file, want, err := pypiDownload(s, version, name)
+		file, published, err := pypiDownload(s, version, name)
 		if err != nil {
+			return "", err
+		}
+		if err := changed(name, published, want); err != nil {
 			return "", err
 		}
 		unpack, check := extractTarGzFile, checkModules
 		if file.PackageType == "bdist_wheel" {
 			unpack, check = extractZip, checkStubs
 		}
-		sum, err := fetchArchive(name, file.URL, want, tmp, unpack)
+		sum, err := fetchArchive(name, file.URL, published, tmp, unpack)
 		if err != nil {
 			return "", err
 		}
 		return sum, check(name, tmp)
 	}
-	tree, sum, err := cachedRelease(dir, fill)
+	tree, sum, err := cachedRelease(dir, want, fill)
 	if err != nil {
 		return Fetched{}, err
 	}

@@ -62,12 +62,15 @@ func npmRefs(s Spec) ([]Ref, error) {
 
 // fetchNPM unpacks a release, checked against its sha512 integrity. Path is
 // the spec's #path, or else the declarations package.json names.
-func fetchNPM(s Spec, version, cacheDir string) (Fetched, error) {
+func fetchNPM(s Spec, version, cacheDir, want string) (Fetched, error) {
 	name := label(s, version)
 	dir := filepath.Join(cacheDir, "npm", filepath.FromSlash(s.Name), version)
 	fill := func(tmp string) (string, error) {
-		v, want, err := npmRelease(s, version, name)
+		v, published, err := npmRelease(s, version, name)
 		if err != nil {
+			return "", err
+		}
+		if err := changed(name, published, want); err != nil {
 			return "", err
 		}
 		file, digest, err := download(v.Dist.Tarball, filepath.Dir(tmp), sha512.New())
@@ -76,15 +79,15 @@ func fetchNPM(s Spec, version, cacheDir string) (Fetched, error) {
 		}
 		defer os.Remove(file)
 		got := "sha512-" + base64.StdEncoding.EncodeToString(digest)
-		if got != want {
-			return "", fmt.Errorf("%s: the download from %s has %s, but the registry publishes %s", name, v.Dist.Tarball, got, want)
+		if got != published {
+			return "", fmt.Errorf("%s: the download from %s has %s, but the registry publishes %s", name, v.Dist.Tarball, got, published)
 		}
 		if err := extractTarGzFile(file, tmp); err != nil {
 			return "", fmt.Errorf("%s: %w", name, err)
 		}
 		return got, nil
 	}
-	tree, sum, err := cachedRelease(dir, fill)
+	tree, sum, err := cachedRelease(dir, want, fill)
 	if err != nil {
 		return Fetched{}, err
 	}

@@ -104,6 +104,12 @@ func PyPIListing(project string) string { return "/pypi/" + project + "/json" }
 // "sha256:<hex>". project is written as PyPI normalizes it.
 func (r *Registry) PyPIWheel(t testing.TB, project, version string, files map[string]string) string {
 	t.Helper()
+	return r.addPyPIFile(project, version, project+"-"+version+"-py3-none-any.whl", "bdist_wheel", zipped(t, files))
+}
+
+// zipped is a zip archive holding files.
+func zipped(t testing.TB, files map[string]string) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for _, name := range sortedKeys(files) {
@@ -118,7 +124,14 @@ func (r *Registry) PyPIWheel(t testing.TB, project, version string, files map[st
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	return r.addPyPIFile(project, version, project+"-"+version+"-py3-none-any.whl", "bdist_wheel", buf.Bytes())
+	return buf.Bytes()
+}
+
+// PyPICompiledWheel adds a wheel for one platform holding files to the release
+// version of the PyPI project, and returns its checksum, "sha256:<hex>".
+func (r *Registry) PyPICompiledWheel(t testing.TB, project, version string, files map[string]string) string {
+	t.Helper()
+	return r.addPyPIFile(project, version, project+"-"+version+"-cp312-cp312-manylinux_2_17_x86_64.whl", "bdist_wheel", zipped(t, files))
 }
 
 // PyPISdist adds a source distribution holding files (by path below the

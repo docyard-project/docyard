@@ -84,16 +84,15 @@ func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, 
 	}
 	key := PinKey(api)
 	if api.Versions == nil {
-		version := ""
-		var check func(source.Fetched) error
+		version, checksum := "", ""
 		if pin != nil {
-			if version, check, err = pinned(spec, key, pin.Commit, pin.Version, pin.Checksum); err != nil {
+			if version, checksum, err = pinned(spec, key, pin.Commit, pin.Version, pin.Checksum); err != nil {
 				return nil, nil, err
 			}
 		}
-		j, err := fetchJob(api, spec, version, root, sourceDir, check)
+		j, err := fetchJob(api, spec, version, checksum, root, sourceDir)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, pinFailed(spec, version, key, err)
 		}
 		return []job{j}, nil, nil
 	}
@@ -109,15 +108,16 @@ func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, 
 	list := &VersionList{}
 	var jobs []job
 	for _, sel := range selected {
-		at := firstNonEmpty(sel.Commit, sel.Version)
-		var check func(source.Fetched) error
+		at, checksum := firstNonEmpty(sel.Commit, sel.Version), ""
 		var err error
 		if pin != nil {
-			at, check, err = pinned(spec, key, sel.Commit, sel.Version, sel.Checksum)
+			at, checksum, err = pinned(spec, key, sel.Commit, sel.Version, sel.Checksum)
 		}
 		var j job
 		if err == nil {
-			j, err = fetchJob(api, spec, at, root, sourceDir, check)
+			if j, err = fetchJob(api, spec, at, checksum, root, sourceDir); err != nil && pin != nil {
+				err = pinFailed(spec, at, key, err)
+			}
 		}
 		if err != nil {
 			// The version fails on its own; the others are still extracted
@@ -182,27 +182,32 @@ func registry(kind source.Kind) bool {
 }
 
 // pinned is what a pin of docyard.lock fetches: the recorded commit of a git
-// source, or the recorded release of a registry source together with a check
-// of its checksum. key names the entry in messages.
-func pinned(spec source.Spec, key, commit, version, checksum string) (string, func(source.Fetched) error, error) {
+// source, or the recorded release of a registry source and its checksum,
+// which the fetch must match. key names the entry in messages.
+func pinned(spec source.Spec, key, commit, version, checksum string) (at, sum string, err error) {
 	switch {
 	case spec.Kind == source.KindGit:
 		if commit == "" {
-			return "", nil, fmt.Errorf("docyard.lock records no commit for %s; run docyard update %s", key, key)
+			return "", "", fmt.Errorf("docyard.lock records no commit for %s; run docyard update %s", key, key)
 		}
-		return commit, nil, nil
+		return commit, "", nil
 	case registry(spec.Kind):
-		if version == "" {
-			return "", nil, fmt.Errorf("docyard.lock records no version for %s; run docyard update %s", key, key)
+		if version == "" || checksum == "" {
+			return "", "", fmt.Errorf("docyard.lock records no version and checksum for %s; run docyard update %s", key, key)
 		}
-		return version, func(got source.Fetched) error {
-			if got.Checksum != checksum {
-				return checksumMismatch(spec, version, key, got.Checksum, checksum)
-			}
-			return nil
-		}, nil
+		return version, checksum, nil
 	}
-	return "", nil, nil
+	return "", "", nil
+}
+
+// pinFailed describes the failure of a pinned fetch at version: a registry
+// release that no longer has the recorded checksum says how to accept it.
+func pinFailed(spec source.Spec, version, key string, err error) error {
+	var changed *source.ChangedError
+	if errors.As(err, &changed) {
+		return checksumMismatch(spec, version, key, changed.Published, changed.Pinned)
+	}
+	return err
 }
 
 // checksumMismatch is the error of a registry release whose checksum got
@@ -212,7 +217,7 @@ func pinned(spec source.Spec, key, commit, version, checksum string) (string, fu
 func checksumMismatch(spec source.Spec, version, key, got, want string) error {
 	spec.Version, spec.Sub = version, ""
 	if spec.Kind == source.KindPyPI {
-		return fmt.Errorf("%s: the release changed on PyPI after docyard.lock recorded it, as when a wheel is added to it: the file read now has checksum %s, and docyard.lock records %s; run docyard update %s to accept it", spec, got, want, key)
+		return fmt.Errorf("%s: the release changed on PyPI after docyard.lock recorded it, as when a wheel is added to it: the file Docyard reads now has checksum %s, and docyard.lock records %s; run docyard update %s to accept it", spec, got, want, key)
 	}
 	return fmt.Errorf("%s: the registry's file has checksum %s, and docyard.lock records %s; run docyard update %s to accept it", spec, got, want, key)
 }
@@ -252,7 +257,7 @@ func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
 			entry.URL, entry.Ref, entry.Commit = spec.URL, ref, commit
 			return entry, nil
 		}
-		sum, err := releaseChecksum(api, spec, spec.Version, root, sourceDir)
+		sum, err := releaseChecksum(api, spec, spec.Version, sourceDir)
 		if err != nil {
 			return lock.Entry{}, err
 		}
@@ -267,7 +272,7 @@ func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
 		if !registry(spec.Kind) {
 			continue
 		}
-		if selected[i].Checksum, err = releaseChecksum(api, spec, sel.Version, root, sourceDir); err != nil {
+		if selected[i].Checksum, err = releaseChecksum(api, spec, sel.Version, sourceDir); err != nil {
 			return lock.Entry{}, fmt.Errorf("version %s: %w", sel.Name, err)
 		}
 	}
@@ -275,17 +280,32 @@ func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
 	return entry, nil
 }
 
-// releaseChecksum fetches a registry release and returns its checksum.
-func releaseChecksum(api config.API, spec source.Spec, version, root, sourceDir string) (string, error) {
-	got, err := source.Fetch(spec, version, api.Language, root, sourceDir)
+// releaseChecksum fetches a registry release as the registry publishes it
+// now and returns its checksum. For PyPI that is the file it would choose
+// among the release's files today, so a cached entry of another file of the
+// release, such as an sdist cached before a wheel was added, is replaced.
+func releaseChecksum(api config.API, spec source.Spec, version, sourceDir string) (string, error) {
+	if version == "" {
+		return "", fmt.Errorf("%s: a %s source needs a version", spec, spec.Kind)
+	}
+	published, err := source.Published(spec, version)
 	if err != nil {
 		return "", err
 	}
-	if got.Checksum == "" {
-		spec.Version, spec.Sub = version, ""
-		return "", fmt.Errorf("%s: the fetch reported no checksum to record", spec)
+	got, err := source.FetchPinned(spec, version, published, api.Language, sourceDir)
+	if err != nil {
+		return "", err
 	}
 	return got.Checksum, nil
+}
+
+// fetchSource makes the source local at version, pinned to checksum when it
+// is not empty.
+func fetchSource(api config.API, spec source.Spec, version, checksum, root, sourceDir string) (source.Fetched, error) {
+	if checksum != "" {
+		return source.FetchPinned(spec, version, checksum, api.Language, sourceDir)
+	}
+	return source.Fetch(spec, version, api.Language, root, sourceDir)
 }
 
 // CurrentPins keeps the entries of f that match apis as written: the entry
@@ -329,17 +349,12 @@ func latestSlug(versions []VersionEntry) string {
 }
 
 // fetchJob makes the source local at version and describes the extraction of
-// it. The API keeps its options; src becomes the fetched path. check, when
-// not nil, may refuse what was fetched before it is read.
-func fetchJob(api config.API, spec source.Spec, version, root, sourceDir string, check func(source.Fetched) error) (job, error) {
-	got, err := source.Fetch(spec, version, api.Language, root, sourceDir)
+// it. The API keeps its options; src becomes the fetched path. A registry
+// release with a checksum is fetched pinned to it (see source.FetchPinned).
+func fetchJob(api config.API, spec source.Spec, version, checksum, root, sourceDir string) (job, error) {
+	got, err := fetchSource(api, spec, version, checksum, root, sourceDir)
 	if err != nil {
 		return job{}, err
-	}
-	if check != nil {
-		if err := check(got); err != nil {
-			return job{}, err
-		}
 	}
 	local := api
 	local.Src = got.Path

@@ -170,6 +170,76 @@ func Refs(s Spec, repo string) ([]Ref, error) {
 // reused. A local path without a version is the path itself, resolved
 // against repo; at a version it is the tree of that git ref of repo.
 func Fetch(s Spec, version, language, repo, cacheDir string) (Fetched, error) {
+	return fetch(s, version, language, repo, cacheDir, "")
+}
+
+// FetchPinned is Fetch for a registry release whose checksum docyard.lock
+// records as checksum. A cached entry with another checksum is a miss. On a
+// miss the registry's metadata is read first, and when the registry now
+// publishes another checksum for the file Fetch would read, FetchPinned fails
+// with a *ChangedError before downloading anything, so nothing the lock does
+// not record enters the cache.
+func FetchPinned(s Spec, version, checksum, language, cacheDir string) (Fetched, error) {
+	if s.Kind != KindPyPI && s.Kind != KindNPM && s.Kind != KindCrates {
+		return Fetched{}, fmt.Errorf("%s is not a registry source", s)
+	}
+	if version == "" || checksum == "" {
+		return Fetched{}, fmt.Errorf("%s: a pinned fetch needs a version and a checksum", s)
+	}
+	return fetch(s, version, language, "", cacheDir, checksum)
+}
+
+// Published is the checksum the registry publishes now for the file of a
+// registry release that Fetch reads; for PyPI, the file it would choose among
+// the release's files today. It reads the registry's metadata and downloads
+// nothing.
+func Published(s Spec, version string) (string, error) {
+	if err := checkVersion(s, version); err != nil {
+		return "", err
+	}
+	name := label(s, version)
+	var sum string
+	var err error
+	switch s.Kind {
+	case KindPyPI:
+		_, sum, err = pypiDownload(s, version, name)
+	case KindNPM:
+		_, sum, err = npmRelease(s, version, name)
+	case KindCrates:
+		_, sum, err = crateRelease(s, version, name)
+	default:
+		return "", fmt.Errorf("%s is not a registry source", s)
+	}
+	return sum, err
+}
+
+// ChangedError is the error of FetchPinned for a release whose registry now
+// publishes another checksum than the pinned one.
+type ChangedError struct {
+	// Release names the release: "pypi:demo@1.0".
+	Release string
+	// Published is the checksum the registry publishes now.
+	Published string
+	// Pinned is the checksum the fetch was pinned to.
+	Pinned string
+}
+
+func (e *ChangedError) Error() string {
+	return fmt.Sprintf("%s: the registry publishes the checksum %s for it, not %s", e.Release, e.Published, e.Pinned)
+}
+
+// changed checks, before a pinned release is downloaded, that the registry
+// still publishes the pinned checksum want; want "" pins nothing.
+func changed(name, published, want string) error {
+	if want != "" && published != want {
+		return &ChangedError{Release: name, Published: published, Pinned: want}
+	}
+	return nil
+}
+
+// fetch is Fetch, for a registry release whose checksum must be want when
+// want is not empty.
+func fetch(s Spec, version, language, repo, cacheDir, want string) (Fetched, error) {
 	if version == "" {
 		version = s.Version
 	}
@@ -203,11 +273,11 @@ func Fetch(s Spec, version, language, repo, cacheDir string) (Fetched, error) {
 	case KindGit:
 		f, err = fetchGit(s, version, cacheDir)
 	case KindPyPI:
-		f, err = fetchPyPI(s, version, cacheDir)
+		f, err = fetchPyPI(s, version, cacheDir, want)
 	case KindNPM:
-		f, err = fetchNPM(s, version, cacheDir)
+		f, err = fetchNPM(s, version, cacheDir, want)
 	case KindCrates:
-		f, err = fetchCrate(s, version, cacheDir)
+		f, err = fetchCrate(s, version, cacheDir, want)
 	default:
 		return Fetched{}, fmt.Errorf("%s: unknown source kind %q", s, s.Kind)
 	}
@@ -277,12 +347,14 @@ func cached(dir string, fill func(tmp string) error) error {
 // is given and returns the checksum of the download it checked.
 //
 // An entry without a checksum it can read is a miss and is replaced: one kept
-// by Docyard 1.0.7 or earlier holds the tree in dir itself. A miss that cannot
+// by Docyard 1.0.7 or earlier holds the tree in dir itself. So is an entry
+// whose checksum is not want, when want is not empty. A miss that cannot
 // reach the registry says to run once with network access.
-func cachedRelease(dir string, fill func(tree string) (string, error)) (string, string, error) {
+func cachedRelease(dir, want string, fill func(tree string) (string, error)) (string, string, error) {
 	tree := filepath.Join(dir, "tree")
-	if sum, ok := keptRelease(dir); ok {
-		return tree, sum, nil
+	kept, complete := keptRelease(dir)
+	if complete && (want == "" || kept == want) {
+		return tree, kept, nil
 	}
 	parent := filepath.Dir(dir)
 	removeStale(parent)
@@ -300,9 +372,13 @@ func cachedRelease(dir string, fill func(tree string) (string, error)) (string, 
 	sum, err := fill(filepath.Join(tmp, "tree"))
 	if err != nil {
 		if unreachable(err) {
-			if _, statErr := os.Lstat(dir); statErr == nil {
+			_, statErr := os.Lstat(dir)
+			switch {
+			case complete:
+				err = fmt.Errorf("%w; the source cache holds this release with the checksum %s, not %s, so it must be downloaded: run once with network access", err, kept, want)
+			case statErr == nil:
 				err = fmt.Errorf("%w; the source cache holds this release as Docyard 1.0.7 or earlier kept it, without its checksum, so it must be downloaded again: run once with network access", err)
-			} else {
+			default:
 				err = fmt.Errorf("%w; the source cache does not hold this release, so it must be downloaded: run once with network access", err)
 			}
 		}

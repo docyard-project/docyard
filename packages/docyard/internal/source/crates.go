@@ -77,12 +77,15 @@ func cratesRefs(s Spec) ([]Ref, error) {
 
 // fetchCrate unpacks a .crate archive, checked against the index's sha256.
 // The crate's directory is both Root and, without a #path, Path.
-func fetchCrate(s Spec, version, cacheDir string) (Fetched, error) {
+func fetchCrate(s Spec, version, cacheDir, want string) (Fetched, error) {
 	name := label(s, version)
 	dir := filepath.Join(cacheDir, "crates", strings.ToLower(s.Name), version)
 	fill := func(tmp string) (string, error) {
-		found, want, err := crateRelease(s, version, name)
+		found, published, err := crateRelease(s, version, name)
 		if err != nil {
+			return "", err
+		}
+		if err := changed(name, published, want); err != nil {
 			return "", err
 		}
 		b, err := get(CratesIndexURL + "/config.json")
@@ -95,7 +98,7 @@ func fetchCrate(s Spec, version, cacheDir string) (Fetched, error) {
 		if err := json.Unmarshal(b, &config); err != nil || config.DL == "" {
 			return "", fmt.Errorf("%s: the crates.io index configuration names no download address", name)
 		}
-		sum, err := fetchArchive(name, crateURL(config.DL, found), want, tmp, extractTarGzFile)
+		sum, err := fetchArchive(name, crateURL(config.DL, found), published, tmp, extractTarGzFile)
 		if err != nil {
 			return "", err
 		}
@@ -104,7 +107,7 @@ func fetchCrate(s Spec, version, cacheDir string) (Fetched, error) {
 		}
 		return sum, nil
 	}
-	tree, sum, err := cachedRelease(dir, fill)
+	tree, sum, err := cachedRelease(dir, want, fill)
 	if err != nil {
 		return Fetched{}, err
 	}

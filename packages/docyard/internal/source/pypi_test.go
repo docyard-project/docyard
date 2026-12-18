@@ -2,6 +2,7 @@ package source
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -294,4 +295,64 @@ func TestFetchPyPIVendoredLibraries(t *testing.T) {
 	if _, err := Fetch(Spec{Kind: KindPyPI, Name: "fast"}, "1.0", "python", "", t.TempDir()); err != nil {
 		t.Error(err)
 	}
+}
+
+// A pinned fetch reads the release whose checksum it is given: a cached entry
+// with another checksum is a miss, and when PyPI publishes another checksum
+// for the file it would read now, the fetch fails before downloading it.
+func TestFetchPinnedPyPI(t *testing.T) {
+	s := newServer(t)
+	setVar(t, &PyPIURL, s.URL)
+	sdist := tarball(t, files(map[string]string{"demo-1.0/demo/__init__.py": "sdist"}))
+	wheel := zipball(t, files(map[string]string{"demo/__init__.py": "wheel"}))
+	compiled := zipball(t, files(map[string]string{"demo/__init__.py": "", "demo/_c.cpython-312-x86_64-linux-gnu.so": ""}))
+	sdistSum, wheelSum := "sha256:"+sha256hex(sdist), "sha256:"+sha256hex(wheel)
+	spec := Spec{Kind: KindPyPI, Name: "demo"}
+	cache := t.TempDir()
+
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0.tar.gz": sdist}, nil)
+	if got, err := Published(spec, "1.0"); err != nil || got != sdistSum {
+		t.Fatalf("Published %q, %v; want the sdist's %s", got, err, sdistSum)
+	}
+	if _, err := FetchPinned(spec, "1.0", sdistSum, "python", cache); err != nil {
+		t.Fatal(err)
+	}
+
+	// A wheel is added: PyPI now publishes it as the file to read.
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0.tar.gz": sdist, "demo-1.0-py3-none-any.whl": wheel}, nil)
+	before := s.count()
+	f, err := FetchPinned(spec, "1.0", sdistSum, "python", cache)
+	if err != nil || f.Checksum != sdistSum || s.count() != before {
+		t.Errorf("pinned to the cached sdist: %+v, %v, %d requests; want the cache", f, err, s.count()-before)
+	}
+	if got, err := Published(spec, "1.0"); err != nil || got != wheelSum {
+		t.Fatalf("Published %q, %v; want the wheel's %s", got, err, wheelSum)
+	}
+	f, err = FetchPinned(spec, "1.0", wheelSum, "python", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantChecksum(t, f, wheelSum)
+	if read(t, filepath.Join(f.Root, "demo", "__init__.py")) != "wheel" {
+		t.Error("the entry of the sdist was not replaced by the wheel's")
+	}
+
+	// Pinned to the sdist again, on a fresh cache, with a compiled wheel
+	// published first: the release changed, which is said before anything
+	// is downloaded or checked.
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0.tar.gz": sdist, "demo-1.0-cp312-cp312-manylinux_2_17_x86_64.whl": compiled}, nil)
+	fresh := t.TempDir()
+	before = s.count()
+	_, err = FetchPinned(spec, "1.0", sdistSum, "python", fresh)
+	var changed *ChangedError
+	if !errors.As(err, &changed) || changed.Pinned != sdistSum || changed.Published != "sha256:"+sha256hex(compiled) {
+		t.Fatalf("got %v, want a ChangedError from %s to the compiled wheel's checksum", err, sdistSum)
+	}
+	if got := s.since(before); !slices.Equal(got, []string{"/pypi/demo/1.0/json"}) {
+		t.Errorf("requested %q, want the release's metadata alone", got)
+	}
+	if _, err := os.Stat(filepath.Join(fresh, "pypi", "demo", "1.0")); err == nil {
+		t.Error("a release that changed was kept in the cache")
+	}
+	noTemp(t, fresh)
 }

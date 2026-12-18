@@ -563,22 +563,55 @@ func TestPinnedChecksumMismatch(t *testing.T) {
 }
 
 // A PyPI release can gain files after it was locked: a wheel added beside the
-// sdist is read first by a cold fetch, so the release has changed.
+// sdist is the file PyPI serves first, so the release has changed. A build
+// whose cache holds the locked sdist reads it; a build without it fails
+// before downloading anything, even when the new wheel could not be read.
 func TestPinnedPyPIReleaseThatGainedAWheel(t *testing.T) {
 	reg := sourcetest.New(t)
 	reg.Point(t, &source.PyPIURL)
 	sdist := reg.PyPISdist(t, "demo", "1.0", map[string]string{"demo/__init__.py": ""})
 	api := config.API{Language: "python", Src: "pypi:demo@1.0"}
-	pin, err := ResolveAPI(api, t.TempDir(), t.TempDir())
+	warm := t.TempDir()
+	pin, err := ResolveAPI(api, t.TempDir(), warm)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pin.Checksum != sdist {
 		t.Fatalf("locked %s, want the sdist's %s", pin.Checksum, sdist)
 	}
-	wheel := reg.PyPIWheel(t, "demo", "1.0", map[string]string{"demo/__init__.py": ""})
-	_, _, err = plan(api, t.TempDir(), t.TempDir(), "", &pin)
+	wheel := reg.PyPICompiledWheel(t, "demo", "1.0", map[string]string{"demo/__init__.py": "", "demo/_c.cpython-312-x86_64-linux-gnu.so": ""})
+
+	if _, _, err := plan(api, t.TempDir(), warm, "", &pin); err != nil {
+		t.Errorf("with the locked sdist cached: %v", err)
+	}
+	cold := t.TempDir()
+	_, _, err = plan(api, t.TempDir(), cold, "", &pin)
 	wantError(t, err, "pypi:demo@1.0", "changed on PyPI", wheel, sdist, "docyard update api:demo")
+	if _, statErr := os.Stat(filepath.Join(cold, "pypi", "demo", "1.0")); statErr == nil {
+		t.Error("a file docyard.lock does not record was kept in the cache")
+	}
+}
+
+// Locking again after a PyPI release gained a wheel records the wheel, also
+// when the cache holds the sdist locked before.
+func TestResolveAPIRecordsThePyPIFileChosenNow(t *testing.T) {
+	reg := sourcetest.New(t)
+	reg.Point(t, &source.PyPIURL)
+	sdist := reg.PyPISdist(t, "demo", "1.0", map[string]string{"demo/__init__.py": ""})
+	api := config.API{Language: "python", Src: "pypi:demo@1.0"}
+	cache := t.TempDir()
+	first, err := ResolveAPI(api, t.TempDir(), cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wheel := reg.PyPIWheel(t, "demo", "1.0", map[string]string{"demo/__init__.py": ""})
+	second, err := ResolveAPI(api, t.TempDir(), cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Checksum != sdist || second.Checksum != wheel {
+		t.Errorf("locked %s, then %s; want the sdist's %s, then the wheel's %s", first.Checksum, second.Checksum, sdist, wheel)
+	}
 }
 
 // Other registries publish one file per release, so the message names the
