@@ -187,4 +187,37 @@ describe("pageEntries", () => {
       { loc: "/api/pkg/%C3%BCber", _encoded: true },
     ]);
   });
+
+  // A hybrid build prerenders most API pages, and the sitemap module lists
+  // such a page at the address it builds from the prerendered route
+  // (encodePath of the decoded route). That address spells these six escapes
+  // as their characters, so the entry here does the same and the module
+  // merges the two into one.
+  it("spells the escapes the module decodes in a prerendered route as characters", () => {
+    const cases: [string, string][] = [
+      ["/api/pkg/n%21", "/api/pkg/n!"],
+      ["/api/pkg/q%27", "/api/pkg/q'"],
+      ["/api/pkg/C/%28%29", "/api/pkg/C/()"],
+      ["/api/pkg/C/new%28%29", "/api/pkg/C/new()"],
+      ["/api/pkg/s%2A", "/api/pkg/s*"],
+      ["/api/pkg/a%7Cb", "/api/pkg/a|b"],
+    ];
+    for (const [path, loc] of cases) {
+      expect(pageEntries([], [path])).toEqual([{ loc, _encoded: true }]);
+    }
+  });
+
+  // These escapes come out of a prerendered route unchanged, or belong to a
+  // page that is never prerendered; "%7E" read as "~" would start an id's
+  // tag suffix and name another item.
+  it("keeps every other escape", () => {
+    for (const path of [
+      "/api/pkg/Queue/%5Bkey%3A%20string%5D",
+      "/api/pkg/a%3Cb%3E",
+      "/api/pkg/%7Edrop",
+      "/api/pkg/%5BSymbol%2Eiterator%5D",
+    ]) {
+      expect(pageEntries([], [path])).toEqual([{ loc: path, _encoded: true }]);
+    }
+  });
 });

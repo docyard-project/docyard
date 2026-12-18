@@ -140,6 +140,20 @@ export interface PageEntry {
 // when some content page lies below it.
 const LISTINGS = ["/blog", "/papers"];
 
+// The escapes of an id that the sitemap module spells as characters when it
+// lists a prerendered page. Nitro decodes a route with decodeURI before
+// prerendering it, and the module lists it at encodePath of that route.
+// Applied to the escape of each ASCII character an id escapes, that turns
+// exactly these into their characters: ! ' ( ) * | here, and "~" (%7E), "."
+// (%2E), and the reserved characters that decodeURI keeps escaped (: ; = ?
+// @ & + , #), which then gain a second escape. The reserved ones and "." are
+// in PRERENDER_UNSAFE, so their pages are never prerendered and keep their
+// escapes. A "~" spelled as itself would start an id's tag suffix and name
+// another item, so %7E stays as well. Writing these six as characters gives
+// the entry for a prerendered page the same address as the module's own,
+// and the module merges the two; the page reads them as the same name.
+const DECODED_WHEN_PRERENDERED = /%(?:21|27|28|29|2A|7C)/gi;
+
 // The pages a site that renders on request serves beyond its prerendered
 // routes: each content path, the blog and papers listings when they have
 // entries, and each API page.
@@ -157,7 +171,11 @@ export function pageEntries(
   // name), so it is marked as encoded once its non-ASCII characters are.
   const api = apiPages.map(
     (path): PageEntry => ({
-      loc: path.replace(/[^\p{ASCII}]+/gu, encodeURIComponent),
+      loc: path
+        .replace(DECODED_WHEN_PRERENDERED, (escape) =>
+          String.fromCharCode(parseInt(escape.slice(1), 16)),
+        )
+        .replace(/[^\p{ASCII}]+/gu, encodeURIComponent),
       _encoded: true,
     }),
   );
