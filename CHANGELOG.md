@@ -110,7 +110,9 @@ and uses its section as the GitHub release notes.
   where the pattern is checked against the pages of the project
   (the content files at the addresses the theme gives them,
   the home page, the blog and papers listings, the license and cookie pages,
-  every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
+  every page of each API, the Markdown of each page at its address plus `.md`
+  (unless `site.markdown_pages = false`), and the generated files
+  `llms.txt` and `llms-full.txt` (unless `site.llms = false`),
   `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes),
   with a file name the command cannot spell as the theme does
   (beyond printable ASCII, or with a colon) standing for any name,

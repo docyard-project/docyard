@@ -140,12 +140,26 @@ type siteAddresses struct {
 	subtrees []string
 	// files are the addresses of files that are not pages.
 	files []string
+	// markdown is set when each page, and the index of each API, is also
+	// written as Markdown at its address plus ".md".
+	markdown bool
+}
+
+// markdownAddress is the address of the Markdown of the page at address, as
+// the theme's markdownAddress gives it.
+func markdownAddress(address string) string {
+	if address == "/" {
+		return "/index.md"
+	}
+	return address + ".md"
 }
 
 // addresses lists what a static build of the project writes: the content
 // files (as the content collection maps them), the home page, the blog and
-// papers listings, the pages the command generates, the API pages, and the
-// generated files that are not pages. It reports false when the project has
+// papers listings, the pages the command generates, the API pages, the
+// Markdown of each page, and the generated files that are not pages. A
+// page's front matter can turn its Markdown off or on, and the LLM files on;
+// these follow the site's settings, which is what most pages do. It reports false when the project has
 // pages it cannot know from its files: an application of its own, or the
 // content of other versions.
 func (p *Project) addresses() (siteAddresses, bool, error) {
@@ -154,10 +168,14 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 		return siteAddresses{}, false, nil
 	}
 	set := siteAddresses{
-		pages: []page{{address: "/"}, {address: "/blog"}, {address: "/papers"}},
-		files: slices.Clone(c.Render.Prerender),
+		pages:    []page{{address: "/"}, {address: "/blog"}, {address: "/papers"}},
+		files:    slices.Clone(c.Render.Prerender),
+		markdown: c.Site.WantsMarkdownPages(),
 	}
-	set.files = append(set.files, "/llms.txt", "/llms-full.txt", "/blog/rss.xml")
+	if c.Site.WantsLLMs() {
+		set.files = append(set.files, "/llms.txt", "/llms-full.txt")
+	}
+	set.files = append(set.files, "/blog/rss.xml")
 	// The sitemap needs the site URL, and robots.txt, which names it, the
 	// root of a host; a project's own robots.txt is copied as it is.
 	if c.Site.WantsSitemap() && c.Site.URL != "" {
@@ -306,13 +324,20 @@ func segmentMatches(pattern, segment string) bool {
 }
 
 // firstMatch describes a page or file that a route rule pattern matches: a
-// page itself or its payload (the _payload.json file beside it), the pages
-// below an API, or a generated file.
+// page itself, its payload (the _payload.json file beside it), or its
+// Markdown, the pages below an API, or a generated file.
 func (s siteAddresses) firstMatch(pattern string) (string, bool) {
 	for _, p := range s.pages {
 		address, payload := segments(p.address), []string{"_payload.json"}
 		if p.address != "/" {
 			payload = append(slices.Clone(address), "_payload.json")
+		}
+		if s.markdown && !patternMatches(pattern, address) && !patternMatches(pattern, payload) &&
+			patternMatches(pattern, segments(markdownAddress(p.address))) {
+			if p.file != "" && strings.Contains(p.address, unknownSegment) {
+				return fmt.Sprintf("may match the Markdown of the page from %s, whose address the command cannot work out", p.file), true
+			}
+			return fmt.Sprintf("matches the Markdown of the page %q", p.address), true
 		}
 		if patternMatches(pattern, address) || patternMatches(pattern, payload) {
 			switch {
@@ -327,6 +352,11 @@ func (s siteAddresses) firstMatch(pattern string) (string, bool) {
 	for _, subtree := range s.subtrees {
 		if patternReaches(pattern, segments(subtree)) {
 			return fmt.Sprintf("matches the page %q", subtree), true
+		}
+		// The index's Markdown sits beside the API's folder; the Markdown
+		// of the pages below it is inside, which patternReaches covers.
+		if s.markdown && patternMatches(pattern, segments(markdownAddress(subtree))) {
+			return fmt.Sprintf("matches the Markdown of the page %q", subtree), true
 		}
 	}
 	for _, file := range s.files {

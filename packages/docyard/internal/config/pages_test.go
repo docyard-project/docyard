@@ -258,6 +258,44 @@ func TestStaticBuildRejectsRulesThatMatchAPage(t *testing.T) {
 	})
 }
 
+// A page's Markdown address is a file of a static build as well.
+func TestStaticBuildRejectsRulesForMarkdownAddresses(t *testing.T) {
+	cases := []struct{ name, pattern, page string }{
+		{"a page", "/guide.md", "/guide"},
+		{"the home page", "/index.md", "/"},
+		{"a page below a numbered folder", "/docs/configuration.md", "/docs/configuration"},
+		{"a page of a folder of pages", "/themes/almanac.md", "/themes/almanac"},
+		{"the index of an api", "/api/pets.md", "/api/pets"},
+		{"the blog listing", "/blog.md", "/blog"},
+		{"the papers listing", "/papers.md", "/papers"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tree := append([]string{"docs/guide.md"}, docsSiteTree...)
+			toml := "[[api]]\nlanguage = \"openapi\"\nname = \"pets\"\nsrc = \"pets.yaml\"\n" + rule(c.pattern)
+			_, err := project(t, toml, tree...)
+			if err == nil {
+				t.Fatalf("accepted %s", c.pattern)
+			}
+			if !strings.Contains(err.Error(), `the page "`+c.page+`"`) {
+				t.Errorf("error %q does not name the page %q", err, c.page)
+			}
+		})
+	}
+	t.Run("names the Markdown", func(t *testing.T) {
+		_, err := project(t, rule("/guide.md"), "docs/guide.md")
+		if err == nil || !strings.Contains(err.Error(), `matches the Markdown of the page "/guide"`) {
+			t.Errorf("want an error naming the Markdown of /guide, got %v", err)
+		}
+	})
+	t.Run("a site without Markdown pages", func(t *testing.T) {
+		toml := "[site]\nmarkdown_pages = false\n" + rule("/guide.md")
+		if _, err := project(t, toml, "docs/guide.md"); err != nil {
+			t.Errorf("rejected a rule for Markdown the build does not write: %v", err)
+		}
+	})
+}
+
 // A project with an application of its own, or with other versions, has pages
 // its files do not show, so every route that is not Nuxt's own counts.
 func TestStaticBuildWithPagesItCannotSeeRejectsAnyRoute(t *testing.T) {
@@ -357,6 +395,13 @@ func TestStaticBuildRejectsRulesForGeneratedFiles(t *testing.T) {
 		for _, toml := range []string{"", site + "sitemap = false\n"} {
 			if _, err := project(t, toml+rule("/sitemap.xml"), "docs/guide.md"); err != nil {
 				t.Errorf("rejected a rule for a sitemap the build does not write: %v", err)
+			}
+		}
+	})
+	t.Run("LLM files that are not written", func(t *testing.T) {
+		for _, pattern := range []string{"/llms.txt", "/llms-full.txt"} {
+			if _, err := project(t, "[site]\nllms = false\n"+rule(pattern), "docs/guide.md"); err != nil {
+				t.Errorf("rejected a rule for %s, which the build does not write: %v", pattern, err)
 			}
 		}
 	})
