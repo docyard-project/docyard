@@ -23,6 +23,9 @@ const props = defineProps<{
   kind: "stream" | "result" | "error" | "html";
   // base64-encoded UTF-8 payload (avoids quoting issues in MDC attributes)
   data: string;
+  // base64-encoded text/plain alternative of an html output, read by the
+  // Markdown converter; the page itself does not show it
+  plain?: string;
 }>();
 
 // Rich `text/html` outputs are rendered as-is (trusted mode): notebook source

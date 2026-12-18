@@ -119,8 +119,8 @@ export default defineNuxtModule({
       };
       content.meta ??= {};
       content.meta.notebook = true;
-      // ipynb has no YAML frontmatter, so a notebook can't set
-      // navigation.icon itself the way .md/.qmd pages do -- give it a
+      // A notebook sets only the page keys of `notebookFrontMatter`, not
+      // navigation.icon the way .md/.qmd pages do -- give it a
       // fitting default here instead of falling through to the generic one.
       // A false navigation.navigation (excluded from the nav tree) is left
       // alone rather than turned back into an object.

@@ -10,6 +10,8 @@
  *    cells pass through verbatim (so cite/callout/crossref/math apply
  *    downstream), code cells become fenced blocks, and outputs become MDC
  *    blocks (`::docyard-notebook-output`) or extracted `<img>` assets.
+ *  - `metadata.docyard` sets the page keys (`unlisted`, `markdown`, `llms`,
+ *    `page_actions`) as YAML front matter at the top of the text.
  *
  * Pre-executed notebooks only — no execution happens at build time.
  */
@@ -126,8 +128,34 @@ function fenceFor(code: string): string {
 }
 
 /** An MDC block component with no slot content. */
-function outputBlock(kind: string, text: string): string {
-  return `::docyard-notebook-output{kind="${kind}" data="${encode(text)}"}\n::`;
+function outputBlock(kind: string, text: string, plain?: string): string {
+  const plainAttr = plain === undefined ? "" : ` plain="${encode(plain)}"`;
+  return `::docyard-notebook-output{kind="${kind}" data="${encode(text)}"${plainAttr}}\n::`;
+}
+
+/** The page keys a notebook sets under `metadata.docyard`, in output order. */
+const PAGE_KEYS = ["unlisted", "markdown", "llms", "page_actions"] as const;
+
+/**
+ * The YAML front matter block (`---`, the keys, `---`, a blank line) holding
+ * each page key that `metadata.docyard` sets, or an empty string when it sets
+ * none. A notebook has no front matter of its own, so this is how it sets the
+ * keys a Markdown page sets there. Values are written as JSON, which is valid
+ * YAML, so a value that is not a boolean stays visible to the key check. A key
+ * the notebook leaves out, or sets to null, is omitted.
+ */
+export function notebookFrontMatter(nb: Notebook): string {
+  const docyard = nb?.metadata?.docyard;
+  if (!docyard || typeof docyard !== "object" || Array.isArray(docyard))
+    return "";
+  const lines: string[] = [];
+  for (const key of PAGE_KEYS) {
+    const value = (docyard as Record<string, unknown>)[key];
+    if (value === undefined || value === null) continue;
+    const json = JSON.stringify(value);
+    if (json !== undefined) lines.push(`${key}: ${json}`);
+  }
+  return lines.length ? `---\n${lines.join("\n")}\n---\n\n` : "";
 }
 
 /** Render one code-cell output to a Markdown/MDC block (or null to skip). */
@@ -166,7 +194,11 @@ function renderOutput(out: NbOutput, emitAsset: EmitAsset): string | null {
         return `![](${emitAsset(encode(svg), "svg")})`;
       }
       if (data["text/html"])
-        return outputBlock("html", joinSource(data["text/html"]));
+        return outputBlock(
+          "html",
+          joinSource(data["text/html"]),
+          data["text/plain"] ? joinSource(data["text/plain"]) : undefined,
+        );
       if (data["text/plain"])
         return outputBlock("result", joinSource(data["text/plain"]));
       return null;
@@ -209,7 +241,7 @@ export function notebookToMarkdown(
     }
   }
 
-  return blocks.join("\n\n") + "\n";
+  return notebookFrontMatter(nb) + blocks.join("\n\n") + "\n";
 }
 
 /** Parsed-content shape relevant to metadata stripping. */
