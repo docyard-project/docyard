@@ -49,6 +49,7 @@
     "nuxt-og-image": "~6.8.0",
     "satori": "^0.26.0",
     "@resvg/resvg-js": "^2.6.2",
+    "@resvg/resvg-wasm": "^2.6.2",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
     "yaml": "^2.7.0",

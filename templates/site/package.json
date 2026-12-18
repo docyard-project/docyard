@@ -29,6 +29,7 @@
     "@nuxt/ui": "^4.7.1",
     "@nuxtjs/mdc": "^0.22.0",
     "@resvg/resvg-js": "^2.6.2",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@scalar/api-reference": "^1.25.0",
     "@vueuse/core": "^14.3.0",
     "better-sqlite3": "^12.10.0",

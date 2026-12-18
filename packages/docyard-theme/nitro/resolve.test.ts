@@ -32,34 +32,29 @@ describe("resolveRender", () => {
 });
 
 describe("resolveOgImage", () => {
+  const native = { satori: "node", resvg: "node" };
+  const wasm = { satori: "wasm", resvg: "wasm" };
   it.each([
     // A static build renders every social image while it prerenders, and
     // ships no renderer.
-    ["static", "node", true, true],
-    ["static", "cloudflare-pages", true, true],
-    ["static", "cloudflare-workers", true, true],
-    // A Node server renders the image of a page it renders on request.
-    ["hybrid", "node", true, false],
-    ["ssr", "node", true, false],
-    // Cloudflare targets in hybrid and ssr have no social images.
-    ["hybrid", "cloudflare-pages", false, true],
-    ["hybrid", "cloudflare-workers", false, true],
-    ["ssr", "cloudflare-pages", false, true],
-    ["ssr", "cloudflare-workers", false, true],
+    ["static", "node", true, native],
+    ["static", "cloudflare-pages", true, native],
+    ["static", "cloudflare-workers", true, native],
+    // A server renders the image of a page it renders on request: with the
+    // native renderers on Node, and with their WebAssembly builds on
+    // Cloudflare, which loads no native add-on.
+    ["hybrid", "node", false, native],
+    ["ssr", "node", false, native],
+    ["hybrid", "cloudflare-pages", false, wasm],
+    ["hybrid", "cloudflare-workers", false, wasm],
+    ["ssr", "cloudflare-pages", false, wasm],
+    ["ssr", "cloudflare-workers", false, wasm],
   ] as const)(
-    "(%s,%s) -> enabled=%s zeroRuntime=%s",
-    (mode, target, enabled, zeroRuntime) => {
+    "(%s,%s) -> zeroRuntime=%s runtime=%j",
+    (mode, target, zeroRuntime, runtime) => {
       const options = resolveOgImage(mode, target);
-      expect(options.enabled).toBe(enabled);
       expect(options.zeroRuntime).toBe(zeroRuntime);
+      expect(options.compatibility).toEqual({ runtime });
     },
   );
-
-  it("renders on a Node server with the native renderers", () => {
-    for (const mode of ["hybrid", "ssr"] as const) {
-      expect(resolveOgImage(mode, "node").compatibility).toEqual({
-        runtime: { satori: "node", resvg: "node" },
-      });
-    }
-  });
 });

@@ -31,8 +31,10 @@ const render = (mode, target, extra = "") =>
   `[render]\nmode = "${mode}"\ntarget = "${target}"\n${extra}`;
 
 // Pages whose og:image the server must answer with a 1200 by 600 PNG. Nothing
-// links to /direct, so a static build has no such page, and a hybrid build
-// leaves it, and its image, to the server to render on request.
+// links to /direct, so a static build has no such page, and a server renders
+// it, and its image, on request: an ssr server, and a hybrid one on Node,
+// which does not prerender it. (Hybrid on Cloudflare without D1 has no
+// content database to render it from.)
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 
@@ -49,22 +51,29 @@ const CASES = {
     toml: render("ssr", "node"),
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
-  "hybrid-pages": { toml: render("hybrid", "cloudflare-pages") },
+  "hybrid-pages": {
+    toml: render("hybrid", "cloudflare-pages"),
+    socialImages: SOCIAL_IMAGES,
+  },
   "hybrid-workers": {
     toml:
       render("hybrid", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
+    socialImages: SOCIAL_IMAGES,
   },
   "static-workers": {
     toml:
       render("static", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
+    socialImages: SOCIAL_IMAGES,
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
+    socialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
   "ssr-workers-d1": {
     toml: render("ssr", "cloudflare-workers", 'content_runtime = "d1"\n') + D1,
+    socialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
 };
 

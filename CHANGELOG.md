@@ -26,12 +26,15 @@ and uses its section as the GitHub release notes.
   On Linux, the program also gets SIGTERM when Docyard is killed outright (SIGKILL).
   The `docyard` launcher of the npm packages
   passes these signals on to the Docyard binary in the same way.
-- A `hybrid` or `ssr` site on the `node` target gives every page a social image (`og:image`),
+- A `hybrid` or `ssr` site gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.
   The server renders such a page's image on the first request for it
-  and keeps it in memory for later requests.
-  Pages prerendered at build time keep the images rendered with them.
+  and keeps it for later requests.
+  On the `cloudflare-pages` and `cloudflare-workers` targets,
+  which had no social images in these modes,
+  the server renders them with the WebAssembly build of resvg,
+  which the site now depends on (`@resvg/resvg-wasm`).
 
 ## 1.0.7
 

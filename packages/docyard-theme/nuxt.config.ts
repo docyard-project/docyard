@@ -224,8 +224,8 @@ export default defineNuxtConfig({
   // nuxt-og-image is always loaded so its auto-imported composables (e.g.
   // defineOgImage) are available in layouts and pages — omitting the module
   // entirely while pages still reference those composables causes a
-  // ReferenceError at prerender time. Whether images are rendered at all, and
-  // whether the server renders them for pages it renders on request, depends
+  // ReferenceError at prerender time. Whether the server renders the images
+  // of pages it renders on request, and with which renderer builds, depends
   // on the render mode and target (see resolveOgImage).
   ogImage: resolveOgImage(renderMode, renderTarget),
 
@@ -266,7 +266,7 @@ export default defineNuxtConfig({
     "@nuxt/image",
     "@nuxt/ui",
     "nuxt-llms",
-    // Always loaded; rasterization is gated via ogImage.enabled above.
+    // Always loaded; see ogImage above.
     "nuxt-og-image",
   ],
 
@@ -428,8 +428,8 @@ export default defineNuxtConfig({
   // native .node add-ons. Stub them so the server bundle step succeeds without
   // altering prerender behavior (prerender runs on node before the CF bundle).
   //
-  // Social images are off on these targets (see resolveOgImage), so no
-  // renderer needs resvg's native add-on there.
+  // Social images render with resvg's WebAssembly build on these targets (see
+  // resolveOgImage), so stubbing the native add-on of resvg-js breaks nothing.
   //
   // The stub covers better-sqlite3 (the @nuxt/content default SQLite
   // driver). This is acceptable because in hybrid mode all content routes are
