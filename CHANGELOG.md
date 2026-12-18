@@ -61,6 +61,10 @@ and uses its section as the GitHub release notes.
   as `[1] [1] J. Smith, …` in IEEE and `[1] 1. Smith J. …` in Vancouver.
   The citation a "Cite us" block copies in these styles
   no longer starts with `[1]` or `1.`.
+- A citation on a page without a `::bibliography` or `::full-bibliography` block
+  shows its label without a link,
+  unless `bibliographyPath` names a references page.
+  It linked to an entry anchor that did not exist on the page.
 
 ## 1.0.7
 

@@ -4,6 +4,7 @@ import {
   apaInline,
   chicagoEntry,
   chicagoInline,
+  bibliographyBlockPaths,
   citationHref,
   DEFAULT_BIBLIOGRAPHY_PATH,
   formatBibEntry,
@@ -281,34 +282,58 @@ describe("missing-field fallbacks", () => {
 });
 
 describe("citationHref", () => {
-  // The default. A same-page anchor is correct whenever the citing page
-  // renders its own ::bibliography, and it can never lead to a missing page.
-  it("links to a same-page anchor when no bibliography page is configured", () => {
-    expect(citationHref("", "vaswani2017")).toBe("#ref-vaswani2017");
+  // A page that lists its own entries (a bibliography or full bibliography
+  // block) links each citation to a same-page anchor.
+  it("links to a same-page anchor when the page lists its entries", () => {
+    expect(citationHref("", "vaswani2017", true)).toBe("#ref-vaswani2017");
+  });
+
+  // Without a block and without a references page, `#ref-<key>` would have
+  // no target, so the citation is a plain label.
+  it("gives no link when nothing lists the entry", () => {
+    expect(citationHref("", "vaswani2017", false)).toBeNull();
   });
 
   it("prefixes a configured bibliography page", () => {
-    expect(citationHref("/references", "vaswani2017")).toBe(
+    expect(citationHref("/references", "vaswani2017", false)).toBe(
+      "/references#ref-vaswani2017",
+    );
+    expect(citationHref("/references", "vaswani2017", true)).toBe(
       "/references#ref-vaswani2017",
     );
   });
 
   it("supports a nested bibliography route", () => {
-    expect(citationHref("/docs/authoring/citations", "knuth1984")).toBe(
+    expect(citationHref("/docs/authoring/citations", "knuth1984", false)).toBe(
       "/docs/authoring/citations#ref-knuth1984",
     );
   });
 
   it("does not double the separator on a trailing slash", () => {
-    expect(citationHref("/references/", "a")).toBe("/references#ref-a");
+    expect(citationHref("/references/", "a", false)).toBe("/references#ref-a");
   });
 
   // Keys may contain hyphens and underscores (documented in the authoring
   // guide); they must survive into the anchor untouched so they match the
   // id="ref-<key>" the bibliography components render.
   it("preserves hyphens and underscores in keys", () => {
-    expect(citationHref("", "van-der-waals_2020")).toBe(
+    expect(citationHref("", "van-der-waals_2020", true)).toBe(
       "#ref-van-der-waals_2020",
     );
+  });
+});
+
+describe("bibliographyBlockPaths", () => {
+  it("lists the file of each bibliography block in a body", () => {
+    expect(
+      bibliographyBlockPaths([
+        ["p", {}, ["docyard-cite", { bib: "a" }]],
+        ["div", {}, ["bibliography", { path: "/other.bib" }]],
+        ["full-bibliography", {}],
+      ]),
+    ).toEqual(["/other.bib", DEFAULT_BIBLIOGRAPHY_PATH]);
+    expect(
+      bibliographyBlockPaths([["p", {}, ["docyard-cite", { bib: "a" }]]]),
+    ).toEqual([]);
   });
 });

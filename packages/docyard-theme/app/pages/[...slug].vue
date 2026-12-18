@@ -38,6 +38,7 @@ const surround = useDocsSurround(
 // such component triggers a late async `useAsyncData` fetch while hydrating,
 // which suspends the subtree and produces a hydration mismatch.
 await prefetchCrossrefs();
+providePageBibliography(() => page.value?.body?.value);
 
 const title = page.value.seo?.title || page.value.title;
 const description = page.value.seo?.description || page.value.description;

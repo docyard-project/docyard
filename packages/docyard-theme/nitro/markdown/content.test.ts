@@ -700,6 +700,22 @@ function floatsContext(overrides: Partial<ConvertContext> = {}) {
   });
 }
 
+// A body followed by a bibliography block, so its citations have targets.
+function listed(value: MinimarkChild[]): MinimarkChild[] {
+  return [...value, ["bibliography", {}]];
+}
+
+// The text of a Markdown document as a reader sees it, escapes resolved.
+function texts(markdown: string): string {
+  const out: string[] = [];
+  const walk = (node: Nodes) => {
+    if (node.type === "text") out.push(node.value);
+    if ("children" in node) node.children.forEach(walk);
+  };
+  walk(fromMarkdown(markdown));
+  return out.join("");
+}
+
 // The text and target of every link in a Markdown document.
 function links(markdown: string): { text: string; url: string }[] {
   const out: { text: string; url: string }[] = [];
@@ -768,13 +784,13 @@ describe("numbers, citations, and bibliographies", () => {
   });
 
   it("writes citations in the site's style", () => {
-    const plain = md(INPUTS.citeSmith, floatsContext({ csl: null }));
+    const plain = md(listed(INPUTS.citeSmith), floatsContext({ csl: null }));
     expect(plain).toContain("(#ref-smith2023)");
     expect(links(plain)).toEqual([
       { text: "[smith2023]", url: "#ref-smith2023" },
     ]);
 
-    const ieee = md(INPUTS.citeTwice, floatsContext({ csl: "ieee" }));
+    const ieee = md(listed(INPUTS.citeTwice), floatsContext({ csl: "ieee" }));
     expect(links(ieee)).toEqual([
       { text: "[1]", url: "#ref-jones2020" },
       { text: "[2]", url: "#ref-smith2023" },
@@ -783,14 +799,14 @@ describe("numbers, citations, and bibliographies", () => {
     // Keys of one citation are separated as in the HTML.
     expect(ieee).toMatch(/\(#ref-smith2023\), \[/);
 
-    const apa = md(INPUTS.citeSmith, floatsContext({ csl: "apa" }));
+    const apa = md(listed(INPUTS.citeSmith), floatsContext({ csl: "apa" }));
     expect(links(apa)).toEqual([
       { text: formatInlineCite(SMITH, "apa", 1), url: "#ref-smith2023" },
     ]);
 
     // A key missing from the bibliography reads as its key.
     const missing = md(
-      [["docyard-cite", { bib: "nobody" }]],
+      listed([["docyard-cite", { bib: "nobody" }]]),
       floatsContext({ csl: "apa" }),
     );
     expect(links(missing)).toEqual([{ text: "[nobody]", url: "#ref-nobody" }]);
@@ -801,6 +817,18 @@ describe("numbers, citations, and bibliographies", () => {
       floatsContext({ bibliographyPath: "/references" }),
     );
     expect(page).toContain("(/references.md#ref-smith2023)");
+  });
+
+  it("writes a citation without a link when nothing lists its entry", () => {
+    // No bibliography block on the page and no references page:
+    // `#ref-smith2023` would have no target.
+    const plain = md(INPUTS.citeSmith, floatsContext({ csl: null }));
+    expect(links(plain)).toEqual([]);
+    expect(texts(plain)).toBe("As shown [smith2023].");
+
+    const ieee = md(INPUTS.citeTwice, floatsContext({ csl: "ieee" }));
+    expect(links(ieee)).toEqual([]);
+    expect(texts(ieee)).toBe("First [1].Then [2], [1].");
   });
 
   it("writes the bibliography of the page", () => {
@@ -973,16 +1001,10 @@ describe("demo pages", () => {
         ...[...out[name].matchAll(/ id="([^"]+)"/g)].map((m) => m[1]),
         ...headingSlugs(out[name]),
       ]);
-      // A citation in a page without a bibliography (quarto) has no target
-      // in the HTML either, since the site sets no bibliography page.
-      const listsEntries = /"(full-)?bibliography"/.test(
-        JSON.stringify(bodies[name]),
-      );
       const fragments = links(out[name])
         .map((l) => l.url)
         .filter((url) => url.startsWith("#"))
-        .map((url) => decodeURIComponent(url.slice(1)))
-        .filter((id) => listsEntries || !id.startsWith("ref-"));
+        .map((url) => decodeURIComponent(url.slice(1)));
       fragmentCount[name] = fragments.length;
       expect(
         fragments.filter((id) => !targets.has(id)),
@@ -995,7 +1017,9 @@ describe("demo pages", () => {
     expect(out.components).toContain("```mermaid\n");
     expect(out.components).toContain("[Figure 1](#fig-placeholder)");
     expect(out.markdoc).toContain("[Figure 1](#fig-markdoc)");
-    expect(out.quarto).toContain("(#ref-docyard2026)");
+    // Quarto cites without a bibliography block, so its labels are text.
+    expect(out.quarto).not.toContain("#ref-");
+    expect(texts(out.quarto)).toContain("[docyard2026]");
     expect(out.notebook).toContain("```text\n");
   });
 });

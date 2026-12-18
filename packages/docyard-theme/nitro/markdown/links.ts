@@ -1,5 +1,8 @@
 // The addresses links get in a page's Markdown, and the citations of a page.
-import { DEFAULT_BIBLIOGRAPHY_PATH } from "../../app/utils/csl";
+import {
+  bibliographyBlockPaths,
+  DEFAULT_BIBLIOGRAPHY_PATH,
+} from "../../app/utils/csl";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownAddress, siteAddress } from "./address";
 
@@ -65,20 +68,10 @@ export function citedKeys(value: readonly MinimarkChild[]): string[] {
 // The bibliography files a body reads: the default one when it cites
 // anything, and the path of each bibliography and full bibliography.
 export function bibliographyPaths(value: readonly MinimarkChild[]): string[] {
-  const paths = new Set<string>();
-  const visit = (node: MinimarkChild) => {
-    if (typeof node === "string" || !Array.isArray(node)) return;
-    const [tag, props, ...children] = node;
-    if (tag === "docyard-cite") paths.add(DEFAULT_BIBLIOGRAPHY_PATH);
-    if (tag === "bibliography" || tag === "full-bibliography") {
-      paths.add(
-        typeof props?.path === "string"
-          ? props.path
-          : DEFAULT_BIBLIOGRAPHY_PATH,
-      );
-    }
-    children.forEach(visit);
-  };
-  value.forEach(visit);
-  return [...paths];
+  return [
+    ...new Set([
+      ...(citedKeys(value).length > 0 ? [DEFAULT_BIBLIOGRAPHY_PATH] : []),
+      ...bibliographyBlockPaths(value),
+    ]),
+  ];
 }

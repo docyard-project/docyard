@@ -280,6 +280,7 @@ const surround = computed<ContentSurroundLink[]>(() => {
 // The hand-authored page's cross-reference index must be loaded inside the
 // page's Suspense boundary (see pages/[...slug].vue).
 if (contentPage.value) await prefetchCrossrefs();
+providePageBibliography(() => contentPage.value?.body?.value);
 
 const headerTitle = computed(() => contentPage.value?.title || title.value);
 // The title of an item, or of an API named after its package, is a code

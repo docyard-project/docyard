@@ -22,6 +22,7 @@ if (!page.value) {
 // during render rather than triggering a late async fetch that mismatches on
 // hydration (see the note in pages/[...slug].vue).
 await prefetchCrossrefs();
+providePageBibliography(() => page.value?.body?.value);
 
 const appConfig = useAppConfig();
 const navigation = inject<Ref<ContentNavigationItem[]>>("navigation");

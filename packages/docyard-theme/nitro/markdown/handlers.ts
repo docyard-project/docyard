@@ -575,10 +575,12 @@ function bibliographyList(
 // --- Handlers ----------------------------------------------------------------
 
 // The handlers for one page; `cited` holds the page's cited keys in the order
-// of first citation (citedKeys), which numbers them.
+// of first citation (citedKeys), which numbers them, and `listsEntries` says
+// whether the page has a bibliography block for its citations to link to.
 export function markdownHandlers(
   ctx: ConvertContext,
   cited: readonly string[],
+  listsEntries: boolean,
 ): Record<string, Handle> {
   const children: Handle = (state, node) => state.all(node);
   const rawHtml: Handle = (_state, node): Html => ({
@@ -941,10 +943,8 @@ export function markdownHandlers(
           ctx.csl && entry
             ? formatInlineCite(entry, ctx.csl, cited.indexOf(key) + 1)
             : `[${key}]`;
-        const ref = link(
-          ctx.link(citationHref(ctx.bibliographyPath, key)),
-          label,
-        );
+        const href = citationHref(ctx.bibliographyPath, key, listsEntries);
+        const ref = href ? link(ctx.link(href), label) : text(label);
         return i > 0 ? [text(", "), ref] : [ref];
       });
     },

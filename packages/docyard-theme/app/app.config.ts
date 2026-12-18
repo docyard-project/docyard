@@ -140,10 +140,11 @@ export default defineAppConfig({
     // null (the default) renders citations as [key].
     csl: null as "apa" | "chicago" | "ieee" | "vancouver" | "mla" | null,
     // Where `@key` citations link. Empty (the default) links to `#ref-<key>`
-    // on the current page, which is correct when that page renders its own
-    // `::bibliography` — the layout the authoring guide presents first. Set it
-    // to a dedicated references page (e.g. "/references") when citations are
-    // spread across pages and the bibliography lives on its own.
+    // on the current page when that page renders its own `::bibliography`
+    // or `::full-bibliography`, and shows the citation without a link
+    // otherwise. Set it to a dedicated references page (e.g. "/references")
+    // when citations are spread across pages and the bibliography lives on
+    // its own.
     bibliographyPath: "",
     // Explicit path -> page-type overrides, checked after frontmatter `type:`
     // and before path-convention matching (see app/utils/pageType.ts).

@@ -1,4 +1,5 @@
 import type { BibEntry } from "./bibtex";
+import type { MinimarkChild } from "./leadParagraph";
 
 export type CslStyle = "apa" | "chicago" | "ieee" | "vancouver" | "mla";
 
@@ -366,16 +367,43 @@ function defaultEntry(e: BibEntry): string {
 }
 
 /**
- * Build the href a `@key` citation links to.
+ * The href a `@key` citation links to, or null when nothing on the site
+ * lists the entry.
  *
- * `base` is `docyard.bibliographyPath` from app config. Empty (the default)
- * yields a same-page anchor, which is correct whenever the citing page renders
- * its own `::bibliography` — the pattern the authoring docs present first. A
- * non-empty base points at a dedicated references page for sites whose
- * citations are spread across many pages.
+ * `base` is `docyard.bibliographyPath` from app config: a dedicated references
+ * page for sites whose citations are spread across many pages. Empty (the
+ * default) links to a same-page anchor, which exists only when the citing page
+ * lists its entries in a `::bibliography` or `::full-bibliography` block
+ * (`listsEntries`); without one the citation is a plain label.
  */
-export function citationHref(base: string, key: string): string {
+export function citationHref(
+  base: string,
+  key: string,
+  listsEntries: boolean,
+): string | null {
   const anchor = `#ref-${key}`;
-  if (!base) return anchor;
-  return `${base.replace(/\/+$/, "")}${anchor}`;
+  if (base) return `${base.replace(/\/+$/, "")}${anchor}`;
+  return listsEntries ? anchor : null;
+}
+
+// The file of each bibliography and full bibliography block in a body, in
+// tree order, each once.
+export function bibliographyBlockPaths(
+  value: readonly MinimarkChild[],
+): string[] {
+  const paths: string[] = [];
+  const visit = (node: MinimarkChild) => {
+    if (typeof node === "string" || !Array.isArray(node)) return;
+    const [tag, props, ...children] = node;
+    if (tag === "bibliography" || tag === "full-bibliography") {
+      const path =
+        typeof props?.path === "string"
+          ? props.path
+          : DEFAULT_BIBLIOGRAPHY_PATH;
+      if (!paths.includes(path)) paths.push(path);
+    }
+    children.forEach(visit);
+  };
+  value.forEach(visit);
+  return paths;
 }

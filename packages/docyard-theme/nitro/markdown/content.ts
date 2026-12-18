@@ -8,7 +8,7 @@ import { mathToMarkdown } from "mdast-util-math";
 import { toMarkdown } from "mdast-util-to-markdown";
 import type { BibEntry } from "../../app/utils/bibtex";
 import type { CrossrefEntry } from "../../app/utils/crossrefIndex";
-import type { CslStyle } from "../../app/utils/csl";
+import { bibliographyBlockPaths, type CslStyle } from "../../app/utils/csl";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownHandlers, prepareHast } from "./handlers";
 import { citedKeys } from "./links";
@@ -37,8 +37,13 @@ export function bodyToMdast(
 ): Root {
   const tree = minimarkToHast(value);
   // Citations are numbered by first citation in the page, as the HTML
-  // numbers them in render order.
-  const handlers = markdownHandlers(ctx, citedKeys(value));
+  // numbers them in render order, and link to the page's own entries only
+  // when it lists them.
+  const handlers = markdownHandlers(
+    ctx,
+    citedKeys(value),
+    bibliographyBlockPaths(value).length > 0,
+  );
   prepareHast(tree, handlers);
   return toMdast(tree, { handlers }) as Root;
 }
