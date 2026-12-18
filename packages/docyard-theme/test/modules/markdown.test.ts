@@ -11,6 +11,9 @@ const kit = vi.hoisted(() => ({
     middleware?: boolean;
     handler: string;
   }[],
+  // The tags of the loggers the module asks for, and what they log.
+  loggers: [] as string[],
+  logged: [] as string[],
 }));
 
 vi.mock("@nuxt/kit", () => ({
@@ -18,6 +21,10 @@ vi.mock("@nuxt/kit", () => ({
   createResolver: () => ({ resolve: (path: string) => path }),
   addServerHandler: (handler: (typeof kit.serverHandlers)[number]) =>
     kit.serverHandlers.push(handler),
+  useLogger: (tag: string) => {
+    kit.loggers.push(tag);
+    return { info: (message: string) => kit.logged.push(message) };
+  },
 }));
 
 // The content pages the build reads from Nuxt Content's database.
@@ -47,6 +54,8 @@ let root: string;
 
 beforeEach(() => {
   kit.serverHandlers.length = 0;
+  kit.loggers.length = 0;
+  kit.logged.length = 0;
   content.rows = [];
   content.files.length = 0;
   for (const name of ENV) vi.stubEnv(name, undefined);
@@ -92,7 +101,11 @@ function setup(options: Record<string, unknown> = {}) {
     for (const fn of hooks.get("prerender:routes") ?? []) fn({ routes });
     return [...routes].sort();
   };
-  return { nuxt, prerendered };
+  // Runs the hooks recorded under `name`, as Nuxt does.
+  const run = (name: string, ...args: unknown[]) => {
+    for (const fn of hooks.get(name) ?? []) fn(...args);
+  };
+  return { nuxt, prerendered, run };
 }
 
 const routes = () =>
@@ -214,5 +227,146 @@ describe("the Markdown module", () => {
     expect(() => setup({ llms: { domain: "x" } })).toThrow(
       "[docyard:theme] the llms option is not used: the theme writes llms.txt from site.title and site.description; remove the llms block from nuxt.config",
     );
+  });
+
+  describe("page keys", () => {
+    const parsed = (meta: Record<string, unknown>) => ({
+      file: { path: "docs/a.md" },
+      content: { meta },
+    });
+
+    it("rejects a page key that is not a boolean", () => {
+      const { run } = setup();
+      expect(() =>
+        run("content:file:afterParse", parsed({ markdown: "no" })),
+      ).toThrow("docs/a.md: markdown must be true or false");
+      expect(() => run("build:before")).toThrow(
+        "[docyard:theme] docs/a.md: markdown must be true or false",
+      );
+    });
+
+    it("reports every invalid key of every file", () => {
+      const { run } = setup();
+      for (const ctx of [
+        parsed({ llms: null, page_actions: "yes" }),
+        { file: { path: "docs/b.md" }, content: { meta: { markdown: 1 } } },
+      ]) {
+        expect(() => run("content:file:afterParse", ctx)).toThrow();
+      }
+      expect(() => run("build:before")).toThrow(
+        [
+          "[docyard:theme] docs/a.md: llms must be true or false",
+          "docs/a.md: page_actions must be true or false",
+          "docs/b.md: markdown must be true or false",
+        ].join("\n"),
+      );
+    });
+
+    it("accepts boolean page keys", () => {
+      const { run } = setup();
+      expect(() =>
+        run(
+          "content:file:afterParse",
+          parsed({
+            markdown: false,
+            llms: true,
+            page_actions: false,
+            unlisted: true,
+          }),
+        ),
+      ).not.toThrow();
+      expect(() => run("build:before")).not.toThrow();
+    });
+
+    it("reads a key at the top level of the parsed page", () => {
+      const { run } = setup();
+      expect(() =>
+        run("content:file:afterParse", {
+          file: { path: "docs/a.md" },
+          content: { llms: "no" },
+        }),
+      ).toThrow("docs/a.md: llms must be true or false");
+    });
+  });
+
+  describe("public files at Markdown addresses", () => {
+    const CLASH =
+      "public file guide.md is at the Markdown address of the page /guide, so the site serves the file and Docyard writes no Markdown for that page";
+
+    beforeEach(() => {
+      write("public/guide.md", "# Mine\n");
+      content.rows = [{ path: "/guide", meta: {} }];
+    });
+
+    it("names a public file at a page's Markdown address, in every render mode", () => {
+      for (const mode of ["static", "hybrid", "ssr"]) {
+        kit.logged.length = 0;
+        vi.stubEnv("DOCYARD_RENDER_MODE", mode);
+        const { run } = setup();
+        expect(() => run("build:before")).not.toThrow();
+        expect(kit.logged).toEqual([CLASH]);
+      }
+      expect(new Set(kit.loggers)).toEqual(new Set(["docyard:theme"]));
+    });
+
+    it("names nothing for a page without Markdown", () => {
+      for (const meta of [{ markdown: false }, { unlisted: true }]) {
+        content.rows = [{ path: "/guide", meta }];
+        setup().run("build:before");
+        expect(kit.logged).toEqual([]);
+      }
+      content.rows = [{ path: "/guide", meta: {} }];
+      vi.stubEnv("DOCYARD_UNLISTED", "1");
+      setup().run("build:before");
+      expect(kit.logged).toEqual([]);
+    });
+
+    it("names nothing when the site writes no Markdown", () => {
+      vi.stubEnv("DOCYARD_MARKDOWN_PAGES", "0");
+      setup().run("build:before");
+      expect(kit.logged).toEqual([]);
+      content.rows = [{ path: "/guide", meta: { markdown: true } }];
+      kit.logged.length = 0;
+      setup().run("build:before");
+      expect(kit.logged).toEqual([CLASH]);
+    });
+
+    it("names a file in a folder of the public directory", () => {
+      write("public/docs/deep/guide.md", "x");
+      content.rows = [{ path: "/docs/deep/guide", meta: {} }];
+      setup().run("build:before");
+      expect(kit.logged).toEqual([
+        "public file docs/deep/guide.md is at the Markdown address of the page /docs/deep/guide, so the site serves the file and Docyard writes no Markdown for that page",
+      ]);
+    });
+
+    it("names a file at an API page's address", () => {
+      write("public/api/pkg.md", "x");
+      write("public/docyard/pkg.docs.json", JSON.stringify(pythonLikeFile()));
+      setup().run("build:before");
+      expect(kit.logged).toEqual([
+        "public file api/pkg.md is at the Markdown address of the page /api/pkg, so the site serves the file and Docyard writes no Markdown for that page",
+        CLASH,
+      ]);
+    });
+
+    it("names a file at a listing's address when a post exists", () => {
+      write("public/blog.md", "x");
+      content.rows = [{ path: "/blog/hello", meta: {} }];
+      setup().run("build:before");
+      expect(kit.logged).toEqual([
+        "public file blog.md is at the Markdown address of the page /blog, so the site serves the file and Docyard writes no Markdown for that page",
+      ]);
+      kit.logged.length = 0;
+      content.rows = [];
+      setup().run("build:before");
+      expect(kit.logged).toEqual([]);
+    });
+
+    it("reads the content database once", () => {
+      const { run } = setup();
+      run("build:before");
+      expect(content.files).toHaveLength(1);
+    });
   });
 });

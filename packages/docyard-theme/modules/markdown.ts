@@ -1,9 +1,20 @@
-import { existsSync } from "node:fs";
-import { join, resolve as resolvePath } from "node:path";
-import { addServerHandler, createResolver, defineNuxtModule } from "@nuxt/kit";
+import { existsSync, readdirSync } from "node:fs";
+import { join, relative, resolve as resolvePath } from "node:path";
+import {
+  addServerHandler,
+  createResolver,
+  defineNuxtModule,
+  useLogger,
+} from "@nuxt/kit";
 import { planApis } from "../app/utils/apiFile";
+import { markdownClashes } from "../nitro/markdown/clashes";
 import { llmsApis, llmsFiles, llmsPages } from "../nitro/markdown/llms";
-import { markdownSettings } from "../nitro/markdown/settings";
+import {
+  flatFrontmatter,
+  invalidPageKeys,
+  markdownSettings,
+  pageFlag,
+} from "../nitro/markdown/settings";
 import { readApiDir } from "./lib/apiDir";
 import { readContentRows, type ContentRow } from "./lib/contentRows";
 
@@ -15,6 +26,20 @@ const LLM_FILES = [
 
 // Where Nuxt Content keeps its local database unless configured otherwise.
 const CONTENT_DATABASE = ".data/content/contents.sqlite";
+
+// The listing pages that have Markdown once a post lies below them.
+const LISTINGS = ["/blog", "/papers"];
+
+// The `.md` files below `dir`, relative to it with "/" separators.
+function markdownFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) =>
+      relative(dir, join(entry.parentPath, entry.name)).split("\\").join("/"),
+    )
+    .sort();
+}
 
 // Serves each page as Markdown at its address plus ".md" (see
 // runtime/server/markdown/middleware.ts), and the site's llms.txt and
@@ -42,10 +67,38 @@ export default defineNuxtModule({
       handler: resolve("./runtime/server/markdown/middleware"),
     });
 
+    // A page key that is not a boolean fails the build. Nuxt Content leaves a
+    // file whose parse threw out of its cache, so the next build checks it
+    // again.
+    const invalid = new Set<string>();
+    nuxt.hook(
+      "content:file:afterParse",
+      (ctx: { file: { path?: string }; content: Record<string, unknown> }) => {
+        const keys = invalidPageKeys(flatFrontmatter(ctx.content));
+        const lines = keys.map(
+          (key) => `${ctx.file.path}: ${key} must be true or false`,
+        );
+        for (const line of lines) invalid.add(line);
+        if (lines.length > 0) throw new Error(lines.join("\n"));
+      },
+    );
+
+    const publicDir = resolvePath(
+      nuxt.options.rootDir,
+      nuxt.options.dir.public,
+    );
+    const apiPlan = () => {
+      const read = readApiDir(join(nuxt.options.rootDir, "public/docyard"));
+      return planApis(read.files, read.versionLists);
+    };
+
     // The content pages, read once before prerendering starts, after Nuxt
     // Content has written its database.
     let rows: ContentRow[] = [];
     nuxt.hook("build:before", () => {
+      if (invalid.size > 0) {
+        throw new Error(`[docyard:theme] ${[...invalid].join("\n")}`);
+      }
       const database =
         (
           nuxt.options as {
@@ -53,15 +106,38 @@ export default defineNuxtModule({
           }
         ).content?._localDatabase?.filename ?? CONTENT_DATABASE;
       rows = readContentRows(resolvePath(nuxt.options.rootDir, database));
+      if (settings.preview) return;
+
+      // A project file at the Markdown address of a page wins: Nitro does not
+      // prerender a route that is a public file, and every server serves
+      // public files before the middleware.
+      const pages = rows
+        .filter((row) =>
+          pageFlag(settings, flatFrontmatter({ ...row }), "markdown"),
+        )
+        .map((row) => row.path);
+      if (pageFlag(settings, undefined, "markdown")) {
+        for (const listing of LISTINGS) {
+          if (rows.some((row) => row.path.startsWith(`${listing}/`))) {
+            pages.push(listing);
+          }
+        }
+        pages.push(...apiPlan().pages);
+      }
+      const logger = useLogger("docyard:theme");
+      for (const { file, page } of markdownClashes(
+        markdownFiles(publicDir),
+        pages,
+      )) {
+        logger.info(
+          `public file ${file} is at the Markdown address of the page ${page}, so the site serves the file and Docyard writes no Markdown for that page`,
+        );
+      }
     });
 
     // A preview publishes no LLM files.
     if (settings.preview) return;
     // A file the project puts in its public directory is served as it is.
-    const publicDir = resolvePath(
-      nuxt.options.rootDir,
-      nuxt.options.dir.public,
-    );
     const files = LLM_FILES.filter(({ name }) => {
       if (!existsSync(join(publicDir, name))) return true;
       console.info(
@@ -94,11 +170,7 @@ export default defineNuxtModule({
           rows,
           versions.map((v) => v.slug),
         ).length > 0;
-      const listsApi = () => {
-        const read = readApiDir(join(nuxt.options.rootDir, "public/docyard"));
-        const plan = planApis(read.files, read.versionLists);
-        return llmsApis(settings, plan.manifest).length > 0;
-      };
+      const listsApi = () => llmsApis(settings, apiPlan().manifest).length > 0;
       const written = llmsFiles(listsPage, !listsPage && listsApi());
       for (const { name } of files) {
         if (written.includes(name)) routes.add(`/${name}`);
