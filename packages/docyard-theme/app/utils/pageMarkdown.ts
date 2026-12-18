@@ -133,3 +133,29 @@ export function apiPageMarkdown(page: {
     pages: own ? [{ path: own.path, frontmatter: flatFrontmatter(own) }] : [],
   };
 }
+
+// The stored paths a content page at `path` can have: the path as written
+// and, when it holds escapes, as decoded. The Markdown server looks a page
+// up in the same two ways (markdownPages).
+export function contentPathsOf(path: string): string[] {
+  let plain: string;
+  try {
+    plain = decodeURIComponent(path);
+  } catch {
+    return [path];
+  }
+  return plain === path ? [path] : [path, plain];
+}
+
+// The page among `rows` (stored pages at contentPathsOf(path)) that the
+// Markdown server finds at `path`: the one stored as written first.
+export function storedPageAt<T extends { path: string }>(
+  path: string,
+  rows: readonly T[],
+): T | null {
+  for (const candidate of contentPathsOf(path)) {
+    const row = rows.find((r) => r.path === candidate);
+    if (row) return row;
+  }
+  return null;
+}

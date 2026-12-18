@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { markdownPages } from "../../nitro/markdown/route";
 import { markdownSettings } from "../../nitro/markdown/settings";
 import { apiCatalog, type ApiManifest } from "./apiFile";
 import {
   announcedAddress,
   apiPageMarkdown,
+  contentPathsOf,
+  storedPageAt,
   pageActions,
   pageLinkAddress,
   pageMarkdownAddress,
@@ -310,5 +313,39 @@ describe("apiPageMarkdown", () => {
     expect(address(page("/api", {}))).toBe("/api.md");
     expect(address(page("/api/guide", { unlisted: true }))).toBeNull();
     expect(own(page("/api/guide", {})).path).toBe("/api/guide");
+  });
+});
+
+describe("storedPageAt", () => {
+  const rows = (...paths: string[]) => paths.map((path) => ({ path }));
+
+  it("asks for the path as written and as decoded", () => {
+    expect(contentPathsOf("/api/pkg/Queue")).toEqual(["/api/pkg/Queue"]);
+    expect(contentPathsOf("/api/pkg/f%3Ag")).toEqual([
+      "/api/pkg/f%3Ag",
+      "/api/pkg/f:g",
+    ]);
+    expect(contentPathsOf("/api/pkg/%E0")).toEqual(["/api/pkg/%E0"]);
+  });
+
+  it("finds the page the Markdown server finds", () => {
+    const index = (paths: string[]) =>
+      new Map(
+        paths.map((path) => [path, { path, title: "", frontmatter: {} }]),
+      );
+    for (const stored of [
+      ["/api/pkg/f:g"],
+      ["/api/pkg/f%3Ag"],
+      ["/api/pkg/f:g", "/api/pkg/f%3Ag"],
+      [],
+    ]) {
+      const server = markdownPages(site, catalog, index(stored)).page(
+        "/api/pkg/f%3Ag",
+      );
+      expect(
+        storedPageAt("/api/pkg/f%3Ag", rows(...stored))?.path,
+        stored.join(" "),
+      ).toBe(server?.path);
+    }
   });
 });

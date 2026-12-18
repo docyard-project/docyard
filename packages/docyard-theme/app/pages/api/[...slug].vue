@@ -23,7 +23,11 @@ import {
 import { nestedModules, pageBlocks, pageOutline } from "~/utils/apiSections";
 import { siblingSurround } from "~/utils/apiSurround";
 import { openApiProse } from "~/utils/openApiSummary";
-import { apiPageMarkdown } from "~/utils/pageMarkdown";
+import {
+  apiPageMarkdown,
+  contentPathsOf,
+  storedPageAt,
+} from "~/utils/pageMarkdown";
 
 // The pages of every API: /api/<name>/… (an unversioned API),
 // /api/<name>/<version>/… (a versioned one), and /<site>/api/<name>/… (an
@@ -110,16 +114,20 @@ const { data: contentPage } = await useAsyncData(
 
 // A hand-written page at the address of an API page that does not show it
 // can still turn the page's Markdown off (`markdown: false`), as the
-// Markdown server reads it; only its front matter is read.
+// Markdown server reads it; only its front matter is read. The page is
+// found as the server finds it, by its path as written or decoded.
 const { data: hiddenPage } = await useAsyncData(
   `api-markdown:${pageKey}`,
-  () =>
-    mount.value && !showsContentPage(apiRoute.value, view.value)
-      ? queryCollection("content")
-          .path(apiContentPath(pageKey))
-          .select("path", "meta")
-          .first()
-      : Promise.resolve(null),
+  async () => {
+    if (!mount.value || showsContentPage(apiRoute.value, view.value))
+      return null;
+    const path = apiContentPath(pageKey);
+    const rows = await queryCollection("content")
+      .where("path", "IN", contentPathsOf(path))
+      .select("path", "meta")
+      .all();
+    return storedPageAt(path, rows);
+  },
 );
 
 // Nothing to show: no content page, and the API or the item does not exist.
