@@ -277,6 +277,24 @@ func TestDevRunsTheDevelopmentServer(t *testing.T) {
 	}
 }
 
+// systemTools returns a directory holding links to the named programs, found
+// on the current PATH. Listing it alone on PATH hides everything else, such as
+// Bun, without assuming where the host keeps its programs.
+func systemTools(t *testing.T, names ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range names {
+		found, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatalf("the test needs %s on PATH: %v", name, err)
+		}
+		if err := os.Symlink(found, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 // A machine with Node and npm but no Bun still installs from the shipped
 // lockfile: npm fetches the pinned Bun and runs the same install with it.
 func TestBuildInstallsThroughNpmWhenBunIsMissing(t *testing.T) {
@@ -293,11 +311,9 @@ func TestBuildInstallsThroughNpmWhenBunIsMissing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tools, "npm"), []byte(npm), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Only the stand-in tools and the system shell: no real Bun.
-	t.Setenv("PATH", tools+string(os.PathListSeparator)+"/bin"+string(os.PathListSeparator)+"/usr/bin")
-	if _, err := exec.LookPath("bun"); err == nil {
-		t.Skip("a real bun is on the system path")
-	}
+	// Only the stand-in tools and the programs they and the build run: no
+	// real Bun, wherever the host keeps its programs.
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+systemTools(t, "sh", "mkdir", "cp", "chmod", "ls"))
 
 	if err := Build(f.p, f.options()); err != nil {
 		t.Fatalf("Build: %v\n%s", err, f.out.String())
