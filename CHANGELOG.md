@@ -84,10 +84,14 @@ and uses its section as the GitHub release notes.
   and `docyard site export` reads it from the source cache or `--source` without network access.
   `docyard check` prints the commit of the design, or the directory `--source` gave,
   and the settings it supplies.
-- The tree of a git source, or of a local source read at a tag, is the same on every machine:
-  the user's git attributes file (`core.attributesFile`, or `~/.config/git/attributes`)
-  no longer drops or rewrites files in it.
-  The repository's own `.gitattributes` still apply.
+- The tree of a git source, or of a local source read at a tag,
+  no longer depends on the machine's git settings:
+  the user's and the system's attributes files (`core.attributesFile`, `~/.config/git/attributes`),
+  the attributes of a git template (`init.templateDir`),
+  and `core.autocrlf` and `core.eol`
+  no longer drop files from it or change their contents or line endings.
+  The repository's own `.gitattributes` still apply, with LF line endings,
+  as does `.git/info/attributes` of the project's own repository for a local source.
 
 ## 1.0.7
 

@@ -24,9 +24,14 @@ var (
 // environment or with core.sshCommand), so a private repository fails instead
 // of waiting for input.
 func git(dir string, args ...string) (string, error) {
+	return gitWith(dir, nil, args...)
+}
+
+// gitWith runs git as git does, with env added to its environment.
+func gitWith(dir string, env []string, args ...string) (string, error) {
 	cmd := proc.Command(tools.Path("git"), args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	if !userChoosesSSH(dir) {
 		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
@@ -254,7 +259,9 @@ func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
 	dir := filepath.Join(base, commit)
 	err := cached(dir, func(tmp string) error {
 		return withWorkDir(filepath.Dir(dir), func(work string) error {
-			if _, err := git(work, "init", "-q", "--bare"); err != nil {
+			// No template: one the user names could give the repository
+			// an info/attributes file, which git archive reads.
+			if _, err := git(work, "init", "-q", "--bare", "--template="); err != nil {
 				return err
 			}
 			if _, err := git(work, "fetch", "-q", "--depth", "1", "--no-tags", "--end-of-options", s.URL, commit); err != nil {
@@ -360,9 +367,12 @@ func withWorkDir(parent string, fn func(work string) error) error {
 // tar file is written in scratch.
 func archiveTree(repo, commit, scratch, dir string) error {
 	tarFile := filepath.Join(scratch, "tree.tar")
-	// The user's attributes file could drop or rewrite files in the archive;
-	// the repository's own .gitattributes still apply.
-	if _, err := git(repo, "-c", "core.attributesFile=/dev/null", "archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
+	// The user's and the system's attributes files, and their line-ending
+	// settings, could drop or rewrite files in the archive; the tree's own
+	// .gitattributes still apply, with LF line endings.
+	if _, err := gitWith(repo, []string{"GIT_ATTR_NOSYSTEM=1"},
+		"-c", "core.attributesFile=/dev/null", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+		"archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
 		return err
 	}
 	defer os.Remove(tarFile)

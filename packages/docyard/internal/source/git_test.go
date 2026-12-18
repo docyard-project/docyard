@@ -2,6 +2,7 @@ package source
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -454,4 +455,98 @@ func TestGitErrorNamesTheCommand(t *testing.T) {
 	dir := t.TempDir()
 	err := archiveTree(strings.TrimPrefix(r.URL(), "file://"), strings.Repeat("0", 40), dir, filepath.Join(dir, "out"))
 	wantErr(t, err, "git archive: ")
+}
+
+// writeConfig writes a git configuration file holding body, and returns it.
+func writeConfig(t *testing.T, body string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// The user's and the system's line-ending settings do not change a fetched tree.
+func TestFetchGitIgnoresLineEndingSettings(t *testing.T) {
+	r := gittest.New(t, map[string]string{".gitattributes": "marked.txt text\n", "plain.txt": "a\nb\n", "marked.txt": "a\nb\n"})
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "0")
+	for _, tt := range []struct{ name, global, system string }{
+		{"global autocrlf", "[core]\n\tautocrlf = true\n", ""},
+		{"system eol", "", "[core]\n\teol = crlf\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GIT_CONFIG_GLOBAL", writeConfig(t, tt.global))
+			t.Setenv("GIT_CONFIG_SYSTEM", writeConfig(t, tt.system))
+			f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"plain.txt", "marked.txt"} {
+				if got := read(t, filepath.Join(f.Top, name)); got != "a\nb\n" {
+					t.Errorf("%s holds %q, want %q", name, got, "a\nb\n")
+				}
+			}
+		})
+	}
+}
+
+// A template directory the user's configuration names gives the cache's
+// repository no attributes.
+func TestFetchGitIgnoresTheUsersTemplate(t *testing.T) {
+	r := gittest.New(t, map[string]string{"id.txt": "$Id$\n"})
+	template := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(template, "info"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(template, "info", "attributes"), []byte("* ident\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", writeConfig(t, "[init]\n\ttemplateDir = "+template+"\n"))
+	t.Setenv("GIT_TEMPLATE_DIR", template)
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "id.txt")); got != "$Id$\n" {
+		t.Errorf("id.txt holds %q, want %q", got, "$Id$\n")
+	}
+}
+
+// git archive runs without the system's attributes file, whose place is
+// fixed when git is built, so the test looks at the environment git gets.
+func TestArchiveSkipsTheSystemAttributes(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not in PATH")
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	script := filepath.Join(dir, "git")
+	body := "#!/bin/sh\nprintf '%s|%s\\n' \"${GIT_ATTR_NOSYSTEM-unset}\" \"$*\" >> '" + log + "'\nexec '" + real + "' \"$@\"\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH"))
+	if err := tools.Use("git", script); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tools.Reset)
+	if _, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, line := range strings.Split(read(t, log), "\n") {
+		env, args, _ := strings.Cut(line, "|")
+		if slices.Contains(strings.Fields(args), "archive") {
+			found = true
+			if env != "1" {
+				t.Errorf("git archive ran with GIT_ATTR_NOSYSTEM=%s: %s", env, args)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no git archive call:\n%s", read(t, log))
+	}
 }
