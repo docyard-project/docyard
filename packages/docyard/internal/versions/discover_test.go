@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +82,9 @@ func TestExtractLeavesOutTagsWithoutContent(t *testing.T) {
 // An entry that cannot be written ends the extraction while git still has
 // output to write; git is stopped rather than left blocked on it.
 func TestExtractStopsGitAtABadEntry(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("making a symlink needs privileges on Windows")
+	}
 	dir := repo(t)
 	docs := filepath.Join(dir, "docs")
 	if err := os.MkdirAll(docs, 0o755); err != nil {
