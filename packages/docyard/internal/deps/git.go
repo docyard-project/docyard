@@ -70,12 +70,18 @@ func gitEntry(spec source.Spec) (lock.Entry, error) {
 }
 
 // pin resolves each git source in want whose entry is missing, stale,
-// or named by move, and reports whether an entry changed.
+// names a commit that is not 40 hex digits (edited by hand), or is named
+// by move, and reports whether an entry changed.
 // It contacts each such repository (git ls-remote), and fetches nothing.
 func pin(f *lock.File, want map[string]lock.Want, move func(role string) bool) (bool, error) {
 	stale := map[string]bool{}
 	for _, pr := range f.Problems(want) {
 		stale[pr.Key] = pr.Reason != lock.NoLongerUsed
+	}
+	for role, e := range f.Sources {
+		if _, ok := want[role]; ok && !fullCommit.MatchString(e.Commit) {
+			stale[role] = true
+		}
 	}
 	changed := false
 	for _, role := range gitRoles {
@@ -185,8 +191,9 @@ func (r *resolver) apply(p *config.Project, f *lock.File, want map[string]lock.W
 		}
 		file := filepath.Join(top, filepath.FromSlash(spec.Sub))
 		dir := r.o.Sources[role]
-		if _, err := os.Stat(file); err != nil {
-			if !errors.Is(err, os.ErrNotExist) {
+		// A directory named like the file is not the file.
+		if info, err := os.Stat(file); err != nil || info.IsDir() {
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return nil, fmt.Errorf("%s: %w", key, err)
 			}
 			if dir != "" {

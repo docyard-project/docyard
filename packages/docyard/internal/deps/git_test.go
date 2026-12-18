@@ -450,3 +450,82 @@ func TestParseSources(t *testing.T) {
 		wantContains(t, err, "--source "+values[len(values)-1])
 	}
 }
+
+// A locked build on a machine whose cache lacks the locked commit fetches
+// that commit, even after the tag moved, and never looks the tag up.
+func TestLockedBuildFetchesTheLockedCommitAfterTheTagMoved(t *testing.T) {
+	r := designRepo(t)
+	old := r.Head()
+	load, path := designProject(t, r.Src()+"@design-v1#brand/DESIGN.md")
+	if _, err := Lock(load(), gitOptions(path, Write, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	r.Commit(t, map[string]string{"brand/extra.css": "a { color: blue }\n"})
+	r.Tag(t, "design-v1")
+
+	log := gittest.Recorder(t)
+	cache := t.TempDir()
+	p := load()
+	if _, err := Resolve(p, gitOptions(path, Locked, cache)); err != nil {
+		t.Fatal(err)
+	}
+	tree := cachedTree(t, r, old, cache)
+	wantDesignIn(t, p, tree)
+	css, err := os.ReadFile(filepath.Join(tree, "brand", "extra.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := designFiles["brand/extra.css"]; string(css) != want {
+		t.Errorf("extra.css holds %q, want the locked commit's %q", css, want)
+	}
+	for _, call := range gittest.Calls(t, log) {
+		if strings.HasPrefix(call, "ls-remote") {
+			t.Errorf("git looked the tag up: %q", call)
+		}
+	}
+}
+
+// A #path naming a directory is not a DESIGN.md, in a fetched tree,
+// a cached tree, or a --source directory.
+func TestDesignPathNamingADirectory(t *testing.T) {
+	r := gittest.New(t, map[string]string{"brand/DESIGN.md/inner.txt": "not a design\n"})
+	r.Tag(t, "design-v1")
+	src := r.Src() + "@design-v1#brand/DESIGN.md"
+	load, path := designProject(t, src)
+	cache := t.TempDir()
+	want := "site.design: " + src + " at " + r.Head() + " has no brand/DESIGN.md"
+
+	_, err := Resolve(load(), gitOptions(path, Write, cache))
+	wantError(t, err, want)
+	_, err = Resolve(load(), gitOptions(path, Write, cache))
+	wantError(t, err, want)
+
+	work := workCopy(t, map[string]string{"brand/DESIGN.md/inner.txt": "not a design\n"})
+	o := gitOptions(path, Write, cache)
+	o.Sources = map[string]string{"design": work}
+	_, err = Resolve(load(), o)
+	wantError(t, err, "site.design: --source design="+work+" has no brand/DESIGN.md")
+}
+
+// Outside locked mode, a commit edited by hand in the lock is resolved again.
+func TestWriteModeRepinsAShortCommit(t *testing.T) {
+	r := designRepo(t)
+	src := r.Src() + "@design-v1#brand/DESIGN.md"
+	load, path := designProject(t, src)
+	seed(t, path, "1.0.8", map[string]lock.Entry{
+		"design": {Src: src, URL: r.URL(), Ref: "refs/tags/design-v1", Commit: r.Head()[:12]},
+	})
+	cache := t.TempDir()
+	p := load()
+	res, err := Resolve(p, gitOptions(path, Write, cache))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readLock(t, path).Sources["design"].Commit; got != r.Head() {
+		t.Errorf("the lock names %q, want %s", got, r.Head())
+	}
+	if !res.Wrote {
+		t.Error("the lock was not written")
+	}
+	wantDesignIn(t, p, cachedTree(t, r, r.Head(), cache))
+}

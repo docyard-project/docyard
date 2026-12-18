@@ -421,3 +421,37 @@ func TestCachedGit(t *testing.T) {
 		}
 	}
 }
+
+// The user's attributes file, which git reads from XDG_CONFIG_HOME, does not
+// change a fetched tree.
+func TestFetchGitIgnoresTheUsersAttributes(t *testing.T) {
+	r := gittest.New(t, map[string]string{"id.txt": "$Id$\n", "extra.css": "a {}\n"})
+	config := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(config, "git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(config, "git", "attributes"), []byte("* ident\n*.css export-ignore\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "id.txt")); got != "$Id$\n" {
+		t.Errorf("id.txt holds %q, want %q", got, "$Id$\n")
+	}
+	if _, err := os.Stat(filepath.Join(f.Top, "extra.css")); err != nil {
+		t.Errorf("extra.css: %v", err)
+	}
+}
+
+// An error of git run with -c options names the git command, not the option.
+func TestGitErrorNamesTheCommand(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	dir := t.TempDir()
+	err := archiveTree(strings.TrimPrefix(r.URL(), "file://"), strings.Repeat("0", 40), dir, filepath.Join(dir, "out"))
+	wantErr(t, err, "git archive: ")
+}

@@ -32,13 +32,21 @@ func git(dir string, args ...string) (string, error) {
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run("git " + args[0]); err != nil {
+	if err := cmd.Run("git " + subcommand(args)); err != nil {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			return "", fmt.Errorf("%w: %s", err, msg)
 		}
 		return "", err
 	}
 	return strings.TrimSpace(stdout.String()), nil
+}
+
+// subcommand is the git command args run, after any -c options.
+func subcommand(args []string) string {
+	for len(args) > 2 && args[0] == "-c" {
+		args = args[2:]
+	}
+	return args[0]
 }
 
 // userChoosesSSH reports whether the environment or git's configuration for
@@ -352,7 +360,9 @@ func withWorkDir(parent string, fn func(work string) error) error {
 // tar file is written in scratch.
 func archiveTree(repo, commit, scratch, dir string) error {
 	tarFile := filepath.Join(scratch, "tree.tar")
-	if _, err := git(repo, "archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
+	// The user's attributes file could drop or rewrite files in the archive;
+	// the repository's own .gitattributes still apply.
+	if _, err := git(repo, "-c", "core.attributesFile=/dev/null", "archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
 		return err
 	}
 	defer os.Remove(tarFile)

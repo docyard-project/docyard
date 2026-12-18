@@ -76,6 +76,10 @@ and uses its section as the GitHub release notes.
   and a `docyard.package` without a version.
   The starters in `templates/` come with a lock.
   `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
+- The tree of a git source, or of a local source read at a tag, is the same on every machine:
+  the user's git attributes file (`core.attributesFile`, or `~/.config/git/attributes`)
+  no longer drops or rewrites files in it.
+  The repository's own `.gitattributes` still apply.
 
 ## 1.0.7
 
