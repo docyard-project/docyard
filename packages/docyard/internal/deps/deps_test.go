@@ -354,9 +354,39 @@ func TestLockedModeReportsAnUnreadableLock(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"lockVersion": 1,`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	o, _ := options(path, Locked, "1.1.0")
-	if _, err := Resolve(p, o); err == nil || !strings.Contains(err.Error(), path) {
-		t.Fatalf("got %v, want an error naming %s", err, path)
+	for name, mode := range map[string]Mode{"Write": Write, "Locked": Locked, "Offline": Offline} {
+		t.Run(name, func(t *testing.T) {
+			o, _ := options(path, mode, "1.1.0")
+			_, err := Resolve(p, o)
+			wantError(t, err, "docyard.lock cannot be read: unexpected end of JSON input; "+
+				"repair it, or delete it and run docyard lock")
+		})
+	}
+	t.Run("a lock given by path", func(t *testing.T) {
+		elsewhere := filepath.Join(t.TempDir(), "elsewhere.lock")
+		if err := os.WriteFile(elsewhere, []byte(`{"lockVersion": 1,`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		o, _ := options(elsewhere, Locked, "1.1.0")
+		_, err := Resolve(p, o)
+		wantError(t, err, elsewhere+" cannot be read: unexpected end of JSON input; "+
+			"repair it, or delete it and run docyard lock")
+	})
+}
+
+// A lock from a newer Docyard needs that Docyard, not a new lock.
+func TestUnreadableNewerLockNamesTheFix(t *testing.T) {
+	p, path := project(t)
+	if err := os.WriteFile(path, []byte(`{"lockVersion": 2, "sources": {}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, mode := range map[string]Mode{"Write": Write, "Locked": Locked, "Offline": Offline} {
+		t.Run(name, func(t *testing.T) {
+			o, _ := options(path, mode, "1.1.0")
+			_, err := Resolve(p, o)
+			wantError(t, err, "docyard.lock cannot be read: lockVersion 2 is not supported; "+
+				"this Docyard reads 1; upgrade Docyard to read it")
+		})
 	}
 }
 
@@ -639,6 +669,8 @@ func TestLockedByEnv(t *testing.T) {
 		// GitHub Actions sets CI=true and the Nix build CI=1,
 		// so these two values only come from a user turning it off.
 		"false": false,
+		"False": false,
+		"FALSE": false,
 		"0":     false,
 	} {
 		getenv := func(name string) string {

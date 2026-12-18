@@ -154,6 +154,9 @@ func TestReadRejectsAnotherFormat(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "lockVersion 2") || !strings.Contains(err.Error(), "this Docyard reads 1") {
 		t.Fatalf("got %v", err)
 	}
+	if !errors.Is(err, ErrNewerFormat) {
+		t.Errorf("%v does not wrap ErrNewerFormat", err)
+	}
 }
 
 func TestReadReportsTheFormatOfAFutureFileBeforeItsUnknownKeys(t *testing.T) {
@@ -181,6 +184,9 @@ func TestReadRejectsFormatVersionZero(t *testing.T) {
 	_, err := readString(t, `{"lockVersion": 0, "sources": {}}`)
 	if err == nil || !strings.Contains(err.Error(), "lockVersion 0 is not supported") {
 		t.Fatalf("got %v", err)
+	}
+	if errors.Is(err, ErrNewerFormat) {
+		t.Errorf("%v wraps ErrNewerFormat, but no Docyard writes lockVersion 0", err)
 	}
 }
 

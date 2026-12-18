@@ -77,13 +77,29 @@ type Selected struct {
 	Checksum string `json:"checksum,omitempty"`
 }
 
+// ErrNewerFormat is wrapped by the error Read returns
+// for a lock whose lockVersion is above FormatVersion,
+// which only a newer Docyard writes.
+var ErrNewerFormat = errors.New("lock written by a newer Docyard")
+
+// formatError reports a lockVersion Read does not read.
+type formatError struct {
+	msg   string
+	newer bool
+}
+
+func (e *formatError) Error() string { return e.msg }
+
+func (e *formatError) Is(target error) bool { return e.newer && target == ErrNewerFormat }
+
 // New returns an empty lock in the current format.
 func New() *File {
 	return &File{LockVersion: FormatVersion, Sources: map[string]Entry{}}
 }
 
 // Read parses the lock file at path.
-// A missing file gives an error that wraps fs.ErrNotExist.
+// A missing file gives an error that wraps fs.ErrNotExist,
+// and a file from a newer Docyard one that wraps ErrNewerFormat.
 // The format version is checked before anything else,
 // so a file written by a newer Docyard reports its version
 // instead of a key this one does not know.
@@ -103,9 +119,11 @@ func Read(path string) (*File, error) {
 	if head.LockVersion == nil {
 		return nil, fmt.Errorf("%s: lockVersion is missing; this Docyard reads %d", path, FormatVersion)
 	}
-	if *head.LockVersion != FormatVersion {
-		return nil, fmt.Errorf("%s: lockVersion %d is not supported; this Docyard reads %d",
-			path, *head.LockVersion, FormatVersion)
+	if v := *head.LockVersion; v != FormatVersion {
+		return nil, &formatError{
+			msg:   fmt.Sprintf("%s: lockVersion %d is not supported; this Docyard reads %d", path, v, FormatVersion),
+			newer: v > FormatVersion,
+		}
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -176,6 +194,9 @@ type Want struct {
 	Versions []string
 }
 
+// NoLongerUsed is the Reason of a Problem whose entry the project does not want.
+const NoLongerUsed = "no longer used"
+
 // Problem says why one lock entry no longer matches the project.
 type Problem struct {
 	Key, Reason string
@@ -202,7 +223,7 @@ func (f *File) Problems(want map[string]Want) []Problem {
 		e, locked := f.Sources[k]
 		switch {
 		case !wanted:
-			out = append(out, Problem{k, "no longer used"})
+			out = append(out, Problem{k, NoLongerUsed})
 		case !locked:
 			out = append(out, Problem{k, "missing"})
 		case e.Src != w.Src:

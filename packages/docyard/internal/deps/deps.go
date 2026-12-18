@@ -80,13 +80,10 @@ func DefaultLockPath(configPath string) string {
 }
 
 // LockedByEnv reports whether the CI environment variable asks for Locked mode:
-// it is set to anything but "false" or "0".
+// it is set to anything but "false" (in any case) or "0".
 func LockedByEnv(getenv func(string) string) bool {
-	switch getenv("CI") {
-	case "", "false", "0":
-		return false
-	}
-	return true
+	v := getenv("CI")
+	return v != "" && v != "0" && !strings.EqualFold(v, "false")
 }
 
 // Resolve reads the project's lock as o.Mode allows.
@@ -149,6 +146,17 @@ func (r target) read() (*lock.File, error) {
 	return f, err
 }
 
+// unreadable describes a lock that exists but cannot be read,
+// and how to get a readable one:
+// a newer Docyard for its format, or else a repaired or new file.
+func (r target) unreadable(err error) error {
+	msg := strings.TrimPrefix(err.Error(), r.path+": ")
+	if errors.Is(err, lock.ErrNewerFormat) {
+		return fmt.Errorf("%s cannot be read: %s; upgrade Docyard to read it", r.name, msg)
+	}
+	return fmt.Errorf("%s cannot be read: %s; repair it, or delete it and run docyard lock", r.name, msg)
+}
+
 func (r target) write(f *lock.File) error {
 	if err := lock.Write(r.path, f); err != nil {
 		return err
@@ -178,7 +186,7 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 func locked(r target, o Options, want map[string]lock.Want) (*Result, error) {
 	f, err := r.read()
 	if err != nil {
-		return nil, err
+		return nil, r.unreadable(err)
 	}
 	if f == nil {
 		return nil, fmt.Errorf("%s is missing; run docyard lock and commit the file", r.name)
@@ -208,7 +216,7 @@ func peek(r target, want map[string]lock.Want) *Result {
 		pins = lock.New()
 	}
 	for _, pr := range pins.Problems(want) {
-		if strings.HasPrefix(pr.Key, "api:") && pr.Reason != "no longer used" {
+		if strings.HasPrefix(pr.Key, "api:") && pr.Reason != lock.NoLongerUsed {
 			r.warn("%s does not pin %s; extracting from the source as written", r.name, pr.Key)
 		}
 	}
@@ -234,13 +242,13 @@ func lockFile(p *config.Project, o Options, want map[string]lock.Want) (*Result,
 func complete(r target, want map[string]lock.Want) (f *lock.File, changed bool, err error) {
 	f, err = r.read()
 	if err != nil {
-		return nil, false, err
+		return nil, false, r.unreadable(err)
 	}
 	if f == nil {
 		f, changed = lock.New(), true
 	}
 	for _, pr := range f.Problems(want) {
-		if pr.Reason == "no longer used" {
+		if pr.Reason == lock.NoLongerUsed {
 			delete(f.Sources, pr.Key)
 			changed = true
 		}
