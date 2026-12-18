@@ -95,13 +95,14 @@ describe("resolvePageAliases", () => {
     ["static", "node", null],
     ["static", "cloudflare-pages", null],
     ["static", "cloudflare-workers", null],
-    // Nitro's static handler looks a request up by its decoded path.
-    ["hybrid", "node", { encoded: false }],
-    ["ssr", "node", { encoded: false }],
+    // Nitro's static handler looks a request up by its decoded path, below
+    // the base path.
+    ["hybrid", "node", { encoded: false, withBase: false }],
+    ["ssr", "node", { encoded: false, withBase: false }],
     // The Pages function hands a request to the static assets when its
-    // still-encoded path is in the manifest.
-    ["hybrid", "cloudflare-pages", { encoded: true }],
-    ["ssr", "cloudflare-pages", { encoded: true }],
+    // still-encoded path, base path included, is in the manifest.
+    ["hybrid", "cloudflare-pages", { encoded: true, withBase: true }],
+    ["ssr", "cloudflare-pages", { encoded: true, withBase: true }],
     // Workers answer a request from the static assets before the server
     // runs, so a request that reaches the server has no file.
     ["hybrid", "cloudflare-workers", null],

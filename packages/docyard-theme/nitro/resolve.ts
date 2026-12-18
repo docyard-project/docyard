@@ -123,8 +123,10 @@ export function resolveOgImage(
 }
 
 export interface ResolvedPageAliases {
-  /** Also register each address in the escaped form a request carries. */
+  /** Also register each address in the escaped forms a request carries. */
   encoded: boolean;
+  /** Register every file and page below the base path as well. */
+  withBase: boolean;
 }
 
 /**
@@ -141,13 +143,15 @@ export function resolvePageAliases(
 ): ResolvedPageAliases | null {
   // A static build has no server.
   if (mode === "static") return null;
-  // Nitro's static handler decodes the request's path before it looks it up.
-  if (target === "node") return { encoded: false };
+  // Nitro's static handler decodes the request's path, which h3 gives it
+  // without the base path, before it looks it up.
+  if (target === "node") return { encoded: false, withBase: false };
   // Pages sends a request to the function unless _routes.json excludes its
   // path, and that list holds at most 100 entries, so most pages of a larger
   // site reach the function, which looks up the path as the request spells
-  // it.
-  if (target === "cloudflare-pages") return { encoded: true };
+  // it, base path included (the files sit below it, while the manifest
+  // leaves it out).
+  if (target === "cloudflare-pages") return { encoded: true, withBase: true };
   // Workers answer a request from the static assets before the server runs,
   // so a request that reaches the server has no file.
   return null;

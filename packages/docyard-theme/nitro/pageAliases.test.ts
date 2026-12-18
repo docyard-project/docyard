@@ -1,9 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { pageAliases } from "./pageAliases";
+import { pageAliases, unexpectedManifest } from "./pageAliases";
+
+const node = { encoded: false, base: "/" };
+const pages = { encoded: true, base: "/" };
 
 describe("pageAliases", () => {
   it("finds a page written as <path>.html at its address", () => {
-    expect(pageAliases(["/guide.html", "/api/pets.html"], false)).toEqual({
+    expect(pageAliases(["/guide.html", "/api/pets.html"], node)).toEqual({
       "/guide": "/guide.html",
       "/guide/": "/guide.html",
       "/api/pets": "/api/pets.html",
@@ -12,12 +15,33 @@ describe("pageAliases", () => {
   });
 
   it("finds a directory index at its address with and without the slash", () => {
+    // A static host also serves <dir>/index.html at "<dir>/index".
     expect(
-      pageAliases(["/index.html", "/api/queue/v0.1/index.html"], false),
+      pageAliases(["/index.html", "/api/queue/v0.1/index.html"], node),
     ).toEqual({
       "/": "/index.html",
+      "/index": "/index.html",
+      "/index/": "/index.html",
       "/api/queue/v0.1/": "/api/queue/v0.1/index.html",
       "/api/queue/v0.1": "/api/queue/v0.1/index.html",
+      "/api/queue/v0.1/index": "/api/queue/v0.1/index.html",
+      "/api/queue/v0.1/index/": "/api/queue/v0.1/index.html",
+    });
+  });
+
+  it("finds a page named index at its address", () => {
+    // An API item named "index" (Python's list.index, an operationId) is
+    // written as <parent>/index.html; its parent keeps <parent>.html.
+    expect(
+      pageAliases(
+        ["/api/pets/default.html", "/api/pets/default/index.html"],
+        node,
+      ),
+    ).toEqual({
+      "/api/pets/default": "/api/pets/default.html",
+      "/api/pets/default/": "/api/pets/default.html",
+      "/api/pets/default/index": "/api/pets/default/index.html",
+      "/api/pets/default/index/": "/api/pets/default/index.html",
     });
   });
 
@@ -32,21 +56,23 @@ describe("pageAliases", () => {
           "/_og/s/o_1.png",
           "/sitemap.xml",
         ],
-        false,
+        node,
       ),
     ).toEqual({});
   });
 
   it("keeps a file that already has the address", () => {
-    expect(pageAliases(["/guide", "/guide.html"], false)).toEqual({
+    expect(pageAliases(["/guide", "/guide.html"], node)).toEqual({
       "/guide/": "/guide.html",
     });
   });
 
   it("prefers <path>.html over <path>/index.html, as a static host does", () => {
-    expect(pageAliases(["/guide/index.html", "/guide.html"], false)).toEqual({
+    expect(pageAliases(["/guide/index.html", "/guide.html"], node)).toEqual({
       "/guide": "/guide.html",
       "/guide/": "/guide.html",
+      "/guide/index": "/guide/index.html",
+      "/guide/index/": "/guide/index.html",
     });
   });
 
@@ -56,7 +82,7 @@ describe("pageAliases", () => {
     expect(
       pageAliases(
         ["/api/pets/default/find pets<all>.html", "/café.html"],
-        true,
+        pages,
       ),
     ).toEqual({
       "/api/pets/default/find pets<all>":
@@ -74,10 +100,96 @@ describe("pageAliases", () => {
     });
   });
 
+  it("spells an API name as its id escapes it", () => {
+    // An id escapes every character but letters, digits, "_", "$" and "-",
+    // so a call signature's page is at "%28%29", which encodeURI leaves as
+    // "()". A "." between segments of a version stays.
+    const aliases = pageAliases(
+      ["/api/x/v0.1/Callable/().html", "/api/x/v0.1/Callable/new().html"],
+      pages,
+    );
+    expect(aliases["/api/x/v0.1/Callable/%28%29"]).toBe(
+      "/api/x/v0.1/Callable/().html",
+    );
+    expect(aliases["/api/x/v0.1/Callable/new%28%29/"]).toBe(
+      "/api/x/v0.1/Callable/new().html",
+    );
+    expect(aliases["/api/x/v0.1/Callable/()"]).toBe(
+      "/api/x/v0.1/Callable/().html",
+    );
+    expect(Object.keys(aliases).some((a) => a.includes("%2E"))).toBe(false);
+  });
+
+  it("escapes a letter outside ASCII in the id spelling as a browser does", () => {
+    expect(pageAliases(["/api/x/café(s).html"], pages)).toHaveProperty(
+      ["/api/x/caf%C3%A9%28s%29"],
+      "/api/x/café(s).html",
+    );
+  });
+
   it("adds no escaped address where the server decodes the request", () => {
-    expect(pageAliases(["/café.html"], false)).toEqual({
+    expect(pageAliases(["/café.html", "/x/().html"], node)).toEqual({
       "/café": "/café.html",
       "/café/": "/café.html",
+      "/x/()": "/x/().html",
+      "/x/()/": "/x/().html",
     });
+  });
+
+  it("puts every file and page below the base path where the request carries it", () => {
+    // Cloudflare Pages writes the files below the base path, while the
+    // manifest keys leave it out and the function looks up the request's
+    // path, base included.
+    expect(
+      pageAliases(
+        [
+          "/index.html",
+          "/guide.html",
+          "/guide/_payload.json",
+          "/docyard/pets.docs.json",
+        ],
+        { encoded: true, base: "/docs/" },
+      ),
+    ).toEqual({
+      "/docs/index.html": "/index.html",
+      "/docs/guide.html": "/guide.html",
+      "/docs/guide/_payload.json": "/guide/_payload.json",
+      "/docs/docyard/pets.docs.json": "/docyard/pets.docs.json",
+      "/docs/": "/index.html",
+      "/docs": "/index.html",
+      "/docs/index": "/index.html",
+      "/docs/index/": "/index.html",
+      "/docs/guide": "/guide.html",
+      "/docs/guide/": "/guide.html",
+    });
+  });
+});
+
+describe("unexpectedManifest", () => {
+  const entry = {
+    type: "text/html; charset=utf-8",
+    etag: '"1-a"',
+    mtime: "2026-12-18T00:00:00.000Z",
+    size: 1,
+    path: "../public/guide.html",
+  };
+
+  it("accepts the manifest of the Nitro the theme is built with", () => {
+    expect(unexpectedManifest({ "/guide.html": entry })).toBe(false);
+  });
+
+  it("accepts a manifest without pages", () => {
+    expect(unexpectedManifest({})).toBe(false);
+    expect(unexpectedManifest({ "/llms.txt": { size: 1 } })).toBe(false);
+  });
+
+  it("flags pages none of which is an entry the static handler reads", () => {
+    expect(unexpectedManifest({ "/guide.html": "../public/guide.html" })).toBe(
+      true,
+    );
+    expect(unexpectedManifest({ "/guide.html": { file: "guide.html" } })).toBe(
+      true,
+    );
+    expect(unexpectedManifest({ "guide.html": entry })).toBe(true);
   });
 });

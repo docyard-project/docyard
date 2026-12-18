@@ -38,8 +38,12 @@ const render = (mode, target, extra = "") =>
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 
-// An API page whose name the address escapes.
+// API pages whose names the address escapes: as encodeURI does, and as only
+// an API id does ("(" and ")"). And one named "index", whose file is
+// <parent>/index.html.
 const ESCAPED = "/api/pets/default/find%20pets%3Call%3E";
+const ID_ESCAPED = "/api/pets/default/count%28pets%29";
+const NAMED_INDEX = "/api/pets/default/index";
 
 // Pages a server answers from their prerendered files (`fromFile`), and pages
 // it renders on request (`rendered`). A server must not render a page again
@@ -47,7 +51,22 @@ const ESCAPED = "/api/pets/default/find%20pets%3Call%3E";
 // `<path>.html`, which a static host serves at `<path>`. Without D1 a
 // Cloudflare server cannot render a content page, so the Cloudflare cases
 // check no rendered page.
-const HYBRID_FROM_FILE = ["/", "/guide", "/guide/", "/api/pets", ESCAPED];
+const HYBRID_FROM_FILE = [
+  "/",
+  "/guide",
+  "/guide/",
+  "/api/pets",
+  ESCAPED,
+  ID_ESCAPED,
+  NAMED_INDEX,
+];
+// Past the paths _routes.json lists (see hybrid-pages).
+const PAGES_FROM_FILE = [
+  "/many/p120",
+  "/many/p120/_payload.json",
+  "/many/p001",
+  ...HYBRID_FROM_FILE,
+];
 
 const CASES = {
   "static-node": {
@@ -75,7 +94,16 @@ const CASES = {
     toml: render("hybrid", "cloudflare-pages"),
     noSocialImages: SOCIAL_IMAGES,
     manyPages: 120,
-    fromFile: ["/many/p120", "/many/p001", ...HYBRID_FROM_FILE],
+    fromFile: PAGES_FROM_FILE,
+  },
+  // Pages writes the files below the base path, and the server sees the
+  // path with it.
+  "hybrid-pages-below": {
+    toml: render("hybrid", "cloudflare-pages"),
+    below: "/docs",
+    noSocialImages: SOCIAL_IMAGES,
+    manyPages: 120,
+    fromFile: PAGES_FROM_FILE,
   },
   "hybrid-workers": {
     toml:
@@ -116,7 +144,7 @@ const PAGES = [
   { path: "/docyard/pets.docs.json", text: "List pets" },
 ];
 
-function project(toml, manyPages = 0) {
+function project(toml, manyPages = 0, below = "") {
   const root = mkdtempSync(join(tmpdir(), "docyard-render-"));
   const put = (name, body) => {
     mkdirSync(dirname(join(root, name)), { recursive: true });
@@ -124,11 +152,11 @@ function project(toml, manyPages = 0) {
   };
   put(
     "docyard.toml",
-    `[site]\ntitle = "Render check"\nurl = "https://example.org"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n${toml}`,
+    `[site]\ntitle = "Render check"\nurl = "https://example.org${below}${below ? "/" : ""}"\nassets = "assets"\n\n[[api]]\nlanguage = "openapi"\nname = "pets"\nsrc = "pets.yaml"\n\n${toml}`,
   );
   put(
     "pets.yaml",
-    'openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\npaths:\n  /pets:\n    get: { summary: List pets, responses: { "200": { description: ok } } }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: { "200": { description: ok } } }\n',
+    'openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\npaths:\n  /pets:\n    get: { summary: List pets, responses: { "200": { description: ok } } }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: { "200": { description: ok } } }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: { "200": { description: ok } } }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: { "200": { description: ok } } }\n',
   );
   for (let i = 1; i <= manyPages; i++) {
     const n = String(i).padStart(3, "0");
@@ -160,11 +188,7 @@ function project(toml, manyPages = 0) {
 }
 
 // What the sitemap must list in every mode, and what it must not.
-const SITEMAP_LISTED = [
-  "<loc>https://example.org/</loc>",
-  "<loc>https://example.org/guide</loc>",
-  "<loc>https://example.org/api/pets</loc>",
-];
+const SITEMAP_LISTED = ["/", "/guide", "/api/pets"];
 const SITEMAP_ABSENT = ["/hidden"];
 
 // The address in a page's og:image tag.
@@ -237,12 +261,13 @@ async function check(
     socialImages = [],
     noSocialImages = [],
     manyPages = 0,
+    below = "",
     fromFile: filePages = [],
     rendered: renderedPages = [],
   },
   port,
 ) {
-  const root = project(toml, manyPages);
+  const root = project(toml, manyPages, below);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
     encoding: "utf8",
@@ -267,7 +292,10 @@ async function check(
   const exited = new Promise((resolve) => server.once("exit", resolve));
   let passed = false;
   try {
-    const base = `http://127.0.0.1:${port}`;
+    // The case's paths are below the site's base path (`below`).
+    const origin = `http://127.0.0.1:${port}`;
+    const base = origin + below;
+    const site = `https://example.org${below}`;
     let first = { status: 0 };
     for (let i = 0; i < 60 && first.status === 0; i++) {
       if (server.exitCode !== null) break;
@@ -290,12 +318,14 @@ async function check(
     if (sitemap.status !== 200) {
       return failure("/sitemap.xml", sitemap, "expected status 200");
     }
-    const missing = SITEMAP_LISTED.filter((loc) => !sitemap.body.includes(loc));
+    const missing = SITEMAP_LISTED.map(
+      (path) => `<loc>${site}${path}</loc>`,
+    ).filter((loc) => !sitemap.body.includes(loc));
     if (missing.length) {
       return failure("/sitemap.xml", sitemap, `missing ${missing.join(", ")}`);
     }
     const listed = SITEMAP_ABSENT.filter((path) =>
-      sitemap.body.includes(`https://example.org${path}</loc>`),
+      sitemap.body.includes(`${site}${path}</loc>`),
     );
     if (listed.length) {
       return failure(
@@ -304,10 +334,13 @@ async function check(
         `lists unlisted ${listed.join(", ")}`,
       );
     }
-    const robots = await fetchPage(`${base}/robots.txt`);
+    // A crawler reads robots.txt only at the root of a host, so a site below
+    // a path has none.
+    const robots = below ? null : await fetchPage(`${base}/robots.txt`);
     if (
-      robots.status !== 200 ||
-      !robots.body.includes("Sitemap: https://example.org/sitemap.xml")
+      robots &&
+      (robots.status !== 200 ||
+        !robots.body.includes("Sitemap: https://example.org/sitemap.xml"))
     ) {
       return failure("/robots.txt", robots, "expected the Sitemap line");
     }
@@ -320,16 +353,28 @@ async function check(
         .join(", ") || "none";
     for (const path of filePages) {
       const res = await fetchHeaders(base + path);
-      // A static host answers "<path>/" with the page or with a redirect to
-      // "<path>".
+      // A static host may answer "<path>/" with a redirect to "<path>", and
+      // Cloudflare's assets answer "<dir>/index" with one to "<dir>/" and an
+      // escaped address with one to another spelling of it; the address
+      // redirected to must then come from a file.
       const location = res.headers.get("location");
-      const redirect =
-        path.endsWith("/") &&
-        (res.status === 307 || res.status === 308) &&
-        location !== null &&
-        new URL(location, base).pathname === path.slice(0, -1);
-      if (!redirect && (res.status !== 200 || !fromFile(res.headers))) {
-        return `GET ${path}: status ${res.status}, expected the prerendered file; headers ${head(res)}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      const targets = [
+        path,
+        ...(path.endsWith("/") ? [path.slice(0, -1)] : []),
+        ...(path.endsWith("/index") ? [path.slice(0, -"index".length)] : []),
+      ].map((t) => decodeURIComponent(below + t));
+      const redirectedTo =
+        (res.status === 307 || res.status === 308) && location !== null
+          ? new URL(location, base)
+          : null;
+      const redirected =
+        redirectedTo !== null &&
+        redirectedTo.pathname !== below + path &&
+        targets.includes(decodeURIComponent(redirectedTo.pathname));
+      const answer = redirected ? await fetchHeaders(redirectedTo.href) : res;
+      if (answer.status !== 200 || !fromFile(answer.headers)) {
+        const what = redirected ? `${path} redirected to ${location}` : path;
+        return `GET ${what}: status ${answer.status}, expected the prerendered file; headers ${head(answer)}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
       }
     }
     for (const path of renderedPages) {
@@ -345,7 +390,7 @@ async function check(
         return failure(path, page, `og:image is ${image ?? "missing"}`);
       }
       const imagePath = image.slice("https://example.org".length);
-      const res = await fetchBytes(base + imagePath);
+      const res = await fetchBytes(origin + imagePath);
       const size = pngSize(res.bytes);
       if (
         res.status !== 200 ||
