@@ -10,22 +10,18 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/contentfile"
 	"github.com/docyard-project/docyard/packages/docyard/internal/legal"
 )
 
-// pageExtensions are the files the theme's content collection reads as pages
-// (the include glob of templates/site/content.config.ts).
-var pageExtensions = map[string]bool{".md": true, ".qmd": true, ".ipynb": true, ".mdoc": true, ".markdoc": true}
-
 // PageExtensions lists the file extensions of pages.
 func PageExtensions() []string {
-	return sortedKeys(pageExtensions)
+	return contentfile.Extensions()
 }
 
 var (
 	// A version-like name keeps its numbers: "1.2.x", "2024".
 	versionLikeName = regexp.MustCompile(`^\d+(?:\.\d+)*(?:\.x)?$`)
-	numberPrefix    = regexp.MustCompile(`^\d+\.`)
 	indexName       = regexp.MustCompile(`^index(\.draft)?$`)
 	draftSuffix     = regexp.MustCompile(`\.draft$`)
 	unslugged       = regexp.MustCompile(`[^\w\s$*_+~.()'"!\-:@]+`)
@@ -83,7 +79,7 @@ func refineSegment(name string) string {
 	if versionLikeName.MatchString(name) {
 		return name
 	}
-	name = numberPrefix.ReplaceAllString(name, "")
+	name = contentfile.WithoutOrder(name)
 	name = indexName.ReplaceAllString(name, "")
 	return draftSuffix.ReplaceAllString(name, "")
 }
@@ -94,7 +90,7 @@ func refineSegment(name string) string {
 // (see unknownSegment) is "?".
 func ContentAddress(rel string) (string, bool) {
 	ext := path.Ext(rel)
-	if !pageExtensions[ext] || ext == rel {
+	if !contentfile.IsPage(ext) || ext == rel {
 		return "", false
 	}
 	segments := strings.Split(strings.TrimSuffix(rel, ext), "/")
