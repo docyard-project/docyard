@@ -20,10 +20,17 @@
 
   example = ../templates/nix;
   # A project without a configuration file, for the settings form.
+  # It keeps its docyard.lock.
   bare = builtins.path {
     path = ../templates/nix;
     name = "docyard-bare";
     filter = path: _: baseNameOf path != "docyard.toml";
+  };
+  # The example without its docyard.lock.
+  unlocked = builtins.path {
+    path = ../templates/nix;
+    name = "docyard-unlocked";
+    filter = path: _: baseNameOf path != "docyard.lock";
   };
 
   refused = {
@@ -32,6 +39,12 @@
       settings.site.title = "x";
     };
     neither = {root = bare;};
+    no-lock = {root = unlocked;};
+    # A lock that names another release than the package the module builds with.
+    lock-other-version = {
+      root = ./fixture-locks/other-version;
+      settings.site.title = "x";
+    };
     versions = {
       root = bare;
       settings.versions = {};

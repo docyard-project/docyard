@@ -94,47 +94,69 @@
   remoteApis =
     lib.filter (api: lib.any (prefix: lib.hasPrefix prefix (toString (api.src or ""))) remotePrefixes) apis;
 
+  # The lock the project commits beside its configuration. A build in the
+  # sandbox is locked, so it needs one that names the Docyard it builds with.
+  lockPath = cfg.root + "/docyard.lock";
+  lockFile =
+    if builtins.pathExists lockPath
+    then lockPath
+    else throw "docyard: no docyard.lock in docyard.root; run docyard lock and commit it";
+  lock = builtins.fromJSON (builtins.readFile lockFile);
+  lockStore = builtins.path {
+    path = lockFile;
+    name = "docyard.lock";
+  };
+  lockedDocyard =
+    lock.docyard or (throw "docyard: docyard.lock names no Docyard version; run docyard update docyard with a release");
+  # nix/package.nix sets the version to "<release>-<revision>".
+  packageVersion = cfg.package.version;
+  packageRelease = lib.head (lib.splitString "-" packageVersion);
+
   # Settings a pure build cannot honor. Each is refused rather than dropped.
   hermetic =
-    lib.throwIf (remoteApis != []) ''
-      docyard: an API source that is fetched (${(lib.head remoteApis).src}) needs the network,
-      which the build sandbox does not have. Pass the code as a flake input or a derivation
-      instead, for example `src = "''${inputs.mylib}/src/mylib";`.
-    ''
-    (lib.throwIf (lib.any (api: api ? versions) apis) ''
-        docyard: an API with `versions` reads git tags and branches, and a flake source has no
-        repository. Build versioned APIs with `nix run .#docs-deploy`, which runs in your checkout.
+    lib.throwIfNot (packageVersion == lockedDocyard || lib.hasPrefix "${lockedDocyard}-" packageVersion)
+    "docyard: docyard.lock names Docyard ${lockedDocyard}, and docyard.package is ${packageRelease}; run docyard update docyard with that release, or pin the docyard input to ${lockedDocyard}"
+    (lib.throwIf (remoteApis != []) ''
+        docyard: an API source that is fetched (${(lib.head remoteApis).src}) needs the network,
+        which the build sandbox does not have. Pass the code as a flake input or a derivation
+        instead, for example `src = "''${inputs.mylib}/src/mylib";`.
       ''
-      (lib.throwIf (settings ? versions) ''
-          docyard: [versions] reads git tags, and a flake source has no repository.
-          Build versioned sites with `nix run .#docs-deploy`, which runs in your checkout.
+      (lib.throwIf (lib.any (api: api ? versions) apis) ''
+          docyard: an API with `versions` reads git tags and branches, and a flake source has no
+          repository. Build versioned APIs with `nix run .#docs-deploy`, which runs in your checkout.
         ''
-        (lib.throwIf ((settings.hooks.before_build or "") != "") ''
-            docyard: hooks.before_build runs shell in your checkout, which a pure build cannot.
-            Use `nix run .#docs-deploy`, or produce those files as a derivation.
+        (lib.throwIf (settings ? versions) ''
+            docyard: [versions] reads git tags, and a flake source has no repository.
+            Build versioned sites with `nix run .#docs-deploy`, which runs in your checkout.
           ''
-          (lib.throwIf (lib.any (package: (package.src or "") != "") (settings.python.packages or [])) ''
-              docyard: a Python package with `src` is built by uv, which downloads its build backend.
-              Use `nix run .#docs-deploy`, or host it as `prebuilt` artifacts.
+          (lib.throwIf ((settings.hooks.before_build or "") != "") ''
+              docyard: hooks.before_build runs shell in your checkout, which a pure build cannot.
+              Use `nix run .#docs-deploy`, or produce those files as a derivation.
             ''
-            (lib.throwIf (site ? nuxt_project) ''
-                docyard: site.nuxt_project has its own dependencies, which packages.docs cannot lock.
-                Use `nix run .#docs-deploy`, or package that application yourself.
+            (lib.throwIf (lib.any (package: (package.src or "") != "") (settings.python.packages or [])) ''
+                docyard: a Python package with `src` is built by uv, which downloads its build backend.
+                Use `nix run .#docs-deploy`, or host it as `prebuilt` artifacts.
               ''
-              (lib.throwIf (usesLanguage "rust" && cfg.extraInputs == []) ''
-                  docyard: a Rust API needs a nightly toolchain, and vendored crates for any
-                  dependency, in docyard.extraInputs; the build sandbox has no network.
+              (lib.throwIf (site ? nuxt_project) ''
+                  docyard: site.nuxt_project has its own dependencies, which packages.docs cannot lock.
+                  Use `nix run .#docs-deploy`, or package that application yourself.
                 ''
-                true))))));
+                (lib.throwIf (usesLanguage "rust" && cfg.extraInputs == []) ''
+                    docyard: a Rust API needs a nightly toolchain, and vendored crates for any
+                    dependency, in docyard.extraInputs; the build sandbox has no network.
+                  ''
+                  true)))))));
 in {
-  inherit settings configFile siteSource apiSource apiTools hermetic;
+  inherit settings configFile siteSource apiSource apiTools lockFile lock lockStore hermetic;
   hasApis = apis != [];
   output = site.output or "dist";
 
-  # Points the command line at a generated file; a project with its own file
-  # needs nothing.
+  # Points the command line at a generated file, and at the lock in the
+  # checkout rather than beside that file; a project with its own file needs
+  # nothing.
   environment = lib.optionalString (cfg.settings != null) ''
     export DOCYARD_CONFIG=${configFile}
     export DOCYARD_ROOT="''${DOCYARD_ROOT:-$PWD}"
+    export DOCYARD_LOCK="''${DOCYARD_LOCK:-$PWD/docyard.lock}"
   '';
 }

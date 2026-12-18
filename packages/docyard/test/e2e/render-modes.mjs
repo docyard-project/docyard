@@ -156,6 +156,15 @@ function project(toml, manyPages = 0) {
     "assets/references.bib",
     "@book{knuth1984, author = {Donald E. Knuth}, title = {The TeXbook}, publisher = {Addison-Wesley}, year = {1984}}\n",
   );
+  // In CI the build is locked, so the project needs its lock.
+  const locked = spawnSync(DOCYARD, ["lock", "--root", root], {
+    encoding: "utf8",
+  });
+  if (locked.status !== 0) {
+    throw new Error(
+      `docyard lock failed (status=${locked.status}, signal=${locked.signal})\n${locked.stdout ?? ""}${locked.stderr ?? ""}${locked.error ?? ""}`,
+    );
+  }
   return root;
 }
 

@@ -92,6 +92,10 @@ and `build --no-install`.
 It takes either a project's `docyard.toml` or settings it writes out as that file,
 and the command validates the configuration;
 the module refuses only what a sandboxed build cannot honor.
+It passes the project's committed `docyard.lock` to every command,
+which runs locked in the sandbox,
+and refuses a project without one
+or with one that names another Docyard release than the package it builds with.
 
 Inputs that only development needs are locked in `nix/dev`,
 so projects using the module do not lock them.

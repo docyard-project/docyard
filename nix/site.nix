@@ -8,7 +8,7 @@
   project,
   bun2nix,
 }: let
-  flags = "--config ${project.configFile}";
+  flags = "--config ${project.configFile} --lock ${project.lockStore}";
 
   apiFiles = pkgs.stdenv.mkDerivation {
     name = "docyard-api";
