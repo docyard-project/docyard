@@ -9,6 +9,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
+	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
 func gitEnv(t *testing.T) {
@@ -191,5 +194,56 @@ func TestRemoteURL(t *testing.T) {
 		if got := remoteURL(in); got != want {
 			t.Errorf("remoteURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// slowGit makes git, as Pages runs it, take three seconds longer for each
+// of the given commands, under a deadline of two seconds for the others.
+func slowGit(t *testing.T, slow ...string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the git wrapper is a shell script")
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not in PATH")
+	}
+	wrapper := filepath.Join(t.TempDir(), "git")
+	write(t, wrapper, "#!/bin/sh\ncase \"$1\" in "+strings.Join(slow, "|")+") sleep 3;; esac\nexec '"+real+"' \"$@\"\n")
+	if err := os.Chmod(wrapper, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH"))
+	if err := tools.Use("git", wrapper); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tools.Reset)
+	t.Setenv(proc.TimeoutEnv, "2")
+}
+
+// Fetching and pushing the site take as long as the site is large, so they
+// run without a deadline, as the upload to Cloudflare does.
+func TestPublishTransfersWithoutADeadline(t *testing.T) {
+	gitEnv(t)
+	repo := remote(t)
+	if out, err := publish(t, Pages{Repository: repo, Branch: "main", Source: site(t, "index.html")}); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	slowGit(t, "fetch", "push")
+	if out, err := publish(t, Pages{Repository: repo, Branch: "main", Source: site(t, "index.html", "guide.html")}); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := published(t, repo, "main"); !slices.Contains(got, "guide.html") {
+		t.Errorf("not published: %v", got)
+	}
+}
+
+// The other git commands are quick whatever the site, and keep the deadline.
+func TestPublishStopsAStuckLocalCommand(t *testing.T) {
+	gitEnv(t)
+	slowGit(t, "add")
+	_, err := publish(t, Pages{Repository: remote(t), Branch: "main", Source: site(t, "index.html")})
+	if err == nil || !strings.Contains(err.Error(), "git add: timed out after 2s") {
+		t.Errorf("Publish: got %v, want git add timed out", err)
 	}
 }
