@@ -114,6 +114,12 @@ and uses its section as the GitHub release notes.
   rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
   A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
   has pages its files do not show, so there every pattern but Nuxt's own is rejected.
+- A build renders the social images (`og:image`) of the pages it prerenders one at a time.
+  On a machine with many CPUs, many renders started together,
+  and the ones that waited longer than 15 seconds were never written,
+  so their pages named an image that did not exist.
+  A build in which a prerendered page names a social image that was not written now fails,
+  with an error that lists each such page, its image, and why the image is missing.
 
 ## 1.0.7
 

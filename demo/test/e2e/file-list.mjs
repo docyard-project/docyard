@@ -82,6 +82,42 @@ if (ogFiles.length === 0) {
   );
 }
 
+// Every card a page names in its og:image was written. The address names
+// the file the way Nitro's prerenderer reads it: decoded with
+// decodeURIComponent, then decodeURI. The demo is built at the site's root.
+function htmlFiles(dir) {
+  return readdirSync(dir).flatMap((entry) => {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) return htmlFiles(full);
+    return entry.endsWith(".html") ? [full] : [];
+  });
+}
+const unwritten = [];
+let named = 0;
+for (const file of htmlFiles(outputPublic)) {
+  for (const [tag] of readFileSync(file, "utf8").matchAll(/<meta\b[^>]*>/g)) {
+    if (!/\sproperty="og:image"/.test(tag)) continue;
+    const src = /\scontent="([^"]*)"/.exec(tag)?.[1]?.replace(/&amp;/g, "&");
+    if (!src) continue;
+    const path = decodeURI(
+      decodeURIComponent(new URL(src, "http://localhost").pathname),
+    );
+    if (!path.startsWith("/_og/s/")) continue;
+    named++;
+    if (!existsSync(join(outputPublic, path))) {
+      unwritten.push(`${relative(outputPublic, file)}: ${src}`);
+    }
+  }
+}
+if (named === 0 || unwritten.length > 0) {
+  throw new Error(
+    named === 0
+      ? `no page names a social card in its og:image`
+      : `og:image names a social card that is not in dist/ (${unwritten.length}):\n` +
+          unwritten.map((line) => `  ${line}`).join("\n"),
+  );
+}
+
 // ─── Collect filtered file list ───────────────────────────────────────────────
 
 // Directories to exclude: their filenames churn on every rebuild.

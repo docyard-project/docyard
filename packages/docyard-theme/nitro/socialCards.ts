@@ -1,0 +1,157 @@
+// A prerendered page names its social card (the `og:image` nuxt-og-image
+// renders) by an address below /_og/s/, and the prerenderer writes the card
+// there after the page. These functions find the pages that name a card the
+// build did not write, and keep the prerenderer from starting more card
+// renders at once than it can finish in time.
+
+// The cards the prerenderer writes. Cards below /_og/d/ are rendered by a
+// server on request.
+const PRERENDERED = "/_og/s/";
+
+const META_TAG = /<meta\b[^>]*>/gi;
+const SOCIAL_IMAGE = /\s(?:property|name)="(?:og:image|twitter:image)"/i;
+const CONTENT = /\scontent="([^"]*)"/i;
+
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
+function unescapeHtml(value: string): string {
+  return value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, name) => {
+    const lower = String(name).toLowerCase();
+    if (lower.startsWith("#x"))
+      return String.fromCodePoint(parseInt(lower.slice(2), 16));
+    if (lower.startsWith("#"))
+      return String.fromCodePoint(parseInt(lower.slice(1), 10));
+    return ENTITIES[lower] ?? entity;
+  });
+}
+
+/** The addresses of the social images a page names, each once. */
+export function socialImageUrls(html: string): string[] {
+  const urls = new Set<string>();
+  for (const [tag] of html.matchAll(META_TAG)) {
+    if (!SOCIAL_IMAGE.test(tag)) continue;
+    const content = CONTENT.exec(tag)?.[1];
+    if (content) urls.add(unescapeHtml(content));
+  }
+  return [...urls];
+}
+
+/**
+ * The file below the public directory that holds the card at `url`, as the
+ * prerenderer names it, or null for an image the prerenderer does not write.
+ * The prerenderer decodes the address it is given with decodeURIComponent
+ * and then decodeURI, and writes the file without the base path.
+ */
+export function cardFile(url: string, baseURL: string): string | null {
+  let path: string;
+  try {
+    path = decodeURI(
+      decodeURIComponent(new URL(url, "http://localhost").pathname),
+    );
+  } catch {
+    return null;
+  }
+  path = withoutBase(path, baseURL);
+  return path.startsWith(PRERENDERED) ? path : null;
+}
+
+/**
+ * A prerendered route without the base path, which is the file the
+ * prerenderer writes for a card. The route of a card that failed is the
+ * key of its cause: the prerenderer names the file of an error answered
+ * with an HTML page `<route>.html`.
+ */
+export function withoutBase(route: string, baseURL: string): string {
+  const base = baseURL.replace(/\/+$/, "");
+  return base && route.startsWith(`${base}/`)
+    ? route.slice(base.length)
+    : route;
+}
+
+/** A page that names a card the build did not write. */
+export interface MissingCard {
+  page: string;
+  image: string;
+  cause: string;
+}
+
+/**
+ * The cards that `pages` (each page's route and the social image addresses
+ * it names) name but the build did not write. `written` tells whether the
+ * build wrote a file, and `causes` holds why the prerenderer did not write a
+ * card, by the card's route without the base path (see withoutBase).
+ */
+export function missingCards(
+  pages: ReadonlyMap<string, readonly string[]>,
+  baseURL: string,
+  written: (file: string) => boolean,
+  causes: ReadonlyMap<string, string>,
+): MissingCard[] {
+  const missing: MissingCard[] = [];
+  for (const [page, images] of pages) {
+    for (const image of images) {
+      const file = cardFile(image, baseURL);
+      if (file === null || written(file)) continue;
+      missing.push({
+        page,
+        image,
+        cause: causes.get(file) ?? "the build did not write it",
+      });
+    }
+  }
+  return missing;
+}
+
+/** The error that fails a build whose pages name cards it did not write. */
+export function missingCardsMessage(missing: readonly MissingCard[]): string {
+  const pages = new Set(missing.map((m) => m.page)).size;
+  const subject =
+    pages === 1
+      ? "1 page names a social image"
+      : `${pages} pages name a social image`;
+  return [
+    `${subject} the build did not write:`,
+    ...missing.map((m) => `  ${m.page}: ${m.image} (${m.cause})`),
+  ].join("\n");
+}
+
+/** Whether a request to the prerenderer is for a card it writes. */
+export function isCardRequest(path: string): boolean {
+  return path.includes(PRERENDERED);
+}
+
+/** A fixed number of slots that tasks take turns at, first come first served. */
+export interface Slots {
+  /** Waits for a free slot; the function it gives frees the slot again. */
+  acquire(): Promise<() => void>;
+}
+
+export function createSlots(count: number): Slots {
+  let free = count;
+  const waiting: Array<() => void> = [];
+  const take = (): (() => void) => {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    };
+  };
+  return {
+    acquire() {
+      if (free > 0) {
+        free--;
+        return Promise.resolve(take());
+      }
+      return new Promise((resolve) => waiting.push(() => resolve(take())));
+    },
+  };
+}
