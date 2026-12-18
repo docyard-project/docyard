@@ -322,6 +322,10 @@ func (c *Config) validateSite(fail failer) {
 		}
 	}
 
+	if s.Unlisted && s.Sitemap != nil && *s.Sitemap {
+		fail("site.sitemap: an unlisted site has no sitemap; remove site.sitemap or site.unlisted")
+	}
+
 	for _, file := range s.CSS {
 		switch {
 		case !isInside(file):

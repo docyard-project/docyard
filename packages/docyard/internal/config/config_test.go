@@ -51,11 +51,37 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if !cfg.Site.OGImage.IsEnabled() {
 		t.Error("og_image should be enabled by default")
 	}
+	if !cfg.Site.WantsSitemap() {
+		t.Error("a sitemap should be on by default")
+	}
 	if cfg.Dev.Port != 3000 {
 		t.Errorf("dev.port = %d, want 3000", cfg.Dev.Port)
 	}
 	if cfg.Versions != nil {
 		t.Error("versions should stay unset when the table is absent")
+	}
+}
+
+func TestWantsSitemap(t *testing.T) {
+	cases := []struct {
+		name, body string
+		want       bool
+	}{
+		{"default", "", true},
+		{"turned off", "[site]\nsitemap = false", false},
+		{"unlisted", "[site]\nunlisted = true", false},
+		{"unlisted and off", "[site]\nunlisted = true\nsitemap = false", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cfg, err := load(t, c.body)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if got := cfg.Site.WantsSitemap(); got != c.want {
+				t.Errorf("WantsSitemap() = %v, want %v", got, c.want)
+			}
+		})
 	}
 }
 
@@ -143,6 +169,7 @@ func TestValidateRejects(t *testing.T) {
 		{"bad render target", "[render]\ntarget = \"deno\"", "render.target"},
 		{"bad search backend", "[search]\nbackend = \"lunr\"", "search.backend"},
 		{"bad navigation", "[site]\nnavigation = \"top\"", "site.navigation"},
+		{"sitemap on an unlisted site", "[site]\nunlisted = true\nsitemap = true", "site.sitemap"},
 		{"hidden title without a logo", "[site]\nlogo = { text = false }", "site.logo.text"},
 		{"site stylesheet outside the project", "[site]\ncss = [\"../x.css\"]", "site.css"},
 		{"site stylesheet that is not css", "[site]\ncss = [\"theme.scss\"]", "site.css"},
@@ -276,6 +303,7 @@ func TestValidateAccepts(t *testing.T) {
 			"[[api]]\nlanguage = \"typescript\"\nsrc = \"s\"\nentry = \"src/index.ts\"\ntsconfig = \"../tsconfig.json\"\n" +
 			"[[api]]\nlanguage = \"rust\"\nsrc = \"d\"\nall_features = true",
 		"nuxt app at the root":       "[site]\nnuxt_project = \".\"",
+		"sitemap off":                "[site]\nsitemap = false",
 		"logo without the title":     "[site]\nlogo = { dark = \"/d.svg\", text = false }",
 		"legal license declarations": "[legal.license]\nsoftware = \"MIT AND Apache-2.0\"\ndocumentation = \"CC0-1.0\"\n[legal.cookies]\ncontact = \"privacy@example.org\"",
 		"remote sources": "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torchmatch@1.4.2\"\n" +

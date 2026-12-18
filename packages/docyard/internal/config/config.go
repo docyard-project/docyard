@@ -110,14 +110,22 @@ type Site struct {
 	Navigation string `toml:"navigation"`
 	// Unlisted asks search engines to leave every page out of their results,
 	// for a copy of a site or a sample that is not the site itself.
-	Unlisted bool    `toml:"unlisted"`
-	Favicon  string  `toml:"favicon"`
-	Logo     Logo    `toml:"logo"`
-	OGImage  OGImage `toml:"og_image"`
+	Unlisted bool `toml:"unlisted"`
+	// Sitemap, unset or true, publishes sitemap.xml for a listed site with a URL.
+	Sitemap *bool   `toml:"sitemap"`
+	Favicon string  `toml:"favicon"`
+	Logo    Logo    `toml:"logo"`
+	OGImage OGImage `toml:"og_image"`
 
 	// NuxtProject is the directory of a Nuxt application the project maintains
 	// itself. Empty means the command line manages the application.
 	NuxtProject string `toml:"nuxt_project"`
+}
+
+// WantsSitemap reports whether the site asks for a sitemap: it is listed
+// and does not turn the sitemap off. It does not look at the URL; callers do.
+func (s Site) WantsSitemap() bool {
+	return !s.Unlisted && (s.Sitemap == nil || *s.Sitemap)
 }
 
 // Origin is the scheme and host of the site URL, without its path.

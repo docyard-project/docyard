@@ -62,6 +62,11 @@
           "type": "boolean",
           "description": "Every page asks search engines not to list it, for a copy of a site or a sample that is not the site itself."
         },
+        "sitemap": {
+          "type": "boolean",
+          "default": true,
+          "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url; an unlisted site has none."
+        },
         "favicon": {
           "type": "string",
           "description": "Public path of an SVG favicon."
