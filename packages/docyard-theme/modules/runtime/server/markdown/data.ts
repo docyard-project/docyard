@@ -21,6 +21,7 @@ import {
   bibliographyPaths,
   linkRewriter,
 } from "../../../../nitro/markdown/links";
+import { llmsApis, llmsPages } from "../../../../nitro/markdown/llms";
 import type { PageContext, StoredPage } from "../../../../nitro/markdown/page";
 import {
   archivedPage,
@@ -298,5 +299,32 @@ export async function buildPageContext(
       : null,
     authors: docyard.authors ?? {},
     archived: archivedPage(page.path, site.versionSlugs, site.manifest),
+  };
+}
+
+// What the LLM files list: the content pages in them, bodies included, in
+// their order, and the API indexes (see nitro/markdown/llms.ts). Where the
+// content cannot be read, no page is listed.
+export interface LlmsListing {
+  site: MarkdownSite;
+  pages: StoredPage[];
+  apis: { title: string; path: string }[];
+}
+
+export async function loadLlmsListing(event: H3Event): Promise<LlmsListing> {
+  const site = await loadMarkdownSite(event);
+  let stored: StoredPage[] = [];
+  try {
+    stored = await loadPages(event);
+  } catch (err) {
+    console.warn(
+      "[docyard] the content pages could not be read, so the LLM files list none:",
+      err,
+    );
+  }
+  return {
+    site,
+    pages: llmsPages(site.settings, stored, site.versionSlugs),
+    apis: llmsApis(site.settings, site.manifest),
   };
 }

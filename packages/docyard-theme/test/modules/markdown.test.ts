@@ -1,4 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pythonLikeFile } from "../fixtures/apiFiles";
 
 // The module's calls into Nuxt, recorded.
 const kit = vi.hoisted(() => ({
@@ -16,6 +20,19 @@ vi.mock("@nuxt/kit", () => ({
     kit.serverHandlers.push(handler),
 }));
 
+// The content pages the build reads from Nuxt Content's database.
+const content = vi.hoisted(() => ({
+  rows: [] as { path: string; meta: Record<string, unknown> }[],
+  files: [] as string[],
+}));
+
+vi.mock("../../modules/lib/contentRows", () => ({
+  readContentRows: (file: string) => {
+    content.files.push(file);
+    return content.rows;
+  },
+}));
+
 const { default: markdownModule } = await import("../../modules/markdown");
 
 const ENV = [
@@ -26,25 +43,63 @@ const ENV = [
   "NUXT_PUBLIC_SITE_URL",
 ];
 
+let root: string;
+
 beforeEach(() => {
   kit.serverHandlers.length = 0;
+  content.rows = [];
+  content.files.length = 0;
   for (const name of ENV) vi.stubEnv(name, undefined);
+  root = mkdtempSync(join(tmpdir(), "docyard-markdown-"));
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  rmSync(root, { recursive: true, force: true });
 });
 
-function setup() {
+function write(path: string, text: string) {
+  const full = join(root, path);
+  mkdirSync(join(full, ".."), { recursive: true });
+  writeFileSync(full, text);
+}
+
+type Hook = (...args: unknown[]) => void;
+
+function setup(options: Record<string, unknown> = {}) {
+  const hooks = new Map<string, Hook[]>();
   const nuxt = {
-    options: { runtimeConfig: { public: {} as Record<string, unknown> } },
-    hook: () => {},
+    options: {
+      rootDir: root,
+      dir: { public: join(root, "public") },
+      runtimeConfig: { public: {} as Record<string, unknown> },
+      appConfig: {} as Record<string, unknown>,
+      ...options,
+    },
+    hook: (name: string, fn: Hook) => {
+      hooks.set(name, [...(hooks.get(name) ?? []), fn]);
+    },
   };
   const module = markdownModule as unknown as {
     setup: (options: object, nuxt: object) => void;
   };
   module.setup({}, nuxt);
-  return nuxt;
+  // What the build adds to the prerendered routes: the build reads the
+  // pages before prerendering starts.
+  const prerendered = () => {
+    for (const fn of hooks.get("build:before") ?? []) fn();
+    const routes = new Set<string>();
+    for (const fn of hooks.get("prerender:routes") ?? []) fn({ routes });
+    return [...routes].sort();
+  };
+  return { nuxt, prerendered };
 }
+
+const routes = () =>
+  kit.serverHandlers
+    .filter((h) => !h.middleware)
+    .map((h) => h.route)
+    .sort();
 
 describe("the Markdown module", () => {
   it("registers the middleware", () => {
@@ -64,7 +119,7 @@ describe("the Markdown module", () => {
   it("passes the settings to runtime code", () => {
     vi.stubEnv("DOCYARD_LLMS", "0");
     vi.stubEnv("NUXT_PUBLIC_SITE_URL", "https://example.org");
-    const nuxt = setup();
+    const { nuxt } = setup();
     expect(nuxt.options.runtimeConfig.public.docyardMarkdown).toEqual({
       pages: true,
       llms: false,
@@ -72,5 +127,88 @@ describe("the Markdown module", () => {
       preview: false,
       origin: "https://example.org",
     });
+  });
+
+  it("serves both LLM files", () => {
+    content.rows = [{ path: "/guide", meta: {} }];
+    const { prerendered } = setup();
+    expect(routes()).toEqual(["/llms-full.txt", "/llms.txt"]);
+    expect(
+      kit.serverHandlers.find((h) => h.route === "/llms.txt")!.handler,
+    ).toMatch(/runtime\/server\/markdown\/llms-txt$/);
+    expect(
+      kit.serverHandlers.find((h) => h.route === "/llms-full.txt")!.handler,
+    ).toMatch(/runtime\/server\/markdown\/llms-full-txt$/);
+    expect(prerendered()).toEqual(["/llms-full.txt", "/llms.txt"]);
+    expect(content.files).toEqual([
+      join(root, ".data/content/contents.sqlite"),
+    ]);
+  });
+
+  it("reads the database Nuxt Content is configured with", () => {
+    const { prerendered } = setup({
+      content: { _localDatabase: { filename: "cache/db.sqlite" } },
+    });
+    prerendered();
+    expect(content.files).toEqual([join(root, "cache/db.sqlite")]);
+  });
+
+  it("writes no LLM files in a preview", () => {
+    vi.stubEnv("DOCYARD_UNLISTED", "1");
+    content.rows = [{ path: "/a", meta: { llms: true } }];
+    const { prerendered } = setup();
+    expect(routes()).toEqual([]);
+    expect(prerendered()).toEqual([]);
+  });
+
+  it("writes the LLM files for a page that opts in", () => {
+    vi.stubEnv("DOCYARD_LLMS", "0");
+    content.rows = [{ path: "/a", meta: { llms: true } }];
+    expect(setup().prerendered()).toEqual(["/llms-full.txt", "/llms.txt"]);
+    content.rows = [{ path: "/a", meta: {} }];
+    expect(setup().prerendered()).toEqual([]);
+  });
+
+  it("writes no LLM files when no page is in them", () => {
+    content.rows = [{ path: "/a", meta: { unlisted: true } }];
+    expect(setup().prerendered()).toEqual([]);
+    content.rows = [];
+    expect(setup().prerendered()).toEqual([]);
+  });
+
+  it("leaves out the pages of past site versions", () => {
+    content.rows = [{ path: "/v1/a", meta: { llms: true } }];
+    const { prerendered } = setup({
+      appConfig: { docyard: { versions: [{ slug: "v1", tag: "v1.0.0" }] } },
+    });
+    expect(prerendered()).toEqual([]);
+  });
+
+  it("writes the LLM files for a site with an API", () => {
+    write("public/docyard/pkg.docs.json", JSON.stringify(pythonLikeFile()));
+    expect(setup().prerendered()).toEqual(["/llms-full.txt", "/llms.txt"]);
+    vi.stubEnv("DOCYARD_LLMS", "0");
+    expect(setup().prerendered()).toEqual([]);
+  });
+
+  it("keeps the project's own llms.txt", () => {
+    write("public/llms.txt", "# Mine\n");
+    content.rows = [{ path: "/guide", meta: {} }];
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const { prerendered } = setup();
+    expect(routes()).toEqual(["/llms-full.txt"]);
+    expect(prerendered()).toEqual(["/llms-full.txt"]);
+    expect(info).toHaveBeenCalledWith(
+      "[docyard:theme] llms.txt comes from the project's public files, so the build does not write one",
+    );
+  });
+
+  it("rejects an llms block", () => {
+    expect(() => setup({ llms: { domain: "x" } })).toThrow(
+      "remove the llms block",
+    );
+    expect(() => setup({ llms: { domain: "x" } })).toThrow(
+      "[docyard:theme] the llms option is not used: the theme writes llms.txt from site.title and site.description; remove the llms block from nuxt.config",
+    );
   });
 });

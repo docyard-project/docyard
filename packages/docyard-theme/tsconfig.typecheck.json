@@ -1,3 +1,6 @@
 {
-  "extends": "./.nuxt/tsconfig.json"
+  "extends": "./.nuxt/tsconfig.json",
+  // The LLM file handlers are typed routes, so the app's program reads the
+  // Markdown server code, which imports the API manifest's server template.
+  "files": ["./modules/runtime/server/api-manifest.d.ts"]
 }
