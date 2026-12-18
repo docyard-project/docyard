@@ -56,8 +56,10 @@ type job struct {
 	entry string
 	// err is why the version could not be made local; nil when it was.
 	err error
-	// pinned, for an API docyard.lock pins, says what it pins and how to pin
-	// it again; a failed extraction adds it.
+	// pinned is what a failed extraction adds for an API docyard.lock pins:
+	// for a git source, the commit and how to pin it again; for a registry
+	// source, the release and that a newer one may fix it. It is "" for an
+	// unpinned API and for an https source, whose entry pins nothing.
 	pinned string
 }
 
@@ -240,7 +242,7 @@ func pinHint(spec source.Spec, key, at string, versioned bool) string {
 	case registry(spec.Kind) && versioned:
 		return fmt.Sprintf("docyard.lock pins %s to release %s; a newer release may fix it: run docyard update %s", key, at, key)
 	case registry(spec.Kind):
-		return fmt.Sprintf("docyard.lock pins %s to release %s; a newer release may fix it: name it in src and run docyard update %s", key, at, key)
+		return fmt.Sprintf("docyard.lock pins %s to release %s; a newer release may fix it: name the newer release in src and run docyard update %s", key, at, key)
 	}
 	return ""
 }

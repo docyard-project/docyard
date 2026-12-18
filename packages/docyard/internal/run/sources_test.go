@@ -782,9 +782,6 @@ func TestPinHintOnlyForPinnedAPIs(t *testing.T) {
 func TestHTTPSPinNamesNoPin(t *testing.T) {
 	reg := sourcetest.NewTLS(t)
 	reg.Handle("/pets.yaml", []byte("not: an openapi document\n"))
-	old := source.HTTPClient
-	source.HTTPClient = reg.Client()
-	t.Cleanup(func() { source.HTTPClient = old })
 	api := config.API{Language: "openapi", Name: "pets", Src: reg.URL + "/pets.yaml"}
 	opts := Options{SourceDir: t.TempDir(), Pins: map[string]lock.Entry{"api:pets": {Src: api.Src}}}
 	err := ExtractAPIs([]config.API{api}, t.TempDir(), opts).Err()
@@ -847,7 +844,7 @@ func TestRegistryPinHintNamesANewerRelease(t *testing.T) {
 	}
 	t.Cleanup(func() { extractJob = real })
 	err = ExtractAPIs([]config.API{api}, t.TempDir(), Options{SourceDir: t.TempDir(), Pins: map[string]lock.Entry{"api:demo": pin}}).Err()
-	wantError(t, err, "the extractor failed", "docyard.lock pins api:demo to release 1.0", "a newer release may fix it", "docyard update api:demo")
+	wantError(t, err, "the extractor failed", "docyard.lock pins api:demo to release 1.0", "a newer release may fix it: name the newer release in src", "docyard update api:demo")
 	if strings.Contains(err.Error(), "pin it again") {
 		t.Errorf("%v: pinning the same release again changes nothing", err)
 	}
