@@ -6,6 +6,7 @@ import {
   robotsTxt,
   servesOnRequest,
   sitemapOptions,
+  withBaseFreeHome,
   withDirectorySlashes,
 } from "./sitemap";
 
@@ -276,5 +277,44 @@ describe("the on-request sitemap's content query", () => {
 
   it("passes the pages on with their front matter", () => {
     expect(src).toMatch(/pageEntries\(docs, apiPages\)/);
+  });
+});
+
+describe("withBaseFreeHome", () => {
+  // Nitro's crawler prerenders the home page below a path a second time at
+  // the base-prefixed link it finds in the pages ("/docs/sample/"). The
+  // sitemap module drops that route's trailing slash before it strips the
+  // base, which it recognizes only with the slash, so it put the base in
+  // front a second time: https://example.org/docs/sample/docs/sample.
+  it("lists the base-prefixed home page at the base-free home", () => {
+    expect(
+      withBaseFreeHome(
+        [
+          { loc: "/" },
+          { loc: "/docs/sample/", lastmod: "2026-12-18" },
+          "/docs/sample/",
+        ],
+        "/docs/sample/",
+      ),
+    ).toEqual([{ loc: "/" }, { loc: "/", lastmod: "2026-12-18" }, "/"]);
+  });
+
+  // Every other base-prefixed route keeps the base's slash after the module
+  // drops its own, so the module strips the base itself. A page's own path
+  // has no trailing slash, even one that equals the base without it.
+  it("leaves every other entry alone", () => {
+    const urls = [
+      { loc: "/docs/sample/api" },
+      { loc: "/docs/sample" },
+      { loc: "/guide" },
+      { loc: "/api/w/1.0/" },
+      "/docs/sample/guide",
+    ];
+    expect(withBaseFreeHome(urls, "/docs/sample/")).toEqual(urls);
+  });
+
+  it("changes nothing at the root", () => {
+    const urls = [{ loc: "/" }, "/", { loc: "/guide" }];
+    expect(withBaseFreeHome(urls, "/")).toEqual(urls);
   });
 });

@@ -1,22 +1,29 @@
 import { defineNitroPlugin, useRuntimeConfig } from "nitropack/runtime";
 import directories from "#docyard/sitemap-directories.mjs";
-import { withDirectorySlashes } from "../../../nitro/sitemap";
+import { withBaseFreeHome, withDirectorySlashes } from "../../../nitro/sitemap";
 
-// Gives each directory index address of the sitemap its trailing slash (see
-// withDirectorySlashes). `sitemap:output` runs for the prerendered sitemap and
-// for the one built on request, so this covers every render mode.
+// Puts the addresses of a site below a path right: the home page once, at the
+// base path (see withBaseFreeHome), and each directory index address with its
+// trailing slash (see withDirectorySlashes). `sitemap:input` and
+// `sitemap:output` run for the prerendered sitemap and for the one built on
+// request, so this covers every render mode.
 export default defineNitroPlugin((nitroApp) => {
   // The sitemap module declares its hooks only while it is enabled, so the
-  // hook name is cast.
+  // hook names are cast.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (nitroApp.hooks.hook as (...args: any[]) => any)(
-    "sitemap:output",
-    (ctx: { sitemap: string }) => {
-      ctx.sitemap = withDirectorySlashes(
-        ctx.sitemap,
-        useRuntimeConfig().app.baseURL,
-        directories,
-      );
-    },
-  );
+  const hook = nitroApp.hooks.hook as (...args: any[]) => any;
+  hook("sitemap:input", (ctx: { urls: unknown[] }) => {
+    // In place, as another plugin adds entries to the same list.
+    const urls = withBaseFreeHome(ctx.urls, useRuntimeConfig().app.baseURL);
+    urls.forEach((entry, i) => {
+      ctx.urls[i] = entry;
+    });
+  });
+  hook("sitemap:output", (ctx: { sitemap: string }) => {
+    ctx.sitemap = withDirectorySlashes(
+      ctx.sitemap,
+      useRuntimeConfig().app.baseURL,
+      directories,
+    );
+  });
 });

@@ -127,6 +127,27 @@ export function withDirectorySlashes(
   return out;
 }
 
+// Nitro's crawler prerenders the home page below a path twice: at "/" and
+// at the base-prefixed link the pages carry ("/docs/"). The sitemap module
+// takes each prerendered route as an entry, drops its trailing slash, and
+// then strips the base only when the path starts with the base and its
+// slash, so "/docs/" came out as https://example.org/docs/docs. This lists
+// that entry at "/", which the module merges with the home page's own. Every
+// other base-prefixed route keeps the base's slash, so the module strips the
+// base itself; a page's own path never ends in "/", so one that equals the
+// base without its slash stays a page of its own.
+export function withBaseFreeHome(
+  urls: readonly unknown[],
+  baseURL: string,
+): unknown[] {
+  if (baseURL === "/") return [...urls];
+  return urls.map((entry) => {
+    if (entry === baseURL) return "/";
+    const loc = (entry as { loc?: unknown } | null)?.loc;
+    return loc === baseURL ? { ...(entry as object), loc: "/" } : entry;
+  });
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
