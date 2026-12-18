@@ -239,14 +239,20 @@ export interface ContentPage {
   meta?: { unlisted?: unknown } | null;
 }
 
+// The app routes whose page renders the content page at its address and
+// applies that page's robots tag (with unlistedHead): the home page,
+// app/pages/index.vue. Every other app route, such as the blog and papers
+// listings, is a page of its own without that tag.
+export const CONTENT_ROBOTS_ROUTES: ReadonlySet<string> = new Set(["/"]);
+
 // The pages a site that renders on request serves beyond its prerendered
 // routes: each content page but those with `unlisted: true` in their front
 // matter, which carry a robots noindex tag, each API page, and each of
 // `appRoutes` (see pageRoutes), which a static build of the same project
 // prerenders and lists. An app route at the address of an unlisted content
-// page is left out too: the home page route renders the content page at "/"
-// and takes its robots tag. A listing such as the blog's is a page of its own
-// without that tag, so it is listed even when its entries are unlisted.
+// page is left out only if it takes that page's robots tag
+// (CONTENT_ROBOTS_ROUTES). A listing such as the blog's is listed even when a
+// content page at its address, or each of its entries, is unlisted.
 export function pageEntries(
   contentPages: readonly ContentPage[],
   apiPages: readonly string[],
@@ -258,7 +264,9 @@ export function pageEntries(
     (page.meta?.unlisted === true ? unlisted : content).add(page.path);
   }
   for (const route of appRoutes) {
-    if (!unlisted.has(route)) content.add(route);
+    if (!(unlisted.has(route) && CONTENT_ROBOTS_ROUTES.has(route))) {
+      content.add(route);
+    }
   }
   // An API path keeps the escapes of its item's id ("%3A" belongs to the
   // name), so it is marked as encoded once its non-ASCII characters are.

@@ -11,6 +11,9 @@ and uses its section as the GitHub release notes.
   but no page of a past version from `[versions]`
   and no page with `unlisted: true` in its front matter,
   the home page included, in every render mode.
+  The blog and papers listings are listed
+  even when a content page at their address is unlisted,
+  since the listing, without a `noindex` tag, is the page served there.
   A `static` site lists the pages it prerenders;
   a `hybrid` or `ssr` site lists every content page and every API page,
   including those its server renders on request.

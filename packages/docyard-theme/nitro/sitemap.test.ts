@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  CONTENT_ROBOTS_ROUTES,
   pageEntries,
   pageRoutes,
   robotsTxt,
@@ -317,6 +318,47 @@ describe("pageEntries", () => {
       { loc: "/blog" },
       { loc: "/papers" },
     ]);
+  });
+
+  // The blog and papers listings are pages of their own, without the robots
+  // tag of a content page at their address, which they shadow; a static build
+  // lists them too.
+  it("keeps a listing at the address of an unlisted content page", () => {
+    const entries = pageEntries(
+      [
+        { path: "/blog", meta: { unlisted: true } },
+        { path: "/papers", meta: { unlisted: true } },
+        { path: "/guide", meta: {} },
+      ],
+      [],
+      ["/", "/blog", "/papers"],
+    );
+    expect(entries).toEqual([
+      { loc: "/guide" },
+      { loc: "/" },
+      { loc: "/blog" },
+      { loc: "/papers" },
+    ]);
+  });
+
+  // The pages of the app without a parameter that apply a content page's
+  // robots tag are the ones CONTENT_ROBOTS_ROUTES names.
+  it("names each app route that applies a content page's robots tag", () => {
+    const pagesDir = join(__dirname, "../app/pages");
+    const routes = readdirSync(pagesDir, { recursive: true })
+      .map(String)
+      .filter((file) => file.endsWith(".vue") && !file.includes("["))
+      .filter((file) =>
+        readFileSync(join(pagesDir, file), "utf8").includes("unlistedHead("),
+      )
+      .map(
+        (file) =>
+          `/${file.replace(/\\/g, "/").replace(/\.vue$/, "")}`.replace(
+            /\/?index$/,
+            "",
+          ) || "/",
+      );
+    expect(routes.sort()).toEqual([...CONTENT_ROBOTS_ROUTES].sort());
   });
 
   // An API path keeps the escapes of its id ("%3A" is part of the name), so
