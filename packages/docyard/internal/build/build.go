@@ -20,6 +20,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
 	"github.com/docyard-project/docyard/packages/docyard/internal/legal"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/pypi"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
@@ -36,6 +37,9 @@ type Options struct {
 	NoHooks   bool
 	Strict    bool // an API that reports warnings or errors fails the build
 	NoCache   bool // extract every API even when it is unchanged
+	// Pins holds the docyard.lock entries of remote APIs
+	// (deps.Result.APIPins); each API with one is extracted at what it pins.
+	Pins map[string]lock.Entry
 
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
@@ -298,7 +302,7 @@ func extract(p *config.Project, o Options, dest string) error {
 // extractNamed is extract that also returns the name each [[api]] table was
 // written under, in configuration order.
 func extractNamed(p *config.Project, o Options, dest string) ([]string, error) {
-	runOpts := run.Options{Strict: o.Strict || p.Config.Extract.Strict, Log: o.Stderr}
+	runOpts := run.Options{Strict: o.Strict || p.Config.Extract.Strict, Log: o.Stderr, Pins: o.Pins}
 	if !o.NoCache {
 		dir, err := run.OpenCache(p.Root)
 		if err != nil {

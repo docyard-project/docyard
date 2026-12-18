@@ -42,10 +42,11 @@ func newBuildCmd(opts *options) *cobra.Command {
 		Short: "Build the site into site.output",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, _, err := opts.load(cmd, opts.buildMode())
+			project, res, err := opts.load(cmd, opts.buildMode())
 			if err != nil {
 				return err
 			}
+			o.Pins = res.APIPins
 			return build.Build(project, streams(cmd, o))
 		},
 	}
@@ -61,10 +62,11 @@ func newDevCmd(opts *options) *cobra.Command {
 		Use:   "dev [-- nuxt flags]",
 		Short: "Serve the site while you edit it",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			project, _, err := opts.load(cmd, opts.buildMode())
+			project, res, err := opts.load(cmd, opts.buildMode())
 			if err != nil {
 				return err
 			}
+			o.Pins = res.APIPins
 			if port != 0 {
 				project.Config.Dev.Port = port
 			}

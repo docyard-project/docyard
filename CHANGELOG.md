@@ -109,6 +109,15 @@ and uses its section as the GitHub release notes.
 - Extraction through the Python and Rust packages reads `docyard.lock` beside `docyard.toml`
   and fails on a lock it cannot read or that a newer Docyard wrote,
   as the command line does.
+- `docyard.lock` pins remote `[[api]]` sources:
+  a Git source's commit, a registry release's version and checksum,
+  and the versions a `versions` list selected.
+  Builds extract exactly those; `docyard update api:<name>` moves one.
+  An OpenAPI document at an `https://` address is read as it is at build time.
+  `docyard extract all` and the Python and Rust packages extract at the same pins.
+  Two remote `[[api]]` tables that would share an entry,
+  such as two unnamed Rust tables of one crate,
+  fail until one of them sets `name`.
 
 ## 1.0.7
 

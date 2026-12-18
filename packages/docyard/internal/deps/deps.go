@@ -1,7 +1,8 @@
 // Package deps resolves a project's docyard.lock for the command line:
 // it writes missing and out-of-date entries, or, in locked mode,
 // fails on them and on another Docyard version,
-// and it makes the locked tree of each git source local.
+// it makes the locked tree of each git source local,
+// and it gives the build the entries of remote API sources.
 //
 // It is the one place that writes the lock.
 // Whether a command runs locked is decided by the command line
@@ -19,6 +20,7 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
+	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 )
 
 // Mode says what Resolve may do with the lock.
@@ -51,11 +53,13 @@ type Options struct {
 	Sources map[string]string
 	// SourceDir holds fetched sources; "" uses run.DefaultSourceDir().
 	SourceDir string
-	// LockOnly checks the lock, or in Write mode completes it
-	// (resolving a missing or stale entry with git ls-remote),
-	// and makes no git source's tree local: nothing is fetched or read
-	// from the source cache, the settings keep their git sources,
+	// LockOnly checks the lock, or in Write mode completes it,
+	// and makes no git source's tree local: the settings keep their git sources,
 	// and Result.Origins is empty. It refuses Sources.
+	// Completing the lock resolves a missing or stale git entry with
+	// git ls-remote and fetches nothing for it,
+	// but a missing or stale API entry is resolved as in any Write mode,
+	// by fetching what it pins (see run.ResolveAPI).
 	// It is for deploy --no-build, which publishes what is built.
 	LockOnly bool
 	// Version is the running Docyard, version.Version.
@@ -73,7 +77,9 @@ type Result struct {
 	Wrote bool
 	// Origins lists the remote sources that supplied the project's settings.
 	Origins []Origin
-	// APIPins holds the current entries of remote API sources.
+	// APIPins holds the current entries of remote API sources,
+	// as run.CurrentPins keeps them, for build.Options.Pins
+	// or run.Options.Pins. It is nil when there is no lock to read.
 	APIPins map[string]lock.Entry
 }
 
@@ -100,7 +106,11 @@ func LockedByEnv(getenv func(string) string) bool {
 
 // Resolve reads the project's lock as o.Mode allows.
 func Resolve(p *config.Project, o Options) (*Result, error) {
-	return resolve(p, o, wanted(p))
+	want, err := wanted(p)
+	if err != nil {
+		return nil, err
+	}
+	return resolve(p, o, want)
 }
 
 // Lock creates the project's lock or completes it,
@@ -109,23 +119,37 @@ func Resolve(p *config.Project, o Options) (*Result, error) {
 // and o.Version is a release.
 // It writes the file only when its content changed.
 func Lock(p *config.Project, o Options) (*Result, error) {
-	return lockFile(p, o, wanted(p))
+	want, err := wanted(p)
+	if err != nil {
+		return nil, err
+	}
+	return lockFile(p, o, want)
 }
 
 // Update moves the named entries of the lock: "docyard" sets the
-// Docyard version to o.Version, forward or back.
+// Docyard version to o.Version, forward or back;
+// "design" and "api:<name>" resolve that source again.
 // Without names, every entry moves and the version moves only forward.
 func Update(p *config.Project, names []string, o Options) (*Result, error) {
-	return update(p, names, o, wanted(p))
+	want, err := wanted(p)
+	if err != nil {
+		return nil, err
+	}
+	return update(p, names, o, want)
 }
 
 // wanted lists the lock entries the project needs, by name:
-// "design" for a git design. It reads the configuration as written,
+// "design" for a git design, and "api:<name>" for each remote [[api]] table.
+// It reads the configuration as written,
 // so it runs before Resolve points site.design at the fetched file.
-func wanted(p *config.Project) map[string]lock.Want {
+// Two remote tables that share an entry are an error.
+func wanted(p *config.Project) (map[string]lock.Want, error) {
 	want := map[string]lock.Want{}
 	gitWants(p, want)
-	return want
+	if err := apiWants(p, want); err != nil {
+		return nil, err
+	}
+	return want, nil
 }
 
 // target is one call's lock path, the name to show for it, and its log.
@@ -207,6 +231,7 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		if err != nil {
 			return nil, err
 		}
+		res.APIPins = run.CurrentPins(res.Lock, p.Config.APIs)
 		if o.LockOnly {
 			return res, nil
 		}
@@ -218,7 +243,9 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		if err := refuseSources(o); err != nil {
 			return nil, err
 		}
-		return peek(newTarget(p, o), want), nil
+		res := peek(newTarget(p, o), want)
+		res.APIPins = run.CurrentPins(res.Lock, p.Config.APIs)
+		return res, nil
 	}
 	return nil, fmt.Errorf("unknown lock mode %d", o.Mode)
 }
@@ -275,8 +302,9 @@ func peek(r target, want map[string]lock.Want) *Result {
 }
 
 // lockFile reads the lock, or starts a new one, and completes it.
-// It resolves the git sources whose entries are missing or stale,
-// and makes the tree of each local before it writes the file.
+// It resolves the git sources and remote API sources
+// whose entries are missing or stale,
+// and makes the tree of each git source local before it writes the file.
 func lockFile(p *config.Project, o Options, want map[string]lock.Want) (*Result, error) {
 	return write(p, o, want, moveNone, nil)
 }
@@ -302,6 +330,11 @@ func write(p *config.Project, o Options, want map[string]lock.Want, move func(st
 		return nil, err
 	}
 	changed = changed || pinned
+	trees := newResolver(r, o, false)
+	if pinned, err = pinAPIs(p, f, want, move, trees); err != nil {
+		return nil, err
+	}
+	changed = changed || pinned
 	if fillVersion(f, o.Version) {
 		changed = true
 	}
@@ -311,7 +344,7 @@ func write(p *config.Project, o Options, want map[string]lock.Want, move func(st
 	}
 	var origins []Origin
 	if !o.LockOnly {
-		if origins, err = newResolver(r, o, false).apply(p, f, want); err != nil {
+		if origins, err = trees.apply(p, f, want); err != nil {
 			return nil, err
 		}
 	}
@@ -320,6 +353,7 @@ func write(p *config.Project, o Options, want map[string]lock.Want, move func(st
 		return nil, err
 	}
 	res.Origins = origins
+	res.APIPins = run.CurrentPins(f, p.Config.APIs)
 	return res, nil
 }
 

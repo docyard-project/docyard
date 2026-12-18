@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 )
 
 const extractSpec = `openapi: "3.0.0"
@@ -92,5 +94,31 @@ func TestExtractStrictFromConfiguration(t *testing.T) {
 	err := extract(p, Options{}, dest)
 	if err == nil || !strings.Contains(err.Error(), "strict mode") {
 		t.Errorf("[extract] strict did not fail the build: %v", err)
+	}
+}
+
+// A remote API with a pin is extracted at the pinned commit,
+// not where its tag points now.
+func TestExtractReadsThePinnedCommit(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	r := gittest.New(t, map[string]string{"pets.yaml": strings.Replace(extractSpec, "Pets", "Pinned pets", 1)})
+	r.Tag(t, "v1")
+	pinned := r.Head()
+	r.Commit(t, map[string]string{"pets.yaml": strings.Replace(extractSpec, "Pets", "Moved pets", 1)})
+	r.Tag(t, "v1")
+	api := config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@v1#pets.yaml"}
+	p := extractProject(t, api)
+	pins := map[string]lock.Entry{"api:pets": {Src: api.Src, URL: r.URL(), Ref: "refs/tags/v1", Commit: pinned}}
+	dest := filepath.Join(t.TempDir(), "docyard")
+	if err := extract(p, Options{NoCache: true, Pins: pins}, dest); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dest, "pets.docs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Pinned pets") || strings.Contains(string(data), "Moved pets") {
+		t.Errorf("the API was not extracted at the pinned commit:\n%s", data)
 	}
 }

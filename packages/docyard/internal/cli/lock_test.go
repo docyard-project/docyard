@@ -629,3 +629,33 @@ func TestDeployWithoutBuildingReadsNoTree(t *testing.T) {
 		t.Errorf("deploy wrote %s", sources)
 	}
 }
+
+// docyard lock pins a remote API, and extract all reads it at the pin
+// after its tag moved.
+func TestExtractAllReadsTheAPIPin(t *testing.T) {
+	privateCache(t)
+	r := gittest.New(t, map[string]string{"pets.yaml": strings.Replace(spec, "Pets", "Pinned pets", 1)})
+	r.Tag(t, "v1")
+	root := t.TempDir()
+	put(t, root, "docyard.toml", "[[api]]\nlanguage = \"openapi\"\nname = \"pets\"\nsrc = \""+r.Src()+"@v1#pets.yaml\"\n")
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	if data := readFile(t, filepath.Join(root, "docyard.lock")); !strings.Contains(string(data), `"api:pets"`) {
+		t.Fatalf("the lock does not pin api:pets:\n%s", data)
+	}
+	r.Commit(t, map[string]string{"pets.yaml": strings.Replace(spec, "Pets", "Moved pets", 1)})
+	r.Tag(t, "v1")
+
+	out := filepath.Join(t.TempDir(), "out")
+	code, _, errOut := docyard(t, "extract", "all", "--root", root, "--out", out, "--no-cache")
+	if code != 0 {
+		t.Fatalf("extract all: exit %d: %s", code, errOut)
+	}
+	if data := string(readFile(t, filepath.Join(out, "pets.docs.json"))); !strings.Contains(data, "Pinned pets") || strings.Contains(data, "Moved pets") {
+		t.Errorf("extract all did not read the pinned commit:\n%s", data)
+	}
+	if strings.Contains(errOut, "does not pin") {
+		t.Errorf("extract all warned about a current pin:\n%s", errOut)
+	}
+}
