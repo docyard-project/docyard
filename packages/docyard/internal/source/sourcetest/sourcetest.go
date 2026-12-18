@@ -2,9 +2,9 @@
 // that fetch sources: fixed answers by path, a record of the requests, and
 // PyPI releases built from a few files. Only test files import it.
 //
-// A test points the registry address it needs at the server with Point.
-// The package imports package source, for NewTLS, so the tests inside
-// package source cannot use it.
+// It does not import package source, so the tests of package source can
+// use it too: a test points the registry address it needs at the server
+// with Point, and the HTTP client at a TLS server's with NewTLS.
 package sourcetest
 
 import (
@@ -20,8 +20,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-
-	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 )
 
 // Registry is a test registry server.
@@ -51,14 +49,14 @@ func New(t testing.TB) *Registry {
 }
 
 // NewTLS starts a registry as New does, at an https address, and sets
-// source.HTTPClient to a client that trusts the server's certificate until
-// the test ends.
-func NewTLS(t testing.TB) *Registry {
+// *client (such as source.HTTPClient) to a client that trusts the server's
+// certificate until the test ends.
+func NewTLS(t testing.TB, client **http.Client) *Registry {
 	t.Helper()
 	r := start(t, httptest.NewTLSServer)
-	old := source.HTTPClient
-	source.HTTPClient = r.Client()
-	t.Cleanup(func() { source.HTTPClient = old })
+	old := *client
+	*client = r.Client()
+	t.Cleanup(func() { *client = old })
 	return r
 }
 

@@ -780,7 +780,7 @@ func TestPinHintOnlyForPinnedAPIs(t *testing.T) {
 // An https entry pins nothing docyard update could change, so a failed
 // extraction of it names no pin.
 func TestHTTPSPinNamesNoPin(t *testing.T) {
-	reg := sourcetest.NewTLS(t)
+	reg := sourcetest.NewTLS(t, &source.HTTPClient)
 	reg.Handle("/pets.yaml", []byte("not: an openapi document\n"))
 	api := config.API{Language: "openapi", Name: "pets", Src: reg.URL + "/pets.yaml"}
 	opts := Options{SourceDir: t.TempDir(), Pins: map[string]lock.Entry{"api:pets": {Src: api.Src}}}
