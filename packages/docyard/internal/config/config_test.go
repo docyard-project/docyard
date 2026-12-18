@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -367,6 +368,19 @@ func TestFindRejectsBothNames(t *testing.T) {
 	_, err := config.Find(root)
 	if err == nil || !strings.Contains(err.Error(), "both") {
 		t.Fatalf("want an error about both files, got %v", err)
+	}
+	if errors.Is(err, config.ErrNotFound) {
+		t.Errorf("two files are a conflict, not a missing file: %v", err)
+	}
+}
+
+func TestFindReportsAMissingFileAsErrNotFound(t *testing.T) {
+	_, err := config.Find(t.TempDir())
+	if !errors.Is(err, config.ErrNotFound) {
+		t.Fatalf("want ErrNotFound, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "docyard.toml not found (searched up from") {
+		t.Errorf("message changed: %v", err)
 	}
 }
 

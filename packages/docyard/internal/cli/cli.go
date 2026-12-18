@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -67,7 +68,8 @@ func (o *options) explicitRoot() (string, error) {
 // configuration but still belongs to a project: --root, else DOCYARD_ROOT,
 // else the directory of the configuration file named by --config or
 // DOCYARD_CONFIG or found from the working directory, else the working
-// directory.
+// directory when no configuration file exists. Any other failure of the
+// search, such as two configuration files in one directory, is an error.
 func (o *options) projectDir() (string, error) {
 	if first(o.root, os.Getenv("DOCYARD_ROOT")) != "" {
 		return o.explicitRoot()
@@ -82,10 +84,15 @@ func (o *options) projectDir() (string, error) {
 		}
 		return filepath.Dir(path), nil
 	}
-	if path, err := config.Find(wd); err == nil {
+	path, err := config.Find(wd)
+	switch {
+	case err == nil:
 		return filepath.Dir(path), nil
+	case errors.Is(err, config.ErrNotFound):
+		return wd, nil
+	default:
+		return "", err
 	}
-	return wd, nil
 }
 
 // New builds the command tree.

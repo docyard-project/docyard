@@ -304,7 +304,9 @@ func TestCheckPassesForANuxtAppAtTheRoot(t *testing.T) {
 	}
 }
 
-// chdir changes the working directory for the rest of the test.
+// chdir changes the working directory for the rest of the test. The working
+// directory is shared by the whole process, so a test that uses it must not
+// call t.Parallel.
 func chdir(t *testing.T, dir string) {
 	t.Helper()
 	wd, err := os.Getwd()

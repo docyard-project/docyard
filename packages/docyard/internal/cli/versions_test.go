@@ -9,15 +9,24 @@ import (
 	"testing"
 )
 
-// taggedRepository makes a git repository holding a docyard.toml and the
-// docs/index.md of one commit, tagged tag.
+// taggedRepository makes a git repository holding a docyard.toml with
+// [versions], tagged tag.
 func taggedRepository(t *testing.T, tag string) string {
+	t.Helper()
+	return repositoryWith(t, tag, map[string]string{"docyard.toml": "[versions]\n"})
+}
+
+// repositoryWith makes a git repository of one commit holding extra, and the
+// docs/index.md of the tag, tagged tag.
+func repositoryWith(t *testing.T, tag string, extra map[string]string) string {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not in PATH")
 	}
 	dir := t.TempDir()
-	put(t, dir, "docyard.toml", "[versions]\n")
+	for name, body := range extra {
+		put(t, dir, name, body)
+	}
 	put(t, dir, "docs/index.md", "# "+tag+"\n")
 	for _, args := range [][]string{
 		{"init", "-q"},
@@ -101,5 +110,47 @@ func TestVersionsExtractArchivesFromTheProjectGivenByRoot(t *testing.T) {
 	}
 	if string(index) != "# v0.1.0\n" {
 		t.Errorf("extracted %q, want the project's page", index)
+	}
+}
+
+func TestVersionsListsTheTagsOfARelativeRoot(t *testing.T) {
+	parent := t.TempDir()
+	project := taggedRepository(t, "v0.1.0")
+	if err := os.Rename(project, filepath.Join(parent, "project")); err != nil {
+		t.Fatal(err)
+	}
+	chdir(t, parent)
+
+	code, out, errOut := docyard(t, "versions", "--root", "project")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if tags := listedTags(t, out); len(tags) != 1 || tags[0] != "v0.1.0" {
+		t.Errorf("listed %v, want v0.1.0", tags)
+	}
+}
+
+func TestVersionsNeedsNoConfigurationFile(t *testing.T) {
+	chdir(t, repositoryWith(t, "v0.2.0", nil))
+
+	code, out, errOut := docyard(t, "versions")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if tags := listedTags(t, out); len(tags) != 1 || tags[0] != "v0.2.0" {
+		t.Errorf("listed %v, want v0.2.0", tags)
+	}
+}
+
+func TestVersionsReportsConflictingConfigurationFiles(t *testing.T) {
+	repo := repositoryWith(t, "v0.3.0", map[string]string{"docyard.toml": "", ".docyard.toml": ""})
+	chdir(t, repo)
+
+	code, out, errOut := docyard(t, "versions")
+	if code == 0 {
+		t.Fatalf("exit 0 with both configuration files, listed:\n%s", out)
+	}
+	if !strings.Contains(errOut, "both") {
+		t.Errorf("the error does not name the conflict:\n%s", errOut)
 	}
 }

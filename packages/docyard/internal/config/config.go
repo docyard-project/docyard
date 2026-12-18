@@ -3,6 +3,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -17,6 +18,11 @@ import (
 // Filenames lists the names a project's configuration file may have. A
 // directory holding more than one of them is an error.
 var Filenames = []string{"docyard.toml", ".docyard.toml"}
+
+// ErrNotFound is what Find wraps when no directory from the start upwards
+// holds a configuration file, as opposed to a file that cannot be read or two
+// files that conflict.
+var ErrNotFound = errors.New(Filenames[0] + " not found")
 
 // WorkspaceDir is the directory, relative to the project root, that holds
 // everything the command line generates.
@@ -533,7 +539,7 @@ func Find(dir string) (string, error) {
 			return found, err
 		}
 		if filepath.Dir(current) == current {
-			return "", fmt.Errorf("%s not found (searched up from %s); run `docyard init` to create one", Filenames[0], start)
+			return "", fmt.Errorf("%w (searched up from %s); run `docyard init` to create one", ErrNotFound, start)
 		}
 	}
 }
