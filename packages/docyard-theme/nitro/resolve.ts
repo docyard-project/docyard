@@ -54,3 +54,37 @@ export function resolveRouteRules(
 ): Record<string, { prerender: true }> {
   return mode === "hybrid" ? { "/**": { prerender: true } } : {};
 }
+
+export interface ResolvedOgImage {
+  /** Whether pages name a social image at all. */
+  enabled: boolean;
+  /** Render images only while prerendering, and ship no renderer. */
+  zeroRuntime: boolean;
+  compatibility: { runtime: { satori: "node"; resvg: "node" } };
+}
+
+/** How nuxt-og-image renders the social image a page names. */
+export function resolveOgImage(
+  mode: RenderMode,
+  target: RenderTarget,
+): ResolvedOgImage {
+  // Satori and the native resvg binding, on the Node server and while
+  // prerendering.
+  const compatibility = {
+    runtime: { satori: "node", resvg: "node" },
+  } as const;
+  if (mode === "static") {
+    // Every page is prerendered, and its image with it.
+    return { enabled: true, zeroRuntime: true, compatibility };
+  }
+  if (target === "node") {
+    // The server renders the image of a page it renders on request, on the
+    // first request for it, and caches it; a prerendered page keeps the image
+    // rendered with it.
+    return { enabled: true, zeroRuntime: false, compatibility };
+  }
+  // On Cloudflare, @nuxt/content compiles its D1 adapter into the bundle, so
+  // content routes answer 500 while prerendering locally without a D1
+  // binding.
+  return { enabled: false, zeroRuntime: true, compatibility };
+}

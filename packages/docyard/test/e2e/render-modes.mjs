@@ -5,6 +5,8 @@
 //
 //   DOCYARD_BIN   the docyard binary (default "docyard" on PATH)
 //   ONLY          comma-separated case names, to run a subset
+//   PORT          the port of the first case (default 4600); each next case
+//                 uses the next port
 //
 // The Cloudflare cases need several gigabytes of memory to build. Cases run
 // one after another; CI runs one per job. No Cloudflare account is used: D1 is the local one.
@@ -28,10 +30,25 @@ const D1 =
 const render = (mode, target, extra = "") =>
   `[render]\nmode = "${mode}"\ntarget = "${target}"\n${extra}`;
 
+// Pages whose og:image the server must answer with a 1200 by 600 PNG. Nothing
+// links to /direct, so a static build has no such page, and a hybrid build
+// leaves it, and its image, to the server to render on request.
+const SOCIAL_IMAGES = ["/", "/guide"];
+const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
+
 const CASES = {
-  "static-node": { toml: render("static", "node") },
-  "hybrid-node": { toml: render("hybrid", "node") },
-  "ssr-node": { toml: render("ssr", "node") },
+  "static-node": {
+    toml: render("static", "node"),
+    socialImages: SOCIAL_IMAGES,
+  },
+  "hybrid-node": {
+    toml: render("hybrid", "node"),
+    socialImages: SOCIAL_IMAGES_ON_REQUEST,
+  },
+  "ssr-node": {
+    toml: render("ssr", "node"),
+    socialImages: SOCIAL_IMAGES_ON_REQUEST,
+  },
   "hybrid-pages": { toml: render("hybrid", "cloudflare-pages") },
   "hybrid-workers": {
     toml:
@@ -83,6 +100,11 @@ function project(toml) {
     "docs/guide.md",
     "---\ntitle: Guide\n---\n\nA second page rendered by the server [@knuth1984].\n\n::bibliography\n::\n",
   );
+  // Outside the navigation, so no page links to it.
+  put(
+    "docs/direct.md",
+    "---\ntitle: Direct\nnavigation: false\n---\n\nReached only by its address.\n",
+  );
   // Unlisted: served, but never in the sitemap.
   put(
     "docs/hidden.md",
@@ -103,6 +125,39 @@ const SITEMAP_LISTED = [
 ];
 const SITEMAP_ABSENT = ["/hidden"];
 
+// The address in a page's og:image tag.
+function socialImage(html) {
+  for (const tag of html.match(/<meta\b[^>]*>/g) ?? []) {
+    if (!/\sproperty="og:image"/.test(tag)) continue;
+    const content = tag.match(/\scontent="([^"]*)"/);
+    if (content) return content[1].replaceAll("&amp;", "&");
+  }
+  return null;
+}
+
+// The width and height of a PNG, or null for anything else.
+function pngSize(bytes) {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 24 || signature.some((b, i) => bytes[i] !== b)) {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+async function fetchBytes(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    return {
+      status: res.status,
+      type: res.headers.get("content-type") ?? "",
+      bytes: new Uint8Array(await res.arrayBuffer()),
+    };
+  } catch (err) {
+    return { status: 0, type: "", bytes: new Uint8Array(), error: String(err) };
+  }
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchPage(url) {
@@ -114,7 +169,7 @@ async function fetchPage(url) {
   }
 }
 
-async function check(name, { toml }, port) {
+async function check(name, { toml, socialImages = [] }, port) {
   const root = project(toml);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
@@ -184,6 +239,26 @@ async function check(name, { toml }, port) {
     ) {
       return failure("/robots.txt", robots, "expected the Sitemap line");
     }
+    for (const path of socialImages) {
+      const page = await fetchPage(base + path);
+      const image = page.status === 200 ? socialImage(page.body) : null;
+      if (!image?.startsWith("https://example.org/")) {
+        return failure(path, page, `og:image is ${image ?? "missing"}`);
+      }
+      const imagePath = image.slice("https://example.org".length);
+      const res = await fetchBytes(base + imagePath);
+      const size = pngSize(res.bytes);
+      if (
+        res.status !== 200 ||
+        !res.type.startsWith("image/png") ||
+        size?.width !== 1200 ||
+        size?.height !== 600
+      ) {
+        const what = size ? `${size.width}x${size.height} PNG` : "not a PNG";
+        const error = res.error ? `, ${res.error}` : "";
+        return `GET ${imagePath} (og:image of ${path}): status ${res.status}, ${res.type || "no type"}, ${what}${error}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      }
+    }
     passed = true;
     return null;
   } finally {
@@ -227,7 +302,7 @@ if (unknown.length) {
   process.exit(1);
 }
 let failed = false;
-let port = 4600;
+let port = Number(process.env.PORT) || 4600;
 for (const [name, c] of Object.entries(CASES)) {
   if (only.length && !only.includes(name)) continue;
   console.log(`[${name}] building and serving...`);

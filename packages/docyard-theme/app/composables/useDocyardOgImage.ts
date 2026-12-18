@@ -5,9 +5,9 @@ export function useDocyardOgImage(
 ) {
   // nuxt-og-image's dev preview island causes a hydration node mismatch
   // in the managed application (which lacks a full Nuxt scaffold and
-  // node_modules structure). Since Docyard statically prerenders all
-  // OG images at build time, the dev preview is unnecessary. We safely
-  // bypass it here.
+  // node_modules structure). A built site renders the images (while
+  // prerendering, or on request on a Node server), so the dev preview is
+  // skipped.
   if (import.meta.dev) {
     return;
   }

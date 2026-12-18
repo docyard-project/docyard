@@ -26,6 +26,12 @@ and uses its section as the GitHub release notes.
   On Linux, the program also gets SIGTERM when Docyard is killed outright (SIGKILL).
   The `docyard` launcher of the npm packages
   passes these signals on to the Docyard binary in the same way.
+- A `hybrid` or `ssr` site on the `node` target gives every page a social image (`og:image`),
+  including the pages its server renders on request,
+  which had none.
+  The server renders such a page's image on the first request for it
+  and keeps it in memory for later requests.
+  Pages prerendered at build time keep the images rendered with them.
 
 ## 1.0.7
 

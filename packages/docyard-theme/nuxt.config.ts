@@ -7,6 +7,7 @@ import remarkCrossref from "./remark/crossref";
 import rehypeCrossrefFloats from "./remark/crossref-floats";
 import { variablesHighlightTheme } from "./modules/runtime/utils/syntax-theme";
 import {
+  resolveOgImage,
   resolveRender,
   resolveRouteRules,
   type RenderMode,
@@ -108,12 +109,6 @@ const isCfTarget =
   renderMode !== "static" &&
   (renderTarget === "cloudflare-pages" ||
     renderTarget === "cloudflare-workers");
-// OG image generation is disabled for CF targets in hybrid/ssr: @nuxt/content
-// 3.14 compiles the D1 adapter into the CF preset bundle, so content routes
-// 500 during local prerender (no D1 binding). Since isCfTarget is already
-// false for static, this is equivalent to the previous
-// renderMode !== "static" && cfTarget check.
-const skipOgImage = isCfTarget;
 
 // Dev-only modules are listed only when resolvable from the theme itself —
 // when the theme is consumed from the Nix store (no node_modules), they are
@@ -229,14 +224,10 @@ export default defineNuxtConfig({
   // nuxt-og-image is always loaded so its auto-imported composables (e.g.
   // defineOgImage) are available in layouts and pages — omitting the module
   // entirely while pages still reference those composables causes a
-  // ReferenceError at prerender time. Use `enabled: false` to disable
-  // rasterization on CF hybrid/ssr targets where @nuxt/content's D1 adapter
-  // is compiled in at build time and content routes 500 during local prerender.
-  ogImage: {
-    enabled: !skipOgImage,
-    zeroRuntime: true,
-    compatibility: { runtime: { satori: "node", resvg: "node" } },
-  },
+  // ReferenceError at prerender time. Whether images are rendered at all, and
+  // whether the server renders them for pages it renders on request, depends
+  // on the render mode and target (see resolveOgImage).
+  ogImage: resolveOgImage(renderMode, renderTarget),
 
   // The command sets DOCYARD_SITEMAP for a listed site that has site.url.
   sitemap: sitemapOptions(process.env),
@@ -437,10 +428,10 @@ export default defineNuxtConfig({
   // native .node add-ons. Stub them so the server bundle step succeeds without
   // altering prerender behavior (prerender runs on node before the CF bundle).
   //
-  // resvg is NOT stubbed here: ogImage.compatibility.runtime routes it through
-  // WASM on CF targets so OG images rasterize at prerender with no native add-on.
+  // Social images are off on these targets (see resolveOgImage), so no
+  // renderer needs resvg's native add-on there.
   //
-  // The remaining stub covers better-sqlite3 (the @nuxt/content default SQLite
+  // The stub covers better-sqlite3 (the @nuxt/content default SQLite
   // driver). This is acceptable because in hybrid mode all content routes are
   // prerendered, and runtime content queries on Cloudflare use
   // render.contentRuntime = "d1" (the supported edge path), not the native
