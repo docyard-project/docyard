@@ -1,0 +1,808 @@
+// The hast-util-to-mdast handlers of the Markdown converter, keyed by tag name:
+// one per component, and the standard tags that Markdown writes differently
+// from the library's defaults. Elements without a handler keep their children.
+import type { Element, ElementContent, Root as HastRoot } from "hast";
+import { defaultHandlers, type Handle, type State } from "hast-util-to-mdast";
+import type {
+  Blockquote,
+  BlockContent,
+  Code,
+  FootnoteDefinition,
+  FootnoteReference,
+  Heading,
+  Html,
+  Link,
+  List,
+  ListItem,
+  Paragraph,
+  PhrasingContent,
+  RootContent,
+  Strong,
+  Text,
+} from "mdast";
+import type { InlineMath, Math } from "mdast-util-math";
+import { decodeBase64Utf8 } from "../../app/utils/base64Text";
+import type { BibEntry } from "../../app/utils/bibtex";
+import { toBibtex } from "../../app/utils/citationExport";
+import { webLink } from "../../app/utils/licenseCard";
+import type { ConvertContext } from "./content";
+
+type FlowContent = BlockContent | FootnoteDefinition;
+type LinkFn = (href: string) => string;
+
+// --- Reading hast elements -------------------------------------------------
+
+function isElement(node: ElementContent | undefined): node is Element {
+  return node?.type === "element";
+}
+
+function classList(node: Element): string[] {
+  const value = node.properties.className;
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+// An attribute stored without a value ("dataFootnotes": "") is still set.
+function hasProp(node: Element, key: string): boolean {
+  return Object.hasOwn(node.properties, key);
+}
+
+function stringProp(node: Element, key: string): string | undefined {
+  const value = node.properties[key];
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return undefined;
+}
+
+// A prop stored as JSON (":name"), already parsed by minimarkToHast.
+function objectProp<T>(node: Element, key: string): T | undefined {
+  const value = node.properties[key] as unknown;
+  return value !== null && typeof value === "object" ? (value as T) : undefined;
+}
+
+function textContent(node: Element | ElementContent): string {
+  if (node.type === "text") return node.value;
+  if (node.type !== "element") return "";
+  return node.children.map(textContent).join("");
+}
+
+// The element's tag, also for an empty component renamed by prepareHast.
+function tagOf(node: Element): string {
+  return stringProp(node, TAG) ?? node.tagName;
+}
+
+function childElements(node: Element, tagName?: string): Element[] {
+  return node.children.filter(
+    (child): child is Element =>
+      isElement(child) && (!tagName || tagOf(child) === tagName),
+  );
+}
+
+// The named slots of a component: its template children with a v-slot prop.
+function slotName(node: Element): string | undefined {
+  if (node.tagName !== "template") return undefined;
+  const key = Object.keys(node.properties).find((k) => k.startsWith("v-slot:"));
+  return key?.slice("v-slot:".length);
+}
+
+function slot(node: Element, name: string): Element | undefined {
+  return childElements(node, "template").find((t) => slotName(t) === name);
+}
+
+// --- Building mdast ----------------------------------------------------------
+
+function text(value: string): Text {
+  return { type: "text", value };
+}
+
+function strong(children: PhrasingContent[] | string): Strong {
+  return {
+    type: "strong",
+    children: typeof children === "string" ? [text(children)] : children,
+  };
+}
+
+function paragraph(children: PhrasingContent[] | string): Paragraph {
+  return {
+    type: "paragraph",
+    children: typeof children === "string" ? [text(children)] : children,
+  };
+}
+
+function link(url: string, children: PhrasingContent[] | string): Link {
+  return {
+    type: "link",
+    url,
+    children: typeof children === "string" ? [text(children)] : children,
+  };
+}
+
+function fence(value: string, lang: string | null): Code {
+  return { type: "code", lang, meta: null, value: value.replace(/\n$/, "") };
+}
+
+function listItem(children: FlowContent[], spread = false): ListItem {
+  return {
+    type: "listItem",
+    spread,
+    children: children as ListItem["children"],
+  };
+}
+
+function list(items: ListItem[], ordered = false): List {
+  const spread = items.some((item) => item.spread);
+  return {
+    type: "list",
+    ordered,
+    start: ordered ? 1 : null,
+    spread,
+    children: items,
+  };
+}
+
+// A list of one-paragraph items.
+function lineList(lines: PhrasingContent[][]): List[] {
+  return lines.length > 0
+    ? [list(lines.map((line) => listItem([paragraph(line)])))]
+    : [];
+}
+
+function isPhrasing(node: RootContent): node is PhrasingContent {
+  return [
+    "break",
+    "delete",
+    "emphasis",
+    "footnoteReference",
+    "html",
+    "image",
+    "imageReference",
+    "inlineCode",
+    "inlineMath",
+    "link",
+    "linkReference",
+    "strong",
+    "text",
+  ].includes(node.type);
+}
+
+function flow(state: State, node: Element): FlowContent[] {
+  return state.toFlow(state.all(node)) as FlowContent[];
+}
+
+const ALERT_TYPES = ["note", "tip", "important", "warning", "caution"];
+
+// A GitHub alert. The marker is HTML, so it is written without escapes;
+// a title is the bold line right below it, in the same paragraph.
+export function alert(
+  type: string | undefined,
+  title: string | undefined,
+  body: FlowContent[],
+): Blockquote {
+  const name = (type ?? "").toLowerCase();
+  const marker: Html = {
+    type: "html",
+    value: `[!${(ALERT_TYPES.includes(name) ? name : "note").toUpperCase()}]`,
+  };
+  const head: FlowContent[] = title
+    ? [paragraph([marker, text("\n"), strong(title)])]
+    : [marker];
+  return {
+    type: "blockquote",
+    children: [...head, ...body] as Blockquote["children"],
+  };
+}
+
+// --- Template data, shared with the page templates ---------------------------
+
+export interface HeroLink {
+  label?: string;
+  to?: string;
+  href?: string;
+}
+
+export interface HeroData {
+  title?: string;
+  eyebrow?: string;
+  lead?: string;
+  badge?: string | { label: string; to?: string };
+  specs?: string[];
+  links?: HeroLink[];
+  terminal?: string;
+  image?: { src: string; alt?: string };
+}
+
+export interface TeamMember {
+  name: string;
+  role?: string;
+  links?: { icon?: string; href: string }[];
+}
+
+export interface Milestone {
+  date: string;
+  title: string;
+  description?: string;
+}
+
+export interface Contact {
+  email?: string;
+  address?: string;
+  hours?: string;
+  links?: HeroLink[];
+}
+
+// "- [label](address)" for each link with an address.
+export function linkList(links: readonly HeroLink[], linkFn: LinkFn): List[] {
+  return lineList(
+    links.flatMap((item) => {
+      const url = item.to ?? item.href;
+      if (!url) return [];
+      return [[link(linkFn(url), item.label ?? url)]];
+    }),
+  );
+}
+
+// A hero: its title as a heading (when given), eyebrow, badge, lead,
+// links as a list, specs, the terminal text in a fence, and the image.
+export function heroNodes(
+  hero: HeroData,
+  linkFn: LinkFn,
+  depth: Heading["depth"] = 2,
+): FlowContent[] {
+  const out: FlowContent[] = [];
+  if (hero.title)
+    out.push({ type: "heading", depth, children: [text(hero.title)] });
+  if (hero.eyebrow) out.push(paragraph(hero.eyebrow));
+  if (hero.badge) {
+    const badge =
+      typeof hero.badge === "string" ? { label: hero.badge } : hero.badge;
+    out.push(
+      paragraph(badge.to ? [link(linkFn(badge.to), badge.label)] : badge.label),
+    );
+  }
+  if (hero.lead) out.push(paragraph(hero.lead));
+  out.push(...linkList(hero.links ?? [], linkFn));
+  if (hero.specs?.length) out.push(paragraph(hero.specs.join(" · ")));
+  if (hero.terminal?.trim()) out.push(fence(hero.terminal, "text"));
+  if (hero.image?.src) {
+    out.push(
+      paragraph([
+        {
+          type: "image",
+          url: linkFn(hero.image.src),
+          alt: hero.image.alt ?? "",
+        },
+      ]),
+    );
+  }
+  return out;
+}
+
+// "- Name, Role (<link>, <link>)" for each member.
+export function teamList(members: readonly TeamMember[]): List[] {
+  return lineList(
+    members.map((member) => {
+      const line: PhrasingContent[] = [
+        text(member.role ? `${member.name}, ${member.role}` : member.name),
+      ];
+      const links = (member.links ?? []).filter((l) => l.href);
+      if (links.length > 0) {
+        line.push(text(" ("));
+        links.forEach((l, i) => {
+          if (i > 0) line.push(text(", "));
+          line.push(link(l.href, l.href));
+        });
+        line.push(text(")"));
+      }
+      return line;
+    }),
+  );
+}
+
+// "- Date: Title. Description" for each milestone.
+export function timelineList(milestones: readonly Milestone[]): List[] {
+  return lineList(
+    milestones.map((m) => {
+      const title = /[.!?]$/.test(m.title) ? m.title : `${m.title}.`;
+      return [
+        text([`${m.date}: ${title}`, m.description].filter(Boolean).join(" ")),
+      ];
+    }),
+  );
+}
+
+// "- Email: <address>", "- Address: …", "- Hours: …", then one item per link.
+export function contactList(contact: Contact, linkFn: LinkFn): List[] {
+  const lines: PhrasingContent[][] = [];
+  if (contact.email) {
+    lines.push([
+      text("Email: "),
+      link(`mailto:${contact.email}`, contact.email),
+    ]);
+  }
+  if (contact.address) lines.push([text(`Address: ${contact.address}`)]);
+  if (contact.hours) lines.push([text(`Hours: ${contact.hours}`)]);
+  for (const item of contact.links ?? []) {
+    const url = item.to ?? item.href;
+    if (url) lines.push([link(linkFn(url), item.label ?? url)]);
+  }
+  return lineList(lines);
+}
+
+// --- Raw HTML ----------------------------------------------------------------
+
+// Standard tags that Markdown cannot express, written as HTML.
+const RAW_HTML_TAGS = ["div", "details", "summary", "kbd", "sup", "sub"];
+const VOID_TAGS = new Set(["area", "br", "col", "hr", "img", "input", "wbr"]);
+
+function escapeHtml(value: string, attribute = false): string {
+  const out = value.replace(/&/g, "&amp;");
+  return attribute
+    ? out.replace(/"/g, "&quot;")
+    : out.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function attributeName(key: string): string {
+  if (key === "className") return "class";
+  if (key === "htmlFor") return "for";
+  if (/^(data|aria)[A-Z]/.test(key)) {
+    return key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  }
+  return key.toLowerCase();
+}
+
+function attributes(node: Element, linkFn: LinkFn): string {
+  let out = "";
+  for (const [key, value] of Object.entries(node.properties)) {
+    if (value === null || value === undefined || value === false) continue;
+    // The converter's own markers (see prepareHast).
+    if (key.startsWith("dataDocyard")) continue;
+    const name = attributeName(key);
+    if (value === true) {
+      out += ` ${name}`;
+      continue;
+    }
+    let text = Array.isArray(value) ? value.join(" ") : String(value);
+    if (name === "href" || name === "src") text = linkFn(text);
+    out += ` ${name}="${escapeHtml(text, true)}"`;
+  }
+  return out;
+}
+
+// The element as HTML text. A formula gives its TeX between dollar signs.
+// A component inside it gives only its children, or its label or value when
+// it has none, since a Markdown reader has no use for its tag.
+export function elementToHtml(node: ElementContent, linkFn: LinkFn): string {
+  if (node.type === "text") return escapeHtml(node.value);
+  if (node.type !== "element") return "";
+  const tex = stringProp(node, TEX);
+  if (tex !== undefined) {
+    const delimiter = classList(node).includes("katex-display") ? "$$" : "$";
+    return `${delimiter}${escapeHtml(tex.trim())}${delimiter}`;
+  }
+  const inner = node.children.map((c) => elementToHtml(c, linkFn)).join("");
+  const component =
+    stringProp(node, TAG) !== undefined ||
+    node.tagName.includes("-") ||
+    node.tagName === "template";
+  if (component) {
+    if (inner) return inner;
+    return escapeHtml(
+      stringProp(node, "label") ?? stringProp(node, "value") ?? "",
+    );
+  }
+  const open = `<${node.tagName}${attributes(node, linkFn)}>`;
+  return VOID_TAGS.has(node.tagName)
+    ? open
+    : `${open}${inner}</${node.tagName}>`;
+}
+
+// --- Preparing the tree ------------------------------------------------------
+
+// The property in which prepareHast stores a formula's TeX source.
+const TEX = "dataDocyardTex";
+// The property in which prepareHast stores the tag of a renamed element.
+const TAG = "dataDocyardTag";
+// The tag an empty component gets while the converter collapses whitespace.
+const CONTENT_TAG = "object";
+
+function texOf(node: Element): string | undefined {
+  if (
+    node.tagName === "annotation" &&
+    node.properties.encoding === "application/x-tex"
+  ) {
+    return textContent(node);
+  }
+  for (const child of childElements(node)) {
+    const tex = texOf(child);
+    if (tex !== undefined) return tex;
+  }
+  return undefined;
+}
+
+// Readies a tree for hast-util-to-mdast, which collapses whitespace first.
+// The TeX of every KaTeX formula is stored on its outer span,
+// since line breaks end TeX comments.
+// An empty component that writes something (u-kbd, a badge with a label)
+// is renamed to an embedded tag, so the spaces around it stay:
+// the whitespace pass treats an empty unknown element as absent.
+// The object handler gives it back its tag.
+export function prepareHast(
+  tree: HastRoot,
+  handlers: Readonly<Record<string, Handle>>,
+): void {
+  const visit = (node: HastRoot | Element) => {
+    for (const child of node.children) {
+      if (!isElement(child)) continue;
+      const classes = classList(child);
+      if (classes.includes("katex-display") || classes.includes("katex")) {
+        const tex = texOf(child);
+        if (tex !== undefined) child.properties[TEX] = tex;
+        continue;
+      }
+      if (
+        child.children.length === 0 &&
+        Object.hasOwn(handlers, child.tagName) &&
+        !Object.hasOwn(defaultHandlers, child.tagName)
+      ) {
+        child.properties[TAG] = child.tagName;
+        child.tagName = CONTENT_TAG;
+      }
+      visit(child);
+    }
+  };
+  visit(tree);
+}
+
+// --- Footnotes ---------------------------------------------------------------
+
+function footnoteLabel(
+  value: string | undefined,
+  prefix: RegExp,
+): string | undefined {
+  const match = value ? prefix.exec(value) : null;
+  return match?.[1] ? decodeURIComponent(match[1]) : undefined;
+}
+
+function footnoteReference(node: Element): FootnoteReference | undefined {
+  const label = footnoteLabel(
+    stringProp(node, "href"),
+    /^#(?:user-content-)?fn-(.+)$/,
+  );
+  return label
+    ? { type: "footnoteReference", identifier: label.toLowerCase(), label }
+    : undefined;
+}
+
+// --- Handlers ----------------------------------------------------------------
+
+export function markdownHandlers(ctx: ConvertContext): Record<string, Handle> {
+  const children: Handle = (state, node) => state.all(node);
+  const rawHtml: Handle = (_state, node): Html => ({
+    type: "html",
+    value: elementToHtml(node, ctx.link),
+  });
+
+  // Children, or the label prop when there are none.
+  const labelled = (state: State, node: Element): RootContent[] => {
+    const label = stringProp(node, "label");
+    return node.children.length === 0 && label
+      ? [text(label)]
+      : state.all(node);
+  };
+
+  const handlers: Record<string, Handle> = {
+    // Named slots keep their content; components that place slots read them directly.
+    template: children,
+
+    // An empty component renamed by prepareHast, or a real object element.
+    [CONTENT_TAG](state, node, parent) {
+      const tag = stringProp(node, TAG);
+      if (tag === undefined) return state.all(node);
+      // In place, so handlers find the element among its parent's children.
+      node.properties[TAG] = undefined;
+      node.tagName = tag;
+      return Object.hasOwn(state.handlers, tag)
+        ? state.handlers[tag]!(state, node, parent)
+        : state.all(node);
+    },
+
+    a(state, node) {
+      if (hasProp(node, "dataFootnoteBackref")) return undefined;
+      if (hasProp(node, "dataFootnoteRef")) return footnoteReference(node);
+      const href = stringProp(node, "href");
+      const content = state.all(node) as PhrasingContent[];
+      if (href === undefined) return content;
+      const result = link(ctx.link(href), content);
+      result.title = stringProp(node, "title") ?? null;
+      return result;
+    },
+
+    img(_state, node) {
+      const src = stringProp(node, "src");
+      if (!src) return undefined;
+      return {
+        type: "image",
+        url: ctx.link(src),
+        alt: stringProp(node, "alt") ?? "",
+        title: stringProp(node, "title") ?? null,
+      };
+    },
+
+    span(state, node) {
+      const tex = stringProp(node, TEX);
+      if (tex !== undefined) {
+        const classes = classList(node);
+        if (classes.includes("katex-display")) {
+          return { type: "math", value: tex.trim() } satisfies Math;
+        }
+        if (classes.includes("katex")) {
+          return { type: "inlineMath", value: tex.trim() } satisfies InlineMath;
+        }
+      }
+      return state.all(node);
+    },
+
+    pre(_state, node) {
+      const language =
+        stringProp(node, "language") ??
+        [node, ...childElements(node, "code")]
+          .flatMap(classList)
+          .find((c) => c.startsWith("language-"))
+          ?.slice("language-".length);
+      const code = stringProp(node, "code") ?? textContent(node);
+      const block = fence(code, language || null);
+      const filename = stringProp(node, "filename");
+      return filename
+        ? [paragraph([{ type: "inlineCode", value: filename }]), block]
+        : block;
+    },
+
+    sup(state, node) {
+      const refs = childElements(node, "a").filter((a) =>
+        hasProp(a, "dataFootnoteRef"),
+      );
+      if (refs.length > 0) {
+        return refs.flatMap((a) => footnoteReference(a) ?? []);
+      }
+      return rawHtml(state, node, undefined);
+    },
+
+    section(state, node) {
+      if (!hasProp(node, "dataFootnotes")) return flow(state, node);
+      return childElements(node, "ol")
+        .flatMap((ol) => childElements(ol, "li"))
+        .flatMap((li): FootnoteDefinition[] => {
+          const label = footnoteLabel(
+            stringProp(li, "id"),
+            /^(?:user-content-)?fn-(.+)$/,
+          );
+          if (!label) return [];
+          return [
+            {
+              type: "footnoteDefinition",
+              identifier: label.toLowerCase(),
+              label,
+              children: flow(state, li) as FootnoteDefinition["children"],
+            },
+          ];
+        });
+    },
+
+    "docyard-callout"(state, node) {
+      return alert(
+        stringProp(node, "type"),
+        stringProp(node, "title"),
+        flow(state, node),
+      );
+    },
+
+    "code-tabs"(state, node) {
+      const tabs: [string, string][] = [
+        ["match", stringProp(node, "match-label") ?? "match()"],
+        ["direct", stringProp(node, "direct-label") ?? "direct op"],
+      ];
+      return tabs.flatMap(([name, label]) => {
+        const content = slot(node, name);
+        return content
+          ? [paragraph([strong(label)]), ...flow(state, content)]
+          : [];
+      });
+    },
+
+    "u-tabs": itemsHandler,
+    "u-accordion": itemsHandler,
+
+    "docyard-steps"(state, node) {
+      const items = childElements(node, "docyard-step").map((step) =>
+        listItem(stepContent(state, step), true),
+      );
+      return items.length > 0 ? list(items, true) : undefined;
+    },
+
+    "docyard-step"(state, node) {
+      return stepContent(state, node);
+    },
+
+    "docyard-notebook-output"(_state, node) {
+      const data = decodeBase64Utf8(stringProp(node, "data") ?? "");
+      if (stringProp(node, "kind") !== "html") return fence(data, "text");
+      const plain = stringProp(node, "plain");
+      return plain
+        ? fence(decodeBase64Utf8(plain), "text")
+        : fence(data, "html");
+    },
+
+    "docyard-notebook-meta"(_state, node) {
+      const lastRun = stringProp(node, "last-run");
+      return lastRun ? paragraph(`Last run: ${lastRun}`) : undefined;
+    },
+
+    "u-button"(state, node, parent) {
+      const url = stringProp(node, "to") ?? stringProp(node, "href");
+      const content = labelled(state, node) as PhrasingContent[];
+      const out = url ? [link(ctx.link(url), content)] : content;
+      // Buttons written on their own lines are stored side by side;
+      // a space keeps their links apart.
+      const siblings = parent?.children ?? [];
+      const next = siblings[siblings.indexOf(node) + 1];
+      if (next?.type === "element") out.push(text(" "));
+      return out;
+    },
+
+    "u-badge"(state, node) {
+      return labelled(state, node);
+    },
+
+    "u-kbd"(_state, node) {
+      return {
+        type: "inlineCode",
+        value: stringProp(node, "value") ?? textContent(node),
+      };
+    },
+
+    "u-separator"() {
+      return { type: "thematicBreak" };
+    },
+
+    "u-alert"(state, node) {
+      const description = stringProp(node, "description");
+      return alert("note", stringProp(node, "title"), [
+        ...(description ? [paragraph(description)] : []),
+        ...flow(state, node),
+      ]);
+    },
+
+    "u-card"(state, node) {
+      const out: FlowContent[] = [];
+      const header = slot(node, "header");
+      const title = stringProp(node, "title");
+      if (header) {
+        const content = state.all(header);
+        out.push(
+          ...(content.every(isPhrasing)
+            ? [paragraph([strong(content)])]
+            : (state.toFlow(content) as FlowContent[])),
+        );
+      } else if (title) {
+        out.push(paragraph([strong(title)]));
+      }
+      const description = stringProp(node, "description");
+      if (description) out.push(paragraph(description));
+      const body = node.children.filter(
+        (child) =>
+          !isElement(child) ||
+          !["header", "footer"].includes(slotName(child) ?? ""),
+      );
+      out.push(...flow(state, { ...node, children: body }));
+      const footer = slot(node, "footer");
+      if (footer) out.push(...flow(state, footer));
+      return out;
+    },
+
+    eyebrow(state, node) {
+      return labelled(state, node);
+    },
+
+    "docyard-hero"(_state, node) {
+      return heroNodes(
+        {
+          title: stringProp(node, "title"),
+          eyebrow: stringProp(node, "eyebrow"),
+          lead: stringProp(node, "lead"),
+          badge: objectProp(node, "badge") ?? stringProp(node, "badge"),
+          specs: objectProp(node, "specs"),
+          links: objectProp(node, "links"),
+          terminal: stringProp(node, "terminal"),
+          image: objectProp(node, "image"),
+        },
+        ctx.link,
+      );
+    },
+
+    "docyard-team-grid"(_state, node) {
+      return teamList(objectProp<TeamMember[]>(node, "members") ?? []);
+    },
+
+    "docyard-timeline"(_state, node) {
+      return timelineList(objectProp<Milestone[]>(node, "milestones") ?? []);
+    },
+
+    "docyard-contact-card"(_state, node) {
+      return contactList(objectProp<Contact>(node, "contact") ?? {}, ctx.link);
+    },
+
+    "docyard-blog-card"(_state, node) {
+      const path = stringProp(node, "path");
+      const title = stringProp(node, "title") ?? path ?? "";
+      const line: PhrasingContent[] = [
+        path ? link(ctx.link(path), title) : text(title),
+      ];
+      const rest = [stringProp(node, "date"), stringProp(node, "description")]
+        .filter(Boolean)
+        .join(". ");
+      if (rest) line.push(text(`: ${rest}`));
+      return paragraph(line);
+    },
+
+    "docyard-license-grid"(_state, node) {
+      return lineList(
+        childElements(node, "docyard-license-card").map(licenseLine),
+      );
+    },
+
+    "docyard-license-card"(_state, node) {
+      return paragraph(licenseLine(node));
+    },
+
+    "docyard-cite-us"(_state, node) {
+      const citation = objectProp<{
+        bibtex?: string;
+        structured?: Omit<BibEntry, "type"> & { type?: string };
+      }>(node, "citation");
+      if (citation?.bibtex) return fence(citation.bibtex.trim(), "bibtex");
+      if (citation?.structured) {
+        const entry = {
+          ...citation.structured,
+          type: citation.structured.type ?? "misc",
+        };
+        return fence(toBibtex(entry), "bibtex");
+      }
+      return undefined;
+    },
+  };
+
+  for (const tag of RAW_HTML_TAGS) {
+    if (!(tag in handlers)) handlers[tag] = rawHtml;
+  }
+  return handlers;
+}
+
+// The tabs or items of a Nuxt UI tabs or accordion element: each label in
+// bold, then its content (a slot named by the item, or its content text).
+const itemsHandler: Handle = (state, node) => {
+  const items = objectProp<
+    { label?: string; content?: string; slot?: string }[]
+  >(node, "items");
+  if (!Array.isArray(items)) return state.all(node);
+  return items.flatMap((item) => {
+    const out: FlowContent[] = [];
+    if (item.label) out.push(paragraph([strong(item.label)]));
+    const content = item.slot ? slot(node, item.slot) : undefined;
+    if (content) out.push(...flow(state, content));
+    else if (item.content) out.push(paragraph(item.content));
+    return out;
+  });
+};
+
+// A step's title in bold, then its content.
+function stepContent(state: State, node: Element): FlowContent[] {
+  const title = stringProp(node, "title");
+  return [...(title ? [paragraph([strong(title)])] : []), ...flow(state, node)];
+}
+
+// A license links its file in the repository, else its canonical text.
+function licenseLine(node: Element): PhrasingContent[] {
+  const title = stringProp(node, "title") ?? "";
+  const url =
+    webLink(stringProp(node, "repo")) ?? webLink(stringProp(node, "link"));
+  return [url ? link(url, title) : text(title)];
+}
