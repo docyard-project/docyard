@@ -80,8 +80,9 @@ func TestFetchCrates(t *testing.T) {
 			}
 			wantChecksum(t, f, want)
 
-			// A cached crate without a kept checksum reads it from the index alone.
-			refetchesOnlyTheChecksum(t, s, fetch, want, "/"+cratesIndexPath("demo"))
+			// A cached crate without its checksum is downloaded again.
+			archive := map[string]string{"appended": "/dl/demo/1.2.0/download", "template": "/files/demo/1.2.0.crate"}[name]
+			redownloadsWithoutTheChecksum(t, s, fetch, want, archive)
 			noTemp(t, cache)
 		})
 	}
@@ -99,7 +100,7 @@ func TestFetchCratesErrors(t *testing.T) {
 	cache := t.TempDir()
 
 	_, err := Fetch(Spec{Kind: KindCrates, Name: "demo"}, "1.0.0", "rust", "", cache)
-	wantErr(t, err, "crates:demo@1.0.0", "sha256")
+	wantErr(t, err, "crates:demo@1.0.0", "but the registry publishes", "sha256:"+sha256hex([]byte("other")))
 	noTemp(t, cache)
 	_, err = Fetch(Spec{Kind: KindCrates, Name: "demo"}, "2.0.0", "rust", "", cache)
 	wantErr(t, err, "crates:demo@2.0.0", "not found")

@@ -2,6 +2,8 @@ package source
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -102,7 +104,7 @@ func TestFetchPyPIPureWheel(t *testing.T) {
 
 // The checksum is the digest of the download, in lowercase,
 // whatever case the registry writes it in.
-// A cached release without a kept checksum asks PyPI for it again.
+// A cached release without its checksum is downloaded again.
 func TestFetchPyPIChecksum(t *testing.T) {
 	s := newServer(t)
 	setVar(t, &PyPIURL, s.URL)
@@ -117,23 +119,55 @@ func TestFetchPyPIChecksum(t *testing.T) {
 	}
 	want := "sha256:" + sha256hex(wheel)
 	wantChecksum(t, f, want)
-	refetchesOnlyTheChecksum(t, s, fetch, want, "/pypi/demo/1.0/json")
+	redownloadsWithoutTheChecksum(t, s, fetch, want, "/files/demo-1.0-py3-none-any.whl")
 	noTemp(t, cache)
 
-	// Without the registry, a cached release without its checksum fails.
-	os.Remove(f.Top + ".checksum")
-	setVar(t, &PyPIURL, newServer(t).URL)
-	_, err = fetch()
-	wantErr(t, err, "pypi:demo@1.0", "not found on PyPI", "the source cache holds this release without its checksum")
-
-	// A digest that is not one fails, rather than being kept.
+	// A digest that is not one fails, and nothing is kept.
 	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0-py3-none-any.whl": wheel},
 		map[string]string{"demo-1.0-py3-none-any.whl": "abc"})
-	setVar(t, &PyPIURL, s.URL)
-	_, err = fetch()
+	fresh := t.TempDir()
+	_, err = Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", fresh)
 	wantErr(t, err, "pypi:demo@1.0", `"abc"`, "not a sha256 digest")
-	if _, statErr := os.Stat(f.Top + ".checksum"); statErr == nil {
-		t.Error("a digest that is not one was kept")
+	if _, statErr := os.Stat(filepath.Join(fresh, "pypi", "demo", "1.0")); statErr == nil {
+		t.Error("a release whose digest is not one was kept")
+	}
+}
+
+// Without network access, a release the cache does not hold with its
+// checksum fails, naming the fix: a release cached by Docyard 1.0.7 or
+// earlier, or none at all. A registry that answers is not offline.
+func TestFetchOfflineNamesTheFix(t *testing.T) {
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	for _, tc := range []struct {
+		spec              Spec
+		language, dir     string
+		addr              *string
+		registry, version string
+	}{
+		{Spec{Kind: KindPyPI, Name: "demo"}, "python", "pypi/demo", &PyPIURL, "PyPI", "1.0"},
+		{Spec{Kind: KindNPM, Name: "demo"}, "typescript", "npm/demo", &NPMURL, "npm", "1.0.0"},
+		{Spec{Kind: KindCrates, Name: "demo"}, "rust", "crates/demo", &CratesIndexURL, "crates.io", "1.0.0"},
+	} {
+		t.Run(tc.registry, func(t *testing.T) {
+			name := tc.spec.String() + "@" + tc.version
+			setVar(t, tc.addr, closed.URL)
+			old := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(old, filepath.FromSlash(tc.dir), tc.version, "demo"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for _, cache := range []string{old, t.TempDir()} {
+				_, err := Fetch(tc.spec, tc.version, tc.language, "", cache)
+				wantErr(t, err, name, "run once with network access")
+			}
+
+			setVar(t, tc.addr, newServer(t).URL)
+			_, err := Fetch(tc.spec, tc.version, tc.language, "", old)
+			wantErr(t, err, name, "not found on "+tc.registry)
+			if strings.Contains(err.Error(), "network access") {
+				t.Errorf("a registry that answers %q is called unreachable", err)
+			}
+		})
 	}
 }
 
@@ -196,7 +230,7 @@ func TestFetchPyPIErrors(t *testing.T) {
 		"bad-1.0-py3-none-any.whl": zipball(t, files(map[string]string{"bad/__init__.py": ""})),
 	}, map[string]string{"bad-1.0-py3-none-any.whl": sha256hex([]byte("other"))})
 	_, err := Fetch(Spec{Kind: KindPyPI, Name: "bad"}, "1.0", "python", "", cache)
-	wantErr(t, err, "pypi:bad@1.0", "sha256")
+	wantErr(t, err, "pypi:bad@1.0", "but the registry publishes", "sha256:"+sha256hex([]byte("other")))
 	noTemp(t, cache)
 	if entries, _ := filepath.Glob(filepath.Join(cache, "pypi", "bad", "*")); len(entries) != 0 {
 		t.Errorf("a failed download left %v in the cache", entries)

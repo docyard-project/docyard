@@ -101,10 +101,11 @@ and uses its section as the GitHub release notes.
   no longer drop files from it or change their contents or line endings.
   The repository's own `.gitattributes` still apply, with LF line endings,
   as does `.git/info/attributes` of the project's own repository for a local source.
-- The source cache keeps the checksum of each PyPI, npm, and crates.io release beside it.
-  A release cached by an earlier Docyard has none,
-  so its first use reads the checksum from the registry once,
-  and fails without network access.
+- The source cache keeps the checksum of each PyPI, npm, and crates.io release with its files.
+  A release cached by Docyard 1.0.7 or earlier has none,
+  so its first use downloads it again,
+  which needs network access once;
+  without it the fetch fails and says so.
 
 ## 1.0.7
 

@@ -104,15 +104,11 @@ func fetchCrate(s Spec, version, cacheDir string) (Fetched, error) {
 		}
 		return sum, nil
 	}
-	published := func() (string, error) {
-		_, sum, err := crateRelease(s, version, name)
-		return sum, err
-	}
-	sum, err := cachedRelease(dir, fill, published)
+	tree, sum, err := cachedRelease(dir, fill)
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir, Checksum: sum}, nil
+	return Fetched{Root: tree, Path: subPath(tree, s.Sub), Top: tree, Checksum: sum}, nil
 }
 
 // crateRelease is a version's line in the crates.io index, and the checksum

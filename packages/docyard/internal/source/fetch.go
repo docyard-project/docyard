@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -267,56 +269,85 @@ func cached(dir string, fill func(tmp string) error) error {
 	return nil
 }
 
-// cachedRelease makes dir as cached does, for a registry release, and
-// returns the release's checksum, which it keeps in <dir>.checksum. fill
-// unpacks the release into tmp and returns the checksum of the download it
-// checked. A release already in the cache reports the checksum kept beside
-// it; when that file is missing or holds no checksum, as in a cache written
-// before checksums were kept, published reads it from the registry's
-// metadata, and it is kept again.
-func cachedRelease(dir string, fill func(tmp string) (string, error), published func() (string, error)) (string, error) {
-	var sum string
-	err := cached(dir, func(tmp string) error {
-		var err error
-		sum, err = fill(tmp)
-		return err
-	})
+// cachedRelease makes the cache entry dir of a registry release and returns
+// the directory holding its tree and the release's checksum. The entry holds
+// the tree in dir/tree and the checksum in dir/checksum; it is filled in a
+// temporary directory beside dir and renamed into place in one step, so dir
+// is complete or absent. fill unpacks the release into the tree directory it
+// is given and returns the checksum of the download it checked.
+//
+// An entry without a checksum it can read is a miss and is replaced: one kept
+// by Docyard 1.0.7 or earlier holds the tree in dir itself. A miss that cannot
+// reach the registry says to run once with network access.
+func cachedRelease(dir string, fill func(tree string) (string, error)) (string, string, error) {
+	tree := filepath.Join(dir, "tree")
+	if sum, ok := keptRelease(dir); ok {
+		return tree, sum, nil
+	}
+	parent := filepath.Dir(dir)
+	removeStale(parent)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return "", "", err
+	}
+	tmp, err := os.MkdirTemp(parent, ".tmp-*")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	file := dir + ".checksum"
-	if sum == "" {
-		if b, err := os.ReadFile(file); err == nil {
-			if kept := strings.TrimSpace(string(b)); isChecksum(kept) {
-				return kept, nil
-			}
+	defer os.RemoveAll(tmp)
+	if err := os.Mkdir(filepath.Join(tmp, "tree"), 0o755); err != nil {
+		return "", "", err
+	}
+	sum, err := fill(filepath.Join(tmp, "tree"))
+	if err != nil {
+		if errors.As(err, new(net.Error)) {
+			err = fmt.Errorf("%w; the source cache does not hold this release with its checksum (Docyard 1.0.7 and earlier kept none), so it must be downloaded: run once with network access", err)
 		}
-		if sum, err = published(); err != nil {
-			return "", fmt.Errorf("%w; the source cache holds this release without its checksum, so it is read from the registry", err)
-		}
+		return "", "", err
 	}
-	if err := writeFileAtomic(file, []byte(sum+"\n")); err != nil {
-		return "", err
+	if err := os.WriteFile(filepath.Join(tmp, "checksum"), []byte(sum+"\n"), 0o644); err != nil {
+		return "", "", err
 	}
-	return sum, nil
+	if err := publish(tmp, dir); err != nil {
+		return "", "", err
+	}
+	return tree, sum, nil
 }
 
-// writeFileAtomic writes path through a temporary file beside it, so a
-// reader sees the old content or the new, never part of it.
-func writeFileAtomic(path string, data []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+// keptRelease returns the checksum of the complete cache entry dir of a
+// registry release: a tree directory and a checksum file holding a checksum.
+func keptRelease(dir string) (string, bool) {
+	b, err := os.ReadFile(filepath.Join(dir, "checksum"))
 	if err != nil {
-		return err
+		return "", false
 	}
-	_, err = f.Write(data)
-	if cerr := f.Close(); err == nil {
-		err = cerr
+	sum := strings.TrimSpace(string(b))
+	if !isChecksum(sum) || !dirExists(filepath.Join(dir, "tree")) {
+		return "", false
 	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name())
+	return sum, true
+}
+
+// publish renames the filled entry tmp to dir. Whatever is at dir and is not a
+// complete entry, such as a release kept by an earlier Docyard, is moved
+// aside and removed. When another run publishes dir first, its entry stands.
+func publish(tmp, dir string) error {
+	var err error
+	for range 3 {
+		if err = os.Rename(tmp, dir); err == nil {
+			return nil
+		}
+		if _, ok := keptRelease(dir); ok {
+			return nil
+		}
+		aside, mkErr := os.MkdirTemp(filepath.Dir(dir), ".tmp-*")
+		if mkErr != nil {
+			return mkErr
+		}
+		if mvErr := os.Rename(dir, filepath.Join(aside, "old")); mvErr != nil && !errors.Is(mvErr, fs.ErrNotExist) {
+			os.RemoveAll(aside)
+			return mvErr
+		}
+		os.RemoveAll(aside)
 	}
 	return err
 }

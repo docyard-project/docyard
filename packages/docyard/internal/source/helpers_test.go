@@ -146,47 +146,77 @@ func (s *server) since(n int) []string {
 	return slices.Clone(s.requests[n:])
 }
 
-// wantChecksum checks the checksum a registry fetch reports
-// and the one the cache keeps beside the release.
+// wantChecksum checks the checksum a registry fetch reports, and the entry
+// the cache keeps: the tree in <version>/tree and the checksum in
+// <version>/checksum.
 func wantChecksum(t *testing.T, f Fetched, want string) {
 	t.Helper()
 	if f.Checksum != want {
 		t.Errorf("Checksum %q, want %q", f.Checksum, want)
 	}
-	if got := strings.TrimSpace(read(t, f.Top+".checksum")); got != want {
+	if filepath.Base(f.Top) != "tree" || f.Root != f.Top {
+		t.Errorf("Root %s, Top %s; want both the tree directory of the version", f.Root, f.Top)
+	}
+	if got := strings.TrimSpace(read(t, filepath.Join(filepath.Dir(f.Top), "checksum"))); got != want {
 		t.Errorf("the cache keeps the checksum %q, want %q", got, want)
 	}
 }
 
-// refetchesOnlyTheChecksum checks that a cached release whose checksum file
-// is missing, or holds no checksum, reports the checksum after asking the
-// registry for its metadata alone (the paths in metadata), and keeps it again,
-// so the fetch after that asks nothing. fetch fetches the release.
-func refetchesOnlyTheChecksum(t *testing.T, s *server, fetch func() (Fetched, error), want string, metadata ...string) {
+// redownloadsWithoutTheChecksum checks that a cached release without a
+// checksum it can read is a miss: an entry whose checksum file is missing,
+// empty, or garbled, a tree kept directly in <version>/ as Docyard 1.0.7 and
+// earlier kept it, and one with its checksum in a <version>.checksum file
+// beside it. Each is downloaded again from archive, replaces the old entry,
+// and is a hit on the next fetch. fetch fetches the release.
+func redownloadsWithoutTheChecksum(t *testing.T, s *server, fetch func() (Fetched, error), want, archive string) {
 	t.Helper()
 	first, err := fetch()
 	if err != nil {
 		t.Fatal(err)
 	}
-	sidecar := first.Top + ".checksum"
-	for name, damage := range map[string]func(){
-		"missing": func() { os.Remove(sidecar) },
-		"garbled": func() { os.WriteFile(sidecar, []byte("sha256:xyz\n"), 0o644) },
-		"empty":   func() { os.WriteFile(sidecar, nil, 0o644) },
+	version := filepath.Dir(first.Top)
+	checksum := filepath.Join(version, "checksum")
+	// oldTree replaces the entry with a tree in <version>/ itself.
+	oldTree := func() {
+		if err := os.RemoveAll(version); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(version, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(version, "old.txt"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		damage func()
+	}{
+		{"missing checksum file", func() { os.Remove(checksum) }},
+		{"garbled checksum file", func() { os.WriteFile(checksum, []byte("sha256:xyz\n"), 0o644) }},
+		{"empty checksum file", func() { os.WriteFile(checksum, nil, 0o644) }},
+		{"tree of Docyard 1.0.7", oldTree},
+		{"checksum beside the version", func() {
+			oldTree()
+			os.WriteFile(version+".checksum", []byte(want+"\n"), 0o644)
+		}},
 	} {
-		damage()
+		tc.damage()
 		before := s.count()
 		f, err := fetch()
 		if err != nil {
-			t.Fatalf("%s checksum file: %v", name, err)
+			t.Fatalf("%s: %v", tc.name, err)
 		}
-		if got := s.since(before); !slices.Equal(got, metadata) {
-			t.Errorf("%s checksum file: requested %q, want the metadata %q alone", name, got, metadata)
+		if got := s.since(before); !slices.Contains(got, archive) {
+			t.Errorf("%s: requested %q, want the release downloaded again from %s", tc.name, got, archive)
 		}
 		wantChecksum(t, f, want)
+		if _, err := os.Stat(filepath.Join(version, "old.txt")); err == nil {
+			t.Errorf("%s: the old entry was not replaced", tc.name)
+		}
 		before = s.count()
 		if f, err = fetch(); err != nil || f.Checksum != want || s.count() != before {
-			t.Errorf("%s checksum file, after it was kept again: Checksum %q, %v, %d requests", name, f.Checksum, err, s.count()-before)
+			t.Errorf("%s, after it was downloaded again: Checksum %q, %v, %d requests", tc.name, f.Checksum, err, s.count()-before)
 		}
 	}
 }

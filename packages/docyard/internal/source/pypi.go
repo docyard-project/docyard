@@ -70,15 +70,11 @@ func fetchPyPI(s Spec, version, cacheDir string) (Fetched, error) {
 		}
 		return sum, check(name, tmp)
 	}
-	published := func() (string, error) {
-		_, sum, err := pypiDownload(s, version, name)
-		return sum, err
-	}
-	sum, err := cachedRelease(dir, fill, published)
+	tree, sum, err := cachedRelease(dir, fill)
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir, Checksum: sum}, nil
+	return Fetched{Root: tree, Path: subPath(tree, s.Sub), Top: tree, Checksum: sum}, nil
 }
 
 // pypiDownload is the file of a release that fetchPyPI reads, and the checksum

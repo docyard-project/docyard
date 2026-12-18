@@ -77,29 +77,25 @@ func fetchNPM(s Spec, version, cacheDir string) (Fetched, error) {
 		defer os.Remove(file)
 		got := "sha512-" + base64.StdEncoding.EncodeToString(digest)
 		if got != want {
-			return "", fmt.Errorf("%s: the download from %s fails its integrity check: npm publishes %s, the file has %s", name, v.Dist.Tarball, want, got)
+			return "", fmt.Errorf("%s: the download from %s has %s, but the registry publishes %s", name, v.Dist.Tarball, got, want)
 		}
 		if err := extractTarGzFile(file, tmp); err != nil {
 			return "", fmt.Errorf("%s: %w", name, err)
 		}
 		return got, nil
 	}
-	published := func() (string, error) {
-		_, sum, err := npmRelease(s, version, name)
-		return sum, err
-	}
-	sum, err := cachedRelease(dir, fill, published)
+	tree, sum, err := cachedRelease(dir, fill)
 	if err != nil {
 		return Fetched{}, err
 	}
 	if s.Sub != "" {
-		return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir, Checksum: sum}, nil
+		return Fetched{Root: tree, Path: subPath(tree, s.Sub), Top: tree, Checksum: sum}, nil
 	}
-	entry, err := npmTypes(name, dir)
+	entry, err := npmTypes(name, tree)
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Root: dir, Path: entry, Top: dir, Checksum: sum}, nil
+	return Fetched{Root: tree, Path: entry, Top: tree, Checksum: sum}, nil
 }
 
 // npmRelease is a version's entry in the package document, and the
