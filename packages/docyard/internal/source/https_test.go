@@ -10,7 +10,7 @@ func TestFetchHTTPS(t *testing.T) {
 	s.handle("/specs/api.yaml", []byte("openapi: 3.1.0"))
 	s.handleType("/spec", "application/json; charset=utf-8", []byte(`{"openapi": "3.1.0"}`))
 	s.handle("/blob", []byte("?"))
-	setVar(t, &httpClient, s.Client())
+	setVar(t, &HTTPClient, s.Client())
 	cache := t.TempDir()
 
 	f, err := Fetch(Spec{Kind: KindHTTPS, URL: s.URL + "/specs/api.yaml?raw=1"}, "", "openapi", "", cache)

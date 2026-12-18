@@ -101,7 +101,7 @@ func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, 
 			return nil, nil, err
 		}
 		if pin != nil {
-			j.pinned = pinHint(key, version)
+			j.pinned = pinHint(spec, key, version, false)
 		}
 		return []job{j}, nil, nil
 	}
@@ -127,7 +127,7 @@ func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, 
 			if j, err = fetchJob(api, spec, at, checksum, root, sourceDir); err != nil && pin != nil {
 				err = pinFailed(spec, at, key, err)
 			} else if pin != nil {
-				j.pinned = pinHint(key, at)
+				j.pinned = pinHint(spec, key, at, true)
 			}
 		}
 		if err != nil {
@@ -221,15 +221,28 @@ func pinFailed(spec source.Spec, version, key string, err error) error {
 		return checksumMismatch(spec, version, key, changed.Published, changed.Pinned)
 	}
 	if spec.Kind == source.KindGit {
-		return fmt.Errorf("%w; %s", err, pinHint(key, version))
+		return fmt.Errorf("%w; %s", err, pinHint(spec, key, version, false))
 	}
 	return err
 }
 
-// pinHint says what docyard.lock pins an API to and how to pin it again,
-// for a pinned source that cannot be read or extracted.
-func pinHint(key, at string) string {
-	return fmt.Sprintf("docyard.lock pins %s at %s: run docyard update %s to pin it again", key, at, key)
+// pinHint says what docyard.lock pins an API to and what docyard update can
+// do about a pinned tree that cannot be read or extracted: pin a git source
+// again, or move a registry source to a newer release, which for an API
+// without versions src names. It is "" when the entry pins no commit or
+// release, as for an https source.
+func pinHint(spec source.Spec, key, at string, versioned bool) string {
+	switch {
+	case at == "":
+		return ""
+	case spec.Kind == source.KindGit:
+		return fmt.Sprintf("docyard.lock pins %s at %s: run docyard update %s to pin it again", key, at, key)
+	case registry(spec.Kind) && versioned:
+		return fmt.Sprintf("docyard.lock pins %s to release %s; a newer release may fix it: run docyard update %s", key, at, key)
+	case registry(spec.Kind):
+		return fmt.Sprintf("docyard.lock pins %s to release %s; a newer release may fix it: name it in src and run docyard update %s", key, at, key)
+	}
+	return ""
 }
 
 // checksumMismatch is the error of a registry release whose checksum got

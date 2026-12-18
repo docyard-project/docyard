@@ -323,6 +323,9 @@ func ExtractAPIs(apis []config.API, root string, opts Options) *Report {
 	return report
 }
 
+// extractJob extracts the API of a job. Tests replace it.
+var extractJob = extractAPI
+
 // runJob extracts one API or one version of it, from the cache when its
 // inputs are unchanged.
 func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result {
@@ -357,7 +360,7 @@ func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result
 		if opts.CacheDir != "" {
 			buildDir = filepath.Join(opts.CacheDir, "build")
 		}
-		f, err := extractAPI(j.api, j.root, buildDir, j.rev)
+		f, err := extractJob(j.api, j.root, buildDir, j.rev)
 		if err != nil {
 			if j.pinned != "" {
 				err = fmt.Errorf("%w; %s", err, j.pinned)
@@ -374,6 +377,11 @@ func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result
 	}
 
 	if cause := diagnosticFailure(res, opts.Strict); cause != "" {
+		// Errors are problems the extractor found in the pinned tree, which
+		// another pin may fix; warnings that fail only in strict mode get no hint.
+		if j.pinned != "" && res.Count(schema.LevelError) > 0 {
+			cause += "; " + j.pinned
+		}
 		res.Err = fmt.Errorf("%s: %s", failurePrefix(label, j.api.Language), cause)
 	}
 	switch {

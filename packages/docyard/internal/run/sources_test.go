@@ -2,6 +2,7 @@ package run
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -774,4 +775,80 @@ func TestPinHintOnlyForPinnedAPIs(t *testing.T) {
 	}
 	opts.Pins = map[string]lock.Entry{"api:pets": pin}
 	wantError(t, ExtractAPIs([]config.API{api}, t.TempDir(), opts).Err(), pin.Commit, "docyard update api:pets")
+}
+
+// An https entry pins nothing docyard update could change, so a failed
+// extraction of it names no pin.
+func TestHTTPSPinNamesNoPin(t *testing.T) {
+	reg := sourcetest.NewTLS(t)
+	reg.Handle("/pets.yaml", []byte("not: an openapi document\n"))
+	old := source.HTTPClient
+	source.HTTPClient = reg.Client()
+	t.Cleanup(func() { source.HTTPClient = old })
+	api := config.API{Language: "openapi", Name: "pets", Src: reg.URL + "/pets.yaml"}
+	opts := Options{SourceDir: t.TempDir(), Pins: map[string]lock.Entry{"api:pets": {Src: api.Src}}}
+	err := ExtractAPIs([]config.API{api}, t.TempDir(), opts).Err()
+	if err == nil || !strings.Contains(err.Error(), "not an OpenAPI 3 document") || strings.Contains(err.Error(), "docyard.lock") {
+		t.Errorf("got %v, want the extractor's error naming no pin", err)
+	}
+}
+
+// withDiagnostic makes the extractor add d to every file it returns.
+func withDiagnostic(t *testing.T, d schema.Diagnostic) {
+	t.Helper()
+	real := extractJob
+	extractJob = func(api config.API, root, buildDir, rev string) (*schema.File, error) {
+		f, err := real(api, root, buildDir, rev)
+		if f != nil {
+			f.Diagnostics = append(f.Diagnostics, d)
+		}
+		return f, err
+	}
+	t.Cleanup(func() { extractJob = real })
+}
+
+// Error diagnostics in a pinned tree fail the API with the pin's hint, as an
+// extractor failure does; warnings that fail it only in strict mode do not.
+func TestPinHintOnDiagnostics(t *testing.T) {
+	r := pinnedRepo(t)
+	r.Tag(t, "v1")
+	api := config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@v1#pets.yaml"}
+	pin, err := ResolveAPI(api, t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := map[string]lock.Entry{"api:pets": pin}
+
+	withDiagnostic(t, schema.Diagnostic{Level: schema.LevelWarning, Message: "a warning"})
+	err = ExtractAPIs([]config.API{api}, t.TempDir(), Options{SourceDir: t.TempDir(), Pins: pins, Strict: true}).Err()
+	if err == nil || !strings.Contains(err.Error(), "strict mode") || strings.Contains(err.Error(), "docyard.lock") {
+		t.Errorf("strict warning: got %v, want a failure that names no pin", err)
+	}
+
+	withDiagnostic(t, schema.Diagnostic{Level: schema.LevelError, Message: "cannot read"})
+	err = ExtractAPIs([]config.API{api}, t.TempDir(), Options{SourceDir: t.TempDir(), Pins: pins}).Err()
+	wantError(t, err, "cannot read", "docyard.lock pins api:pets at "+pin.Commit, "docyard update api:pets")
+}
+
+// A registry release is checksum-verified, so pinning it again changes
+// nothing: the hint says a newer release may fix it.
+func TestRegistryPinHintNamesANewerRelease(t *testing.T) {
+	reg := sourcetest.New(t)
+	reg.Point(t, &source.PyPIURL)
+	reg.PyPIWheel(t, "demo", "1.0", map[string]string{"demo/__init__.py": ""})
+	api := config.API{Language: "python", Src: "pypi:demo@1.0"}
+	pin, err := ResolveAPI(api, t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := extractJob
+	extractJob = func(config.API, string, string, string) (*schema.File, error) {
+		return nil, errors.New("the extractor failed")
+	}
+	t.Cleanup(func() { extractJob = real })
+	err = ExtractAPIs([]config.API{api}, t.TempDir(), Options{SourceDir: t.TempDir(), Pins: map[string]lock.Entry{"api:demo": pin}}).Err()
+	wantError(t, err, "the extractor failed", "docyard.lock pins api:demo to release 1.0", "a newer release may fix it", "docyard update api:demo")
+	if strings.Contains(err.Error(), "pin it again") {
+		t.Errorf("%v: pinning the same release again changes nothing", err)
+	}
 }

@@ -44,8 +44,19 @@ type pypiFile struct {
 // It stops when the test ends.
 func New(t testing.TB) *Registry {
 	t.Helper()
+	return start(t, httptest.NewServer)
+}
+
+// NewTLS starts a registry as New does, at an https address. Its Client
+// trusts the server's certificate; a test sets source.HTTPClient to it.
+func NewTLS(t testing.TB) *Registry {
+	t.Helper()
+	return start(t, httptest.NewTLSServer)
+}
+
+func start(t testing.TB, serve func(http.Handler) *httptest.Server) *Registry {
 	r := &Registry{routes: map[string][]byte{}, failing: map[string]bool{}, pypi: map[string]map[string][]pypiFile{}}
-	r.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	r.Server = serve(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		path := req.URL.EscapedPath()
 		r.mu.Lock()
 		r.requests = append(r.requests, path)

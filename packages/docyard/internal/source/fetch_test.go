@@ -26,9 +26,9 @@ func TestRedirectAwayFromHTTPSIsRefused(t *testing.T) {
 	}))
 	t.Cleanup(secure.Close)
 	// The test server's certificate is trusted, and the redirect policy kept.
-	c := *httpClient
+	c := *HTTPClient
 	c.Transport = secure.Client().Transport
-	setVar(t, &httpClient, &c)
+	setVar(t, &HTTPClient, &c)
 
 	_, err := get(secure.URL + "/away")
 	wantErr(t, err, plain.URL+"/doc.json", "not https")
@@ -44,7 +44,7 @@ func TestDownloadsAreLimited(t *testing.T) {
 	s := newServer(t)
 	s.handle("/big", []byte(strings.Repeat("x", 100)))
 	s.handle("/small", []byte("tiny"))
-	setVar(t, &httpClient, s.Client())
+	setVar(t, &HTTPClient, s.Client())
 	setVar(t, &maxDownload, 64)
 	setVar(t, &maxDocument, 32)
 	dir := t.TempDir()

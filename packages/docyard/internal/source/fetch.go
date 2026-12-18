@@ -59,11 +59,12 @@ var (
 	CratesIndexURL = "https://index.crates.io"
 )
 
-// httpClient makes every request. A registry that does not start answering
+// HTTPClient makes every request. A registry that does not start answering
 // within a minute, or a download that takes longer than proc's deadline for
 // a subprocess, fails instead of hanging the build. A redirect is followed
-// only to another https address.
-var httpClient = func() *http.Client {
+// only to another https address. Tests replace it to reach a local https
+// server.
+var HTTPClient = func() *http.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.ResponseHeaderTimeout = time.Minute
 	return &http.Client{Transport: t, Timeout: proc.Timeout(), CheckRedirect: httpsRedirect}
@@ -516,7 +517,7 @@ func request(url, accept string) (*http.Response, error) {
 	if accept != "" {
 		req.Header.Set("Accept", accept)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := HTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
