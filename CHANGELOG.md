@@ -41,6 +41,10 @@ and uses its section as the GitHub release notes.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
   Previews built by `docyard design preview` are unlisted without a setting.
+- `env.DOCYARD_UNLISTED` and `env.DOCYARD_SITEMAP` in `docyard.toml` are rejected,
+  as the other variables the command sets are.
+  The first gave every page a robots `noindex` tag and turned the sitemap off;
+  the second turned the sitemap on against `site.sitemap`, or without `site.url`.
 - On Linux and macOS, `kill` (SIGTERM) or SIGHUP sent to `docyard` alone
   no longer leaves the program it runs behind,
   such as the server of `docyard preview` or `docyard dev`, which kept the port.
