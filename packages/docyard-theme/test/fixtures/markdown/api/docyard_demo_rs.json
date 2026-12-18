@@ -1,0 +1,6041 @@
+{
+  "docyard": "2",
+  "language": "rust",
+  "name": "docyard_demo_rs",
+  "version": "0.2.0",
+  "format": "markdown",
+  "root": "docyard_demo_rs",
+  "generator": {
+    "name": "docyard-rust",
+    "version": "dev",
+    "tool": "rustdoc-json",
+    "toolVersion": "61"
+  },
+  "items": [
+    {
+      "id": "docyard_demo_rs",
+      "kind": "module",
+      "subkind": "crate",
+      "name": "docyard_demo_rs",
+      "path": ["docyard_demo_rs"],
+      "order": 0,
+      "summary": "A small 2D geometry toolkit used to demonstrate Rust API extraction.",
+      "description": "The crate models points, vectors, and simple shapes the way a real\nlibrary would, and every module is written to exercise a different part\nof what a reader expects from generated API documentation.\n\n- [`shapes`](docyard:docyard_demo_rs.shapes) holds the data types: structs of every flavor, enums, a\n  union, and the [`Area`](docyard:docyard_demo_rs.shapes.Area) trait family.\n- [`transform`](docyard:docyard_demo_rs.transform) holds a generic trait with an associated type and a\n  matrix type with const generic dimensions.\n- [`units`](docyard:docyard_demo_rs.units) holds angle newtypes, constants, and statics.\n- [`ops`](docyard:docyard_demo_rs.ops) holds free functions, including `const`, `async`, `unsafe`,\n  and `extern \"C\"` functions.\n- [`index`](docyard:docyard_demo_rs.index) holds a spatial index trait and a grid, in a module tree\n  three levels deep.\n- [`error`](docyard:docyard_demo_rs.error) holds the error enum and the crate-wide [`Result`](docyard:docyard_demo_rs.error.Result) alias.\n- [`wkt`](docyard:docyard_demo_rs.wkt) is compiled only with the `wkt` feature, which is on by\n  default.\n\n#### Feature flags\n\n| Feature | Default | Effect                                  |\n| ------- | ------- | --------------------------------------- |\n| `wkt`   | yes     | Enables the [`wkt`](docyard:docyard_demo_rs.wkt) module.             |\n| `batch` | no      | Enables experimental batch operations.  |",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::prelude::*;\n\nlet rect = Rect::from_corners(Point::new(0.0, 0.0), Point::new(4.0, 3.0));\nassert_eq!(rect.area(), 12.0);\nassert!(rect.contains(&point!(1, 1)));",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error",
+      "kind": "module",
+      "name": "error",
+      "path": ["docyard_demo_rs", "error"],
+      "parent": "docyard_demo_rs",
+      "order": 0,
+      "summary": "Error types and the crate-wide [`Result`](docyard:docyard_demo_rs.error.Result) alias.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.Result",
+      "kind": "typealias",
+      "name": "Result",
+      "path": ["docyard_demo_rs", "error", "Result"],
+      "parent": "docyard_demo_rs.error",
+      "order": 0,
+      "signature": "pub type Result<T, E = GeometryError> = std::result::Result<T, E>",
+      "type": "std::result::Result<T, E>",
+      "typeParams": [
+        {
+          "name": "T"
+        },
+        {
+          "name": "E",
+          "default": "GeometryError"
+        }
+      ],
+      "summary": "A specialized result type for geometry operations.",
+      "description": "The error type defaults to [`GeometryError`](docyard:docyard_demo_rs.error.GeometryError) and can be overridden,\nwhich is how the parsing functions return [`ParseError`](docyard:docyard_demo_rs.error.ParseError).",
+      "refs": [
+        {
+          "text": "GeometryError",
+          "id": "docyard_demo_rs.error.GeometryError"
+        },
+        {
+          "text": "std::result::Result",
+          "url": "https://doc.rust-lang.org/nightly/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 10
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError",
+      "kind": "enum",
+      "name": "GeometryError",
+      "path": ["docyard_demo_rs", "error", "GeometryError"],
+      "parent": "docyard_demo_rs.error",
+      "order": 1,
+      "modifiers": ["non-exhaustive"],
+      "signature": "pub enum GeometryError",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Display",
+          "relation": "implements"
+        },
+        {
+          "text": "Error",
+          "relation": "implements"
+        },
+        {
+          "text": "From<ParseError>",
+          "relation": "implements"
+        }
+      ],
+      "summary": "The error returned when a geometric construction is impossible.",
+      "description": "The enum is marked `#[non_exhaustive]`, so matches need a wildcard arm.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Circle, Point};\nuse docyard_demo_rs::GeometryError;\n\nlet err = Circle::new(Point::ORIGIN, -1.0).unwrap_err();\nassert_eq!(err, GeometryError::Degenerate);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Display",
+          "url": "https://doc.rust-lang.org/nightly/core/fmt/trait.Display.html"
+        },
+        {
+          "text": "Error",
+          "url": "https://doc.rust-lang.org/nightly/core/error/trait.Error.html"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        },
+        {
+          "text": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 27
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.Degenerate",
+      "kind": "variant",
+      "name": "Degenerate",
+      "path": ["docyard_demo_rs", "error", "GeometryError", "Degenerate"],
+      "parent": "docyard_demo_rs.error.GeometryError",
+      "order": 0,
+      "signature": "Degenerate",
+      "summary": "The shape has no area, such as a circle with a negative radius.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 29
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.TooFewVertices",
+      "kind": "variant",
+      "name": "TooFewVertices",
+      "path": ["docyard_demo_rs", "error", "GeometryError", "TooFewVertices"],
+      "parent": "docyard_demo_rs.error.GeometryError",
+      "order": 1,
+      "signature": "TooFewVertices { required: usize, found: usize }",
+      "summary": "A polygon was given fewer vertices than it needs.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 31
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.TooFewVertices.required",
+      "kind": "field",
+      "name": "required",
+      "path": [
+        "docyard_demo_rs",
+        "error",
+        "GeometryError",
+        "TooFewVertices",
+        "required"
+      ],
+      "parent": "docyard_demo_rs.error.GeometryError.TooFewVertices",
+      "order": 0,
+      "signature": "required: usize",
+      "type": "usize",
+      "summary": "Number of vertices the operation needs.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 33
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.TooFewVertices.found",
+      "kind": "field",
+      "name": "found",
+      "path": [
+        "docyard_demo_rs",
+        "error",
+        "GeometryError",
+        "TooFewVertices",
+        "found"
+      ],
+      "parent": "docyard_demo_rs.error.GeometryError.TooFewVertices",
+      "order": 1,
+      "signature": "found: usize",
+      "type": "usize",
+      "summary": "Number of vertices that were supplied.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 35
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.NotFinite",
+      "kind": "variant",
+      "name": "NotFinite",
+      "path": ["docyard_demo_rs", "error", "GeometryError", "NotFinite"],
+      "parent": "docyard_demo_rs.error.GeometryError",
+      "order": 2,
+      "signature": "NotFinite(f64)",
+      "summary": "A coordinate was infinite or not a number. Holds the bad value.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.NotFinite.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "error", "GeometryError", "NotFinite", "0"],
+      "parent": "docyard_demo_rs.error.GeometryError.NotFinite",
+      "order": 0,
+      "signature": "0: f64",
+      "type": "f64",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.Parse",
+      "kind": "variant",
+      "name": "Parse",
+      "path": ["docyard_demo_rs", "error", "GeometryError", "Parse"],
+      "parent": "docyard_demo_rs.error.GeometryError",
+      "order": 3,
+      "signature": "Parse(ParseError)",
+      "summary": "Text input could not be parsed.",
+      "refs": [
+        {
+          "text": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 40
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.GeometryError.Parse.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "error", "GeometryError", "Parse", "0"],
+      "parent": "docyard_demo_rs.error.GeometryError.Parse",
+      "order": 0,
+      "signature": "0: ParseError",
+      "type": "ParseError",
+      "refs": [
+        {
+          "text": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 40
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.ParseError",
+      "kind": "struct",
+      "name": "ParseError",
+      "path": ["docyard_demo_rs", "error", "ParseError"],
+      "parent": "docyard_demo_rs.error",
+      "order": 2,
+      "signature": "pub struct ParseError",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, PartialEq, Eq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "From<ParseError>",
+          "relation": "implements"
+        },
+        {
+          "text": "Display",
+          "relation": "implements"
+        },
+        {
+          "text": "Error",
+          "relation": "implements"
+        }
+      ],
+      "summary": "The error returned when text does not describe a point or a shape.",
+      "refs": [
+        {
+          "text": "Display",
+          "url": "https://doc.rust-lang.org/nightly/core/fmt/trait.Display.html"
+        },
+        {
+          "text": "Error",
+          "url": "https://doc.rust-lang.org/nightly/core/error/trait.Error.html"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 73
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.ParseError.input",
+      "kind": "field",
+      "name": "input",
+      "path": ["docyard_demo_rs", "error", "ParseError", "input"],
+      "parent": "docyard_demo_rs.error.ParseError",
+      "order": 0,
+      "signature": "pub input: String",
+      "type": "String",
+      "summary": "The text that failed to parse.",
+      "refs": [
+        {
+          "text": "String",
+          "url": "https://doc.rust-lang.org/nightly/alloc/string/struct.String.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 75
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.ParseError.position",
+      "kind": "field",
+      "name": "position",
+      "path": ["docyard_demo_rs", "error", "ParseError", "position"],
+      "parent": "docyard_demo_rs.error.ParseError",
+      "order": 1,
+      "signature": "pub position: usize",
+      "type": "usize",
+      "summary": "Byte offset of the first character that was not understood.",
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 77
+      }
+    },
+    {
+      "id": "docyard_demo_rs.error.ParseError.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "error", "ParseError", "new"],
+      "parent": "docyard_demo_rs.error.ParseError",
+      "order": 2,
+      "modifiers": ["static"],
+      "signature": "pub fn new(input: impl Into<String>, position: usize) -> Self",
+      "params": [
+        {
+          "name": "input",
+          "kind": "positional",
+          "type": "impl Into<String>"
+        },
+        {
+          "name": "position",
+          "kind": "positional",
+          "type": "usize"
+        }
+      ],
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Creates a parse error for `input` at byte offset `position`.",
+      "refs": [
+        {
+          "text": "Into",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.Into.html"
+        },
+        {
+          "text": "String",
+          "url": "https://doc.rust-lang.org/nightly/alloc/string/struct.String.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/error.rs",
+        "line": 82
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index",
+      "kind": "module",
+      "name": "index",
+      "path": ["docyard_demo_rs", "index"],
+      "parent": "docyard_demo_rs",
+      "order": 1,
+      "summary": "Spatial indexes for finding shapes inside a window.",
+      "description": "The module tree is three levels deep on purpose: this module holds the\n[`SpatialIndex`](docyard:docyard_demo_rs.index.SpatialIndex) trait, [`grid`](docyard:docyard_demo_rs.index.grid) holds a fixed-size [`Grid`](docyard:docyard_demo_rs.index.grid.Grid), and\n[`grid::cell`](docyard:docyard_demo_rs.index.grid.cell) holds the [`Cell`](docyard:docyard_demo_rs.index.grid.cell.Cell) buckets the grid is\nmade of.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::index::{Grid, SpatialIndex};\nuse docyard_demo_rs::point;\nuse docyard_demo_rs::shapes::{Circle, Rect};\n\nlet mut grid: Grid<Circle> = Grid::new(point!(0, 0), 10.0);\ngrid.insert(Circle::new(point!(5, 5), 1.0).unwrap()).unwrap();\ngrid.insert(Circle::new(point!(55, 55), 1.0).unwrap()).unwrap();\n\nlet window = Rect::from_corners(point!(0, 0), point!(20, 20));\nassert_eq!(grid.query(&window).count(), 1);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid",
+      "kind": "module",
+      "name": "grid",
+      "path": ["docyard_demo_rs", "index", "grid"],
+      "parent": "docyard_demo_rs.index",
+      "order": 0,
+      "summary": "A uniform grid of buckets.",
+      "description": "The second level of the [`index`](docyard:docyard_demo_rs.index) module tree. The grid\nitself lives here; its buckets are in the nested [`cell`](docyard:docyard_demo_rs.index.grid.cell) module.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell",
+      "kind": "module",
+      "name": "cell",
+      "path": ["docyard_demo_rs", "index", "grid", "cell"],
+      "parent": "docyard_demo_rs.index.grid",
+      "order": 0,
+      "summary": "The buckets of a [`Grid`](docyard:docyard_demo_rs.index.grid.Grid).",
+      "description": "The third level of the [`index`](docyard:docyard_demo_rs.index) module tree, reachable at\n`docyard_demo_rs::index::grid::cell`.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.CellState",
+      "kind": "enum",
+      "name": "CellState",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "CellState"],
+      "parent": "docyard_demo_rs.index.grid.cell",
+      "order": 0,
+      "modifiers": ["non-exhaustive"],
+      "signature": "pub enum CellState",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Eq)]"
+        }
+      ],
+      "summary": "How full a [`Cell`](docyard:docyard_demo_rs.index.grid.cell.Cell) is.",
+      "description": "The enum is `#[non_exhaustive]`, so matches need a wildcard arm. It has a\nunit variant, a tuple variant, and a struct variant.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 12
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.CellState.Empty",
+      "kind": "variant",
+      "name": "Empty",
+      "path": [
+        "docyard_demo_rs",
+        "index",
+        "grid",
+        "cell",
+        "CellState",
+        "Empty"
+      ],
+      "parent": "docyard_demo_rs.index.grid.cell.CellState",
+      "order": 0,
+      "signature": "Empty",
+      "summary": "The cell holds no items.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 14
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.CellState.Occupied",
+      "kind": "variant",
+      "name": "Occupied",
+      "path": [
+        "docyard_demo_rs",
+        "index",
+        "grid",
+        "cell",
+        "CellState",
+        "Occupied"
+      ],
+      "parent": "docyard_demo_rs.index.grid.cell.CellState",
+      "order": 1,
+      "signature": "Occupied(usize)",
+      "summary": "The cell holds this many items and has room for more.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 16
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.CellState.Occupied.0",
+      "kind": "field",
+      "name": "0",
+      "path": [
+        "docyard_demo_rs",
+        "index",
+        "grid",
+        "cell",
+        "CellState",
+        "Occupied",
+        "0"
+      ],
+      "parent": "docyard_demo_rs.index.grid.cell.CellState.Occupied",
+      "order": 0,
+      "signature": "0: usize",
+      "type": "usize",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 16
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.CellState.Full",
+      "kind": "variant",
+      "name": "Full",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "CellState", "Full"],
+      "parent": "docyard_demo_rs.index.grid.cell.CellState",
+      "order": 2,
+      "signature": "Full { capacity: usize }",
+      "summary": "The cell cannot accept another item.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 18
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.CellState.Full.capacity",
+      "kind": "field",
+      "name": "capacity",
+      "path": [
+        "docyard_demo_rs",
+        "index",
+        "grid",
+        "cell",
+        "CellState",
+        "Full",
+        "capacity"
+      ],
+      "parent": "docyard_demo_rs.index.grid.cell.CellState.Full",
+      "order": 0,
+      "signature": "capacity: usize",
+      "type": "usize",
+      "summary": "The most items the cell can hold.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 20
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell",
+      "kind": "struct",
+      "name": "Cell",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell"],
+      "parent": "docyard_demo_rs.index.grid.cell",
+      "order": 1,
+      "signature": "pub struct Cell<T>",
+      "typeParams": [
+        {
+          "name": "T"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, PartialEq)]"
+        }
+      ],
+      "summary": "One bucket of a grid.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::index::grid::cell::{Cell, CellState};\n\nlet mut cell = Cell::new(0, 0);\nassert_eq!(cell.state(), CellState::Empty);\ncell.push('a').unwrap();\nassert_eq!(cell.state(), CellState::Occupied(1));",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 37
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.row",
+      "kind": "field",
+      "name": "row",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "row"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 0,
+      "signature": "pub row: usize",
+      "type": "usize",
+      "summary": "The row of the cell in its grid.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 39
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.col",
+      "kind": "field",
+      "name": "col",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "col"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 1,
+      "signature": "pub col: usize",
+      "type": "usize",
+      "summary": "The column of the cell in its grid.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 41
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.items",
+      "kind": "field",
+      "name": "items",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "items"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 2,
+      "signature": "pub items: Vec<T>",
+      "type": "Vec<T>",
+      "summary": "The items stored in the cell, in insertion order.",
+      "refs": [
+        {
+          "text": "Vec",
+          "url": "https://doc.rust-lang.org/nightly/alloc/vec/struct.Vec.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 43
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.CAPACITY",
+      "kind": "constant",
+      "name": "CAPACITY",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "CAPACITY"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 3,
+      "signature": "pub const CAPACITY: usize",
+      "type": "usize",
+      "value": "16",
+      "summary": "The most items one cell holds.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 48
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "new"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 4,
+      "modifiers": ["const", "static"],
+      "signature": "pub const fn new(row: usize, col: usize) -> Self",
+      "params": [
+        {
+          "name": "row",
+          "kind": "positional",
+          "type": "usize"
+        },
+        {
+          "name": "col",
+          "kind": "positional",
+          "type": "usize"
+        }
+      ],
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Creates an empty cell at the given position in its grid.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 51
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.state",
+      "kind": "method",
+      "name": "state",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "state"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 5,
+      "signature": "pub fn state(&self) -> CellState",
+      "returns": {
+        "type": "CellState"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        }
+      ],
+      "summary": "Reports how full the cell is.",
+      "refs": [
+        {
+          "text": "CellState",
+          "id": "docyard_demo_rs.index.grid.cell.CellState"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 62
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.cell.Cell.push",
+      "kind": "method",
+      "name": "push",
+      "path": ["docyard_demo_rs", "index", "grid", "cell", "Cell", "push"],
+      "parent": "docyard_demo_rs.index.grid.cell.Cell",
+      "order": 6,
+      "signature": "pub fn push(&mut self, item: T) -> Result<(), T>",
+      "params": [
+        {
+          "name": "item",
+          "kind": "positional",
+          "type": "T"
+        }
+      ],
+      "returns": {
+        "type": "Result<(), T>"
+      },
+      "raises": [
+        {
+          "type": "T"
+        }
+      ],
+      "summary": "Adds an item to the cell.",
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns the item unchanged when the cell is already full."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/nightly/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid/cell.rs",
+        "line": 77
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid",
+      "kind": "struct",
+      "name": "Grid",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid"],
+      "parent": "docyard_demo_rs.index.grid",
+      "order": 1,
+      "signature": "pub struct Grid<T, const W: usize = 8, const H: usize = 8> where T: Placed",
+      "typeParams": [
+        {
+          "name": "T",
+          "bound": "Placed"
+        },
+        {
+          "name": "W",
+          "kind": "const",
+          "bound": "usize",
+          "default": "8"
+        },
+        {
+          "name": "H",
+          "kind": "const",
+          "bound": "usize",
+          "default": "8"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "SpatialIndex<'a, T>",
+          "id": "docyard_demo_rs.index.SpatialIndex",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A fixed grid of `W` by `H` square cells covering part of the plane.",
+      "description": "The width and height default to 8 cells, and the element type must have\na position. The grid's geometry is public so callers can draw it; the\ncells are reached through [`Grid::cell`](docyard:docyard_demo_rs.index.grid.Grid.cell).",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::index::Grid;\nuse docyard_demo_rs::point;\nuse docyard_demo_rs::shapes::Circle;\n\nlet mut grid: Grid<Circle, 4, 4> = Grid::new(point!(0, 0), 5.0);\nlet slot = grid.insert(Circle::unit()).unwrap();\nassert_eq!(slot, (0, 0));",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Placed",
+          "id": "docyard_demo_rs.index.Placed"
+        },
+        {
+          "text": "SpatialIndex",
+          "id": "docyard_demo_rs.index.SpatialIndex"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 31
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.origin",
+      "kind": "field",
+      "name": "origin",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "origin"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 0,
+      "signature": "pub origin: Point",
+      "type": "Point",
+      "summary": "The corner with the smallest coordinates.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 36
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.cell_size",
+      "kind": "field",
+      "name": "cell_size",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "cell_size"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 1,
+      "signature": "pub cell_size: f64",
+      "type": "f64",
+      "summary": "The side length of one cell.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.CELLS",
+      "kind": "constant",
+      "name": "CELLS",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "CELLS"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 2,
+      "signature": "pub const CELLS: usize",
+      "type": "usize",
+      "value": "W * H",
+      "summary": "The number of cells in the grid.",
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 47
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "new"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 3,
+      "modifiers": ["static"],
+      "signature": "pub fn new(origin: Point, cell_size: f64) -> Self",
+      "params": [
+        {
+          "name": "origin",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "cell_size",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Creates an empty grid anchored at `origin`.",
+      "sections": [
+        {
+          "kind": "panics",
+          "markdown": "Panics if `cell_size` is not a positive, finite number."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 54
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.bounds",
+      "kind": "method",
+      "name": "bounds",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "bounds"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 4,
+      "signature": "pub fn bounds(&self) -> Rect",
+      "returns": {
+        "type": "Rect"
+      },
+      "summary": "Returns the rectangle the grid covers.",
+      "refs": [
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 70
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.insert",
+      "kind": "method",
+      "name": "insert",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "insert"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 5,
+      "signature": "pub fn insert(&mut self, item: T) -> Result<(usize, usize), T>",
+      "params": [
+        {
+          "name": "item",
+          "kind": "positional",
+          "type": "T"
+        }
+      ],
+      "returns": {
+        "type": "Result<(usize, usize), T>"
+      },
+      "raises": [
+        {
+          "type": "T"
+        }
+      ],
+      "summary": "Stores `item` in the cell that contains its position.",
+      "description": "Returns the `(row, col)` of the cell on success.",
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns the item unchanged if its position lies outside the grid or\nthe target cell is full."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/nightly/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 86
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.grid.Grid.cell",
+      "kind": "method",
+      "name": "cell",
+      "path": ["docyard_demo_rs", "index", "grid", "Grid", "cell"],
+      "parent": "docyard_demo_rs.index.grid.Grid",
+      "order": 6,
+      "signature": "pub fn cell(&self, row: usize, col: usize) -> Option<&Cell<T>>",
+      "params": [
+        {
+          "name": "row",
+          "kind": "positional",
+          "type": "usize"
+        },
+        {
+          "name": "col",
+          "kind": "positional",
+          "type": "usize"
+        }
+      ],
+      "returns": {
+        "type": "Option<&Cell<T>>"
+      },
+      "summary": "Returns the cell at `row` and `col`, or `None` outside the grid.",
+      "refs": [
+        {
+          "text": "Cell",
+          "id": "docyard_demo_rs.index.grid.cell.Cell"
+        },
+        {
+          "text": "Option",
+          "url": "https://doc.rust-lang.org/nightly/core/option/enum.Option.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index/grid.rs",
+        "line": 97
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.Grid",
+      "kind": "struct",
+      "name": "Grid",
+      "path": ["docyard_demo_rs", "index", "Grid"],
+      "parent": "docyard_demo_rs.index",
+      "order": 1,
+      "signature": "pub use crate::index::grid::Grid",
+      "aliasOf": "docyard_demo_rs.index.grid.Grid",
+      "summary": "A fixed grid of `W` by `H` square cells covering part of the plane.",
+      "refs": [
+        {
+          "text": "Grid",
+          "id": "docyard_demo_rs.index.grid.Grid"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 25
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.Placed",
+      "kind": "trait",
+      "name": "Placed",
+      "path": ["docyard_demo_rs", "index", "Placed"],
+      "parent": "docyard_demo_rs.index",
+      "order": 2,
+      "signature": "pub trait Placed: Area",
+      "bases": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area",
+          "relation": "extends"
+        }
+      ],
+      "summary": "A shape that has a single reference position, such as its center.",
+      "description": "Indexes use the position to decide which bucket stores a shape.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 32
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.Placed.position",
+      "kind": "method",
+      "name": "position",
+      "path": ["docyard_demo_rs", "index", "Placed", "position"],
+      "parent": "docyard_demo_rs.index.Placed",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "fn position(&self) -> Point",
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Returns the position used for indexing.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 34
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.SpatialIndex",
+      "kind": "trait",
+      "name": "SpatialIndex",
+      "path": ["docyard_demo_rs", "index", "SpatialIndex"],
+      "parent": "docyard_demo_rs.index",
+      "order": 3,
+      "signature": "pub trait SpatialIndex<'a, T> where T: Placed + 'a",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        },
+        {
+          "name": "T",
+          "bound": "Placed + 'a"
+        }
+      ],
+      "summary": "A collection that finds shapes inside a rectangular window.",
+      "description": "The trait has a lifetime parameter, a `where` clause, an associated type\nthat borrows from the index, an associated constant with a default, and\ndefault methods built on the required ones.",
+      "examples": [
+        {
+          "text": "A minimal implementation that scans a slice:",
+          "code": "use docyard_demo_rs::index::{Placed, SpatialIndex};\nuse docyard_demo_rs::shapes::{Circle, Rect};\n\nstruct Scan<'a>(&'a [Circle]);\n\nimpl<'a> SpatialIndex<'a, Circle> for Scan<'a> {\n    type Query = std::vec::IntoIter<&'a Circle>;\n\n    fn query(&'a self, window: &Rect) -> Self::Query {\n        let hits: Vec<&Circle> = self\n            .0\n            .iter()\n            .filter(|c| window.contains(&c.position()))\n            .collect();\n        hits.into_iter()\n    }\n\n    fn len(&self) -> usize {\n        self.0.len()\n    }\n}\n\nassert!(Scan(&[]).is_empty());",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Placed",
+          "id": "docyard_demo_rs.index.Placed"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 84
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.SpatialIndex.Query",
+      "kind": "typealias",
+      "subkind": "associated",
+      "name": "Query",
+      "path": ["docyard_demo_rs", "index", "SpatialIndex", "Query"],
+      "parent": "docyard_demo_rs.index.SpatialIndex",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "type Query: Iterator<Item = &'a T>",
+      "summary": "The iterator returned by [`query`](docyard:docyard_demo_rs.index.SpatialIndex.query).",
+      "refs": [
+        {
+          "text": "Iterator",
+          "url": "https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 89
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.SpatialIndex.NAME",
+      "kind": "constant",
+      "name": "NAME",
+      "path": ["docyard_demo_rs", "index", "SpatialIndex", "NAME"],
+      "parent": "docyard_demo_rs.index.SpatialIndex",
+      "order": 1,
+      "modifiers": ["default"],
+      "signature": "const NAME: &'static str",
+      "type": "&'static str",
+      "value": "\"spatial index\"",
+      "summary": "A short name used in diagnostics.",
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 92
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.SpatialIndex.query",
+      "kind": "method",
+      "name": "query",
+      "path": ["docyard_demo_rs", "index", "SpatialIndex", "query"],
+      "parent": "docyard_demo_rs.index.SpatialIndex",
+      "order": 2,
+      "modifiers": ["abstract"],
+      "signature": "fn query(&'a self, window: &Rect) -> Self::Query",
+      "params": [
+        {
+          "name": "window",
+          "kind": "positional",
+          "type": "&Rect"
+        }
+      ],
+      "returns": {
+        "type": "Self::Query"
+      },
+      "summary": "Returns the shapes whose position lies inside `window`.",
+      "refs": [
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 95
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.SpatialIndex.len",
+      "kind": "method",
+      "name": "len",
+      "path": ["docyard_demo_rs", "index", "SpatialIndex", "len"],
+      "parent": "docyard_demo_rs.index.SpatialIndex",
+      "order": 3,
+      "modifiers": ["abstract"],
+      "signature": "fn len(&self) -> usize",
+      "returns": {
+        "type": "usize"
+      },
+      "summary": "Returns the number of stored shapes.",
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 98
+      }
+    },
+    {
+      "id": "docyard_demo_rs.index.SpatialIndex.is_empty",
+      "kind": "method",
+      "name": "is_empty",
+      "path": ["docyard_demo_rs", "index", "SpatialIndex", "is_empty"],
+      "parent": "docyard_demo_rs.index.SpatialIndex",
+      "order": 4,
+      "modifiers": ["default"],
+      "signature": "fn is_empty(&self) -> bool",
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Reports whether the index stores no shapes.",
+      "source": {
+        "file": "fixtures/rust/src/index.rs",
+        "line": 101
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops",
+      "kind": "module",
+      "name": "ops",
+      "path": ["docyard_demo_rs", "ops"],
+      "parent": "docyard_demo_rs",
+      "order": 2,
+      "summary": "Free functions over points and shapes.",
+      "description": "The functions cover the qualifiers a signature can carry (`const`,\n`async`, `unsafe`, `extern \"C\"`), generics with inline bounds and\n`where` clauses, explicit lifetimes, `impl Trait` in argument and\nreturn position, and the conventional documentation sections\n`# Examples`, `# Errors`, `# Panics`, and `# Safety`.",
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.distance",
+      "kind": "function",
+      "name": "distance",
+      "path": ["docyard_demo_rs", "ops", "distance"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 0,
+      "signature": "pub fn distance(a: &Point, b: &Point) -> f64",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "&Point"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the Euclidean distance between two points.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::distance;\nuse docyard_demo_rs::point;\n\nassert_eq!(distance(&point!(0, 0), &point!(3, 4)), 5.0);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 23
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.dist",
+      "kind": "function",
+      "name": "dist",
+      "path": ["docyard_demo_rs", "ops", "dist"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 1,
+      "signature": "pub fn dist(a: &Point, b: &Point) -> f64",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "&Point"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "deprecated": {
+        "since": "0.2.0",
+        "message": "use [`distance`](docyard:docyard_demo_rs.ops.distance) instead",
+        "replacement": "docyard_demo_rs.ops.distance"
+      },
+      "summary": "Returns the Euclidean distance between two points.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 29
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.square",
+      "kind": "function",
+      "name": "square",
+      "path": ["docyard_demo_rs", "ops", "square"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 2,
+      "modifiers": ["const"],
+      "signature": "pub const fn square(x: f64) -> f64",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns `x` multiplied by itself. A `const fn`, usable in constants.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::square;\n\nconst AREA: f64 = square(1.5);\nassert_eq!(AREA, 2.25);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 43
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.lerp",
+      "kind": "function",
+      "name": "lerp",
+      "path": ["docyard_demo_rs", "ops", "lerp"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 3,
+      "signature": "pub fn lerp(a: Point, b: Point, t: f64) -> Point",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "t",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        }
+      ],
+      "summary": "Interpolates linearly between two points.",
+      "description": "`t = 0` gives `a` and `t = 1` gives `b`. Values outside that range\nextrapolate along the same line.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 52
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.clamp_to",
+      "kind": "function",
+      "name": "clamp_to",
+      "path": ["docyard_demo_rs", "ops", "clamp_to"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 4,
+      "signature": "pub fn clamp_to<T: Scalar>(value: T, low: T, high: T) -> T",
+      "typeParams": [
+        {
+          "name": "T",
+          "bound": "Scalar"
+        }
+      ],
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "T"
+        },
+        {
+          "name": "low",
+          "kind": "positional",
+          "type": "T"
+        },
+        {
+          "name": "high",
+          "kind": "positional",
+          "type": "T"
+        }
+      ],
+      "returns": {
+        "type": "T"
+      },
+      "summary": "Clamps a value to the closed range from `low` to `high`.",
+      "description": "A generic function with an inline trait bound.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::clamp_to;\n\nassert_eq!(clamp_to(15, 0, 10), 10);\nassert_eq!(clamp_to(-0.5, 0.0, 1.0), 0.0);",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "panics",
+          "markdown": "Panics if `low` is greater than `high`."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Scalar",
+          "id": "docyard_demo_rs.units.Scalar"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 72
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.centroid",
+      "kind": "function",
+      "name": "centroid",
+      "path": ["docyard_demo_rs", "ops", "centroid"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 5,
+      "signature": "pub fn centroid<'a, I>(points: I) -> Option<Point> where I: IntoIterator<Item = &'a Point>",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        },
+        {
+          "name": "I",
+          "bound": "IntoIterator<Item = &'a Point>"
+        }
+      ],
+      "params": [
+        {
+          "name": "points",
+          "kind": "positional",
+          "type": "I"
+        }
+      ],
+      "returns": {
+        "type": "Option<Point>"
+      },
+      "summary": "Returns the mean position of a set of points, or `None` if the set is empty.",
+      "description": "A generic function with an explicit lifetime and a `where` clause. It\naccepts anything that iterates over point references.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::centroid;\nuse docyard_demo_rs::{point, points};\n\nlet square = points![(0, 0), (2, 0), (2, 2), (0, 2)];\nassert_eq!(centroid(&square), Some(point!(1, 1)));\nassert_eq!(centroid(&[]), None);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "IntoIterator",
+          "url": "https://doc.rust-lang.org/nightly/core/iter/traits/collect/trait.IntoIterator.html"
+        },
+        {
+          "text": "Option",
+          "url": "https://doc.rust-lang.org/nightly/core/option/enum.Option.html"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 99
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.bounding_box",
+      "kind": "function",
+      "name": "bounding_box",
+      "path": ["docyard_demo_rs", "ops", "bounding_box"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 6,
+      "signature": "pub fn bounding_box(points: &[Point]) -> Result<Rect>",
+      "params": [
+        {
+          "name": "points",
+          "kind": "positional",
+          "type": "&[Point]"
+        }
+      ],
+      "returns": {
+        "type": "Result<Rect>"
+      },
+      "raises": [
+        {
+          "type": "GeometryError::TooFewVertices",
+          "id": "docyard_demo_rs.error.GeometryError.TooFewVertices"
+        },
+        {
+          "type": "GeometryError::NotFinite",
+          "id": "docyard_demo_rs.error.GeometryError.NotFinite"
+        }
+      ],
+      "summary": "Returns the smallest axis-aligned rectangle that contains every point.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::bounding_box;\nuse docyard_demo_rs::points;\n\nlet bounds = bounding_box(&points![(1, 5), (4, 2), (3, 3)])?;\nassert_eq!(bounds.size.width, 3.0);\nassert_eq!(bounds.size.height, 3.0);",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns [`GeometryError::TooFewVertices`](docyard:docyard_demo_rs.error.GeometryError.TooFewVertices) if `points` is empty, and\n[`GeometryError::NotFinite`](docyard:docyard_demo_rs.error.GeometryError.NotFinite) if a coordinate is infinite or not a\nnumber."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        },
+        {
+          "text": "Result",
+          "id": "docyard_demo_rs.error.Result"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 130
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.total_area",
+      "kind": "function",
+      "name": "total_area",
+      "path": ["docyard_demo_rs", "ops", "total_area"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 7,
+      "signature": "pub fn total_area(shapes: &[&dyn Area]) -> f64",
+      "params": [
+        {
+          "name": "shapes",
+          "kind": "positional",
+          "type": "&[&dyn Area]"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the summed area of a mixed list of shapes.",
+      "description": "Takes trait objects, so the shapes may have different types.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 147
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.largest",
+      "kind": "function",
+      "name": "largest",
+      "path": ["docyard_demo_rs", "ops", "largest"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 8,
+      "signature": "pub fn largest<S>(shapes: &[S]) -> Option<&S> where S: Area",
+      "typeParams": [
+        {
+          "name": "S",
+          "bound": "Area"
+        }
+      ],
+      "params": [
+        {
+          "name": "shapes",
+          "kind": "positional",
+          "type": "&[S]"
+        }
+      ],
+      "returns": {
+        "type": "Option<&S>"
+      },
+      "summary": "Returns the shape with the largest area, or `None` if the slice is empty.",
+      "description": "The returned reference borrows from the slice.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        },
+        {
+          "text": "Option",
+          "url": "https://doc.rust-lang.org/nightly/core/option/enum.Option.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 155
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.translate_all",
+      "kind": "function",
+      "name": "translate_all",
+      "path": ["docyard_demo_rs", "ops", "translate_all"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 9,
+      "signature": "pub fn translate_all<'a>(points: &'a [Point], offset: Vector) -> impl Iterator<Item = Point> + 'a",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "params": [
+        {
+          "name": "points",
+          "kind": "positional",
+          "type": "&'a [Point]"
+        },
+        {
+          "name": "offset",
+          "kind": "positional",
+          "type": "Vector"
+        }
+      ],
+      "returns": {
+        "type": "impl Iterator<Item = Point> + 'a"
+      },
+      "summary": "Returns a lazy iterator over the points shifted by `offset`.",
+      "description": "The return type is `impl Trait`, and the iterator borrows `points`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::translate_all;\nuse docyard_demo_rs::shapes::Vector;\nuse docyard_demo_rs::{point, points};\n\nlet moved: Vec<_> = translate_all(&points![(0, 0), (1, 1)], Vector(1.0, 0.0)).collect();\nassert_eq!(moved, [point!(1, 0), point!(2, 1)]);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Iterator",
+          "url": "https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 178
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.sort_by_key",
+      "kind": "function",
+      "name": "sort_by_key",
+      "path": ["docyard_demo_rs", "ops", "sort_by_key"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 10,
+      "signature": "pub fn sort_by_key<F>(points: &mut [Point], key: F) where F: FnMut(&Point) -> f64",
+      "typeParams": [
+        {
+          "name": "F",
+          "bound": "FnMut(&Point) -> f64"
+        }
+      ],
+      "params": [
+        {
+          "name": "points",
+          "kind": "positional",
+          "type": "&mut [Point]"
+        },
+        {
+          "name": "key",
+          "kind": "positional",
+          "type": "F"
+        }
+      ],
+      "summary": "Sorts points in place by a caller-supplied key.",
+      "description": "The key is a closure bound by `FnMut`, so it may keep state between\ncalls.",
+      "refs": [
+        {
+          "text": "FnMut",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/function/trait.FnMut.html"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 186
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.load_points",
+      "kind": "function",
+      "name": "load_points",
+      "path": ["docyard_demo_rs", "ops", "load_points"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 11,
+      "modifiers": ["async"],
+      "signature": "pub async fn load_points(text: impl AsRef<str>) -> Result<Vec<Point>, ParseError>",
+      "params": [
+        {
+          "name": "text",
+          "kind": "positional",
+          "type": "impl AsRef<str>"
+        }
+      ],
+      "returns": {
+        "type": "Result<Vec<Point>, ParseError>"
+      },
+      "raises": [
+        {
+          "type": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        }
+      ],
+      "summary": "Parses points from text, one `(x, y)` pair per line.",
+      "description": "An `async fn`. Blank lines are skipped. The function awaits nothing\nitself, so it runs on any executor.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::load_points;\n\nlet points = block_on(load_points(\"(0, 0)\\n\\n(3, 4)\"))?;\nassert_eq!(points.len(), 2);",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns the [`ParseError`](docyard:docyard_demo_rs.error.ParseError) of the first line that is not a point."
+        }
+      ],
+      "refs": [
+        {
+          "text": "AsRef",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.AsRef.html"
+        },
+        {
+          "text": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Result",
+          "id": "docyard_demo_rs.error.Result"
+        },
+        {
+          "text": "Vec",
+          "url": "https://doc.rust-lang.org/nightly/alloc/vec/struct.Vec.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 220
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.points_from_raw",
+      "kind": "function",
+      "name": "points_from_raw",
+      "path": ["docyard_demo_rs", "ops", "points_from_raw"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 12,
+      "modifiers": ["unsafe"],
+      "signature": "pub unsafe fn points_from_raw<'a>(ptr: *const Point, len: usize) -> &'a [Point]",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "params": [
+        {
+          "name": "ptr",
+          "kind": "positional",
+          "type": "*const Point"
+        },
+        {
+          "name": "len",
+          "kind": "positional",
+          "type": "usize"
+        }
+      ],
+      "returns": {
+        "type": "&'a [Point]"
+      },
+      "summary": "Views a raw pointer and a length as a slice of points.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::ops::points_from_raw;\nuse docyard_demo_rs::points;\n\nlet owned = points![(1, 2), (3, 4)];\n// SAFETY: the pointer and length come from a live `Vec`.\nlet view = unsafe { points_from_raw(owned.as_ptr(), owned.len()) };\nassert_eq!(view, owned.as_slice());",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "safety",
+          "markdown": "The caller must guarantee all of the following.\n\n- `ptr` is non-null, aligned, and points to `len` initialized points.\n- The memory is not mutated for the lifetime `'a`.\n- `len * size_of::<Point>()` does not exceed `isize::MAX`."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 249
+      }
+    },
+    {
+      "id": "docyard_demo_rs.ops.geo_distance",
+      "kind": "function",
+      "name": "geo_distance",
+      "path": ["docyard_demo_rs", "ops", "geo_distance"],
+      "parent": "docyard_demo_rs.ops",
+      "order": 13,
+      "modifiers": ["extern"],
+      "signature": "pub extern \"C\" fn geo_distance(ax: f64, ay: f64, bx: f64, by: f64) -> f64",
+      "params": [
+        {
+          "name": "ax",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "ay",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "bx",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "by",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the distance between `(ax, ay)` and `(bx, by)`.",
+      "description": "An `extern \"C\"` function, callable from C with plain `double`\narguments.",
+      "source": {
+        "file": "fixtures/rust/src/ops.rs",
+        "line": 258
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes",
+      "kind": "module",
+      "name": "shapes",
+      "path": ["docyard_demo_rs", "shapes"],
+      "parent": "docyard_demo_rs",
+      "order": 3,
+      "summary": "Points, vectors, and shapes.",
+      "description": "The module covers every struct flavor (named fields in [`Point`](docyard:docyard_demo_rs.shapes.Point), tuple\nfields in [`Vector`](docyard:docyard_demo_rs.shapes.Vector), no fields in [`Origin`](docyard:docyard_demo_rs.shapes.Origin)), enums with unit, tuple,\nand struct variants ([`Shape`](docyard:docyard_demo_rs.shapes.Shape)), an enum with explicit discriminants\n([`Quadrant`](docyard:docyard_demo_rs.shapes.Quadrant)), a union ([`RawCoord`](docyard:docyard_demo_rs.shapes.RawCoord)), and several traits.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon",
+      "kind": "module",
+      "name": "polygon",
+      "path": ["docyard_demo_rs", "shapes", "polygon"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 0,
+      "summary": "Polygons that borrow their vertices.",
+      "description": "[`Polygon`](docyard:docyard_demo_rs.shapes.polygon.Polygon) carries a lifetime parameter, and [`Edges`](docyard:docyard_demo_rs.shapes.polygon.Edges) is the iterator\nits [`edges`](docyard:docyard_demo_rs.shapes.polygon.Polygon.edges) method returns.",
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Polygon",
+      "kind": "struct",
+      "name": "Polygon",
+      "path": ["docyard_demo_rs", "shapes", "polygon", "Polygon"],
+      "parent": "docyard_demo_rs.shapes.polygon",
+      "order": 0,
+      "signature": "pub struct Polygon<'a>",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Area for Polygon<'_>",
+          "id": "docyard_demo_rs.shapes.Area",
+          "relation": "implements"
+        },
+        {
+          "text": "Bounded for Polygon<'_>",
+          "id": "docyard_demo_rs.shapes.Bounded",
+          "relation": "implements"
+        },
+        {
+          "text": "IntoIterator",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A simple polygon over a borrowed slice of vertices.",
+      "description": "The lifetime `'a` ties the polygon to the slice it was created from.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::points;\nuse docyard_demo_rs::shapes::{Area, Polygon};\n\nlet vertices = points![(0, 0), (4, 0), (0, 3)];\nlet triangle = Polygon::new(&vertices)?;\nassert_eq!(triangle.area(), 6.0);\nassert_eq!(triangle.perimeter(), 12.0);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        },
+        {
+          "text": "Bounded",
+          "id": "docyard_demo_rs.shapes.Bounded"
+        },
+        {
+          "text": "IntoIterator",
+          "url": "https://doc.rust-lang.org/nightly/core/iter/traits/collect/trait.IntoIterator.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 26
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Polygon.MIN_VERTICES",
+      "kind": "constant",
+      "name": "MIN_VERTICES",
+      "path": [
+        "docyard_demo_rs",
+        "shapes",
+        "polygon",
+        "Polygon",
+        "MIN_VERTICES"
+      ],
+      "parent": "docyard_demo_rs.shapes.polygon.Polygon",
+      "order": 0,
+      "signature": "pub const MIN_VERTICES: usize",
+      "type": "usize",
+      "value": "3",
+      "summary": "Fewest vertices a polygon can have.",
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 32
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Polygon.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "shapes", "polygon", "Polygon", "new"],
+      "parent": "docyard_demo_rs.shapes.polygon.Polygon",
+      "order": 1,
+      "modifiers": ["static"],
+      "signature": "pub fn new(vertices: &'a [Point]) -> Result<Self>",
+      "params": [
+        {
+          "name": "vertices",
+          "kind": "positional",
+          "type": "&'a [Point]"
+        }
+      ],
+      "returns": {
+        "type": "Result<Self>"
+      },
+      "raises": [
+        {
+          "type": "GeometryError::TooFewVertices",
+          "id": "docyard_demo_rs.error.GeometryError.TooFewVertices"
+        }
+      ],
+      "summary": "Creates a polygon from its vertices, listed in order around the boundary.",
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns [`GeometryError::TooFewVertices`](docyard:docyard_demo_rs.error.GeometryError.TooFewVertices) if the slice holds fewer\nthan [`MIN_VERTICES`](docyard:docyard_demo_rs.shapes.polygon.Polygon.MIN_VERTICES) points."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Result",
+          "id": "docyard_demo_rs.error.Result"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 41
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Polygon.vertices",
+      "kind": "method",
+      "name": "vertices",
+      "path": ["docyard_demo_rs", "shapes", "polygon", "Polygon", "vertices"],
+      "parent": "docyard_demo_rs.shapes.polygon.Polygon",
+      "order": 2,
+      "signature": "pub fn vertices(&self) -> &'a [Point]",
+      "returns": {
+        "type": "&'a [Point]"
+      },
+      "summary": "Returns the vertices the polygon was created from.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 52
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Polygon.edges",
+      "kind": "method",
+      "name": "edges",
+      "path": ["docyard_demo_rs", "shapes", "polygon", "Polygon", "edges"],
+      "parent": "docyard_demo_rs.shapes.polygon.Polygon",
+      "order": 3,
+      "signature": "pub fn edges(&self) -> Edges<'a>",
+      "returns": {
+        "type": "Edges<'a>"
+      },
+      "summary": "Returns an iterator over the edges, each as a pair of end points.",
+      "description": "The last edge closes the polygon by joining the last vertex to the\nfirst.",
+      "refs": [
+        {
+          "text": "Edges",
+          "id": "docyard_demo_rs.shapes.polygon.Edges"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 60
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Polygon.signed_area",
+      "kind": "method",
+      "name": "signed_area",
+      "path": [
+        "docyard_demo_rs",
+        "shapes",
+        "polygon",
+        "Polygon",
+        "signed_area"
+      ],
+      "parent": "docyard_demo_rs.shapes.polygon.Polygon",
+      "order": 4,
+      "signature": "pub fn signed_area(&self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the signed area: positive for counterclockwise vertex order, negative for clockwise order.",
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.polygon.Edges",
+      "kind": "struct",
+      "name": "Edges",
+      "path": ["docyard_demo_rs", "shapes", "polygon", "Edges"],
+      "parent": "docyard_demo_rs.shapes.polygon",
+      "order": 1,
+      "signature": "pub struct Edges<'a>",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Iterator for Edges<'_>",
+          "relation": "implements"
+        },
+        {
+          "text": "ExactSizeIterator for Edges<'_>",
+          "relation": "implements"
+        }
+      ],
+      "summary": "An iterator over the edges of a [`Polygon`](docyard:docyard_demo_rs.shapes.polygon.Polygon).",
+      "description": "Created by [`Polygon::edges`](docyard:docyard_demo_rs.shapes.polygon.Polygon.edges).",
+      "refs": [
+        {
+          "text": "ExactSizeIterator",
+          "url": "https://doc.rust-lang.org/nightly/core/iter/traits/exact_size/trait.ExactSizeIterator.html"
+        },
+        {
+          "text": "Iterator",
+          "url": "https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes/polygon.rs",
+        "line": 115
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Polygon",
+      "kind": "struct",
+      "name": "Polygon",
+      "path": ["docyard_demo_rs", "shapes", "Polygon"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 1,
+      "signature": "pub use crate::shapes::polygon::Polygon",
+      "aliasOf": "docyard_demo_rs.shapes.polygon.Polygon",
+      "summary": "A simple polygon over a borrowed slice of vertices.",
+      "refs": [
+        {
+          "text": "Polygon",
+          "id": "docyard_demo_rs.shapes.polygon.Polygon"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 17
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point",
+      "kind": "struct",
+      "name": "Point",
+      "path": ["docyard_demo_rs", "shapes", "Point"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 2,
+      "signature": "pub struct Point",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Add<Vector>",
+          "relation": "implements"
+        },
+        {
+          "text": "Sub",
+          "relation": "implements"
+        },
+        {
+          "text": "From<(f64, f64)>",
+          "relation": "implements"
+        },
+        {
+          "text": "From<Origin>",
+          "relation": "implements"
+        },
+        {
+          "text": "Display",
+          "relation": "implements"
+        },
+        {
+          "text": "FromStr",
+          "relation": "implements"
+        },
+        {
+          "text": "Pod",
+          "id": "docyard_demo_rs.shapes.Pod",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A location in the plane. A struct with named public fields.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Point, Vector};\n\nlet a = Point::new(1.0, 2.0);\nlet b = a + Vector(3.0, 4.0);\nassert_eq!(b, Point::new(4.0, 6.0));\nassert_eq!(a.distance_to(&b), 5.0);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Add",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Add.html"
+        },
+        {
+          "text": "Display",
+          "url": "https://doc.rust-lang.org/nightly/core/fmt/trait.Display.html"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        },
+        {
+          "text": "FromStr",
+          "url": "https://doc.rust-lang.org/nightly/core/str/traits/trait.FromStr.html"
+        },
+        {
+          "text": "Origin",
+          "id": "docyard_demo_rs.shapes.Origin"
+        },
+        {
+          "text": "Pod",
+          "id": "docyard_demo_rs.shapes.Pod"
+        },
+        {
+          "text": "Sub",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Sub.html"
+        },
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 32
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.x",
+      "kind": "field",
+      "name": "x",
+      "path": ["docyard_demo_rs", "shapes", "Point", "x"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 0,
+      "signature": "pub x: f64",
+      "type": "f64",
+      "summary": "Horizontal coordinate.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 34
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.y",
+      "kind": "field",
+      "name": "y",
+      "path": ["docyard_demo_rs", "shapes", "Point", "y"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 1,
+      "signature": "pub y: f64",
+      "type": "f64",
+      "summary": "Vertical coordinate.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 36
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.ORIGIN",
+      "kind": "constant",
+      "name": "ORIGIN",
+      "path": ["docyard_demo_rs", "shapes", "Point", "ORIGIN"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 2,
+      "signature": "pub const ORIGIN: Point",
+      "type": "Point",
+      "value": "Point { x: 0.0, y: 0.0 }",
+      "summary": "The point at `(0, 0)`. An associated constant.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 41
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "shapes", "Point", "new"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 3,
+      "modifiers": ["const", "static"],
+      "signature": "pub const fn new(x: f64, y: f64) -> Point",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "y",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Creates a point from its coordinates. A `const fn`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::Point;\n\nconst CORNER: Point = Point::new(4.0, 3.0);\nassert_eq!(CORNER.x, 4.0);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 53
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.try_new",
+      "kind": "method",
+      "name": "try_new",
+      "path": ["docyard_demo_rs", "shapes", "Point", "try_new"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 4,
+      "modifiers": ["static"],
+      "signature": "pub fn try_new(x: f64, y: f64) -> Result<Point>",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "y",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Result<Point>"
+      },
+      "raises": [
+        {
+          "type": "GeometryError::NotFinite",
+          "id": "docyard_demo_rs.error.GeometryError.NotFinite"
+        }
+      ],
+      "summary": "Creates a point after checking that both coordinates are finite.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::Point;\n\nassert!(Point::try_new(1.0, 2.0).is_ok());\nassert!(Point::try_new(f64::NAN, 2.0).is_err());",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns [`GeometryError::NotFinite`](docyard:docyard_demo_rs.error.GeometryError.NotFinite) with the offending value if a\ncoordinate is infinite or not a number."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Result",
+          "id": "docyard_demo_rs.error.Result"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 72
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.distance_to",
+      "kind": "method",
+      "name": "distance_to",
+      "path": ["docyard_demo_rs", "shapes", "Point", "distance_to"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 5,
+      "signature": "pub fn distance_to(&self, other: &Point) -> f64",
+      "params": [
+        {
+          "name": "other",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the Euclidean distance to another point.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 82
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.midpoint",
+      "kind": "method",
+      "name": "midpoint",
+      "path": ["docyard_demo_rs", "shapes", "Point", "midpoint"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 6,
+      "signature": "pub fn midpoint(&self, other: &Point) -> Point",
+      "params": [
+        {
+          "name": "other",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "Point"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        }
+      ],
+      "summary": "Returns the point halfway between `self` and `other`.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 88
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.dist",
+      "kind": "method",
+      "name": "dist",
+      "path": ["docyard_demo_rs", "shapes", "Point", "dist"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 7,
+      "signature": "pub fn dist(&self, other: &Point) -> f64",
+      "params": [
+        {
+          "name": "other",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "deprecated": {
+        "since": "0.2.0",
+        "message": "use [`distance_to`](docyard:docyard_demo_rs.shapes.Point.distance_to) instead",
+        "replacement": "docyard_demo_rs.shapes.Point.distance_to"
+      },
+      "summary": "Returns the Euclidean distance to another point.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 94
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.sub",
+      "kind": "method",
+      "name": "sub",
+      "path": ["docyard_demo_rs", "shapes", "Point", "sub"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 8,
+      "modifiers": ["override"],
+      "signature": "fn sub(self, rhs: Point) -> Vector",
+      "params": [
+        {
+          "name": "rhs",
+          "kind": "positional",
+          "type": "Point"
+        }
+      ],
+      "returns": {
+        "type": "Vector"
+      },
+      "summary": "Returns the vector that points from `rhs` to `self`.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 111
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Point.from_str",
+      "kind": "method",
+      "name": "from_str",
+      "path": ["docyard_demo_rs", "shapes", "Point", "from_str"],
+      "parent": "docyard_demo_rs.shapes.Point",
+      "order": 9,
+      "modifiers": ["override", "static"],
+      "signature": "fn from_str(s: &str) -> Result<Self, Self::Err>",
+      "params": [
+        {
+          "name": "s",
+          "kind": "positional",
+          "type": "&str"
+        }
+      ],
+      "returns": {
+        "type": "Result<Self, Self::Err>"
+      },
+      "raises": [
+        {
+          "type": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        }
+      ],
+      "summary": "Parses text of the form `(x, y)`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::Point;\n\nlet p: Point = \"(1.5, -2)\".parse().unwrap();\nassert_eq!(p, Point::new(1.5, -2.0));",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns a [`ParseError`](docyard:docyard_demo_rs.error.ParseError) if the parentheses or the comma are\nmissing, or if a coordinate is not a number."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/nightly/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 152
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Vector",
+      "kind": "struct",
+      "subkind": "tuple",
+      "name": "Vector",
+      "path": ["docyard_demo_rs", "shapes", "Vector"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 3,
+      "signature": "pub struct Vector",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Add<Vector>",
+          "relation": "implements"
+        },
+        {
+          "text": "Mul<f64>",
+          "relation": "implements"
+        },
+        {
+          "text": "Neg",
+          "relation": "implements"
+        },
+        {
+          "text": "Pod",
+          "id": "docyard_demo_rs.shapes.Pod",
+          "relation": "implements"
+        },
+        {
+          "text": "Transform<Vector>",
+          "id": "docyard_demo_rs.transform.Transform",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A displacement in the plane. A tuple struct with two public fields.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::Vector;\n\nlet v = Vector(3.0, 4.0);\nassert_eq!(v.length(), 5.0);\nassert_eq!((v * 2.0).length(), 10.0);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Add",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Add.html"
+        },
+        {
+          "text": "Mul",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Mul.html"
+        },
+        {
+          "text": "Neg",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Neg.html"
+        },
+        {
+          "text": "Pod",
+          "id": "docyard_demo_rs.shapes.Pod"
+        },
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 182
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Vector.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "shapes", "Vector", "0"],
+      "parent": "docyard_demo_rs.shapes.Vector",
+      "order": 0,
+      "signature": "pub 0: f64",
+      "type": "f64",
+      "summary": "Horizontal component.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 184
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Vector.1",
+      "kind": "field",
+      "name": "1",
+      "path": ["docyard_demo_rs", "shapes", "Vector", "1"],
+      "parent": "docyard_demo_rs.shapes.Vector",
+      "order": 1,
+      "signature": "pub 1: f64",
+      "type": "f64",
+      "summary": "Vertical component.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 186
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Vector.length",
+      "kind": "method",
+      "name": "length",
+      "path": ["docyard_demo_rs", "shapes", "Vector", "length"],
+      "parent": "docyard_demo_rs.shapes.Vector",
+      "order": 2,
+      "signature": "pub fn length(self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the Euclidean length.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 191
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Vector.dot",
+      "kind": "method",
+      "name": "dot",
+      "path": ["docyard_demo_rs", "shapes", "Vector", "dot"],
+      "parent": "docyard_demo_rs.shapes.Vector",
+      "order": 3,
+      "signature": "pub fn dot(self, other: Vector) -> f64",
+      "params": [
+        {
+          "name": "other",
+          "kind": "positional",
+          "type": "Vector"
+        }
+      ],
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the dot product with another vector.",
+      "refs": [
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 196
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Vector.normalized",
+      "kind": "method",
+      "name": "normalized",
+      "path": ["docyard_demo_rs", "shapes", "Vector", "normalized"],
+      "parent": "docyard_demo_rs.shapes.Vector",
+      "order": 4,
+      "signature": "pub fn normalized(self) -> Vector",
+      "returns": {
+        "type": "Vector"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        },
+        {
+          "name": "track_caller",
+          "text": "#[track_caller]"
+        }
+      ],
+      "summary": "Returns a vector of length one that points the same way.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::Vector;\n\nassert_eq!(Vector(0.0, 2.0).normalized(), Vector(0.0, 1.0));",
+          "language": "rust"
+        },
+        {
+          "code": "use docyard_demo_rs::shapes::Vector;\n\nlet _ = Vector(0.0, 0.0).normalized();",
+          "language": "rust",
+          "flags": ["should-panic"]
+        }
+      ],
+      "sections": [
+        {
+          "kind": "panics",
+          "markdown": "Panics if the vector has zero length."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 221
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Origin",
+      "kind": "struct",
+      "subkind": "unit",
+      "name": "Origin",
+      "path": ["docyard_demo_rs", "shapes", "Origin"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 4,
+      "signature": "pub struct Origin",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "From<Origin>",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A marker for the point at `(0, 0)`. A unit struct.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Origin, Point};\n\nassert_eq!(Point::from(Origin), Point::ORIGIN);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 254
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Size",
+      "kind": "struct",
+      "name": "Size",
+      "path": ["docyard_demo_rs", "shapes", "Size"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 5,
+      "signature": "pub struct Size",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Default)]"
+        }
+      ],
+      "summary": "The width and height of an axis-aligned box.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 258
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Size.width",
+      "kind": "field",
+      "name": "width",
+      "path": ["docyard_demo_rs", "shapes", "Size", "width"],
+      "parent": "docyard_demo_rs.shapes.Size",
+      "order": 0,
+      "signature": "pub width: f64",
+      "type": "f64",
+      "summary": "Horizontal extent.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 260
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Size.height",
+      "kind": "field",
+      "name": "height",
+      "path": ["docyard_demo_rs", "shapes", "Size", "height"],
+      "parent": "docyard_demo_rs.shapes.Size",
+      "order": 1,
+      "signature": "pub height: f64",
+      "type": "f64",
+      "summary": "Vertical extent.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 262
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect",
+      "kind": "struct",
+      "name": "Rect",
+      "path": ["docyard_demo_rs", "shapes", "Rect"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 6,
+      "signature": "pub struct Rect",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Placed",
+          "id": "docyard_demo_rs.index.Placed",
+          "relation": "implements"
+        },
+        {
+          "text": "From<Rect>",
+          "relation": "implements"
+        },
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area",
+          "relation": "implements"
+        },
+        {
+          "text": "Bounded",
+          "id": "docyard_demo_rs.shapes.Bounded",
+          "relation": "implements"
+        }
+      ],
+      "summary": "An axis-aligned rectangle.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        },
+        {
+          "text": "Bounded",
+          "id": "docyard_demo_rs.shapes.Bounded"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        },
+        {
+          "text": "Placed",
+          "id": "docyard_demo_rs.index.Placed"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 267
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.origin",
+      "kind": "field",
+      "name": "origin",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "origin"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 0,
+      "signature": "pub origin: Point",
+      "type": "Point",
+      "summary": "The corner with the smallest coordinates.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 269
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.size",
+      "kind": "field",
+      "name": "size",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "size"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 1,
+      "signature": "pub size: Size",
+      "type": "Size",
+      "summary": "The extent along both axes.",
+      "refs": [
+        {
+          "text": "Size",
+          "id": "docyard_demo_rs.shapes.Size"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 271
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.from_corners",
+      "kind": "method",
+      "name": "from_corners",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "from_corners"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 2,
+      "modifiers": ["static"],
+      "signature": "pub fn from_corners(a: Point, b: Point) -> Rect",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "Point"
+        }
+      ],
+      "returns": {
+        "type": "Rect"
+      },
+      "summary": "Creates the smallest rectangle that contains both points.",
+      "description": "The points may be any two opposite corners, in either order.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Point, Rect};\n\nlet rect = Rect::from_corners(Point::new(4.0, 0.0), Point::new(0.0, 3.0));\nassert_eq!(rect.origin, Point::ORIGIN);\nassert_eq!(rect.size.width, 4.0);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 288
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.contains",
+      "kind": "method",
+      "name": "contains",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "contains"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 3,
+      "signature": "pub fn contains(&self, point: &Point) -> bool",
+      "params": [
+        {
+          "name": "point",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Reports whether a point lies inside the rectangle or on its edge.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 299
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.max",
+      "kind": "method",
+      "name": "max",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "max"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 4,
+      "signature": "pub fn max(&self) -> Point",
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Returns the corner with the largest coordinates.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 305
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.center",
+      "kind": "method",
+      "name": "center",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "center"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 5,
+      "signature": "pub fn center(&self) -> Point",
+      "returns": {
+        "type": "Point"
+      },
+      "summary": "Returns the center of the rectangle.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 310
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Rect.intersection",
+      "kind": "method",
+      "name": "intersection",
+      "path": ["docyard_demo_rs", "shapes", "Rect", "intersection"],
+      "parent": "docyard_demo_rs.shapes.Rect",
+      "order": 6,
+      "signature": "pub fn intersection(&self, other: &Rect) -> Option<Rect>",
+      "params": [
+        {
+          "name": "other",
+          "kind": "positional",
+          "type": "&Rect"
+        }
+      ],
+      "returns": {
+        "type": "Option<Rect>"
+      },
+      "summary": "Returns the overlap of two rectangles, or `None` if they are disjoint.",
+      "description": "Rectangles that only touch along an edge overlap in a rectangle\nwith zero width or height.",
+      "refs": [
+        {
+          "text": "Option",
+          "url": "https://doc.rust-lang.org/nightly/core/option/enum.Option.html"
+        },
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 319
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Circle",
+      "kind": "struct",
+      "name": "Circle",
+      "path": ["docyard_demo_rs", "shapes", "Circle"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 7,
+      "signature": "pub struct Circle",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Placed",
+          "id": "docyard_demo_rs.index.Placed",
+          "relation": "implements"
+        },
+        {
+          "text": "From<Circle>",
+          "relation": "implements"
+        },
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area",
+          "relation": "implements"
+        },
+        {
+          "text": "Bounded",
+          "id": "docyard_demo_rs.shapes.Bounded",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A circle given by its center and radius.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        },
+        {
+          "text": "Bounded",
+          "id": "docyard_demo_rs.shapes.Bounded"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        },
+        {
+          "text": "Placed",
+          "id": "docyard_demo_rs.index.Placed"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 332
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Circle.center",
+      "kind": "field",
+      "name": "center",
+      "path": ["docyard_demo_rs", "shapes", "Circle", "center"],
+      "parent": "docyard_demo_rs.shapes.Circle",
+      "order": 0,
+      "signature": "pub center: Point",
+      "type": "Point",
+      "summary": "Center of the circle.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 334
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Circle.radius",
+      "kind": "field",
+      "name": "radius",
+      "path": ["docyard_demo_rs", "shapes", "Circle", "radius"],
+      "parent": "docyard_demo_rs.shapes.Circle",
+      "order": 1,
+      "signature": "pub radius: f64",
+      "type": "f64",
+      "summary": "Radius. Never negative for circles made with [`Circle::new`](docyard:docyard_demo_rs.shapes.Circle.new).",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 336
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Circle.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "shapes", "Circle", "new"],
+      "parent": "docyard_demo_rs.shapes.Circle",
+      "order": 2,
+      "modifiers": ["static"],
+      "signature": "pub fn new(center: Point, radius: f64) -> Result<Circle>",
+      "params": [
+        {
+          "name": "center",
+          "kind": "positional",
+          "type": "Point"
+        },
+        {
+          "name": "radius",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Result<Circle>"
+      },
+      "raises": [
+        {
+          "type": "GeometryError::Degenerate",
+          "id": "docyard_demo_rs.error.GeometryError.Degenerate"
+        },
+        {
+          "type": "GeometryError::NotFinite",
+          "id": "docyard_demo_rs.error.GeometryError.NotFinite"
+        }
+      ],
+      "summary": "Creates a circle after validating its radius.",
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns [`GeometryError::Degenerate`](docyard:docyard_demo_rs.error.GeometryError.Degenerate) if `radius` is negative, and\n[`GeometryError::NotFinite`](docyard:docyard_demo_rs.error.GeometryError.NotFinite) if the radius or a coordinate of the\ncenter is infinite or not a number."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Circle",
+          "id": "docyard_demo_rs.shapes.Circle"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Result",
+          "id": "docyard_demo_rs.error.Result"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 347
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Circle.unit",
+      "kind": "method",
+      "name": "unit",
+      "path": ["docyard_demo_rs", "shapes", "Circle", "unit"],
+      "parent": "docyard_demo_rs.shapes.Circle",
+      "order": 3,
+      "modifiers": ["const", "static"],
+      "signature": "pub const fn unit() -> Circle",
+      "returns": {
+        "type": "Circle"
+      },
+      "summary": "Returns the circle of radius one around the origin.",
+      "refs": [
+        {
+          "text": "Circle",
+          "id": "docyard_demo_rs.shapes.Circle"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 361
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Circle.contains",
+      "kind": "method",
+      "name": "contains",
+      "path": ["docyard_demo_rs", "shapes", "Circle", "contains"],
+      "parent": "docyard_demo_rs.shapes.Circle",
+      "order": 4,
+      "signature": "pub fn contains(&self, point: &Point) -> bool",
+      "params": [
+        {
+          "name": "point",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Reports whether a point lies inside the circle or on its boundary.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 369
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape",
+      "kind": "enum",
+      "name": "Shape",
+      "path": ["docyard_demo_rs", "shapes", "Shape"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 8,
+      "signature": "pub enum Shape",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, PartialEq, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "From<Circle>",
+          "relation": "implements"
+        },
+        {
+          "text": "From<Rect>",
+          "relation": "implements"
+        },
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area",
+          "relation": "implements"
+        }
+      ],
+      "summary": "Any shape this crate knows about.",
+      "description": "The enum has a unit variant, tuple variants, and a struct variant.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Area, Circle, Point, Shape, Size};\n\nlet shapes = [\n    Shape::Empty,\n    Shape::Circle(Circle::unit()),\n    Shape::Rect { origin: Point::ORIGIN, size: Size { width: 2.0, height: 3.0 } },\n];\nlet total: f64 = shapes.iter().map(Area::area).sum();\nassert!((total - (std::f64::consts::PI + 6.0)).abs() < 1e-12);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        },
+        {
+          "text": "Circle",
+          "id": "docyard_demo_rs.shapes.Circle"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        },
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 392
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Empty",
+      "kind": "variant",
+      "name": "Empty",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Empty"],
+      "parent": "docyard_demo_rs.shapes.Shape",
+      "order": 0,
+      "signature": "Empty",
+      "decorators": [
+        {
+          "name": "default",
+          "text": "#[default]"
+        }
+      ],
+      "summary": "No shape at all. A unit variant.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 395
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Circle",
+      "kind": "variant",
+      "name": "Circle",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Circle"],
+      "parent": "docyard_demo_rs.shapes.Shape",
+      "order": 1,
+      "signature": "Circle(Circle)",
+      "summary": "A circle. A tuple variant with one field.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 397
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Circle.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Circle", "0"],
+      "parent": "docyard_demo_rs.shapes.Shape.Circle",
+      "order": 0,
+      "signature": "0: Circle",
+      "type": "Circle",
+      "refs": [
+        {
+          "text": "Circle",
+          "id": "docyard_demo_rs.shapes.Circle"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 397
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Segment",
+      "kind": "variant",
+      "name": "Segment",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Segment"],
+      "parent": "docyard_demo_rs.shapes.Shape",
+      "order": 2,
+      "signature": "Segment(Point, Point)",
+      "summary": "A line segment between two points. A tuple variant with two fields.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 399
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Segment.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Segment", "0"],
+      "parent": "docyard_demo_rs.shapes.Shape.Segment",
+      "order": 0,
+      "signature": "0: Point",
+      "type": "Point",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 399
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Segment.1",
+      "kind": "field",
+      "name": "1",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Segment", "1"],
+      "parent": "docyard_demo_rs.shapes.Shape.Segment",
+      "order": 1,
+      "signature": "1: Point",
+      "type": "Point",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 399
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Rect",
+      "kind": "variant",
+      "name": "Rect",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Rect"],
+      "parent": "docyard_demo_rs.shapes.Shape",
+      "order": 3,
+      "signature": "Rect { origin: Point, size: Size }",
+      "summary": "An axis-aligned rectangle. A struct variant.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Size",
+          "id": "docyard_demo_rs.shapes.Size"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 401
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Rect.origin",
+      "kind": "field",
+      "name": "origin",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Rect", "origin"],
+      "parent": "docyard_demo_rs.shapes.Shape.Rect",
+      "order": 0,
+      "signature": "origin: Point",
+      "type": "Point",
+      "summary": "The corner with the smallest coordinates.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 403
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Shape.Rect.size",
+      "kind": "field",
+      "name": "size",
+      "path": ["docyard_demo_rs", "shapes", "Shape", "Rect", "size"],
+      "parent": "docyard_demo_rs.shapes.Shape.Rect",
+      "order": 1,
+      "signature": "size: Size",
+      "type": "Size",
+      "summary": "The extent along both axes.",
+      "refs": [
+        {
+          "text": "Size",
+          "id": "docyard_demo_rs.shapes.Size"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 405
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Quadrant",
+      "kind": "enum",
+      "name": "Quadrant",
+      "path": ["docyard_demo_rs", "shapes", "Quadrant"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 9,
+      "signature": "pub enum Quadrant",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]"
+        },
+        {
+          "name": "repr",
+          "text": "#[repr(u8)]"
+        }
+      ],
+      "summary": "One quarter of the plane. An enum with explicit discriminants.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Point, Quadrant};\n\nassert_eq!(Quadrant::of(&Point::new(-1.0, 2.0)), Some(Quadrant::Second));\nassert_eq!(Quadrant::of(&Point::new(0.0, 2.0)), None);\nassert_eq!(Quadrant::Third as u8, 3);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 437
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Quadrant.First",
+      "kind": "variant",
+      "name": "First",
+      "path": ["docyard_demo_rs", "shapes", "Quadrant", "First"],
+      "parent": "docyard_demo_rs.shapes.Quadrant",
+      "order": 0,
+      "signature": "First = 1",
+      "value": "1",
+      "summary": "Positive `x`, positive `y`.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 439
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Quadrant.Second",
+      "kind": "variant",
+      "name": "Second",
+      "path": ["docyard_demo_rs", "shapes", "Quadrant", "Second"],
+      "parent": "docyard_demo_rs.shapes.Quadrant",
+      "order": 1,
+      "signature": "Second = 2",
+      "value": "2",
+      "summary": "Negative `x`, positive `y`.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 441
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Quadrant.Third",
+      "kind": "variant",
+      "name": "Third",
+      "path": ["docyard_demo_rs", "shapes", "Quadrant", "Third"],
+      "parent": "docyard_demo_rs.shapes.Quadrant",
+      "order": 2,
+      "signature": "Third = 3",
+      "value": "3",
+      "summary": "Negative `x`, negative `y`.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 443
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Quadrant.Fourth",
+      "kind": "variant",
+      "name": "Fourth",
+      "path": ["docyard_demo_rs", "shapes", "Quadrant", "Fourth"],
+      "parent": "docyard_demo_rs.shapes.Quadrant",
+      "order": 3,
+      "signature": "Fourth = 4",
+      "value": "4",
+      "summary": "Positive `x`, negative `y`.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 445
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Quadrant.of",
+      "kind": "method",
+      "name": "of",
+      "path": ["docyard_demo_rs", "shapes", "Quadrant", "of"],
+      "parent": "docyard_demo_rs.shapes.Quadrant",
+      "order": 4,
+      "modifiers": ["static"],
+      "signature": "pub fn of(point: &Point) -> Option<Quadrant>",
+      "params": [
+        {
+          "name": "point",
+          "kind": "positional",
+          "type": "&Point"
+        }
+      ],
+      "returns": {
+        "type": "Option<Quadrant>"
+      },
+      "summary": "Returns the quadrant that contains a point, or `None` if the point lies on an axis.",
+      "refs": [
+        {
+          "text": "Option",
+          "url": "https://doc.rust-lang.org/nightly/core/option/enum.Option.html"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Quadrant",
+          "id": "docyard_demo_rs.shapes.Quadrant"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 451
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.RawCoord",
+      "kind": "struct",
+      "subkind": "union",
+      "name": "RawCoord",
+      "path": ["docyard_demo_rs", "shapes", "RawCoord"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 10,
+      "signature": "pub union RawCoord",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Clone, Copy)]"
+        },
+        {
+          "name": "repr",
+          "text": "#[repr(C)]"
+        }
+      ],
+      "summary": "A pair of coordinates viewed either as two fields or as an array.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Point, RawCoord};\n\nlet raw = RawCoord { point: Point::new(1.0, 2.0) };\n// SAFETY: both fields are plain `f64` pairs with the same layout.\nassert_eq!(unsafe { raw.array }, [1.0, 2.0]);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 475
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.RawCoord.point",
+      "kind": "field",
+      "name": "point",
+      "path": ["docyard_demo_rs", "shapes", "RawCoord", "point"],
+      "parent": "docyard_demo_rs.shapes.RawCoord",
+      "order": 0,
+      "signature": "pub point: PointRepr",
+      "type": "PointRepr",
+      "summary": "The coordinates as a point.",
+      "refs": [
+        {
+          "text": "PointRepr",
+          "id": "docyard_demo_rs.shapes.PointRepr"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 477
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.RawCoord.array",
+      "kind": "field",
+      "name": "array",
+      "path": ["docyard_demo_rs", "shapes", "RawCoord", "array"],
+      "parent": "docyard_demo_rs.shapes.RawCoord",
+      "order": 1,
+      "signature": "pub array: [f64; 2]",
+      "type": "[f64; 2]",
+      "summary": "The coordinates as an array, `x` first.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 479
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.PointRepr",
+      "kind": "typealias",
+      "name": "PointRepr",
+      "path": ["docyard_demo_rs", "shapes", "PointRepr"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 11,
+      "signature": "pub type PointRepr = Point",
+      "type": "Point",
+      "summary": "The layout of a point as seen through [`RawCoord`](docyard:docyard_demo_rs.shapes.RawCoord). A type alias.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 483
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Area",
+      "kind": "trait",
+      "name": "Area",
+      "path": ["docyard_demo_rs", "shapes", "Area"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 12,
+      "signature": "pub trait Area",
+      "summary": "A shape with a measurable interior.",
+      "description": "The trait has two required methods and one provided method. It is\ndyn compatible, so `&dyn Area` and `Box<dyn Area>` work.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Area, Circle, Rect};\n\nlet shapes: Vec<Box<dyn Area>> = vec![Box::new(Circle::unit()), Box::new(Rect::default())];\nassert_eq!(shapes.len(), 2);\nassert!(shapes[0].compactness() > 0.99);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 499
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Area.area",
+      "kind": "method",
+      "name": "area",
+      "path": ["docyard_demo_rs", "shapes", "Area", "area"],
+      "parent": "docyard_demo_rs.shapes.Area",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "fn area(&self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the enclosed area.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 501
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Area.perimeter",
+      "kind": "method",
+      "name": "perimeter",
+      "path": ["docyard_demo_rs", "shapes", "Area", "perimeter"],
+      "parent": "docyard_demo_rs.shapes.Area",
+      "order": 1,
+      "modifiers": ["abstract"],
+      "signature": "fn perimeter(&self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns the length of the boundary.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 504
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Area.compactness",
+      "kind": "method",
+      "name": "compactness",
+      "path": ["docyard_demo_rs", "shapes", "Area", "compactness"],
+      "parent": "docyard_demo_rs.shapes.Area",
+      "order": 2,
+      "modifiers": ["default"],
+      "signature": "fn compactness(&self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Returns how close the shape is to a circle, from 0 to 1.",
+      "description": "The value is the isoperimetric quotient. Shapes without a boundary\nscore 0.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 510
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Bounded",
+      "kind": "trait",
+      "name": "Bounded",
+      "path": ["docyard_demo_rs", "shapes", "Bounded"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 13,
+      "signature": "pub trait Bounded",
+      "summary": "A shape that fits inside a simpler enclosing shape.",
+      "description": "The trait has an associated type with a bound, an associated constant\nwith a default, and a required method.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 563
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Bounded.Bounds",
+      "kind": "typealias",
+      "subkind": "associated",
+      "name": "Bounds",
+      "path": ["docyard_demo_rs", "shapes", "Bounded", "Bounds"],
+      "parent": "docyard_demo_rs.shapes.Bounded",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "type Bounds: Area",
+      "summary": "The enclosing shape.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 565
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Bounded.DIMENSIONS",
+      "kind": "constant",
+      "name": "DIMENSIONS",
+      "path": ["docyard_demo_rs", "shapes", "Bounded", "DIMENSIONS"],
+      "parent": "docyard_demo_rs.shapes.Bounded",
+      "order": 1,
+      "modifiers": ["default"],
+      "signature": "const DIMENSIONS: usize",
+      "type": "usize",
+      "value": "2",
+      "summary": "Number of dimensions the bounds span.",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 568
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Bounded.bounds",
+      "kind": "method",
+      "name": "bounds",
+      "path": ["docyard_demo_rs", "shapes", "Bounded", "bounds"],
+      "parent": "docyard_demo_rs.shapes.Bounded",
+      "order": 2,
+      "modifiers": ["abstract"],
+      "signature": "fn bounds(&self) -> Self::Bounds",
+      "returns": {
+        "type": "Self::Bounds"
+      },
+      "summary": "Returns the smallest enclosing shape of type [`Self::Bounds`](docyard:docyard_demo_rs.shapes.Bounded.Bounds).",
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 571
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Describe",
+      "kind": "trait",
+      "name": "Describe",
+      "path": ["docyard_demo_rs", "shapes", "Describe"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 14,
+      "signature": "pub trait Describe",
+      "summary": "A one-line description for log output.",
+      "description": "The trait is implemented for every type that implements [`Area`](docyard:docyard_demo_rs.shapes.Area)\nthrough a blanket implementation, including trait objects.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Circle, Describe};\n\nassert_eq!(Circle::unit().describe(), \"area 3.142, perimeter 6.283\");",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "other",
+          "title": "Other implementors",
+          "markdown": "- `impl<T: Area + ?Sized> Describe for T`"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 603
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Describe.describe",
+      "kind": "method",
+      "name": "describe",
+      "path": ["docyard_demo_rs", "shapes", "Describe", "describe"],
+      "parent": "docyard_demo_rs.shapes.Describe",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "fn describe(&self) -> String",
+      "returns": {
+        "type": "String"
+      },
+      "summary": "Returns the description.",
+      "refs": [
+        {
+          "text": "String",
+          "url": "https://doc.rust-lang.org/nightly/alloc/string/struct.String.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 605
+      }
+    },
+    {
+      "id": "docyard_demo_rs.shapes.Pod",
+      "kind": "trait",
+      "name": "Pod",
+      "path": ["docyard_demo_rs", "shapes", "Pod"],
+      "parent": "docyard_demo_rs.shapes",
+      "order": 15,
+      "modifiers": ["unsafe"],
+      "signature": "pub unsafe trait Pod: Copy + 'static",
+      "bases": [
+        {
+          "text": "Copy",
+          "relation": "extends"
+        }
+      ],
+      "summary": "A type whose bytes can be copied freely. An `unsafe` trait.",
+      "sections": [
+        {
+          "kind": "safety",
+          "markdown": "Implementors must contain no padding, no pointers, and no fields with\ninvalid bit patterns. [`points_from_raw`](docyard:docyard_demo_rs.ops.points_from_raw)\nrelies on this."
+        }
+      ],
+      "refs": [
+        {
+          "text": "Copy",
+          "url": "https://doc.rust-lang.org/nightly/core/marker/trait.Copy.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/shapes.rs",
+        "line": 621
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform",
+      "kind": "module",
+      "name": "transform",
+      "path": ["docyard_demo_rs", "transform"],
+      "parent": "docyard_demo_rs",
+      "order": 4,
+      "summary": "Transformations of points and the matrices behind them.",
+      "description": "[`Transform`](docyard:docyard_demo_rs.transform.Transform) is a generic trait with a defaulted type parameter and an\nassociated type. [`Matrix`](docyard:docyard_demo_rs.transform.Matrix) has const generic dimensions, and\n[`Affine`](docyard:docyard_demo_rs.transform.Affine) is an alias for the 3 by 3 case.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.affine",
+      "kind": "module",
+      "name": "affine",
+      "path": ["docyard_demo_rs", "transform", "affine"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 0,
+      "summary": "Constructors for [`Affine`](docyard:docyard_demo_rs.transform.Affine) matrices.",
+      "description": "A nested module: its path is `docyard_demo_rs::transform::affine`.",
+      "source": {
+        "file": "fixtures/rust/src/transform/affine.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.affine.translation",
+      "kind": "function",
+      "name": "translation",
+      "path": ["docyard_demo_rs", "transform", "affine", "translation"],
+      "parent": "docyard_demo_rs.transform.affine",
+      "order": 0,
+      "signature": "pub fn translation(offset: Vector) -> Affine",
+      "params": [
+        {
+          "name": "offset",
+          "kind": "positional",
+          "type": "Vector"
+        }
+      ],
+      "returns": {
+        "type": "Affine"
+      },
+      "summary": "Returns the matrix that shifts points by `offset`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Point, Vector};\nuse docyard_demo_rs::transform::{affine, Transform};\n\nlet shift = affine::translation(Vector(2.0, -1.0));\nassert_eq!(shift.apply(Point::ORIGIN), Point::new(2.0, -1.0));",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Affine",
+          "id": "docyard_demo_rs.transform.Affine"
+        },
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform/affine.rs",
+        "line": 20
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.affine.rotation",
+      "kind": "function",
+      "name": "rotation",
+      "path": ["docyard_demo_rs", "transform", "affine", "rotation"],
+      "parent": "docyard_demo_rs.transform.affine",
+      "order": 1,
+      "signature": "pub fn rotation(angle: impl Into<Radians>) -> Affine",
+      "params": [
+        {
+          "name": "angle",
+          "kind": "positional",
+          "type": "impl Into<Radians>"
+        }
+      ],
+      "returns": {
+        "type": "Affine"
+      },
+      "summary": "Returns the matrix that rotates points counterclockwise about the origin.",
+      "refs": [
+        {
+          "text": "Affine",
+          "id": "docyard_demo_rs.transform.Affine"
+        },
+        {
+          "text": "Into",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.Into.html"
+        },
+        {
+          "text": "Radians",
+          "id": "docyard_demo_rs.units.Radians"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform/affine.rs",
+        "line": 26
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.affine.scaling",
+      "kind": "function",
+      "name": "scaling",
+      "path": ["docyard_demo_rs", "transform", "affine", "scaling"],
+      "parent": "docyard_demo_rs.transform.affine",
+      "order": 2,
+      "signature": "pub fn scaling(x: f64, y: f64) -> Affine",
+      "params": [
+        {
+          "name": "x",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "y",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Affine"
+      },
+      "summary": "Returns the matrix that scales points about the origin.",
+      "refs": [
+        {
+          "text": "Affine",
+          "id": "docyard_demo_rs.transform.Affine"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform/affine.rs",
+        "line": 32
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Transform",
+      "kind": "trait",
+      "name": "Transform",
+      "path": ["docyard_demo_rs", "transform", "Transform"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 1,
+      "signature": "pub trait Transform<T = Point>",
+      "typeParams": [
+        {
+          "name": "T",
+          "default": "Point"
+        }
+      ],
+      "summary": "A mapping from values of type `T` to values of type `Self::Output`.",
+      "description": "`T` defaults to [`Point`](docyard:docyard_demo_rs.shapes.Point), so `impl Transform for X` describes a\ntransformation of points.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::shapes::{Point, Vector};\nuse docyard_demo_rs::transform::{Scale, Transform, Translate};\n\nlet shift_then_double = Translate(Vector(1.0, 0.0)).then(Scale::uniform(2.0));\nassert_eq!(shift_then_double.apply(Point::ORIGIN), Point::new(2.0, 0.0));",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "other",
+          "title": "Other implementors",
+          "markdown": "- `impl Transform for Affine`"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 26
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Transform.Output",
+      "kind": "typealias",
+      "subkind": "associated",
+      "name": "Output",
+      "path": ["docyard_demo_rs", "transform", "Transform", "Output"],
+      "parent": "docyard_demo_rs.transform.Transform",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "type Output",
+      "summary": "The type of the transformed value.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 28
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Transform.apply",
+      "kind": "method",
+      "name": "apply",
+      "path": ["docyard_demo_rs", "transform", "Transform", "apply"],
+      "parent": "docyard_demo_rs.transform.Transform",
+      "order": 1,
+      "modifiers": ["abstract"],
+      "signature": "fn apply(&self, value: T) -> Self::Output",
+      "params": [
+        {
+          "name": "value",
+          "kind": "positional",
+          "type": "T"
+        }
+      ],
+      "returns": {
+        "type": "Self::Output"
+      },
+      "summary": "Applies the transformation to a value.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 31
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Transform.then",
+      "kind": "method",
+      "name": "then",
+      "path": ["docyard_demo_rs", "transform", "Transform", "then"],
+      "parent": "docyard_demo_rs.transform.Transform",
+      "order": 2,
+      "modifiers": ["default"],
+      "signature": "fn then<U>(self, next: U) -> Compose<Self, U> where Self: Sized, U: Transform<Self::Output>",
+      "typeParams": [
+        {
+          "name": "U",
+          "bound": "Transform<Self::Output>"
+        }
+      ],
+      "params": [
+        {
+          "name": "next",
+          "kind": "positional",
+          "type": "U"
+        }
+      ],
+      "returns": {
+        "type": "Compose<Self, U>"
+      },
+      "summary": "Chains another transformation after this one.",
+      "description": "The result applies `self` first and `next` second.",
+      "refs": [
+        {
+          "text": "Compose",
+          "id": "docyard_demo_rs.transform.Compose"
+        },
+        {
+          "text": "Sized",
+          "url": "https://doc.rust-lang.org/nightly/core/marker/trait.Sized.html"
+        },
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 36
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Translate",
+      "kind": "struct",
+      "subkind": "tuple",
+      "name": "Translate",
+      "path": ["docyard_demo_rs", "transform", "Translate"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 2,
+      "signature": "pub struct Translate",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A shift by a fixed vector.",
+      "refs": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 50
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Translate.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "transform", "Translate", "0"],
+      "parent": "docyard_demo_rs.transform.Translate",
+      "order": 0,
+      "signature": "pub 0: Vector",
+      "type": "Vector",
+      "refs": [
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 50
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Scale",
+      "kind": "struct",
+      "name": "Scale",
+      "path": ["docyard_demo_rs", "transform", "Scale"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 3,
+      "signature": "pub struct Scale",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform",
+          "relation": "implements"
+        },
+        {
+          "text": "Transform<Vector>",
+          "id": "docyard_demo_rs.transform.Transform",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A scaling about the origin with one factor per axis.",
+      "refs": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        },
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 54
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Scale.x",
+      "kind": "field",
+      "name": "x",
+      "path": ["docyard_demo_rs", "transform", "Scale", "x"],
+      "parent": "docyard_demo_rs.transform.Scale",
+      "order": 0,
+      "signature": "pub x: f64",
+      "type": "f64",
+      "summary": "Factor applied to `x`.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 56
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Scale.y",
+      "kind": "field",
+      "name": "y",
+      "path": ["docyard_demo_rs", "transform", "Scale", "y"],
+      "parent": "docyard_demo_rs.transform.Scale",
+      "order": 1,
+      "signature": "pub y: f64",
+      "type": "f64",
+      "summary": "Factor applied to `y`.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 58
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Scale.uniform",
+      "kind": "method",
+      "name": "uniform",
+      "path": ["docyard_demo_rs", "transform", "Scale", "uniform"],
+      "parent": "docyard_demo_rs.transform.Scale",
+      "order": 2,
+      "modifiers": ["const", "static"],
+      "signature": "pub const fn uniform(factor: f64) -> Scale",
+      "params": [
+        {
+          "name": "factor",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "Scale"
+      },
+      "summary": "Creates a scaling with the same factor on both axes.",
+      "refs": [
+        {
+          "text": "Scale",
+          "id": "docyard_demo_rs.transform.Scale"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 63
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Rotate",
+      "kind": "struct",
+      "subkind": "tuple",
+      "name": "Rotate",
+      "path": ["docyard_demo_rs", "transform", "Rotate"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 4,
+      "signature": "pub struct Rotate",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A counterclockwise rotation about the origin.",
+      "refs": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 73
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Rotate.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "transform", "Rotate", "0"],
+      "parent": "docyard_demo_rs.transform.Rotate",
+      "order": 0,
+      "signature": "pub 0: Radians",
+      "type": "Radians",
+      "refs": [
+        {
+          "text": "Radians",
+          "id": "docyard_demo_rs.units.Radians"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 73
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Compose",
+      "kind": "struct",
+      "name": "Compose",
+      "path": ["docyard_demo_rs", "transform", "Compose"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 5,
+      "signature": "pub struct Compose<A, B>",
+      "typeParams": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Transform<T>",
+          "id": "docyard_demo_rs.transform.Transform",
+          "relation": "implements"
+        }
+      ],
+      "summary": "Two transformations applied one after the other.",
+      "description": "Created by [`Transform::then`](docyard:docyard_demo_rs.transform.Transform.then). The fields are private.",
+      "refs": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 79
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix",
+      "kind": "struct",
+      "name": "Matrix",
+      "path": ["docyard_demo_rs", "transform", "Matrix"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 6,
+      "signature": "pub struct Matrix<const R: usize, const C: usize>",
+      "typeParams": [
+        {
+          "name": "R",
+          "kind": "const",
+          "bound": "usize"
+        },
+        {
+          "name": "C",
+          "kind": "const",
+          "bound": "usize"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Default",
+          "relation": "implements"
+        }
+      ],
+      "summary": "A matrix with `R` rows and `C` columns, both fixed at compile time.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::transform::Matrix;\n\nlet m = Matrix::new([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);\nlet t: Matrix<3, 2> = m.transpose();\nassert_eq!(t.rows[2], [3.0, 6.0]);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Default",
+          "url": "https://doc.rust-lang.org/nightly/core/default/trait.Default.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 141
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.rows",
+      "kind": "field",
+      "name": "rows",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "rows"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 0,
+      "signature": "pub rows: [[f64; C]; R]",
+      "type": "[[f64; C]; R]",
+      "summary": "The entries, one inner array per row.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 143
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.LEN",
+      "kind": "constant",
+      "name": "LEN",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "LEN"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 1,
+      "signature": "pub const LEN: usize",
+      "type": "usize",
+      "value": "R * C",
+      "summary": "Total number of entries.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 148
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.new",
+      "kind": "method",
+      "name": "new",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "new"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 2,
+      "modifiers": ["const", "static"],
+      "signature": "pub const fn new(rows: [[f64; C]; R]) -> Self",
+      "params": [
+        {
+          "name": "rows",
+          "kind": "positional",
+          "type": "[[f64; C]; R]"
+        }
+      ],
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Creates a matrix from its rows.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 151
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.zero",
+      "kind": "method",
+      "name": "zero",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "zero"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 3,
+      "modifiers": ["const", "static"],
+      "signature": "pub const fn zero() -> Self",
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Creates a matrix filled with zeros.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 156
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.transpose",
+      "kind": "method",
+      "name": "transpose",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "transpose"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 4,
+      "signature": "pub fn transpose(&self) -> Matrix<C, R>",
+      "returns": {
+        "type": "Matrix<C, R>"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        }
+      ],
+      "summary": "Returns the matrix with rows and columns swapped.",
+      "refs": [
+        {
+          "text": "Matrix",
+          "id": "docyard_demo_rs.transform.Matrix"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 164
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.multiply",
+      "kind": "method",
+      "name": "multiply",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "multiply"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 5,
+      "signature": "pub fn multiply<const K: usize>(&self, rhs: &Matrix<C, K>) -> Matrix<R, K>",
+      "typeParams": [
+        {
+          "name": "K",
+          "kind": "const",
+          "bound": "usize"
+        }
+      ],
+      "params": [
+        {
+          "name": "rhs",
+          "kind": "positional",
+          "type": "&Matrix<C, K>"
+        }
+      ],
+      "returns": {
+        "type": "Matrix<R, K>"
+      },
+      "summary": "Multiplies this matrix by one with `C` rows and `K` columns.",
+      "refs": [
+        {
+          "text": "Matrix",
+          "id": "docyard_demo_rs.transform.Matrix"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 175
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Matrix.identity",
+      "kind": "method",
+      "name": "identity",
+      "path": ["docyard_demo_rs", "transform", "Matrix", "identity"],
+      "parent": "docyard_demo_rs.transform.Matrix",
+      "order": 6,
+      "modifiers": ["static"],
+      "signature": "pub fn identity() -> Self",
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Creates the identity matrix. Available only for square matrices.",
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 188
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.Affine",
+      "kind": "typealias",
+      "name": "Affine",
+      "path": ["docyard_demo_rs", "transform", "Affine"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 7,
+      "signature": "pub type Affine = Matrix<3, 3>",
+      "type": "Matrix<3, 3>",
+      "summary": "A 3 by 3 matrix that encodes an affine transformation of the plane.",
+      "description": "Build one with the functions in [`affine`](docyard:docyard_demo_rs.transform.affine).",
+      "refs": [
+        {
+          "text": "Matrix",
+          "id": "docyard_demo_rs.transform.Matrix"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 206
+      }
+    },
+    {
+      "id": "docyard_demo_rs.transform.PointFilter",
+      "kind": "typealias",
+      "name": "PointFilter",
+      "path": ["docyard_demo_rs", "transform", "PointFilter"],
+      "parent": "docyard_demo_rs.transform",
+      "order": 8,
+      "signature": "pub type PointFilter<'a> = Box<dyn Fn(&Point) -> bool + 'a>",
+      "type": "Box<dyn Fn(&Point) -> bool + 'a>",
+      "typeParams": [
+        {
+          "name": "'a",
+          "kind": "lifetime"
+        }
+      ],
+      "summary": "A boxed predicate over points that may borrow from its environment.",
+      "description": "A type alias with a lifetime parameter and a trait object.",
+      "refs": [
+        {
+          "text": "Box",
+          "url": "https://doc.rust-lang.org/nightly/alloc/boxed/struct.Box.html"
+        },
+        {
+          "text": "Fn",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/function/trait.Fn.html"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/transform.rs",
+        "line": 223
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units",
+      "kind": "module",
+      "name": "units",
+      "path": ["docyard_demo_rs", "units"],
+      "parent": "docyard_demo_rs",
+      "order": 5,
+      "summary": "Angle units, numeric constants, and the [`Scalar`](docyard:docyard_demo_rs.units.Scalar) trait.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.EPSILON",
+      "kind": "constant",
+      "name": "EPSILON",
+      "path": ["docyard_demo_rs", "units", "EPSILON"],
+      "parent": "docyard_demo_rs.units",
+      "order": 0,
+      "signature": "pub const EPSILON: f64",
+      "type": "f64",
+      "value": "1e-9",
+      "summary": "Largest difference at which two coordinates count as equal.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 8
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.FULL_TURN",
+      "kind": "constant",
+      "name": "FULL_TURN",
+      "path": ["docyard_demo_rs", "units", "FULL_TURN"],
+      "parent": "docyard_demo_rs.units",
+      "order": 1,
+      "signature": "pub const FULL_TURN: Degrees",
+      "type": "Degrees",
+      "value": "Degrees(360.0)",
+      "summary": "One full turn, in degrees.",
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 11
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.UNIT_SUFFIXES",
+      "kind": "variable",
+      "name": "UNIT_SUFFIXES",
+      "path": ["docyard_demo_rs", "units", "UNIT_SUFFIXES"],
+      "parent": "docyard_demo_rs.units",
+      "order": 2,
+      "signature": "pub static UNIT_SUFFIXES: [&str; 2]",
+      "type": "[&str; 2]",
+      "value": "[\"deg\", \"rad\"]",
+      "summary": "Suffixes used when angles are formatted, degrees first.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 14
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.DISPLAY_PRECISION",
+      "kind": "variable",
+      "name": "DISPLAY_PRECISION",
+      "path": ["docyard_demo_rs", "units", "DISPLAY_PRECISION"],
+      "parent": "docyard_demo_rs.units",
+      "order": 3,
+      "signature": "pub static DISPLAY_PRECISION: AtomicUsize",
+      "type": "AtomicUsize",
+      "value": "AtomicUsize::new(3)",
+      "summary": "Number of fractional digits used when angles are formatted.",
+      "description": "Change it with [`set_display_precision`](docyard:docyard_demo_rs.units.set_display_precision).",
+      "refs": [
+        {
+          "text": "AtomicUsize",
+          "url": "https://doc.rust-lang.org/nightly/core/sync/atomic/type.AtomicUsize.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 19
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.set_display_precision",
+      "kind": "function",
+      "name": "set_display_precision",
+      "path": ["docyard_demo_rs", "units", "set_display_precision"],
+      "parent": "docyard_demo_rs.units",
+      "order": 4,
+      "signature": "pub fn set_display_precision(digits: usize) -> usize",
+      "params": [
+        {
+          "name": "digits",
+          "kind": "positional",
+          "type": "usize"
+        }
+      ],
+      "returns": {
+        "type": "usize"
+      },
+      "summary": "Sets the number of fractional digits used when angles are formatted.",
+      "description": "Returns the previous setting.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::units::{set_display_precision, Degrees};\n\nlet previous = set_display_precision(1);\nassert_eq!(Degrees(90.0).to_string(), \"90.0 deg\");\nset_display_precision(previous);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 34
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Degrees",
+      "kind": "struct",
+      "subkind": "tuple",
+      "name": "Degrees",
+      "path": ["docyard_demo_rs", "units", "Degrees"],
+      "parent": "docyard_demo_rs.units",
+      "order": 5,
+      "signature": "pub struct Degrees",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "From<Degrees>",
+          "relation": "implements"
+        },
+        {
+          "text": "From<Radians>",
+          "relation": "implements"
+        },
+        {
+          "text": "Add",
+          "relation": "implements"
+        },
+        {
+          "text": "Neg",
+          "relation": "implements"
+        },
+        {
+          "text": "Display",
+          "relation": "implements"
+        }
+      ],
+      "summary": "An angle in degrees. A tuple struct with one public field.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::units::{Degrees, Radians};\n\nlet half_turn: Radians = Degrees(180.0).into();\nassert!((half_turn.0 - std::f64::consts::PI).abs() < 1e-12);",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Add",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Add.html"
+        },
+        {
+          "text": "Display",
+          "url": "https://doc.rust-lang.org/nightly/core/fmt/trait.Display.html"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        },
+        {
+          "text": "Neg",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Neg.html"
+        },
+        {
+          "text": "Radians",
+          "id": "docyard_demo_rs.units.Radians"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 49
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Degrees.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "units", "Degrees", "0"],
+      "parent": "docyard_demo_rs.units.Degrees",
+      "order": 0,
+      "signature": "pub 0: f64",
+      "type": "f64",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 49
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Degrees.RIGHT",
+      "kind": "constant",
+      "name": "RIGHT",
+      "path": ["docyard_demo_rs", "units", "Degrees", "RIGHT"],
+      "parent": "docyard_demo_rs.units.Degrees",
+      "order": 1,
+      "signature": "pub const RIGHT: Degrees",
+      "type": "Degrees",
+      "value": "Degrees(90.0)",
+      "summary": "A quarter turn.",
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 57
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Degrees.STRAIGHT",
+      "kind": "constant",
+      "name": "STRAIGHT",
+      "path": ["docyard_demo_rs", "units", "Degrees", "STRAIGHT"],
+      "parent": "docyard_demo_rs.units.Degrees",
+      "order": 2,
+      "signature": "pub const STRAIGHT: Degrees",
+      "type": "Degrees",
+      "value": "Degrees(180.0)",
+      "summary": "A half turn.",
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 60
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Degrees.normalized",
+      "kind": "method",
+      "name": "normalized",
+      "path": ["docyard_demo_rs", "units", "Degrees", "normalized"],
+      "parent": "docyard_demo_rs.units.Degrees",
+      "order": 3,
+      "signature": "pub fn normalized(self) -> Degrees",
+      "returns": {
+        "type": "Degrees"
+      },
+      "decorators": [
+        {
+          "name": "must_use",
+          "text": "#[must_use]"
+        }
+      ],
+      "summary": "Wraps the angle into the range from 0 (inclusive) to 360 (exclusive).",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::units::Degrees;\n\nassert_eq!(Degrees(450.0).normalized(), Degrees(90.0));\nassert_eq!(Degrees(-90.0).normalized(), Degrees(270.0));",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 74
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Degrees.to_radians",
+      "kind": "method",
+      "name": "to_radians",
+      "path": ["docyard_demo_rs", "units", "Degrees", "to_radians"],
+      "parent": "docyard_demo_rs.units.Degrees",
+      "order": 4,
+      "signature": "pub fn to_radians(self) -> Radians",
+      "returns": {
+        "type": "Radians"
+      },
+      "summary": "Converts the angle to radians.",
+      "refs": [
+        {
+          "text": "Radians",
+          "id": "docyard_demo_rs.units.Radians"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 79
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Radians",
+      "kind": "struct",
+      "subkind": "tuple",
+      "name": "Radians",
+      "path": ["docyard_demo_rs", "units", "Radians"],
+      "parent": "docyard_demo_rs.units",
+      "order": 6,
+      "signature": "pub struct Radians",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "From<Degrees>",
+          "relation": "implements"
+        },
+        {
+          "text": "From<Radians>",
+          "relation": "implements"
+        },
+        {
+          "text": "Display",
+          "relation": "implements"
+        }
+      ],
+      "summary": "An angle in radians. A tuple struct with one public field.",
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        },
+        {
+          "text": "Display",
+          "url": "https://doc.rust-lang.org/nightly/core/fmt/trait.Display.html"
+        },
+        {
+          "text": "From",
+          "url": "https://doc.rust-lang.org/nightly/core/convert/trait.From.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 53
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Radians.0",
+      "kind": "field",
+      "name": "0",
+      "path": ["docyard_demo_rs", "units", "Radians", "0"],
+      "parent": "docyard_demo_rs.units.Radians",
+      "order": 0,
+      "signature": "pub 0: f64",
+      "type": "f64",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 53
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Radians.to_degrees",
+      "kind": "method",
+      "name": "to_degrees",
+      "path": ["docyard_demo_rs", "units", "Radians", "to_degrees"],
+      "parent": "docyard_demo_rs.units.Radians",
+      "order": 1,
+      "signature": "pub fn to_degrees(self) -> Degrees",
+      "returns": {
+        "type": "Degrees"
+      },
+      "summary": "Converts the angle to degrees.",
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 86
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Radians.sin_cos",
+      "kind": "method",
+      "name": "sin_cos",
+      "path": ["docyard_demo_rs", "units", "Radians", "sin_cos"],
+      "parent": "docyard_demo_rs.units.Radians",
+      "order": 2,
+      "signature": "pub fn sin_cos(self) -> (f64, f64)",
+      "returns": {
+        "type": "(f64, f64)"
+      },
+      "summary": "Returns the sine and cosine of the angle, in that order.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 91
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Scalar",
+      "kind": "trait",
+      "name": "Scalar",
+      "path": ["docyard_demo_rs", "units", "Scalar"],
+      "parent": "docyard_demo_rs.units",
+      "order": 7,
+      "signature": "pub trait Scalar: Copy + PartialOrd + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self>",
+      "bases": [
+        {
+          "text": "Copy",
+          "relation": "extends"
+        },
+        {
+          "text": "PartialOrd",
+          "relation": "extends"
+        },
+        {
+          "text": "Add<Output = Self>",
+          "relation": "extends"
+        },
+        {
+          "text": "Sub<Output = Self>",
+          "relation": "extends"
+        },
+        {
+          "text": "Mul<Output = Self>",
+          "relation": "extends"
+        }
+      ],
+      "summary": "A numeric type usable as a coordinate.",
+      "description": "The trait has supertraits, associated constants, a required method,\nand a provided method. It is implemented for `f32`, `f64`, and `i32`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::units::Scalar;\n\nfn sum<T: Scalar>(values: &[T]) -> T {\n    values.iter().fold(T::ZERO, |acc, v| acc + *v)\n}\n\nassert_eq!(sum(&[1, 2, 3]), 6);\nassert_eq!(sum::<f64>(&[]), 0.0);",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "other",
+          "title": "Other implementors",
+          "markdown": "- `impl Scalar for f32`\n- `impl Scalar for f64`\n- `impl Scalar for i32`"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Add",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Add.html"
+        },
+        {
+          "text": "Copy",
+          "url": "https://doc.rust-lang.org/nightly/core/marker/trait.Copy.html"
+        },
+        {
+          "text": "Mul",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Mul.html"
+        },
+        {
+          "text": "PartialOrd",
+          "url": "https://doc.rust-lang.org/nightly/core/cmp/trait.PartialOrd.html"
+        },
+        {
+          "text": "Sub",
+          "url": "https://doc.rust-lang.org/nightly/core/ops/arith/trait.Sub.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 155
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Scalar.ZERO",
+      "kind": "constant",
+      "name": "ZERO",
+      "path": ["docyard_demo_rs", "units", "Scalar", "ZERO"],
+      "parent": "docyard_demo_rs.units.Scalar",
+      "order": 0,
+      "modifiers": ["abstract"],
+      "signature": "const ZERO: Self",
+      "type": "Self",
+      "summary": "The additive identity.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 159
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Scalar.ONE",
+      "kind": "constant",
+      "name": "ONE",
+      "path": ["docyard_demo_rs", "units", "Scalar", "ONE"],
+      "parent": "docyard_demo_rs.units.Scalar",
+      "order": 1,
+      "modifiers": ["abstract"],
+      "signature": "const ONE: Self",
+      "type": "Self",
+      "summary": "The multiplicative identity.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 162
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Scalar.to_f64",
+      "kind": "method",
+      "name": "to_f64",
+      "path": ["docyard_demo_rs", "units", "Scalar", "to_f64"],
+      "parent": "docyard_demo_rs.units.Scalar",
+      "order": 2,
+      "modifiers": ["abstract"],
+      "signature": "fn to_f64(self) -> f64",
+      "returns": {
+        "type": "f64"
+      },
+      "summary": "Converts the value to `f64`, possibly losing precision.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 165
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.Scalar.squared",
+      "kind": "method",
+      "name": "squared",
+      "path": ["docyard_demo_rs", "units", "Scalar", "squared"],
+      "parent": "docyard_demo_rs.units.Scalar",
+      "order": 3,
+      "modifiers": ["default"],
+      "signature": "fn squared(self) -> Self",
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Returns the value multiplied by itself.",
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 168
+      }
+    },
+    {
+      "id": "docyard_demo_rs.units.approx_eq",
+      "kind": "function",
+      "name": "approx_eq",
+      "path": ["docyard_demo_rs", "units", "approx_eq"],
+      "parent": "docyard_demo_rs.units",
+      "order": 8,
+      "signature": "pub fn approx_eq(a: f64, b: f64) -> bool",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Reports whether two values differ by at most [`EPSILON`](docyard:docyard_demo_rs.units.EPSILON).",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::units::approx_eq;\n\nassert!(approx_eq(0.1 + 0.2, 0.3));\nassert!(!approx_eq(1.0, 1.001));",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/units.rs",
+        "line": 204
+      }
+    },
+    {
+      "id": "docyard_demo_rs.wkt",
+      "kind": "module",
+      "name": "wkt",
+      "path": ["docyard_demo_rs", "wkt"],
+      "parent": "docyard_demo_rs",
+      "order": 6,
+      "features": ["wkt"],
+      "summary": "Reading and writing the well-known text (WKT) format.",
+      "description": "This module is compiled only when the `wkt` feature is enabled. The\nfeature is part of the default set, so the module is present in the\ngenerated documentation.",
+      "source": {
+        "file": "fixtures/rust/src/wkt.rs",
+        "line": 1
+      }
+    },
+    {
+      "id": "docyard_demo_rs.wkt.to_wkt",
+      "kind": "function",
+      "name": "to_wkt",
+      "path": ["docyard_demo_rs", "wkt", "to_wkt"],
+      "parent": "docyard_demo_rs.wkt",
+      "order": 0,
+      "signature": "pub fn to_wkt(shape: &Shape) -> String",
+      "params": [
+        {
+          "name": "shape",
+          "kind": "positional",
+          "type": "&Shape"
+        }
+      ],
+      "returns": {
+        "type": "String"
+      },
+      "features": ["wkt"],
+      "summary": "Formats a shape as well-known text.",
+      "description": "Circles have no WKT representation and are written as their center\npoint. The empty shape is written as `GEOMETRYCOLLECTION EMPTY`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::point;\nuse docyard_demo_rs::shapes::Shape;\nuse docyard_demo_rs::wkt::to_wkt;\n\nlet segment = Shape::Segment(point!(0, 0), point!(1, 2));\nassert_eq!(to_wkt(&segment), \"LINESTRING (0 0, 1 2)\");",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Shape",
+          "id": "docyard_demo_rs.shapes.Shape"
+        },
+        {
+          "text": "String",
+          "url": "https://doc.rust-lang.org/nightly/alloc/string/struct.String.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/wkt.rs",
+        "line": 25
+      }
+    },
+    {
+      "id": "docyard_demo_rs.wkt.parse_point",
+      "kind": "function",
+      "name": "parse_point",
+      "path": ["docyard_demo_rs", "wkt", "parse_point"],
+      "parent": "docyard_demo_rs.wkt",
+      "order": 1,
+      "signature": "pub fn parse_point(text: &str) -> Result<Point, ParseError>",
+      "params": [
+        {
+          "name": "text",
+          "kind": "positional",
+          "type": "&str"
+        }
+      ],
+      "returns": {
+        "type": "Result<Point, ParseError>"
+      },
+      "raises": [
+        {
+          "type": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        }
+      ],
+      "features": ["wkt"],
+      "summary": "Parses a WKT point such as `POINT (1 2)`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::point;\nuse docyard_demo_rs::wkt::parse_point;\n\nassert_eq!(parse_point(\"POINT (1 2)\"), Ok(point!(1, 2)));\nassert!(parse_point(\"LINESTRING (0 0, 1 1)\").is_err());",
+          "language": "rust"
+        }
+      ],
+      "sections": [
+        {
+          "kind": "errors",
+          "markdown": "Returns a [`ParseError`](docyard:docyard_demo_rs.error.ParseError) if the text is not a WKT point."
+        }
+      ],
+      "refs": [
+        {
+          "text": "ParseError",
+          "id": "docyard_demo_rs.error.ParseError"
+        },
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        },
+        {
+          "text": "Result",
+          "url": "https://doc.rust-lang.org/nightly/core/result/enum.Result.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/wkt.rs",
+        "line": 53
+      }
+    },
+    {
+      "id": "docyard_demo_rs.GeometryError",
+      "kind": "enum",
+      "name": "GeometryError",
+      "path": ["docyard_demo_rs", "GeometryError"],
+      "parent": "docyard_demo_rs",
+      "order": 7,
+      "signature": "pub use crate::error::GeometryError",
+      "aliasOf": "docyard_demo_rs.error.GeometryError",
+      "summary": "The error returned when a geometric construction is impossible.",
+      "refs": [
+        {
+          "text": "GeometryError",
+          "id": "docyard_demo_rs.error.GeometryError"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 54
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Result",
+      "kind": "typealias",
+      "name": "Result",
+      "path": ["docyard_demo_rs", "Result"],
+      "parent": "docyard_demo_rs",
+      "order": 8,
+      "signature": "pub use crate::error::Result",
+      "aliasOf": "docyard_demo_rs.error.Result",
+      "summary": "A specialized result type for geometry operations.",
+      "refs": [
+        {
+          "text": "Result",
+          "id": "docyard_demo_rs.error.Result"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 54
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Tolerance",
+      "kind": "struct",
+      "name": "Tolerance",
+      "path": ["docyard_demo_rs", "Tolerance"],
+      "parent": "docyard_demo_rs",
+      "order": 9,
+      "signature": "pub struct Tolerance",
+      "decorators": [
+        {
+          "name": "derive",
+          "text": "#[derive(Debug, Clone, Copy, PartialEq)]"
+        }
+      ],
+      "bases": [
+        {
+          "text": "Default",
+          "relation": "implements"
+        }
+      ],
+      "summary": "Absolute and relative limits for approximate comparisons.",
+      "description": "The type is defined in a private module and re-exported from the crate\nroot, so its documented path is `docyard_demo_rs::Tolerance`.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::Tolerance;\n\nlet tolerance = Tolerance::default();\nassert!(tolerance.matches(1.0, 1.0 + 1e-12));\nassert!(!tolerance.matches(1.0, 1.1));",
+          "language": "rust"
+        }
+      ],
+      "refs": [
+        {
+          "text": "Default",
+          "url": "https://doc.rust-lang.org/nightly/core/default/trait.Default.html"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/internal.rs",
+        "line": 21
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Tolerance.absolute",
+      "kind": "field",
+      "name": "absolute",
+      "path": ["docyard_demo_rs", "Tolerance", "absolute"],
+      "parent": "docyard_demo_rs.Tolerance",
+      "order": 0,
+      "signature": "pub absolute: f64",
+      "type": "f64",
+      "summary": "Largest accepted absolute difference.",
+      "source": {
+        "file": "fixtures/rust/src/internal.rs",
+        "line": 23
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Tolerance.relative",
+      "kind": "field",
+      "name": "relative",
+      "path": ["docyard_demo_rs", "Tolerance", "relative"],
+      "parent": "docyard_demo_rs.Tolerance",
+      "order": 1,
+      "signature": "pub relative: f64",
+      "type": "f64",
+      "summary": "Largest accepted difference relative to the larger magnitude.",
+      "source": {
+        "file": "fixtures/rust/src/internal.rs",
+        "line": 25
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Tolerance.matches",
+      "kind": "method",
+      "name": "matches",
+      "path": ["docyard_demo_rs", "Tolerance", "matches"],
+      "parent": "docyard_demo_rs.Tolerance",
+      "order": 2,
+      "signature": "pub fn matches(&self, a: f64, b: f64) -> bool",
+      "params": [
+        {
+          "name": "a",
+          "kind": "positional",
+          "type": "f64"
+        },
+        {
+          "name": "b",
+          "kind": "positional",
+          "type": "f64"
+        }
+      ],
+      "returns": {
+        "type": "bool"
+      },
+      "summary": "Reports whether two values are equal within this tolerance.",
+      "source": {
+        "file": "fixtures/rust/src/internal.rs",
+        "line": 30
+      }
+    },
+    {
+      "id": "docyard_demo_rs.Tolerance.default",
+      "kind": "method",
+      "name": "default",
+      "path": ["docyard_demo_rs", "Tolerance", "default"],
+      "parent": "docyard_demo_rs.Tolerance",
+      "order": 3,
+      "modifiers": ["override", "static"],
+      "signature": "fn default() -> Self",
+      "returns": {
+        "type": "Self"
+      },
+      "summary": "Returns a tolerance of [`EPSILON`](docyard:docyard_demo_rs.units.EPSILON) for both limits.",
+      "source": {
+        "file": "fixtures/rust/src/internal.rs",
+        "line": 38
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude",
+      "kind": "module",
+      "name": "prelude",
+      "path": ["docyard_demo_rs", "prelude"],
+      "parent": "docyard_demo_rs",
+      "order": 10,
+      "summary": "The most commonly used items, for glob import.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::prelude::*;\n\nlet unit = Circle::unit();\nassert!(unit.area() > 3.14);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 67
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.point",
+      "kind": "macro",
+      "name": "point",
+      "path": ["docyard_demo_rs", "prelude", "point"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 0,
+      "signature": "pub use crate::point",
+      "aliasOf": "docyard_demo_rs.point",
+      "summary": "Creates a [`Point`](docyard:docyard_demo_rs.shapes.Point) from two numeric expressions.",
+      "refs": [
+        {
+          "text": "point",
+          "id": "docyard_demo_rs.point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 68
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Area",
+      "kind": "trait",
+      "name": "Area",
+      "path": ["docyard_demo_rs", "prelude", "Area"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 1,
+      "signature": "pub use crate::shapes::Area",
+      "aliasOf": "docyard_demo_rs.shapes.Area",
+      "summary": "A shape with a measurable interior.",
+      "refs": [
+        {
+          "text": "Area",
+          "id": "docyard_demo_rs.shapes.Area"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Circle",
+      "kind": "struct",
+      "name": "Circle",
+      "path": ["docyard_demo_rs", "prelude", "Circle"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 2,
+      "signature": "pub use crate::shapes::Circle",
+      "aliasOf": "docyard_demo_rs.shapes.Circle",
+      "summary": "A circle given by its center and radius.",
+      "refs": [
+        {
+          "text": "Circle",
+          "id": "docyard_demo_rs.shapes.Circle"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Point",
+      "kind": "struct",
+      "name": "Point",
+      "path": ["docyard_demo_rs", "prelude", "Point"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 3,
+      "signature": "pub use crate::shapes::Point",
+      "aliasOf": "docyard_demo_rs.shapes.Point",
+      "summary": "A location in the plane. A struct with named public fields.",
+      "refs": [
+        {
+          "text": "Point",
+          "id": "docyard_demo_rs.shapes.Point"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Rect",
+      "kind": "struct",
+      "name": "Rect",
+      "path": ["docyard_demo_rs", "prelude", "Rect"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 4,
+      "signature": "pub use crate::shapes::Rect",
+      "aliasOf": "docyard_demo_rs.shapes.Rect",
+      "summary": "An axis-aligned rectangle.",
+      "refs": [
+        {
+          "text": "Rect",
+          "id": "docyard_demo_rs.shapes.Rect"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Shape",
+      "kind": "enum",
+      "name": "Shape",
+      "path": ["docyard_demo_rs", "prelude", "Shape"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 5,
+      "signature": "pub use crate::shapes::Shape",
+      "aliasOf": "docyard_demo_rs.shapes.Shape",
+      "summary": "Any shape this crate knows about.",
+      "refs": [
+        {
+          "text": "Shape",
+          "id": "docyard_demo_rs.shapes.Shape"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Vector",
+      "kind": "struct",
+      "name": "Vector",
+      "path": ["docyard_demo_rs", "prelude", "Vector"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 6,
+      "signature": "pub use crate::shapes::Vector",
+      "aliasOf": "docyard_demo_rs.shapes.Vector",
+      "summary": "A displacement in the plane. A tuple struct with two public fields.",
+      "refs": [
+        {
+          "text": "Vector",
+          "id": "docyard_demo_rs.shapes.Vector"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 69
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Transform",
+      "kind": "trait",
+      "name": "Transform",
+      "path": ["docyard_demo_rs", "prelude", "Transform"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 7,
+      "signature": "pub use crate::transform::Transform",
+      "aliasOf": "docyard_demo_rs.transform.Transform",
+      "summary": "A mapping from values of type `T` to values of type `Self::Output`.",
+      "refs": [
+        {
+          "text": "Transform",
+          "id": "docyard_demo_rs.transform.Transform"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 70
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Degrees",
+      "kind": "struct",
+      "name": "Degrees",
+      "path": ["docyard_demo_rs", "prelude", "Degrees"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 8,
+      "signature": "pub use crate::units::Degrees",
+      "aliasOf": "docyard_demo_rs.units.Degrees",
+      "summary": "An angle in degrees. A tuple struct with one public field.",
+      "refs": [
+        {
+          "text": "Degrees",
+          "id": "docyard_demo_rs.units.Degrees"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 71
+      }
+    },
+    {
+      "id": "docyard_demo_rs.prelude.Radians",
+      "kind": "struct",
+      "name": "Radians",
+      "path": ["docyard_demo_rs", "prelude", "Radians"],
+      "parent": "docyard_demo_rs.prelude",
+      "order": 9,
+      "signature": "pub use crate::units::Radians",
+      "aliasOf": "docyard_demo_rs.units.Radians",
+      "summary": "An angle in radians. A tuple struct with one public field.",
+      "refs": [
+        {
+          "text": "Radians",
+          "id": "docyard_demo_rs.units.Radians"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 71
+      }
+    },
+    {
+      "id": "docyard_demo_rs.point",
+      "kind": "macro",
+      "subkind": "declarative",
+      "name": "point",
+      "path": ["docyard_demo_rs", "point"],
+      "parent": "docyard_demo_rs",
+      "order": 11,
+      "signature": "macro_rules! point",
+      "overloads": [
+        {
+          "signature": "point!()"
+        },
+        {
+          "signature": "point!($x:expr, $y:expr $(,)?)"
+        }
+      ],
+      "decorators": [
+        {
+          "name": "macro_export",
+          "text": "#[macro_export]"
+        }
+      ],
+      "summary": "Creates a [`Point`](docyard:docyard_demo_rs.shapes.Point) from two numeric expressions.",
+      "description": "Both arguments are converted to `f64` with `as`, so integer literals\nare accepted. With no arguments the macro expands to the origin.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::point;\nuse docyard_demo_rs::shapes::Point;\n\nassert_eq!(point!(3, 4), Point::new(3.0, 4.0));\nassert_eq!(point!(), Point::ORIGIN);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 89
+      }
+    },
+    {
+      "id": "docyard_demo_rs.points",
+      "kind": "macro",
+      "subkind": "declarative",
+      "name": "points",
+      "path": ["docyard_demo_rs", "points"],
+      "parent": "docyard_demo_rs",
+      "order": 12,
+      "signature": "macro_rules! points { ($(($x:expr, $y:expr)),* $(,)?) => { ... } }",
+      "decorators": [
+        {
+          "name": "macro_export",
+          "text": "#[macro_export]"
+        }
+      ],
+      "summary": "Creates a `Vec` of points from a list of `(x, y)` pairs.",
+      "examples": [
+        {
+          "code": "use docyard_demo_rs::points;\n\nlet triangle = points![(0, 0), (4, 0), (0, 3)];\nassert_eq!(triangle.len(), 3);",
+          "language": "rust"
+        }
+      ],
+      "source": {
+        "file": "fixtures/rust/src/lib.rs",
+        "line": 109
+      }
+    }
+  ]
+}
