@@ -10,6 +10,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/openapi"
 	"github.com/docyard-project/docyard/packages/docyard/internal/python"
 	"github.com/docyard-project/docyard/packages/docyard/internal/rust"
@@ -25,12 +26,21 @@ import (
 // in the version each records. Every API is attempted; when any fails the error
 // names each failed API and its cause, and the files of the others are still
 // returned.
+//
+// A remote API is extracted at the commits and releases docyard.lock beside
+// the file records for it, when the entry matches the table as written. A
+// lock that is missing, cannot be read, or is in a newer format pins nothing.
 func ExtractAll(configPath string) ([]schema.File, error) {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
-	report := ExtractAPIs(cfg.APIs, filepath.Dir(configPath), Options{})
+	dir := filepath.Dir(configPath)
+	var opts Options
+	if f, err := lock.Read(filepath.Join(dir, lock.FileName)); err == nil {
+		opts.Pins = CurrentPins(f, cfg.APIs)
+	}
+	report := ExtractAPIs(cfg.APIs, dir, opts)
 	return report.Files(), report.Err()
 }
 

@@ -1,11 +1,13 @@
 package run
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 )
 
 func TestExtractAllReportsConfigLoadError(t *testing.T) {
@@ -88,5 +90,64 @@ func TestOpenAPIDefaultNameAndSourceLocations(t *testing.T) {
 	}
 	if !located {
 		t.Error("no item carries the spec's path relative to the project root and a line")
+	}
+}
+
+// ExtractAll, which the language bindings call, extracts a remote API at
+// the pin of docyard.lock beside the configuration, and without a lock it
+// can read, at the source as written.
+func TestExtractAllReadsTheLock(t *testing.T) {
+	// The fetched trees go to the user cache directory.
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	r := pinnedRepo(t)
+	r.Tag(t, "v1")
+	root := t.TempDir()
+	cfg := write(t, root, "docyard.toml", `
+[site]
+title = "t"
+content = "content"
+
+[[api]]
+language = "openapi"
+name = "pets"
+src = "`+r.Src()+`@v1#pets.yaml"
+`)
+	pin, err := ResolveAPI(config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@v1#pets.yaml"}, root, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := lock.New()
+	f.Sources["api:pets"] = pin
+	if err := lock.Write(filepath.Join(root, lock.FileName), f); err != nil {
+		t.Fatal(err)
+	}
+	r.Commit(t, map[string]string{"pets.yaml": strings.Replace(petsSpec, "List pets", "List cats", 1)})
+	r.Tag(t, "v1")
+
+	summary := func() string {
+		t.Helper()
+		files, err := ExtractAll(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []string{"List pets", "List cats"} {
+			if strings.Contains(string(b), s) {
+				return s
+			}
+		}
+		t.Fatalf("the file holds neither summary:\n%s", b)
+		return ""
+	}
+	if got := summary(); got != "List pets" {
+		t.Errorf("with the lock: extracted %q, want the pinned commit's List pets", got)
+	}
+	write(t, root, lock.FileName, "not json")
+	if got := summary(); got != "List cats" {
+		t.Errorf("with a lock that cannot be read: extracted %q, want the tag's List cats", got)
 	}
 }

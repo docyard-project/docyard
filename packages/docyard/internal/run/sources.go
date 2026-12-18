@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/apiversion"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 )
 
@@ -61,7 +63,12 @@ type job struct {
 // versioned one is one extraction per version, with the list that names them.
 // rev is the revision {rev} stands for in an unversioned local API; empty
 // reads it from root.
-func plan(api config.API, root, sourceDir, rev string) ([]job, *VersionList, error) {
+//
+// pin is the API's docyard.lock entry, or nil. With one, plan neither lists
+// versions nor resolves tags: it fetches the commit or the registry release
+// the entry records, and a release whose checksum differs from the recorded
+// one fails.
+func plan(api config.API, root, sourceDir, rev string, pin *lock.Entry) ([]job, *VersionList, error) {
 	spec, err := source.Parse(api.Src)
 	if err != nil {
 		return nil, nil, err
@@ -75,46 +82,51 @@ func plan(api config.API, root, sourceDir, rev string) ([]job, *VersionList, err
 			return nil, nil, err
 		}
 	}
+	key := PinKey(api)
 	if api.Versions == nil {
-		j, err := fetchJob(api, spec, "", root, sourceDir)
+		version := ""
+		var check func(source.Fetched) error
+		if pin != nil {
+			if version, check, err = pinned(spec, key, pin.Commit, pin.Version, pin.Checksum); err != nil {
+				return nil, nil, err
+			}
+		}
+		j, err := fetchJob(api, spec, version, root, sourceDir, check)
 		if err != nil {
 			return nil, nil, err
 		}
 		return []job{j}, nil, nil
 	}
 
-	refs, err := source.Refs(spec, root)
-	if err != nil {
-		return nil, nil, fmt.Errorf("list the versions of %s: %w", describe(spec), err)
-	}
-	available := make([]apiversion.Ref, len(refs))
-	for i, r := range refs {
-		available[i] = apiversion.Ref{Name: r.Name, Branch: r.Branch}
-	}
-	selected, err := apiversion.Select(api.Versions, available)
-	if err != nil {
-		return nil, nil, fmt.Errorf("versions of %s: %w", describe(spec), err)
+	var selected []lock.Selected
+	if pin != nil {
+		if selected = pin.Selected; len(selected) == 0 {
+			return nil, nil, fmt.Errorf("docyard.lock records no versions for %s; run docyard update %s", key, key)
+		}
+	} else if selected, err = selectVersions(api, spec, root); err != nil {
+		return nil, nil, err
 	}
 	list := &VersionList{}
 	var jobs []job
 	for _, sel := range selected {
-		ref := refs[sel.Ref]
-		at := ref.Name
-		if ref.Commit != "" {
-			// The listing names the commit: a branch moves, so the commit it
-			// points at now is what is extracted, and a tag needs no second
-			// lookup.
-			at = ref.Commit
+		at := firstNonEmpty(sel.Commit, sel.Version)
+		var check func(source.Fetched) error
+		var err error
+		if pin != nil {
+			at, check, err = pinned(spec, key, sel.Commit, sel.Version, sel.Checksum)
 		}
-		j, err := fetchJob(api, spec, at, root, sourceDir)
+		var j job
+		if err == nil {
+			j, err = fetchJob(api, spec, at, root, sourceDir, check)
+		}
 		if err != nil {
 			// The version fails on its own; the others are still extracted
 			// and keep their cached results.
-			j = job{api: api, err: fmt.Errorf("version %s: %w", ref.Name, err)}
+			j = job{api: api, err: fmt.Errorf("version %s: %w", sel.Name, err)}
 		}
 		j.slug = sel.Slug
 		jobs = append(jobs, j)
-		list.Versions = append(list.Versions, VersionEntry{Slug: sel.Slug, Version: ref.Name, Unreleased: sel.Unreleased, Prerelease: sel.Prerelease})
+		list.Versions = append(list.Versions, VersionEntry{Slug: sel.Slug, Version: sel.Name, Unreleased: sel.Unreleased, Prerelease: sel.Prerelease})
 	}
 	// Every version shares one name, which is the URL: that of the newest
 	// version that could be fetched, since a version that could not has no
@@ -132,6 +144,171 @@ func plan(api config.API, root, sourceDir, rev string) ([]job, *VersionList, err
 		jobs[i].entry = list.Name + "@" + jobs[i].slug
 	}
 	return jobs, list, nil
+}
+
+// selectVersions lists what the source of a versioned API offers and selects
+// its versions. A git tag or branch is selected at the commit the listing
+// names: a branch moves, so the commit it points at now is what is
+// extracted, and a tag needs no second lookup. A registry release is
+// selected by its version.
+func selectVersions(api config.API, spec source.Spec, root string) ([]lock.Selected, error) {
+	refs, err := source.Refs(spec, root)
+	if err != nil {
+		return nil, fmt.Errorf("list the versions of %s: %w", describe(spec), err)
+	}
+	available := make([]apiversion.Ref, len(refs))
+	for i, r := range refs {
+		available[i] = apiversion.Ref{Name: r.Name, Branch: r.Branch}
+	}
+	chosen, err := apiversion.Select(api.Versions, available)
+	if err != nil {
+		return nil, fmt.Errorf("versions of %s: %w", describe(spec), err)
+	}
+	selected := make([]lock.Selected, len(chosen))
+	for i, c := range chosen {
+		ref := refs[c.Ref]
+		selected[i] = lock.Selected{Slug: c.Slug, Name: ref.Name, Unreleased: c.Unreleased, Prerelease: c.Prerelease, Commit: ref.Commit}
+		if registry(spec.Kind) {
+			selected[i].Version = ref.Name
+		}
+	}
+	return selected, nil
+}
+
+// registry reports whether a source of kind is a registry release, which
+// docyard.lock pins by its version and checksum.
+func registry(kind source.Kind) bool {
+	return kind == source.KindPyPI || kind == source.KindNPM || kind == source.KindCrates
+}
+
+// pinned is what a pin of docyard.lock fetches: the recorded commit of a git
+// source, or the recorded release of a registry source together with a check
+// of its checksum. key names the entry in messages.
+func pinned(spec source.Spec, key, commit, version, checksum string) (string, func(source.Fetched) error, error) {
+	switch {
+	case spec.Kind == source.KindGit:
+		if commit == "" {
+			return "", nil, fmt.Errorf("docyard.lock records no commit for %s; run docyard update %s", key, key)
+		}
+		return commit, nil, nil
+	case registry(spec.Kind):
+		if version == "" {
+			return "", nil, fmt.Errorf("docyard.lock records no version for %s; run docyard update %s", key, key)
+		}
+		return version, func(got source.Fetched) error {
+			if got.Checksum != checksum {
+				return checksumMismatch(spec, version, key, got.Checksum, checksum)
+			}
+			return nil
+		}, nil
+	}
+	return "", nil, nil
+}
+
+// checksumMismatch is the error of a registry release whose checksum got
+// differs from the checksum want that docyard.lock records under key. A
+// PyPI release can gain files after it was published, and the file read is
+// then another one, so the message says the release changed.
+func checksumMismatch(spec source.Spec, version, key, got, want string) error {
+	spec.Version, spec.Sub = version, ""
+	if spec.Kind == source.KindPyPI {
+		return fmt.Errorf("%s: the release changed on PyPI after docyard.lock recorded it, as when a wheel is added to it: the file read now has checksum %s, and docyard.lock records %s; run docyard update %s to accept it", spec, got, want, key)
+	}
+	return fmt.Errorf("%s: the registry's file has checksum %s, and docyard.lock records %s; run docyard update %s to accept it", spec, got, want, key)
+}
+
+// PinKey is the name of an API's entry in docyard.lock: "api:<name>".
+func PinKey(api config.API) string { return "api:" + api.EffectiveName() }
+
+// ResolveAPI resolves a remote [[api]] table to its lock entry, fetching what
+// it pins to learn the checksum: a git commit; a registry version and its
+// checksum; for `versions`, the selection apiversion.Select makes now, each
+// registry release fetched; for https, the address alone. A git source is
+// not fetched, since its commit is its pin. root is the project root, and
+// sourceDir keeps fetched sources (empty uses DefaultSourceDir).
+func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
+	spec, err := source.Parse(api.Src)
+	if err != nil {
+		return lock.Entry{}, err
+	}
+	if !spec.Remote() {
+		return lock.Entry{}, fmt.Errorf("%s is a local path, which docyard.lock does not pin", api.Src)
+	}
+	entry := lock.Entry{Src: api.Src}
+	if spec.Kind == source.KindHTTPS {
+		return entry, nil
+	}
+	if sourceDir == "" {
+		if sourceDir, err = DefaultSourceDir(); err != nil {
+			return lock.Entry{}, err
+		}
+	}
+	if api.Versions == nil {
+		if spec.Kind == source.KindGit {
+			commit, ref, err := source.ResolveGit(spec)
+			if err != nil {
+				return lock.Entry{}, err
+			}
+			entry.URL, entry.Ref, entry.Commit = spec.URL, ref, commit
+			return entry, nil
+		}
+		sum, err := releaseChecksum(api, spec, spec.Version, root, sourceDir)
+		if err != nil {
+			return lock.Entry{}, err
+		}
+		entry.Version, entry.Checksum = spec.Version, sum
+		return entry, nil
+	}
+	selected, err := selectVersions(api, spec, root)
+	if err != nil {
+		return lock.Entry{}, err
+	}
+	for i, sel := range selected {
+		if !registry(spec.Kind) {
+			continue
+		}
+		if selected[i].Checksum, err = releaseChecksum(api, spec, sel.Version, root, sourceDir); err != nil {
+			return lock.Entry{}, fmt.Errorf("version %s: %w", sel.Name, err)
+		}
+	}
+	entry.Versions, entry.Selected = slices.Clone(api.Versions), selected
+	return entry, nil
+}
+
+// releaseChecksum fetches a registry release and returns its checksum.
+func releaseChecksum(api config.API, spec source.Spec, version, root, sourceDir string) (string, error) {
+	got, err := source.Fetch(spec, version, api.Language, root, sourceDir)
+	if err != nil {
+		return "", err
+	}
+	if got.Checksum == "" {
+		spec.Version, spec.Sub = version, ""
+		return "", fmt.Errorf("%s: the fetch reported no checksum to record", spec)
+	}
+	return got.Checksum, nil
+}
+
+// CurrentPins keeps the entries of f that match apis as written: the entry
+// under an API's PinKey whose src and versions equal the table's, for a
+// remote API. A nil f gives nil.
+func CurrentPins(f *lock.File, apis []config.API) map[string]lock.Entry {
+	if f == nil {
+		return nil
+	}
+	pins := map[string]lock.Entry{}
+	for _, api := range apis {
+		key := PinKey(api)
+		if e, ok := f.Sources[key]; ok && pinMatches(api, e) {
+			pins[key] = e
+		}
+	}
+	return pins
+}
+
+// pinMatches reports whether e pins the remote api as written.
+func pinMatches(api config.API, e lock.Entry) bool {
+	spec, err := source.Parse(api.Src)
+	return err == nil && spec.Remote() && e.Src == api.Src && slices.Equal(e.Versions, api.Versions)
 }
 
 // latestSlug is the version a reader sees first: the newest release that is
@@ -152,11 +329,17 @@ func latestSlug(versions []VersionEntry) string {
 }
 
 // fetchJob makes the source local at version and describes the extraction of
-// it. The API keeps its options; src becomes the fetched path.
-func fetchJob(api config.API, spec source.Spec, version, root, sourceDir string) (job, error) {
+// it. The API keeps its options; src becomes the fetched path. check, when
+// not nil, may refuse what was fetched before it is read.
+func fetchJob(api config.API, spec source.Spec, version, root, sourceDir string, check func(source.Fetched) error) (job, error) {
 	got, err := source.Fetch(spec, version, api.Language, root, sourceDir)
 	if err != nil {
 		return job{}, err
+	}
+	if check != nil {
+		if err := check(got); err != nil {
+			return job{}, err
+		}
 	}
 	local := api
 	local.Src = got.Path

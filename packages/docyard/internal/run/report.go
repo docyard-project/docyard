@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/schema"
 )
 
@@ -40,6 +41,11 @@ type Options struct {
 	// tree in the source cache): a TypeScript API without a tsconfig looks for
 	// one only up to it. Empty searches above root as usual.
 	Top string
+	// Pins holds the docyard.lock entries of remote APIs by PinKey, as
+	// CurrentPins keeps them. An API with an entry is extracted at the commits
+	// and registry releases it records, without listing versions or resolving
+	// tags; one without is resolved from its source. Nil resolves every source.
+	Pins map[string]lock.Entry
 }
 
 // Result is the outcome of extracting one API.
@@ -271,7 +277,11 @@ func ExtractAPIs(apis []config.API, root string, opts Options) *Report {
 	// are not known, so none is pruned in this run.
 	complete := true
 	for _, api := range apis {
-		jobs, list, err := plan(api, root, opts.SourceDir, opts.Rev)
+		var pin *lock.Entry
+		if e, ok := opts.Pins[PinKey(api)]; ok && pinMatches(api, e) {
+			pin = &e
+		}
+		jobs, list, err := plan(api, root, opts.SourceDir, opts.Rev, pin)
 		if err == nil && opts.Top != "" {
 			err = limitTsconfigSearch(jobs, opts.Top)
 		}
