@@ -5,7 +5,9 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -31,53 +33,63 @@ func TestMain(m *testing.M) {
 		time.Sleep(10 * time.Minute)
 		os.Exit(0)
 	case "supervise":
-		// Stands in for docyard: runs a child that starts a server, until a
-		// signal stops it.
+		// Stands in for the docyard command: runs a server (the helper
+		// named by childEnv) until a signal stops it.
+		proc.Supervise()
 		cmd := proc.Untimed(os.Args[0])
-		cmd.Env = append(os.Environ(), helperEnv+"=spawn")
-		if err := cmd.Run("spawner"); err != nil {
+		cmd.Env = append(os.Environ(), helperEnv+"="+os.Getenv(childEnv))
+		if err := cmd.Run("server"); err != nil {
 			os.Exit(1)
 		}
 		os.Exit(0)
-	case "spawn", "spawn-exit":
-		// Stands in for a server's launcher (nuxt, wrangler): starts the
-		// process that listens, then waits, or exits and leaves it behind.
+	case "spawn-exit":
+		// Stands in for a hook that starts a server in the background
+		// (`mock-api &`): starts the process that listens, then exits.
 		server := exec.Command(os.Args[0])
 		server.Env = append(os.Environ(), helperEnv+"=listen")
 		if err := server.Start(); err != nil {
 			os.Exit(1)
 		}
-		if os.Getenv(helperEnv) == "spawn-exit" {
-			for range 200 {
-				if _, err := os.Stat(os.Getenv(addrEnv)); err == nil {
-					os.Exit(0)
-				}
-				time.Sleep(50 * time.Millisecond)
+		for range 200 {
+			if _, err := os.Stat(os.Getenv(addrEnv)); err == nil {
+				os.Exit(0)
 			}
-			os.Exit(1)
+			time.Sleep(50 * time.Millisecond)
 		}
-		_ = server.Wait()
-		os.Exit(0)
+		os.Exit(1)
+	case "listen-stubborn":
+		// A server that does not stop on SIGTERM.
+		signal.Ignore(syscall.SIGTERM)
+		listen()
 	case "listen":
-		ln, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			os.Exit(1)
-		}
-		file := os.Getenv(addrEnv)
-		record := fmt.Sprintf("%d %s", os.Getpid(), ln.Addr())
-		if os.WriteFile(file+".tmp", []byte(record), 0o644) != nil || os.Rename(file+".tmp", file) != nil {
-			os.Exit(1)
-		}
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				os.Exit(1)
-			}
-			conn.Close()
-		}
+		listen()
 	}
 	os.Exit(m.Run())
 }
+
+// listen accepts connections on a port of its own until it is stopped,
+// after writing its process ID and address to the file named by addrEnv.
+func listen() {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		os.Exit(1)
+	}
+	file := os.Getenv(addrEnv)
+	record := fmt.Sprintf("%d %s", os.Getpid(), ln.Addr())
+	if os.WriteFile(file+".tmp", []byte(record), 0o644) != nil || os.Rename(file+".tmp", file) != nil {
+		os.Exit(1)
+	}
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			os.Exit(1)
+		}
+		conn.Close()
+	}
+}
+
+// childEnv names the helper the supervising helper runs.
+const childEnv = "DOCYARD_PROC_TEST_CHILD"
 
 // addrEnv names the file the listening helper writes its process ID and
 // address to.

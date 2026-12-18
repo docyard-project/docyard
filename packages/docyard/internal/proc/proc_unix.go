@@ -6,164 +6,156 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
-	"unsafe"
 )
 
-// grace is how long the processes of a command get to exit after a signal
-// before they are killed.
+// grace is how long a program gets to exit after docyard passed it a signal,
+// before it is killed.
 const grace = 5 * time.Second
 
-// Each command runs in a process group of its own, which also holds every
-// process the command starts (Nuxt's workers, Wrangler's runtime). A signal
-// to the group reaches all of them, so none outlives docyard.
+// sup holds what Supervise needs: the signals to catch, and the programs
+// running now.
+var sup struct {
+	sync.Mutex
+	on      bool
+	watched []os.Signal
+	active  int // programs starting or running
+	running map[*os.Process]bool
+	signals chan os.Signal
+	caught  syscall.Signal
+	kill    *time.Timer
+}
 
-func kill(p *os.Process) error { return syscall.Kill(-p.Pid, syscall.SIGKILL) }
-
-func run(cmd *exec.Cmd) error {
-	if cmd.SysProcAttr == nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{}
+// Supervise makes the programs that Run starts end with docyard. Only the
+// command line calls it, first thing: a program that loads docyard as a
+// library keeps its own signal handling.
+//
+// While a program runs, docyard catches SIGINT, SIGTERM, and SIGHUP, except
+// those it was started to ignore (nohup ignores SIGHUP): catching one would
+// stop ignoring it. Ctrl-C reaches the program from the terminal as well, so
+// docyard waits for it. SIGTERM and SIGHUP, which `kill` sends to docyard
+// alone, docyard passes on. A program still running after a grace period is
+// killed. docyard then ends by the signal it caught, as it would have without
+// the program: a shell reports 130 after Ctrl-C and 143 after SIGTERM.
+//
+// The programs stay in docyard's process group, so a signal to the whole
+// group (Ctrl-C, Ctrl-Z, a supervisor's kill) reaches them directly. On
+// Linux, a program also gets SIGTERM when docyard is killed outright.
+func Supervise() {
+	sup.Lock()
+	defer sup.Unlock()
+	if sup.on {
+		return
 	}
-	cmd.SysProcAttr.Setpgid = true
-	// In a terminal, the command's group takes docyard's place in the
-	// foreground, as a shell's job would: it reads the terminal and gets
-	// Ctrl-C and Ctrl-Z there. Outside the foreground a read or a mode
-	// change (Wrangler's key shortcuts, an ssh password prompt) would stop it.
-	tty, interactive, foreground := terminal()
-	if foreground {
-		cmd.SysProcAttr.Foreground = true
-		cmd.SysProcAttr.Ctty = tty
-	}
-
-	// Watch the signals that stop docyard, except those it was started to
-	// ignore (nohup ignores SIGHUP): watching one would stop ignoring it.
-	var watched []os.Signal
+	sup.on = true
+	sup.running = map[*os.Process]bool{}
 	for _, s := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		if !signal.Ignored(s) {
-			watched = append(watched, s)
+			sup.watched = append(sup.watched, s)
 		}
 	}
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, watched...)
-	// In a terminal, a stopped command (Ctrl-Z) stops docyard too.
-	children := make(chan os.Signal, 1)
-	if interactive {
-		signal.Notify(children, syscall.SIGCHLD)
-	}
+}
 
+func run(cmd *exec.Cmd) error {
+	sup.Lock()
+	on := sup.on
+	sup.Unlock()
+	if !on {
+		return cmd.Run()
+	}
+	release := endWithDocyard(cmd)
+	defer release()
+	begin()
 	if err := cmd.Start(); err != nil {
-		if foreground {
-			setForeground(tty, syscall.Getpgrp())
-		}
-		signal.Stop(signals)
-		signal.Stop(children)
+		end(nil)
 		return err
 	}
-	group := cmd.Process.Pid
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-
-	var caught syscall.Signal
-	var escalate *time.Timer
-	var err error
-wait:
-	for {
-		select {
-		case s := <-signals:
-			if caught == 0 {
-				caught = s.(syscall.Signal)
-				_ = syscall.Kill(-group, caught)
-				// A stopped command acts on the signal only once continued.
-				_ = syscall.Kill(-group, syscall.SIGCONT)
-				escalate = time.AfterFunc(grace, func() { _ = syscall.Kill(-group, syscall.SIGKILL) })
-			} else {
-				// A second signal does not wait.
-				_ = syscall.Kill(-group, syscall.SIGKILL)
-			}
-		case <-children:
-			if caught == 0 && stopped(group) {
-				suspend(tty, group)
-			}
-		case err = <-done:
-			break wait
-		}
-	}
-	if escalate != nil {
-		escalate.Stop()
-	}
-	stop(group)
-	if interactive && foregroundGroup(tty) == group {
-		setForeground(tty, syscall.Getpgrp())
-	}
-	signal.Stop(signals)
-	signal.Stop(children)
-
-	// The signal that stopped the command stops docyard as well, as it would
-	// have without the command. In the foreground, Ctrl-C reached only the
-	// command, which reports it by its own end.
-	if caught != 0 {
-		raise(caught)
-	}
-	if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); foreground && ok &&
-		status.Signaled() && status.Signal() == syscall.SIGINT {
-		raise(syscall.SIGINT)
-	}
+	add(cmd.Process)
+	err := cmd.Wait()
+	end(cmd.Process)
 	return err
 }
 
-// suspend stops docyard after its command was stopped, by Ctrl-Z or by
-// reading the terminal from the background, so that the shell sees a
-// stopped job and gets the terminal back. When the shell continues docyard
-// (fg or bg), it continues the command, in the foreground after fg.
-func suspend(tty, group int) {
-	if foregroundGroup(tty) == group {
-		setForeground(tty, syscall.Getpgrp())
+// begin starts catching signals before the first program starts, so that
+// none arrives unhandled while it starts.
+func begin() {
+	sup.Lock()
+	defer sup.Unlock()
+	sup.active++
+	if sup.active == 1 && len(sup.watched) > 0 {
+		sup.signals = make(chan os.Signal, 1)
+		signal.Notify(sup.signals, sup.watched...)
+		go relay(sup.signals)
 	}
-	// Stop docyard, and wait to be continued: kill may return before
-	// another thread takes the stop. Where no shell could continue docyard
-	// (an orphaned process group), the kernel drops the signal instead, and
-	// the timeout lets the command go on.
-	continued := make(chan os.Signal, 1)
-	signal.Notify(continued, syscall.SIGCONT)
-	_ = syscall.Kill(syscall.Getpid(), syscall.SIGTSTP)
-	select {
-	case <-continued:
-	case <-time.After(time.Second):
-	}
-	signal.Stop(continued)
-	if foregroundGroup(tty) == syscall.Getpgrp() {
-		setForeground(tty, group)
-	}
-	_ = syscall.Kill(-group, syscall.SIGCONT)
 }
 
-// stopped reports whether the first process of the command is stopped,
-// consuming that report. Unlike a wait for its end, this leaves its exit to
-// be collected by exec.
-func stopped(pid int) bool {
-	const pPID = 1 // idtype_t P_PID, on Linux and macOS
-	// siginfo_t: 128 bytes on Linux, 104 on macOS. Its first field,
-	// si_signo, stays 0 unless a stop is reported.
-	var info [128]byte
-	_, _, errno := syscall.Syscall6(syscall.SYS_WAITID, pPID, uintptr(pid),
-		uintptr(unsafe.Pointer(&info[0])), syscall.WSTOPPED|syscall.WNOHANG, 0, 0)
-	return errno == 0 && *(*int32)(unsafe.Pointer(&info[0])) != 0
+func add(p *os.Process) {
+	sup.Lock()
+	defer sup.Unlock()
+	sup.running[p] = true
+	if sup.caught != 0 && sup.caught != syscall.SIGINT {
+		_ = p.Signal(sup.caught)
+	}
 }
 
-// stop ends the processes left in a group after its first process exited.
-func stop(group int) {
-	if syscall.Kill(-group, syscall.SIGTERM) != nil {
-		return // none left
+// end stops catching signals after the last program ended. When docyard
+// caught one, it ends by it now.
+func end(p *os.Process) {
+	sup.Lock()
+	delete(sup.running, p)
+	sup.active--
+	if sup.active > 0 {
+		sup.Unlock()
+		return
 	}
-	_ = syscall.Kill(-group, syscall.SIGCONT)
-	for deadline := time.Now().Add(grace); time.Now().Before(deadline); {
-		time.Sleep(20 * time.Millisecond)
-		if syscall.Kill(-group, 0) != nil {
-			return
+	if sup.signals != nil {
+		signal.Stop(sup.signals)
+		close(sup.signals)
+		sup.signals = nil
+	}
+	if sup.kill != nil {
+		sup.kill.Stop()
+		sup.kill = nil
+	}
+	caught := sup.caught
+	sup.Unlock()
+	if caught != 0 {
+		raise(caught)
+	}
+}
+
+// relay acts on the signals docyard catches while programs run.
+func relay(signals chan os.Signal) {
+	for s := range signals {
+		sig := s.(syscall.Signal)
+		sup.Lock()
+		if sup.active == 0 {
+			// The last program ended as the signal came.
+			sup.Unlock()
+			raise(sig)
 		}
+		if sup.caught == 0 {
+			sup.caught = sig
+			sup.kill = time.AfterFunc(grace, killRunning)
+		}
+		// Ctrl-C reached the programs from the terminal already.
+		if sig != syscall.SIGINT {
+			for p := range sup.running {
+				_ = p.Signal(sig)
+			}
+		}
+		sup.Unlock()
 	}
-	_ = syscall.Kill(-group, syscall.SIGKILL)
+}
+
+func killRunning() {
+	sup.Lock()
+	defer sup.Unlock()
+	for p := range sup.running {
+		_ = p.Kill()
+	}
 }
 
 // raise ends docyard by sig.
@@ -172,45 +164,5 @@ func raise(sig syscall.Signal) {
 	_ = syscall.Kill(syscall.Getpid(), sig)
 	// The signal ends the process before this returns.
 	time.Sleep(time.Second)
-}
-
-// terminal finds the terminal on docyard's standard streams, and whether
-// docyard runs in its foreground.
-func terminal() (tty int, interactive, foreground bool) {
-	for fd := 0; fd <= 2; fd++ {
-		var pgrp int32
-		if ioctl(fd, syscall.TIOCGPGRP, &pgrp) == nil {
-			return fd, true, int(pgrp) == syscall.Getpgrp()
-		}
-	}
-	return 0, false, false
-}
-
-// foregroundGroup is the process group in the terminal's foreground.
-func foregroundGroup(tty int) int {
-	var pgrp int32
-	if ioctl(tty, syscall.TIOCGPGRP, &pgrp) != nil {
-		return -1
-	}
-	return int(pgrp)
-}
-
-// setForeground puts a process group in the terminal's foreground. A process
-// outside the foreground that does so gets SIGTTOU, which would stop docyard.
-func setForeground(tty, group int) {
-	ignored := signal.Ignored(syscall.SIGTTOU)
-	signal.Ignore(syscall.SIGTTOU)
-	pgrp := int32(group)
-	_ = ioctl(tty, syscall.TIOCSPGRP, &pgrp)
-	if !ignored {
-		signal.Reset(syscall.SIGTTOU)
-	}
-}
-
-func ioctl(fd int, request uint, pgrp *int32) error {
-	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), uintptr(request), uintptr(unsafe.Pointer(pgrp)))
-	if errno != 0 {
-		return errno
-	}
-	return nil
+	os.Exit(128 + int(sig))
 }

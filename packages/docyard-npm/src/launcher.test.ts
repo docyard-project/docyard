@@ -1,7 +1,8 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 
 const launcherPath = new URL("../bin.mjs", import.meta.url).pathname;
@@ -111,4 +113,44 @@ describe("docyard launcher", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("real:version");
   });
+
+  // `kill <launcher>` reaches only the launcher, as when docyard runs through
+  // npx or bunx. It passes the signal on, so the binary (and the server it
+  // runs) stops, and then ends by that signal itself.
+  it.skipIf(!posix)(
+    "passes SIGTERM on to the binary and ends by it",
+    async () => {
+      const { dir, copy } = sandbox();
+      const pidFile = join(dir, "pid");
+      const fake = join(dir, "fake-docyard");
+      writeFileSync(fake, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 30\n`);
+      chmodSync(fake, 0o755);
+      const launcher = spawn(process.execPath, [copy, "preview"], {
+        cwd: dir,
+        env: { PATH: process.env.PATH ?? "", HOME: dir, DOCYARD_BIN: fake },
+        stdio: "ignore",
+      });
+      const ended = new Promise<NodeJS.Signals | null>((resolve) =>
+        launcher.on("exit", (_code, signal) => resolve(signal)),
+      );
+      for (let i = 0; i < 100 && !existsSync(pidFile); i++) await sleep(50);
+      const pid = Number(readFileSync(pidFile, "utf8"));
+
+      launcher.kill("SIGTERM");
+      const alive = () => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      for (let i = 0; i < 100 && alive(); i++) await sleep(50);
+      const binaryAlive = alive();
+      if (binaryAlive) process.kill(pid, "SIGKILL");
+      expect(binaryAlive).toBe(false);
+      expect(await ended).toBe("SIGTERM");
+    },
+    15_000,
+  );
 });

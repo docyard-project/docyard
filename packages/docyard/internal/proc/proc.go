@@ -8,8 +8,8 @@
 // child hangs the docs build with no output and no way to recover short of
 // killing CI, so all subprocess construction goes through this package.
 //
-// On Linux and macOS, the processes a command starts end with it, and a signal
-// that stops docyard stops them first (see Cmd.Run).
+// On Linux and macOS, the command line makes the programs end with docyard
+// (see Supervise).
 package proc
 
 import (
@@ -70,8 +70,6 @@ func Untimed(name string, args ...string) *Cmd {
 
 func build(ctx context.Context, cancel context.CancelFunc, timeout time.Duration, name string, args []string) *Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
-	// A deadline stops every process the child started, not only the child.
-	cmd.Cancel = func() error { return kill(cmd.Process) }
 	// Give a killed child a moment to flush diagnostics before its pipes close.
 	cmd.WaitDelay = 5 * time.Second
 	return &Cmd{Cmd: cmd, ctx: ctx, cancel: cancel, timeout: timeout}
@@ -84,10 +82,8 @@ func (c *Cmd) Close() { c.cancel() }
 // as an opaque "signal: killed". label names the tool for the error message
 // (e.g. "python extractor").
 //
-// The processes the command starts end with it. When it exits, Run stops
-// those it left running. When docyard is told to stop (SIGINT, SIGTERM, or
-// SIGHUP) while the command runs, Run passes the signal on to all of them,
-// waits until they are gone, and then lets the signal stop docyard.
+// After Supervise, a signal that stops docyard while the command runs stops
+// the command first (see Supervise).
 func (c *Cmd) Run(label string) error {
 	defer c.Close()
 	err := run(c.Cmd)

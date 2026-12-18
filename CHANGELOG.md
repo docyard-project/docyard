@@ -16,16 +16,16 @@ and uses its section as the GitHub release notes.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
   Previews built by `docyard design preview` are unlisted without a setting.
-- Stopping `docyard preview`, `docyard dev`, `docyard build`, or `docyard deploy`
-  with `kill` (SIGTERM), Ctrl-C, or a closed terminal
-  also stops the server or tool it started, with every process that one started,
-  so no server keeps the port.
-  Before, `kill` left the server running.
-  On Linux and macOS, the extractors, the site's build steps and hooks,
-  its servers, and `wrangler deploy` each run in a process group of their own,
-  which Docyard stops when the program exits.
-  In a terminal, Ctrl-Z stops Docyard and its server together,
-  and `fg` or `bg` continues both.
+- `kill` (SIGTERM) or SIGHUP sent to `docyard` alone
+  no longer leaves the program it runs behind,
+  such as the server of `docyard preview` or `docyard dev`, which kept the port.
+  Docyard passes the signal on to that program,
+  kills it if it is still running after five seconds,
+  and then ends by the signal (exit status 143 after `kill`).
+  After Ctrl-C, Docyard waits for the program and ends with status 130.
+  On Linux, the program also gets SIGTERM when Docyard is killed outright (SIGKILL).
+  The `docyard` launcher of the npm packages
+  passes these signals on to the Docyard binary in the same way.
 
 ## 1.0.7
 

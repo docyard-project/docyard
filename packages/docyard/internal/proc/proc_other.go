@@ -2,11 +2,9 @@
 
 package proc
 
-import (
-	"os"
-	"os/exec"
-)
+import "os/exec"
 
-func kill(p *os.Process) error { return p.Kill() }
+// Supervise does nothing on this system: a program runs as exec runs it.
+func Supervise() {}
 
 func run(cmd *exec.Cmd) error { return cmd.Run() }

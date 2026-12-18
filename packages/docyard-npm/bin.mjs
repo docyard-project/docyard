@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // `docyard` is a thin launcher for the Go `docyard` binary shipped by the
-// @docyard/core platform packages. It forwards argv and exit status.
+// @docyard/core platform packages. It forwards argv, signals, and exit status.
 //
 // Binary resolution is inlined (not imported from @docyard/core, which ships
 // raw TypeScript that Node ESM cannot load) so this launcher stays dependency-
 // free at runtime. packages/docyard-js/bin.mjs is the same file; a test keeps
 // the two identical.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
+import { constants } from "node:os";
 import { delimiter, join } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -100,12 +101,32 @@ if (!bin) {
   process.exit(1);
 }
 
-const { status, error } = spawnSync(bin, process.argv.slice(2), {
+const child = spawn(bin, process.argv.slice(2), {
   stdio: "inherit",
   env: { ...process.env, [DEPTH_VAR]: String(depth + 1) },
 });
-if (error) {
+// `kill` reaches only this launcher, so it passes the signal on: the binary
+// then stops the server it runs. Ctrl-C reaches the binary from the terminal
+// as well, and the binary stops at the first.
+const forwarded = ["SIGINT", "SIGTERM", "SIGHUP"];
+const relay = (signal) => child.kill(signal);
+for (const signal of forwarded) process.on(signal, relay);
+child.on("error", (error) => {
   console.error(`docyard: ${error.message}`);
   process.exit(1);
-}
-process.exit(status ?? 1);
+});
+child.on("exit", (code, signal) => {
+  if (signal) {
+    // End by the same signal, so the caller sees what the binary saw.
+    for (const s of forwarded) process.removeListener(s, relay);
+    process.kill(process.pid, signal);
+    // The signal may land a moment after kill returns. This process lives on
+    // only when it ignores the signal.
+    setTimeout(
+      () => process.exit(128 + (constants.signals[signal] ?? 0)),
+      1000,
+    );
+    return;
+  }
+  process.exit(code ?? 1);
+});
