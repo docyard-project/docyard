@@ -350,9 +350,19 @@ func TestResolveAPIGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sources := t.TempDir()
+	got, err = ResolveAPI(api, t.TempDir(), sources)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := lock.Entry{Src: api.Src, URL: r.URL(), Ref: "refs/tags/v1", Commit: tagged}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+	// The pinned tree is fetched, so the build finds it in the cache.
+	spec, _ := source.Parse(api.Src)
+	if _, ok := source.CachedGit(spec, tagged, sources); !ok {
+		t.Error("the pinned tree is not in the source cache")
 	}
 }
 
@@ -675,4 +685,68 @@ func TestPinWithoutVersionsFailsTheAPI(t *testing.T) {
 		report := ExtractAPIs([]config.API{api}, t.TempDir(), Options{SourceDir: t.TempDir(), Pins: pins})
 		wantError(t, report.Err(), "api:pets", "docyard update api:pets")
 	}
+}
+
+// Locking a git source reads its tree at the commit it pins, so a #path that
+// is missing there, or does not suit the language, fails at lock time.
+func TestResolveAPIGitChecksThePath(t *testing.T) {
+	r := gittest.New(t, map[string]string{"api/pets.yaml": petsSpec, "crate/src/lib.rs": ""})
+	r.Tag(t, "v1")
+	for _, tc := range []struct {
+		api  config.API
+		want []string
+	}{
+		{config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@v1#pets.yaml"}, []string{"pets.yaml", r.Head()}},
+		{config.API{Language: "openapi", Name: "pets", Src: r.Src() + "@v1#api"}, []string{"api", r.Head(), "not a file"}},
+		{config.API{Language: "rust", Name: "crate", Src: r.Src() + "@v1#crate"}, []string{"crate", r.Head(), "Cargo.toml"}},
+	} {
+		_, err := ResolveAPI(tc.api, t.TempDir(), t.TempDir())
+		wantError(t, err, tc.want...)
+	}
+}
+
+// One version that cannot be made local keeps the whole entry from being
+// locked, and the message names the version and both ways out.
+func TestResolveAPIVersionThatFailsFailsTheEntry(t *testing.T) {
+	t.Run("registry", func(t *testing.T) {
+		reg := sourcetest.New(t)
+		reg.Point(t, &source.PyPIURL)
+		pkg := map[string]string{"demo/__init__.py": ""}
+		reg.PyPIWheel(t, "demo", "1.0", pkg)
+		reg.PyPIWheel(t, "demo", "1.1", pkg)
+		reg.Fail("/pypi/demo/1.1/json")
+		api := config.API{Language: "python", Src: "pypi:demo", Versions: []string{"*.*"}}
+		_, err := ResolveAPI(api, t.TempDir(), t.TempDir())
+		wantError(t, err, "version 1.1", "could not be downloaded", "api:demo cannot be locked", "narrow the API's versions to leave it out, or try again")
+	})
+	t.Run("git", func(t *testing.T) {
+		r := gittest.New(t, map[string]string{"other.txt": ""})
+		r.Tag(t, "v1.0.0")
+		old := r.Head()
+		r.Commit(t, map[string]string{"pets.yaml": petsSpec})
+		r.Tag(t, "v1.1.0")
+		api := config.API{Language: "openapi", Name: "pets", Src: r.Src() + "#pets.yaml", Versions: []string{"v*.*.*"}}
+		_, err := ResolveAPI(api, t.TempDir(), t.TempDir())
+		wantError(t, err, "version v1.0.0", old, "pets.yaml", "api:pets cannot be locked", "narrow the API's versions to leave it out")
+	})
+}
+
+// A pinned git source that cannot be read at its commit names the command
+// that pins it again.
+func TestPinnedGitFailureNamesUpdate(t *testing.T) {
+	r := pinnedRepo(t)
+	missing := strings.Repeat("0", 40)
+	api := config.API{Language: "openapi", Name: "pets", Src: r.Src() + "#pets.yaml"}
+	pin := lock.Entry{Src: api.Src, URL: r.URL(), Commit: missing}
+	_, _, err := plan(api, t.TempDir(), t.TempDir(), "", &pin)
+	wantError(t, err, missing, "docyard update api:pets")
+
+	versioned := api
+	versioned.Versions = []string{"v*.*.*"}
+	pin = lock.Entry{Src: api.Src, Versions: versioned.Versions, Selected: []lock.Selected{{Slug: "v1.0.0", Name: "v1.0.0", Commit: missing}}}
+	jobs, _, err := plan(versioned, t.TempDir(), t.TempDir(), "", &pin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantError(t, jobs[0].err, "v1.0.0", "docyard update api:pets")
 }

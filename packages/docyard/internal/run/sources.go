@@ -201,11 +201,16 @@ func pinned(spec source.Spec, key, commit, version, checksum string) (at, sum st
 }
 
 // pinFailed describes the failure of a pinned fetch at version: a registry
-// release that no longer has the recorded checksum says how to accept it.
+// release that no longer has the recorded checksum says how to accept it,
+// and a git tree that cannot be read at the recorded commit how to pin
+// another.
 func pinFailed(spec source.Spec, version, key string, err error) error {
 	var changed *source.ChangedError
 	if errors.As(err, &changed) {
 		return checksumMismatch(spec, version, key, changed.Published, changed.Pinned)
+	}
+	if spec.Kind == source.KindGit {
+		return fmt.Errorf("%w; docyard.lock pins %s at %s: run docyard update %s to pin it again", err, key, version, key)
 	}
 	return err
 }
@@ -226,11 +231,13 @@ func checksumMismatch(spec source.Spec, version, key, got, want string) error {
 func PinKey(api config.API) string { return "api:" + api.EffectiveName() }
 
 // ResolveAPI resolves a remote [[api]] table to its lock entry, fetching what
-// it pins to learn the checksum: a git commit; a registry version and its
-// checksum; for `versions`, the selection apiversion.Select makes now, each
-// registry release fetched; for https, the address alone. A git source is
-// not fetched, since its commit is its pin. root is the project root, and
-// sourceDir keeps fetched sources (empty uses DefaultSourceDir).
+// it pins: a git commit, whose tree must hold the #path and suit the
+// language; a registry version and its checksum, as the registry publishes
+// it now; for `versions`, the selection apiversion.Select makes now, each
+// fetched; for https, the address alone, fetching nothing. What it fetches
+// stays in the source cache for the build. A version that cannot be fetched
+// fails the whole entry. root is the project root, and sourceDir keeps
+// fetched sources (empty uses DefaultSourceDir).
 func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
 	spec, err := source.Parse(api.Src)
 	if err != nil {
@@ -254,6 +261,9 @@ func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
 			if err != nil {
 				return lock.Entry{}, err
 			}
+			if err := checkTree(api, spec, commit, root, sourceDir); err != nil {
+				return lock.Entry{}, err
+			}
 			entry.URL, entry.Ref, entry.Commit = spec.URL, ref, commit
 			return entry, nil
 		}
@@ -268,16 +278,43 @@ func ResolveAPI(api config.API, root, sourceDir string) (lock.Entry, error) {
 	if err != nil {
 		return lock.Entry{}, err
 	}
+	key := PinKey(api)
 	for i, sel := range selected {
-		if !registry(spec.Kind) {
+		if registry(spec.Kind) {
+			if selected[i].Checksum, err = releaseChecksum(api, spec, sel.Version, sourceDir); err != nil {
+				return lock.Entry{}, fmt.Errorf("version %s: the release could not be downloaded, so %s cannot be locked; narrow the API's versions to leave it out, or try again: %w", sel.Name, key, err)
+			}
 			continue
 		}
-		if selected[i].Checksum, err = releaseChecksum(api, spec, sel.Version, sourceDir); err != nil {
-			return lock.Entry{}, fmt.Errorf("version %s: %w", sel.Name, err)
+		if err := checkTree(api, spec, sel.Commit, root, sourceDir); err != nil {
+			return lock.Entry{}, fmt.Errorf("version %s: the tree at %s could not be read, so %s cannot be locked; narrow the API's versions to leave it out, or try again: %w", sel.Name, sel.Commit, key, err)
 		}
 	}
 	entry.Versions, entry.Selected = slices.Clone(api.Versions), selected
 	return entry, nil
+}
+
+// checkTree fetches a git source at commit and checks what the extraction
+// reads there: the #path exists, the package of a Python API can be found,
+// an OpenAPI document is a file, and a Rust crate has its Cargo.toml.
+func checkTree(api config.API, spec source.Spec, commit, root, sourceDir string) error {
+	j, err := fetchJob(api, spec, commit, "", root, sourceDir)
+	if err != nil {
+		return err
+	}
+	at := spec
+	at.Version, at.Sub = commit, ""
+	switch api.Language {
+	case config.LangOpenAPI:
+		if !isFile(j.api.Src) {
+			return fmt.Errorf("%s: %s is not a file, which an OpenAPI document is", at, spec.Sub)
+		}
+	case config.LangRust:
+		if !isFile(filepath.Join(j.api.Src, "Cargo.toml")) {
+			return fmt.Errorf("%s: %s holds no Cargo.toml, which a Rust crate has", at, firstNonEmpty(spec.Sub, "the repository's top"))
+		}
+	}
+	return nil
 }
 
 // releaseChecksum fetches a registry release as the registry publishes it
