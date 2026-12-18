@@ -114,6 +114,11 @@ describe("apiMarkdownRoute", () => {
     expect(apiMarkdownRoute("/api/w", catalog)).toBeNull();
   });
 
+  it("rejects a version the API does not have, which redirects", () => {
+    expect(apiMarkdownRoute("/api/w/9.9", catalog)).toBeNull();
+    expect(apiMarkdownRoute("/api/w/9.9/Gadget", catalog)).toBeNull();
+  });
+
   it("accepts an unversioned API's index and its items", () => {
     expect(apiMarkdownRoute("/api/pkg", catalog)?.path).toBe("/api/pkg");
     expect(apiMarkdownRoute("/api/pkg/Queue/put", catalog)?.slug).toEqual([
@@ -220,6 +225,7 @@ describe("markdownPages", () => {
     expect(pages.hasMarkdown("/api/pkg/index")).toBe(true);
     expect(pages.hasMarkdown("/api/w/2.0")).toBe(true);
     expect(pages.hasMarkdown("/api/w")).toBe(false);
+    expect(pages.hasMarkdown("/api/w/9.9")).toBe(false);
     expect(pages.hasMarkdown("/api/pkg/Queue.put")).toBe(false);
     expect(pages.hasMarkdown("/api")).toBe(false);
   });

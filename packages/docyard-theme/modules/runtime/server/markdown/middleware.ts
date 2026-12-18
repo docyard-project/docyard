@@ -122,9 +122,12 @@ async function renderApi(
   const index = await loadApiIndex(event, mount);
   const view = index ? buildApiView(index, route.slug) : null;
   if (view?.notFound) return null;
-  const written = showsContentPage(route, view)
-    ? await loadPage(event, apiContentPath(route.path))
-    : null;
+  // The page index tells whether there is a hand-written page, so a site
+  // whose content cannot be read still answers its API pages.
+  const listed = showsContentPage(route, view)
+    ? site.pages.page(apiContentPath(route.path))
+    : undefined;
+  const written = listed ? await loadPage(event, listed.path) : null;
 
   if (!index) {
     if (!written || !writtenHasMarkdown(site, written)) return null;

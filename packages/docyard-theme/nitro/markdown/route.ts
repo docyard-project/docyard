@@ -10,6 +10,7 @@ import { buildApiNavNodes, mergeApiNav } from "../../app/utils/apiNav";
 import {
   API_PREFIX,
   apiContentPath,
+  apiRedirect,
   parseApiRoute,
   type ApiCatalog,
   type ApiRoute,
@@ -49,8 +50,8 @@ export function markdownTarget(
 // That is the page whose canonical address the page path is, its trailing
 // slash aside: a version's index (`/api/w/2.0/`) and a page named index
 // (`/api/pkg/index/`) are found without their slash, while a versioned API's
-// own path, which redirects to its latest version, and the dotted form of an
-// item are not. As on the HTML page, only the structure decides, not how a
+// own path, a version the API does not have, and the dotted form of an
+// item, which the API page redirects (apiRedirect), are not. As on the HTML page, only the structure decides, not how a
 // reserved character is spelled.
 export function apiMarkdownRoute(
   pagePath: string,
@@ -58,10 +59,10 @@ export function apiMarkdownRoute(
 ): ApiRoute | null {
   const route = parseApiRoute(pagePath, catalog);
   if (!route?.mount) return null;
-  const page = route.path.endsWith("/")
-    ? parseApiRoute(`${pagePath}/`, catalog)
-    : route;
-  return page?.mount && page.canonical ? page : null;
+  const asPage = route.path.endsWith("/") ? `${pagePath}/` : pagePath;
+  if (apiRedirect(asPage, catalog)) return null;
+  const page = asPage === pagePath ? route : parseApiRoute(asPage, catalog);
+  return page?.mount ? page : null;
 }
 
 // A content page as the Markdown middleware and the LLM files know it.
