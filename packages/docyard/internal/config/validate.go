@@ -59,6 +59,9 @@ func (c *Config) Validate() error {
 	if c.Dev.Port < 1 || c.Dev.Port > 65535 {
 		fail("dev.port: %d is not a port number", c.Dev.Port)
 	}
+	if _, ok := c.Env["NUXT_OG_IMAGE_SECRET"]; ok {
+		fail("env.NUXT_OG_IMAGE_SECRET: a secret does not belong in docyard.toml; set it in the environment docyard build runs in")
+	}
 	for _, key := range ReservedEnv {
 		if _, ok := c.Env[key]; ok {
 			fail("env.%s: set by the command line from [site], [render] and [versions]; remove it", key)
@@ -397,6 +400,14 @@ func (c *Config) validateRender(fail failer) {
 	}
 	if r.Mode == "ssr" && r.IsCloudflare() && r.ContentRuntime != "d1" {
 		fail("render.content_runtime: must be \"d1\" for server rendering on Cloudflare, which cannot run native SQLite")
+	}
+	if r.OGImages {
+		if r.Mode == "static" || !r.IsCloudflare() {
+			fail("render.og_images: only for a hybrid or ssr site on a Cloudflare target; a Node server and a static build always render social images")
+		}
+		if !c.Site.OGImage.IsEnabled() {
+			fail("render.og_images: site.og_image.enabled is false, so no page names a social image to render")
+		}
 	}
 	if r.Mode == "ssr" && c.Search.Backend == "pagefind" {
 		fail("search.backend: pagefind indexes prerendered pages, which render.mode = \"ssr\" does not produce")

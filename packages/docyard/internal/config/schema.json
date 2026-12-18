@@ -386,6 +386,11 @@
           "type": "string",
           "enum": ["build", "d1"],
           "default": "build"
+        },
+        "og_images": {
+          "type": "boolean",
+          "default": false,
+          "description": "On a Cloudflare target in hybrid or ssr mode, render the social image of a page rendered on request. Needs the Workers Paid plan: rendering one takes more CPU time than the Free plan allows a request."
         }
       }
     },

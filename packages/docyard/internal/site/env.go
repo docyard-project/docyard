@@ -39,6 +39,9 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 	if getenv("NODE_OPTIONS") == "" {
 		env["NODE_OPTIONS"] = "--max-old-space-size=8192"
 	}
+	if c.Render.OGImages {
+		env["DOCYARD_OG_IMAGES"] = "1"
+	}
 	if c.Site.URL != "" {
 		env["NUXT_PUBLIC_SITE_URL"] = c.Site.Origin()
 		env["NUXT_APP_BASE_URL"] = c.Site.BasePath()

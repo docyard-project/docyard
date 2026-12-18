@@ -56,33 +56,68 @@ export function resolveRouteRules(
 }
 
 export interface ResolvedOgImage {
+  /** Whether pages name a social image at all. */
+  enabled: boolean;
   /** Render images only while prerendering, and ship no renderer. */
   zeroRuntime: boolean;
   /** The Satori and resvg builds the server renders with. */
   compatibility: {
     runtime: { satori: "node" | "wasm"; resvg: "node" | "wasm" };
   };
+  /** Where the server keeps the images it rendered. */
+  runtimeCacheStorage?: { driver: "lru-cache"; maxSize: number };
 }
 
-/** How nuxt-og-image renders the social image a page names. */
+// The images a server renders stay in memory, the least recently used
+// dropped first once they take this many bytes (about 600 cards). The
+// module's default storage drops an expired image only when it is asked for
+// again, so it grows with every page requested.
+const IMAGE_CACHE = { driver: "lru-cache", maxSize: 16 * 1024 * 1024 } as const;
+
+/**
+ * How nuxt-og-image renders the social image a page names. `ogImages` is
+ * render.og_images, which asks a Cloudflare server to render images.
+ */
 export function resolveOgImage(
   mode: RenderMode,
   target: RenderTarget,
+  ogImages: boolean,
 ): ResolvedOgImage {
+  const native = { satori: "node", resvg: "node" } as const;
   if (mode === "static") {
     // Every page is prerendered, and its image with it.
     return {
+      enabled: true,
       zeroRuntime: true,
-      compatibility: { runtime: { satori: "node", resvg: "node" } },
+      compatibility: { runtime: native },
     };
   }
-  // The server renders the image of a page it renders on request, on the
-  // first request for it, and caches it; a page prerendered with its image
-  // and served from its file keeps that image. Cloudflare loads no native
-  // add-on, so it renders with the WebAssembly builds.
-  const binding = target === "node" ? "node" : "wasm";
+  if (target === "node") {
+    // The server renders the image of a page it renders on request, on the
+    // first request for it, and caches it; a page prerendered with its image
+    // and served from its file keeps that image.
+    return {
+      enabled: true,
+      zeroRuntime: false,
+      compatibility: { runtime: native },
+      runtimeCacheStorage: IMAGE_CACHE,
+    };
+  }
+  if (!ogImages) {
+    // Rendering an image takes more CPU time than the Workers Free plan
+    // allows a request, so pages name none unless the project asks.
+    return {
+      enabled: false,
+      zeroRuntime: true,
+      compatibility: { runtime: native },
+    };
+  }
+  // Cloudflare loads no native add-on, so it renders with the WebAssembly
+  // builds.
   return {
+    enabled: true,
     zeroRuntime: false,
-    compatibility: { runtime: { satori: binding, resvg: binding } },
+    compatibility: { runtime: { satori: "wasm", resvg: "wasm" } },
+    runtimeCacheStorage: IMAGE_CACHE,
   };
 }

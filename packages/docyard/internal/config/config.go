@@ -335,11 +335,24 @@ type Render struct {
 	Prerender      []string                  `toml:"prerender"`
 	RouteRules     map[string]map[string]any `toml:"route_rules"`
 	ContentRuntime string                    `toml:"content_runtime"`
+	// OGImages has a Cloudflare server render the social images of the
+	// pages it renders on request. Rendering one takes more CPU time than
+	// the Workers Free plan allows a request.
+	OGImages bool `toml:"og_images"`
 }
 
 // IsCloudflare reports whether the render target is a Cloudflare runtime.
 func (r Render) IsCloudflare() bool {
 	return r.Target == "cloudflare-pages" || r.Target == "cloudflare-workers"
+}
+
+// RendersSocialImagesOnRequest reports whether the site's server renders the
+// social image of a page on request, at an address signed with a secret: a
+// Node server always does, and a Cloudflare one with render.og_images. A
+// static build renders every image while building.
+func (c *Config) RendersSocialImagesOnRequest() bool {
+	r := c.Render
+	return c.Site.OGImage.IsEnabled() && r.Mode != "static" && (!r.IsCloudflare() || r.OGImages)
 }
 
 // Deploy describes where `docyard deploy` publishes the site.
@@ -371,6 +384,7 @@ type Hooks struct {
 // that control them are used instead.
 var ReservedEnv = []string{
 	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_OG_IMAGES",
 	"DOCYARD_RENDER_MODE",
 	"DOCYARD_RENDER_TARGET",
 	"DOCYARD_SKIP",

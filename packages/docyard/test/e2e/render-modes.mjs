@@ -33,8 +33,8 @@ const render = (mode, target, extra = "") =>
 // Pages whose og:image the server must answer with a 1200 by 600 PNG. Nothing
 // links to /direct, so a static build has no such page, and a server renders
 // it, and its image, on request: an ssr server, and a hybrid one on Node,
-// which does not prerender it. (Hybrid on Cloudflare without D1 has no
-// content database to render it from.)
+// which does not prerender it. A Cloudflare server renders social images only
+// with render.og_images; without it, pages name none.
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 
@@ -53,13 +53,13 @@ const CASES = {
   },
   "hybrid-pages": {
     toml: render("hybrid", "cloudflare-pages"),
-    socialImages: SOCIAL_IMAGES,
+    noSocialImages: SOCIAL_IMAGES,
   },
   "hybrid-workers": {
     toml:
       render("hybrid", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
-    socialImages: SOCIAL_IMAGES,
+    noSocialImages: SOCIAL_IMAGES,
   },
   "static-workers": {
     toml:
@@ -69,10 +69,16 @@ const CASES = {
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
-    socialImages: SOCIAL_IMAGES_ON_REQUEST,
+    noSocialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
+  // Social images rendered on request, which the project turns on.
   "ssr-workers-d1": {
-    toml: render("ssr", "cloudflare-workers", 'content_runtime = "d1"\n') + D1,
+    toml:
+      render(
+        "ssr",
+        "cloudflare-workers",
+        'content_runtime = "d1"\nog_images = true\n',
+      ) + D1,
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
 };
@@ -178,7 +184,11 @@ async function fetchPage(url) {
   }
 }
 
-async function check(name, { toml, socialImages = [] }, port) {
+async function check(
+  name,
+  { toml, socialImages = [], noSocialImages = [] },
+  port,
+) {
   const root = project(toml);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
@@ -266,6 +276,13 @@ async function check(name, { toml, socialImages = [] }, port) {
         const what = size ? `${size.width}x${size.height} PNG` : "not a PNG";
         const error = res.error ? `, ${res.error}` : "";
         return `GET ${imagePath} (og:image of ${path}): status ${res.status}, ${res.type || "no type"}, ${what}${error}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      }
+    }
+    for (const path of noSocialImages) {
+      const page = await fetchPage(base + path);
+      const image = socialImage(page.body);
+      if (page.status !== 200 || image !== null) {
+        return failure(path, page, `expected no og:image, found ${image}`);
       }
     }
     passed = true;

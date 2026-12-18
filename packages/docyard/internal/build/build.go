@@ -41,6 +41,11 @@ type Options struct {
 	Stdout, Stderr io.Writer
 }
 
+// imageSecretEnv names the secret nuxt-og-image signs the addresses of images
+// rendered on request with. Read from the build's environment, it is the same
+// in the pages and the server of the build.
+const imageSecretEnv = "NUXT_OG_IMAGE_SECRET"
+
 // application is a prepared Nuxt application and the environment it runs in.
 type application struct {
 	dir     string
@@ -76,6 +81,9 @@ func Build(p *config.Project, o Options) error {
 	c := p.Config
 	if !p.Preview && c.Site.WantsSitemap() && c.Site.URL == "" {
 		fmt.Fprintln(o.Stderr, "docyard: warning: site.url is not set, so the site has no sitemap.xml; set site.url, or site.sitemap = false")
+	}
+	if c.RendersSocialImagesOnRequest() && os.Getenv(imageSecretEnv) == "" {
+		fmt.Fprintln(o.Stderr, "docyard: warning: "+imageSecretEnv+" is not set, so the addresses of social images rendered on request are signed with a secret made for this build, and those of an earlier build answer 403; set it to a fixed secret for every build")
 	}
 	command := "build"
 	if c.Render.Mode == "static" {

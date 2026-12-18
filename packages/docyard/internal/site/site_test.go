@@ -347,6 +347,17 @@ func TestEnvSelectsTheDesign(t *testing.T) {
 	}
 }
 
+// Cloudflare renders social images on request only when the project asks.
+func TestEnvTurnsOnSocialImagesOnCloudflare(t *testing.T) {
+	cf := "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-workers\"\n"
+	if got := env(t, project(t, cf+"og_images = true"), nil, nil); got["DOCYARD_OG_IMAGES"] != "1" {
+		t.Errorf("DOCYARD_OG_IMAGES = %q, want 1", got["DOCYARD_OG_IMAGES"])
+	}
+	if v, ok := env(t, project(t, cf), nil, nil)["DOCYARD_OG_IMAGES"]; ok {
+		t.Errorf("DOCYARD_OG_IMAGES = %q without og_images", v)
+	}
+}
+
 // A project with its own Nuxt application keeps its identity there.
 func TestEnvForAnOwnNuxtProject(t *testing.T) {
 	p := project(t, "[site]\nnuxt_project = \"web\"\n[render]\nmode = \"ssr\"")

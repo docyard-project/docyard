@@ -114,6 +114,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 `)
+		if c.RendersSocialImagesOnRequest() {
+			// Signs the addresses of social images alike in every build; an
+			// unset repository secret reads as empty, which counts as unset.
+			b.WriteString("          NUXT_OG_IMAGE_SECRET: ${{ secrets.NUXT_OG_IMAGE_SECRET }}\n")
+		}
 	}
 	return b.String()
 }

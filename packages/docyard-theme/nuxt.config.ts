@@ -224,10 +224,15 @@ export default defineNuxtConfig({
   // nuxt-og-image is always loaded so its auto-imported composables (e.g.
   // defineOgImage) are available in layouts and pages — omitting the module
   // entirely while pages still reference those composables causes a
-  // ReferenceError at prerender time. Whether the server renders the images
-  // of pages it renders on request, and with which renderer builds, depends
-  // on the render mode and target (see resolveOgImage).
-  ogImage: resolveOgImage(renderMode, renderTarget),
+  // ReferenceError at prerender time. Whether pages name images, whether the
+  // server renders the images of pages it renders on request, and with which
+  // renderer builds, depends on the render mode and target and, on
+  // Cloudflare, on render.og_images (DOCYARD_OG_IMAGES; see resolveOgImage).
+  ogImage: resolveOgImage(
+    renderMode,
+    renderTarget,
+    process.env.DOCYARD_OG_IMAGES === "1",
+  ),
 
   // The command sets DOCYARD_SITEMAP for a listed site that has site.url.
   sitemap: sitemapOptions(process.env),
@@ -428,8 +433,9 @@ export default defineNuxtConfig({
   // native .node add-ons. Stub them so the server bundle step succeeds without
   // altering prerender behavior (prerender runs on node before the CF bundle).
   //
-  // Social images render with resvg's WebAssembly build on these targets (see
-  // resolveOgImage), so stubbing the native add-on of resvg-js breaks nothing.
+  // Social images, when render.og_images turns them on, render with resvg's
+  // WebAssembly build on these targets (see resolveOgImage), so stubbing the
+  // native add-on of resvg-js breaks nothing.
   //
   // The stub covers better-sqlite3 (the @nuxt/content default SQLite
   // driver). This is acceptable because in hybrid mode all content routes are

@@ -155,6 +155,14 @@ func TestInitWritesWorkflows(t *testing.T) {
 		s := workflow(t, "[[api]]\nlanguage = \"python\"\nsrc = \"x\"\n[versions]\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n", "cloudflare-pages")
 		// Past versions come from tags, which a shallow checkout lacks.
 		has(t, s, "CLOUDFLARE_API_TOKEN", "docyard deploy", "fetch-depth: 0", "griffe")
+		// A static site renders its social images while building, and signs none.
+		if strings.Contains(s, "NUXT_OG_IMAGE_SECRET") {
+			t.Errorf("passes a signing secret a static site does not use:\n%s", s)
+		}
+	})
+	t.Run("cloudflare rendering social images on request", func(t *testing.T) {
+		s := workflow(t, "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\nog_images = true\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n", "cloudflare-pages")
+		has(t, s, "NUXT_OG_IMAGE_SECRET: ${{ secrets.NUXT_OG_IMAGE_SECRET }}")
 	})
 }
 

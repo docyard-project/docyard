@@ -151,6 +151,34 @@ func TestBuildWarnsWithoutASiteURL(t *testing.T) {
 	}
 }
 
+func TestBuildWarnsWithoutAnImageSigningSecret(t *testing.T) {
+	for _, c := range []struct {
+		name, toml string
+		secret     string
+		want       int
+	}{
+		// Images rendered while building are not signed.
+		{"static", "", "", 0},
+		{"ssr on node", "[render]\nmode = \"ssr\"\n", "", 1},
+		{"ssr on node with the secret", "[render]\nmode = \"ssr\"\n", "s3cret", 0},
+		{"hybrid on node without social cards", "[site]\nog_image = { enabled = false }\n[render]\nmode = \"hybrid\"\n", "", 0},
+		{"hybrid on cloudflare", "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\n", "", 0},
+		{"hybrid on cloudflare with og_images", "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\nog_images = true\n", "", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("NUXT_OG_IMAGE_SECRET", c.secret)
+			f := newFixture(t, c.toml)
+			if err := Build(f.p, f.options()); err != nil {
+				t.Fatalf("Build: %v\n%s", err, f.out.String())
+			}
+			out := f.out.String()
+			if got := strings.Count(out, "warning: NUXT_OG_IMAGE_SECRET is not set"); got != c.want {
+				t.Errorf("warning count = %d, want %d\n%s", got, c.want, out)
+			}
+		})
+	}
+}
+
 func TestBuildKeepsThePreviousOutputWhenNuxtFails(t *testing.T) {
 	f := newFixture(t, "", "dist/index.html", "last good build")
 	t.Setenv("FAKE_NUXT_FAILS", "1")

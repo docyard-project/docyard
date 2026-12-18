@@ -26,15 +26,29 @@ and uses its section as the GitHub release notes.
   On Linux, the program also gets SIGTERM when Docyard is killed outright (SIGKILL).
   The `docyard` launcher of the npm packages
   passes these signals on to the Docyard binary in the same way.
-- A `hybrid` or `ssr` site gives every page it serves a social image (`og:image`),
+- A `hybrid` or `ssr` site on the `node` target gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.
   The server renders such a page's image on the first request for it
-  and keeps it for later requests.
-  On the `cloudflare-pages` and `cloudflare-workers` targets,
-  which had no social images in these modes,
-  the server renders them with the WebAssembly build of resvg,
+  and keeps up to 16 MiB of images in memory for later requests.
+- `render.og_images = true` does the same on the `cloudflare-pages` and `cloudflare-workers` targets,
+  where a `hybrid` or `ssr` site otherwise names no social image.
+  Rendering an image takes more CPU time than the Workers Free plan allows a request,
+  so it needs the Workers Paid plan.
+  The server renders with the WebAssembly build of resvg,
   which the site now depends on (`@resvg/resvg-wasm`).
+  `render.og_images` is rejected on the `node` target and in `static` mode,
+  which render social images without it.
+- The addresses of social images rendered on request are signed
+  with the secret in `NUXT_OG_IMAGE_SECRET`,
+  read from the environment `docyard build` runs in.
+  Without it, each build makes up its own secret,
+  and an address from an earlier build answers 403;
+  `docyard build` warns when such a site is built without it.
+  The secret does not belong in `docyard.toml`:
+  `env.NUXT_OG_IMAGE_SECRET` there is rejected.
+  The workflow `docyard init --ci` writes for such a Cloudflare site
+  passes the repository secret `NUXT_OG_IMAGE_SECRET` to `docyard deploy`.
 
 ## 1.0.7
 
