@@ -13,6 +13,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/deploy"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
@@ -34,6 +35,9 @@ uses git's own access, such as a deploy key.`,
 				return err
 			}
 			if err := deployable(project.Config); err != nil {
+				return err
+			}
+			if _, err := deps.Resolve(project, opts.depsOptions(cmd, opts.buildMode())); err != nil {
 				return err
 			}
 			if !noBuild {

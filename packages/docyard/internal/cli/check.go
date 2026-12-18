@@ -29,7 +29,7 @@ func newCheckCmd(opts *options) *cobra.Command {
 		Short: "Check docyard.toml, the files it names, and the tools it needs",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, err := opts.project()
+			project, _, err := opts.load(cmd, opts.buildMode())
 			if err != nil {
 				return err
 			}

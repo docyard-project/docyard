@@ -56,6 +56,20 @@ and uses its section as the GitHub release notes.
   reached the server,
   which without `content_runtime = "d1"` answered a content page with 404.
   The same holds for the pages an `ssr` site lists in `render.prerender`.
+- `docyard.lock`, beside `docyard.toml`, records the Docyard version a site builds with.
+  `docyard lock` writes it, `docyard update docyard` moves it,
+  and `docyard init` creates it.
+  Commit it: in CI (when `CI` is set) and with `--locked`,
+  `build`, `dev`, `deploy`, and `check` fail without it,
+  when it is out of date,
+  when it names a source the project no longer uses,
+  or when the running Docyard is another version.
+  Outside CI they write a missing or out-of-date lock themselves.
+  `CI=false` and `CI=0` turn locked mode off.
+  `docyard site export` never writes the lock and fails without a current one.
+  Every site built in CI or with the Nix module needs one;
+  run `docyard lock` once after upgrading.
+  `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
 
 ## 1.0.7
 

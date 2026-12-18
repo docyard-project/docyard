@@ -14,6 +14,7 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/preview"
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
@@ -41,7 +42,7 @@ func newBuildCmd(opts *options) *cobra.Command {
 		Short: "Build the site into site.output",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, err := opts.project()
+			project, _, err := opts.load(cmd, opts.buildMode())
 			if err != nil {
 				return err
 			}
@@ -60,7 +61,7 @@ func newDevCmd(opts *options) *cobra.Command {
 		Use:   "dev [-- nuxt flags]",
 		Short: "Serve the site while you edit it",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			project, err := opts.project()
+			project, _, err := opts.load(cmd, opts.buildMode())
 			if err != nil {
 				return err
 			}
@@ -93,7 +94,9 @@ no network. Install its dependencies there with "bun install --frozen-lockfile",
 then run "docyard build --workspace <directory> --no-install".`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			project, err := opts.project()
+			// Export runs where nothing may be fetched, such as a Nix build,
+			// so it needs a current lock and never writes one.
+			project, _, err := opts.load(cmd, deps.Offline)
 			if err != nil {
 				return err
 			}

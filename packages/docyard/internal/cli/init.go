@@ -14,6 +14,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
+	"github.com/docyard-project/docyard/packages/docyard/internal/version"
 )
 
 var ciProviders = []string{"github-pages", "cloudflare-pages", "cloudflare-workers"}
@@ -48,12 +50,15 @@ func newInitCmd() *cobra.Command {
 					return err
 				}
 			}
-			if ci == "" {
-				return nil
-			}
 			project, err := config.Resolve(config.Source{Root: root})
 			if err != nil {
 				return err
+			}
+			if err := initLock(cmd.ErrOrStderr(), project); err != nil {
+				return err
+			}
+			if ci == "" {
+				return nil
 			}
 			path := filepath.Join(root, ".github", "workflows", "docs.yml")
 			return create(cmd.ErrOrStderr(), root, path, workflowFor(project.Config, ci))
@@ -61,6 +66,22 @@ func newInitCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&ci, "ci", "", "Write .github/workflows/docs.yml for "+strings.Join(ciProviders, ", "))
 	return cmd
+}
+
+// initLock writes docyard.lock beside the configuration when there is none.
+// It ignores --lock and DOCYARD_LOCK: the new project's lock belongs to it.
+// A lock the project has stays as it is.
+func initLock(log io.Writer, p *config.Project) error {
+	_, err := os.Stat(deps.DefaultLockPath(p.ConfigPath))
+	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	res, err := deps.Lock(p, deps.Options{Version: version.Version, Log: log})
+	if err != nil {
+		return err
+	}
+	noteUnversioned(log, res)
+	return nil
 }
 
 // scaffold writes a configuration, a first page, and the ignore rule for the

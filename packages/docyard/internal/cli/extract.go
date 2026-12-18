@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 )
 
@@ -21,7 +22,9 @@ func newExtractCmd(opts *options) *cobra.Command {
 		Short: "Extract every [[api]] in docyard.toml",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, err := opts.project()
+			// Extraction reads the lock's pins when they are current,
+			// and never writes or fails on it.
+			project, _, err := opts.load(cmd, deps.Peek)
 			if err != nil {
 				return err
 			}

@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 	"github.com/docyard-project/docyard/packages/docyard/internal/version"
 )
@@ -20,6 +21,8 @@ import (
 type options struct {
 	config string
 	root   string
+	lock   string
+	locked bool
 }
 
 func first(values ...string) string {
@@ -43,6 +46,39 @@ func (o *options) project() (*config.Project, error) {
 		Root:       first(o.root, os.Getenv("DOCYARD_ROOT")),
 		Dir:        wd,
 	})
+}
+
+// depsOptions is how the flags, or else DOCYARD_LOCK, ask deps to treat the lock:
+// its path, the running Docyard, and where messages go.
+func (o *options) depsOptions(cmd *cobra.Command, mode deps.Mode) deps.Options {
+	return deps.Options{
+		LockPath: first(o.lock, os.Getenv("DOCYARD_LOCK")),
+		Mode:     mode,
+		Version:  version.Version,
+		Log:      cmd.ErrOrStderr(),
+	}
+}
+
+// buildMode is the lock mode of build, dev, deploy, and check:
+// Locked with --locked or in CI, else Write.
+func (o *options) buildMode() deps.Mode {
+	if o.locked || deps.LockedByEnv(os.Getenv) {
+		return deps.Locked
+	}
+	return deps.Write
+}
+
+// load resolves the project, as project does, and then its lock in mode.
+func (o *options) load(cmd *cobra.Command, mode deps.Mode) (*config.Project, *deps.Result, error) {
+	p, err := o.project()
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := deps.Resolve(p, o.depsOptions(cmd, mode))
+	if err != nil {
+		return nil, nil, err
+	}
+	return p, res, nil
 }
 
 // explicitRoot is the directory --root or DOCYARD_ROOT names, as an absolute
@@ -110,6 +146,8 @@ in a project's root describes the project.`,
 	}
 	root.PersistentFlags().StringVar(&opts.config, "config", "", "Path to the configuration file (default: docyard.toml, searched upwards; or $DOCYARD_CONFIG)")
 	root.PersistentFlags().StringVar(&opts.root, "root", "", "Project directory its paths refer to (default: the file's directory; or $DOCYARD_ROOT)")
+	root.PersistentFlags().StringVar(&opts.lock, "lock", "", "Path to docyard.lock (default: beside the configuration file; or $DOCYARD_LOCK)")
+	root.PersistentFlags().BoolVar(&opts.locked, "locked", false, "Never write docyard.lock and fail when it is missing, out of date, or names another Docyard version; on when CI is set")
 	// Where the programs docyard runs are. This differs per machine, so it is
 	// given on the command line or in the environment, never in docyard.toml.
 	located := map[string]*string{}
@@ -141,10 +179,12 @@ in a project's root describes the project.`,
 		newDiffCmd(),
 		newExtractCmd(opts),
 		newInitCmd(),
+		newLockCmd(opts),
 		newPreviewCmd(opts),
 		newPypiCmd(opts),
 		newSchemaCmd(),
 		newSiteCmd(opts),
+		newUpdateCmd(opts),
 		newVersionsCmd(opts),
 	)
 	return root
