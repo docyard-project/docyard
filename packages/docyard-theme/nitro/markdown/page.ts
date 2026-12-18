@@ -1,6 +1,6 @@
 // A stored content page as one Markdown document: its title, its
 // description, the line of an archived site version, and the data its
-// template shows around the body, in the template's order.
+// template shows before the body, in the order the HTML page shows them.
 import type { Blockquote, Heading, PhrasingContent, Root } from "mdast";
 import {
   isAutoDerivedDescription,
@@ -71,17 +71,20 @@ interface LandingHero extends HeroData {
   variant?: string;
 }
 
-// What a template writes: the quote under the title, and the nodes before
-// and after the body.
+// What a template writes: the title, the quote under it, and the nodes
+// between the archived line and the body. Every template shows its data
+// before the body.
 interface Template {
+  title: string;
   quote?: string;
   before: FlowContent[];
-  after: FlowContent[];
 }
 
 export function pageToMarkdown(page: StoredPage, ctx: PageContext): string {
   const fm = flatFrontmatter(page);
-  const title = page.seo?.title || page.title || "";
+  // The page header shows the page title; the landing page and a paper
+  // choose their own.
+  const title = page.title ?? "";
   const description = page.seo?.description || page.description;
   const visibleDescription = isAutoDerivedDescription(page.body, description)
     ? undefined
@@ -104,15 +107,14 @@ export function pageToMarkdown(page: StoredPage, ctx: PageContext): string {
 
   const template =
     page.path === "/" && !(type === "paper" && paper)
-      ? landing(fm, visibleDescription, ctx)
-      : typed(type, fm, paper, visibleDescription, ctx);
+      ? landing(page.seo?.title || title, fm, visibleDescription, ctx)
+      : typed(type, title, fm, paper, visibleDescription, ctx);
   return write([
-    { type: "heading", depth: 1, children: [text(title)] } as Heading,
+    { type: "heading", depth: 1, children: [text(template.title)] } as Heading,
     ...(template.quote ? [quote(template.quote)] : []),
     ...archivedLine(ctx),
     ...template.before,
     ...body,
-    ...template.after,
   ]);
 }
 
@@ -125,54 +127,55 @@ function isTemplated(type: PageType, paper: Paper | undefined): boolean {
 
 function typed(
   type: PageType,
+  title: string,
   fm: Record<string, unknown>,
   paper: Paper | undefined,
   description: string | undefined,
   ctx: PageContext,
 ): Template {
-  if (type === "paper" && paper) return paperTemplate(paper, description, ctx);
+  if (type === "paper" && paper) {
+    return paperTemplate(title, paper, description, ctx);
+  }
   switch (type) {
     case "blog-post":
-      return {
-        quote: description,
-        before: blogPostLine(fm, ctx),
-        after: [],
-      };
+      return { title, quote: description, before: blogPostLine(fm, ctx) };
     case "legal":
       return {
+        title,
         quote: description,
         before:
           typeof fm.lastUpdated === "string"
             ? [paragraph(`Last updated: ${fm.lastUpdated}`)]
             : [],
-        after: [],
       };
     case "about": {
+      // The header (lead and links), the team, and the history.
       const hero = (fm.hero ?? {}) as HeroData;
       const team = (fm.team ?? []) as TeamMember[];
       const timeline = (fm.timeline ?? []) as Milestone[];
       return {
+        title,
         quote: hero.lead ?? description,
-        before: [],
-        after: [
+        before: [
           ...linkList(hero.links ?? [], ctx.link),
           ...(team.length > 0
             ? [heading2("Team"), ...teamList(team, ctx.link)]
             : []),
           ...(timeline.length > 0
-            ? [heading2("Timeline"), ...timelineList(timeline)]
+            ? [heading2("History"), ...timelineList(timeline)]
             : []),
         ],
       };
     }
     case "contact":
+      // The contact card.
       return {
+        title,
         quote: description,
-        before: [],
-        after: fm.contact ? contactList(fm.contact as Contact, ctx.link) : [],
+        before: fm.contact ? contactList(fm.contact as Contact, ctx.link) : [],
       };
     default:
-      return { quote: description, before: [], after: [] };
+      return { title, quote: description, before: [] };
   }
 }
 
@@ -194,9 +197,10 @@ function blogPostLine(
   return line ? [paragraph(line)] : [];
 }
 
-// Authors, venue and date, the abstract, and the links before the body; the
-// citation after it.
+// The header (the paper's title, authors, venue and date, links), then the
+// abstract and the citation.
 function paperTemplate(
+  pageTitle: string,
   paper: Paper,
   description: string | undefined,
   ctx: PageContext,
@@ -206,17 +210,19 @@ function paperTemplate(
   if (authors) before.push(paragraph(authors));
   const where = [paper.venue, paper.date].filter(Boolean).join(" · ");
   if (where) before.push(paragraph(where));
+  before.push(...linkList(paper.links ?? [], ctx.link));
   if (paper.abstract) {
     before.push(heading2("Abstract"), paragraph(paper.abstract));
   }
-  before.push(...linkList(paper.links ?? [], ctx.link));
   const citation = paper.citation ? citationFence(paper.citation) : undefined;
-  return { quote: description, before, after: citation ? [citation] : [] };
+  if (citation) before.push(citation);
+  return { title: paper.title || pageTitle, quote: description, before };
 }
 
 // The hero (eyebrow, lead, links, terminal, and the rest of what it shows)
 // and the features. The lead stands in for the description, as on the page.
 function landing(
+  title: string,
   fm: Record<string, unknown>,
   description: string | undefined,
   ctx: PageContext,
@@ -251,7 +257,7 @@ function landing(
       ]),
     ),
   );
-  return { before, after: [] };
+  return { title, before };
 }
 
 // The landing page's links when its hero names none: "Get started" to the

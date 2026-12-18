@@ -53,15 +53,22 @@ describe("pageToMarkdown", () => {
     expect(out.startsWith("# Title\n\n> One line\n\nOther")).toBe(true);
   });
 
-  it("prefers the SEO title and description", () => {
-    const out = pageToMarkdown(
-      stored("/guide", OTHER, {
-        description: "One line",
-        seo: { title: "SEO title", description: "SEO line" },
-      }),
-      context(),
-    );
-    expect(out.startsWith("# SEO title\n\n> SEO line\n\nOther")).toBe(true);
+  it("titles a page as its HTML header does", () => {
+    const seo = {
+      description: "One line",
+      seo: { title: "SEO title", description: "SEO line" },
+    };
+    // The page header shows the page title and the SEO description.
+    for (const path of ["/guide", "/blog/x", "/legal/terms", "/contact"]) {
+      const out = pageToMarkdown(stored(path, OTHER, seo), context());
+      expect(out.startsWith("# Title\n\n> SEO line\n"), path).toBe(true);
+    }
+    // The landing page shows the SEO title.
+    expect(
+      pageToMarkdown(stored("/", OTHER, seo), context()).startsWith(
+        "# SEO title\n",
+      ),
+    ).toBe(true);
   });
 
   it("leaves out a description taken from the first paragraph", () => {
@@ -138,14 +145,18 @@ describe("pageToMarkdown", () => {
       }),
       context({ link: (href) => `@${href}` }),
     );
+    // The header (title, authors, venue and date, links), the abstract,
+    // the citation, then the body, as the template shows them.
+    expect(out.startsWith("# Paper\n")).toBe(true);
+    expect(out).not.toContain("Title");
     inOrder(out, [
-      "# Title",
+      "# Paper",
       "A, B",
       "V · 2025",
-      "## Abstract\n\nAbs",
       "- [PDF](@/p.pdf)",
-      "Other",
+      "## Abstract\n\nAbs",
       "```bibtex\n@misc{p}\n```",
+      "Other",
     ]);
   });
 
@@ -177,16 +188,19 @@ describe("pageToMarkdown", () => {
     );
     // The hero's lead stands in for the description, as in the template.
     expect(out).not.toContain("Desc");
+    // The template's order: header with the lead and links, team,
+    // history, then the body.
     inOrder(out, [
       "# Title",
       "> Lead",
-      "Other",
       "- [Join](/join)",
       "## Team",
       "- Ada, Lead",
-      "## Timeline",
+      "## History",
       "- 2024: Start. Began.",
+      "Other",
     ]);
+    expect(out).not.toContain("Timeline");
   });
 
   it("writes the contact page", () => {
@@ -203,12 +217,14 @@ describe("pageToMarkdown", () => {
       }),
       context(),
     );
+    // The contact card comes before the body, as on the page.
     inOrder(out, [
-      "Other",
+      "# Title",
       "- Email: <a@b.org>",
       "- Address: 1 Road",
       "- Hours: 9 to 5",
       "- [Chat](https://c)",
+      "Other",
     ]);
   });
 

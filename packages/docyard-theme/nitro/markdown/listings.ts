@@ -30,7 +30,7 @@ interface PaperData {
 // "- [title](link): date. description" for each post, newest first.
 export function blogListing(
   posts: readonly ListingEntry[],
-  link: LinkFn,
+  linkFn: LinkFn,
 ): string {
   const lines = newestFirst(posts, dateOf).map((post) =>
     blogCardLine(
@@ -40,7 +40,7 @@ export function blogListing(
         date: dateOf(post),
         description: post.description,
       },
-      link,
+      linkFn,
     ),
   );
   return listing("Blog", lines, "No posts yet.");
