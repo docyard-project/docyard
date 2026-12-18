@@ -51,6 +51,13 @@ type Options struct {
 	Sources map[string]string
 	// SourceDir holds fetched sources; "" uses run.DefaultSourceDir().
 	SourceDir string
+	// LockOnly checks the lock, or in Write mode completes it
+	// (resolving a missing or stale entry with git ls-remote),
+	// and makes no git source's tree local: nothing is fetched or read
+	// from the source cache, the settings keep their git sources,
+	// and Result.Origins is empty. It refuses Sources.
+	// It is for deploy --no-build, which publishes what is built.
+	LockOnly bool
 	// Version is the running Docyard, version.Version.
 	Version string
 	// Log receives warnings and "docyard: wrote docyard.lock"; nil discards them.
@@ -191,23 +198,39 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		return res, nil
 	case Locked, Offline:
 		r := newTarget(p, o)
+		if o.LockOnly {
+			if err := refuseSources(o); err != nil {
+				return nil, err
+			}
+		}
 		res, err := locked(r, o, want)
 		if err != nil {
 			return nil, err
+		}
+		if o.LockOnly {
+			return res, nil
 		}
 		if res.Origins, err = newResolver(r, o, o.Mode == Offline).apply(p, res.Lock, want); err != nil {
 			return nil, err
 		}
 		return res, nil
 	case Peek:
-		for _, role := range gitRoles {
-			if dir, ok := o.Sources[role]; ok {
-				return nil, fmt.Errorf("--source %s=%s: this command reads no source's tree, so there is nothing to replace", role, dir)
-			}
+		if err := refuseSources(o); err != nil {
+			return nil, err
 		}
 		return peek(newTarget(p, o), want), nil
 	}
 	return nil, fmt.Errorf("unknown lock mode %d", o.Mode)
+}
+
+// refuseSources fails on a --source directory, for a call that reads no tree.
+func refuseSources(o Options) error {
+	for _, role := range gitRoles {
+		if dir, ok := o.Sources[role]; ok {
+			return fmt.Errorf("--source %s=%s: this command reads no source's tree, so there is nothing to replace", role, dir)
+		}
+	}
+	return nil
 }
 
 // locked checks the lock without writing it.
@@ -265,6 +288,11 @@ func lockFile(p *config.Project, o Options, want map[string]lock.Want) (*Result,
 // given the version the lock names.
 func write(p *config.Project, o Options, want map[string]lock.Want, move func(string) bool, moveVersion func(locked string) bool) (*Result, error) {
 	r := newTarget(p, o)
+	if o.LockOnly {
+		if err := refuseSources(o); err != nil {
+			return nil, err
+		}
+	}
 	f, changed, err := complete(r, want)
 	if err != nil {
 		return nil, err
@@ -281,9 +309,11 @@ func write(p *config.Project, o Options, want map[string]lock.Want, move func(st
 		f.Docyard = o.Version
 		changed = true
 	}
-	origins, err := newResolver(r, o, false).apply(p, f, want)
-	if err != nil {
-		return nil, err
+	var origins []Origin
+	if !o.LockOnly {
+		if origins, err = newResolver(r, o, false).apply(p, f, want); err != nil {
+			return nil, err
+		}
 	}
 	res, err := finish(r, f, changed)
 	if err != nil {

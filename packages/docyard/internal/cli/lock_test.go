@@ -519,3 +519,28 @@ func TestSourceFlagHelp(t *testing.T) {
 		t.Errorf("help lacks %q:\n%s", want, out)
 	}
 }
+
+// deploy --no-build publishes what is built: it checks the lock,
+// but neither reads nor fetches the design's tree.
+func TestDeployWithoutBuildingReadsNoTree(t *testing.T) {
+	privateCache(t)
+	root, src, _ := gitDesignProject(t)
+	put(t, root, "docyard.toml", "[site]\ndesign = \""+src+"\"\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n")
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	cache := privateCache(t)
+	git, log := failingGit(t)
+	for _, extra := range [][]string{nil, {"--locked"}} {
+		args := append([]string{"deploy", "--no-build", "--root", root, git}, extra...)
+		code, _, errOut := docyard(t, args...)
+		// It gets as far as publishing, which needs the built site.
+		if code != 1 || !strings.Contains(errOut, "does not exist; build the site first") {
+			t.Fatalf("%q: exit %d, want the publish step's error:\n%s", extra, code, errOut)
+		}
+	}
+	noGitCalls(t, log)
+	if sources := filepath.Join(cache, "docyard", "sources"); exists(t, sources) {
+		t.Errorf("deploy wrote %s", sources)
+	}
+}

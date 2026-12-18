@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -479,7 +480,8 @@ func TestLockedBuildFetchesTheLockedCommitAfterTheTagMoved(t *testing.T) {
 		t.Errorf("extra.css holds %q, want the locked commit's %q", css, want)
 	}
 	for _, call := range gittest.Calls(t, log) {
-		if strings.HasPrefix(call, "ls-remote") {
+		// A call may start with -c options.
+		if slices.Contains(strings.Fields(call), "ls-remote") {
 			t.Errorf("git looked the tag up: %q", call)
 		}
 	}
@@ -539,4 +541,48 @@ func TestPeekModeRefusesASourceDirectory(t *testing.T) {
 	o.Sources = map[string]string{"design": work}
 	_, err := Resolve(load(), o)
 	wantError(t, err, "--source design="+work+": this command reads no source's tree, so there is nothing to replace")
+}
+
+// LockOnly checks the lock and reads no tree: not from the cache, not by fetching.
+func TestLockOnlyReadsNoTree(t *testing.T) {
+	r := designRepo(t)
+	src := r.Src() + "@design-v1#brand/DESIGN.md"
+	load, path := designProject(t, src)
+	if _, err := Lock(load(), gitOptions(path, Write, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	before := read(t, path)
+
+	log := gittest.Failing(t)
+	for _, mode := range []Mode{Write, Locked} {
+		cache := t.TempDir()
+		o := gitOptions(path, mode, cache)
+		o.LockOnly = true
+		p := load()
+		res, err := Resolve(p, o)
+		if err != nil {
+			t.Fatalf("mode %d: %v", mode, err)
+		}
+		if p.Config.Site.Design != src || len(res.Origins) != 0 {
+			t.Errorf("mode %d: site.design %q, origins %+v; want %q and none", mode, p.Config.Site.Design, res.Origins, src)
+		}
+		if entries, _ := os.ReadDir(cache); len(entries) != 0 {
+			t.Errorf("mode %d: the source cache holds %v", mode, entries)
+		}
+	}
+	noCalls(t, log)
+	if after := read(t, path); string(after) != string(before) {
+		t.Errorf("the lock changed:\n%s", after)
+	}
+
+	// Locked, it still fails on a stale entry.
+	setDesign(t, load().ConfigPath, r.Src()+"@design-v2#brand/DESIGN.md")
+	o := gitOptions(path, Locked, t.TempDir())
+	o.LockOnly = true
+	_, err := Resolve(load(), o)
+	wantContains(t, err, "design is out of date")
+
+	o.Sources = map[string]string{"design": t.TempDir()}
+	_, err = Resolve(load(), o)
+	wantContains(t, err, "--source design=", "nothing to replace")
 }

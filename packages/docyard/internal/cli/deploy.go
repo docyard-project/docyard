@@ -41,6 +41,9 @@ uses git's own access, such as a deploy key.`,
 			if err != nil {
 				return err
 			}
+			// Publishing reads no design, so a deploy-only job needs no
+			// access to the repositories the lock pins.
+			do.LockOnly = noBuild
 			if _, err := deps.Resolve(project, do); err != nil {
 				return err
 			}
