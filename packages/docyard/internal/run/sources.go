@@ -262,6 +262,25 @@ func checksumMismatch(spec source.Spec, version, key, got, want string) error {
 // PinKey is the name of an API's entry in docyard.lock: "api:<name>".
 func PinKey(api config.API) string { return "api:" + api.EffectiveName() }
 
+// CheckPinKeys fails when two remote [[api]] tables in apis have one PinKey,
+// since one lock entry cannot pin both. Only an unnamed Rust table can share
+// its name with another, as validation leaves that name to the crate's
+// Cargo.toml. The error names the tables by their index in apis.
+func CheckPinKeys(apis []config.API) error {
+	first := map[string]int{}
+	for i, api := range apis {
+		if spec, err := source.Parse(api.Src); err != nil || !spec.Remote() {
+			continue
+		}
+		key := PinKey(api)
+		if j, ok := first[key]; ok {
+			return fmt.Errorf("api[%d]: shares the lock entry %s with api[%d]; set name on one of them", i, key, j)
+		}
+		first[key] = i
+	}
+	return nil
+}
+
 // ResolveAPI resolves a remote [[api]] table to its lock entry, fetching what
 // it pins: a git commit, whose tree must hold the #path and suit the
 // language; a registry version and its checksum, as the registry publishes

@@ -9,6 +9,8 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
+	"github.com/docyard-project/docyard/packages/docyard/internal/source"
+	"github.com/docyard-project/docyard/packages/docyard/internal/source/sourcetest"
 )
 
 func TestExtractAllReportsConfigLoadError(t *testing.T) {
@@ -162,5 +164,32 @@ src = "`+r.Src()+`@v1#pets.yaml"
 	}
 	if got := summary(); got != "List cats" {
 		t.Errorf("without a lock: extracted %q, want the tag's List cats", got)
+	}
+}
+
+// The bindings refuse two remote tables that share a lock entry,
+// as the command line does, before extracting anything.
+func TestExtractAllRefusesTablesSharingALockEntry(t *testing.T) {
+	reg := sourcetest.New(t)
+	reg.Point(t, &source.CratesIndexURL)
+	root := t.TempDir()
+	cfg := write(t, root, "docyard.toml", `
+[[api]]
+language = "rust"
+src = "crates:serde@1.0.0"
+
+[[api]]
+language = "rust"
+src = "crates:serde@1.1.0"
+`)
+	files, err := ExtractAll(cfg)
+	if want := "api[1]: shares the lock entry api:serde with api[0]; set name on one of them"; err == nil || err.Error() != want {
+		t.Fatalf("got error %v, want %q", err, want)
+	}
+	if len(files) != 0 {
+		t.Errorf("got %d files, want none", len(files))
+	}
+	if got := reg.Requests(); len(got) != 0 {
+		t.Errorf("the registry was asked for %q", got)
 	}
 }

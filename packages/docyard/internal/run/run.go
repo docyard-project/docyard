@@ -32,11 +32,15 @@ import (
 // A remote API is extracted at the commits and releases docyard.lock beside
 // the file records for it, when the entry matches the table as written.
 // Without a lock nothing is pinned; a lock that cannot be read, or that a
-// newer Docyard wrote, is an error, as it is for the command line.
+// newer Docyard wrote, is an error, as it is for the command line, and so
+// are two remote tables that would share an entry (see CheckPinKeys).
 func ExtractAll(configPath string) ([]schema.File, error) {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
+	}
+	if err := CheckPinKeys(cfg.APIs); err != nil {
+		return nil, err
 	}
 	dir := filepath.Dir(configPath)
 	var opts Options

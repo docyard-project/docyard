@@ -19,21 +19,15 @@ func remote(api config.API) bool {
 
 // apiWants adds an entry for each remote [[api]] table to want,
 // under its run.PinKey, with src and versions as written.
-// Two remote tables with one key fail, naming both:
-// only an unnamed Rust table can share its name with another,
-// since validation leaves that name to the crate's Cargo.toml.
+// Two remote tables with one key fail (see run.CheckPinKeys).
 func apiWants(p *config.Project, want map[string]lock.Want) error {
-	first := map[string]int{}
-	for i, api := range p.Config.APIs {
-		if !remote(api) {
-			continue
+	if err := run.CheckPinKeys(p.Config.APIs); err != nil {
+		return err
+	}
+	for _, api := range p.Config.APIs {
+		if remote(api) {
+			want[run.PinKey(api)] = lock.Want{Src: api.Src, Versions: api.Versions}
 		}
-		key := run.PinKey(api)
-		if j, ok := first[key]; ok {
-			return fmt.Errorf("api[%d]: shares the lock entry %s with api[%d]; set name on one of them", i, key, j)
-		}
-		first[key] = i
-		want[key] = lock.Want{Src: api.Src, Versions: api.Versions}
 	}
 	return nil
 }
