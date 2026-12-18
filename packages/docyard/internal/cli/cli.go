@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -142,6 +144,56 @@ func (o *options) projectDir() (string, error) {
 	}
 }
 
+// lockFlags are the flags about docyard.lock and the trees it pins.
+// A command takes only those that takes marks it with,
+// so none is given and then ignored.
+// DOCYARD_LOCK and CI are read only by the commands that use them.
+var lockFlags = []string{"lock", "locked", "source"}
+
+// takesAnnotation holds, space-separated, the lockFlags a command takes.
+const takesAnnotation = "docyard.takes"
+
+// takes marks cmd as taking flags, which are among lockFlags.
+func takes(cmd *cobra.Command, flags ...string) *cobra.Command {
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations[takesAnnotation] = strings.Join(flags, " ")
+	return cmd
+}
+
+func takesFlag(cmd *cobra.Command, flag string) bool {
+	return slices.Contains(strings.Fields(cmd.Annotations[takesAnnotation]), flag)
+}
+
+// refuseUnusedLockFlags fails when cmd was given one of lockFlags it does
+// not take, and names the commands that take it.
+func refuseUnusedLockFlags(cmd *cobra.Command) error {
+	for _, flag := range lockFlags {
+		if !cmd.Flags().Changed(flag) || takesFlag(cmd, flag) {
+			continue
+		}
+		var users []string
+		var walk func(c *cobra.Command)
+		walk = func(c *cobra.Command) {
+			if takesFlag(c, flag) {
+				users = append(users, strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" "))
+			}
+			for _, sub := range c.Commands() {
+				walk(sub)
+			}
+		}
+		walk(cmd.Root())
+		slices.Sort(users)
+		list := strings.Join(users, ", ")
+		if n := len(users); n > 1 {
+			list = strings.Join(users[:n-1], ", ") + ", and " + users[n-1]
+		}
+		return fmt.Errorf("%s does not take --%s; %s do", cmd.CommandPath(), flag, list)
+	}
+	return nil
+}
+
 // New builds the command tree.
 func New() *cobra.Command {
 	opts := &options{}
@@ -166,7 +218,10 @@ in a project's root describes the project.`,
 	for _, name := range tools.Names {
 		located[name] = root.PersistentFlags().String(name, "", tools.Help(name))
 	}
-	root.PersistentPreRunE = func(*cobra.Command, []string) error {
+	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		if err := refuseUnusedLockFlags(cmd); err != nil {
+			return err
+		}
 		tools.Reset()
 		for _, name := range tools.Names {
 			path := *located[name]
@@ -183,20 +238,20 @@ in a project's root describes the project.`,
 		return nil
 	}
 	root.AddCommand(
-		newBuildCmd(opts),
-		newCheckCmd(opts),
-		newDeployCmd(opts),
+		takes(newBuildCmd(opts), lockFlags...),
+		takes(newCheckCmd(opts), lockFlags...),
+		takes(newDeployCmd(opts), lockFlags...),
 		newDesignCmd(),
-		newDevCmd(opts),
+		takes(newDevCmd(opts), lockFlags...),
 		newDiffCmd(),
 		newExtractCmd(opts),
-		newInitCmd(),
-		newLockCmd(opts),
+		takes(newInitCmd(opts), "lock"),
+		takes(newLockCmd(opts), lockFlags...),
 		newPreviewCmd(opts),
 		newPypiCmd(opts),
 		newSchemaCmd(),
 		newSiteCmd(opts),
-		newUpdateCmd(opts),
+		takes(newUpdateCmd(opts), lockFlags...),
 		newVersionsCmd(opts),
 	)
 	return root

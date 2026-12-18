@@ -110,7 +110,7 @@ then run "docyard build --workspace <directory> --no-install".`,
 		},
 	}
 	export.Flags().StringVar(&o.APIDir, "api-dir", "", "Include these extracted API files")
-	group.AddCommand(export)
+	group.AddCommand(takes(export, lockFlags...))
 	return group
 }
 

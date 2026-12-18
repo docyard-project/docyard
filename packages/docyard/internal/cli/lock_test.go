@@ -186,23 +186,49 @@ func TestUpdateNamesTheEntries(t *testing.T) {
 func TestInitWritesTheLock(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "site")
 	// init writes the lock beside the configuration it creates,
-	// whatever --lock or DOCYARD_LOCK say.
-	elsewhere := filepath.Join(t.TempDir(), "elsewhere.lock")
-	t.Setenv("DOCYARD_LOCK", elsewhere)
-	code, _, errOut := docyard(t, "init", dir, "--lock", elsewhere)
+	// whatever DOCYARD_LOCK, which names the lock of another project, says.
+	ambient := filepath.Join(t.TempDir(), "ambient.lock")
+	t.Setenv("DOCYARD_LOCK", ambient)
+	code, _, errOut := docyard(t, "init", dir)
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
 	if !exists(t, filepath.Join(dir, "docyard.lock")) {
 		t.Fatal("no docyard.lock in the new project")
 	}
-	if exists(t, elsewhere) {
-		t.Fatal("init wrote the lock --lock names")
+	if exists(t, ambient) {
+		t.Fatal("init wrote the lock DOCYARD_LOCK names")
 	}
 	want := "docyard: this is a development build, so docyard.lock names no Docyard version; " +
 		"CI fails until a release runs docyard update docyard\n"
 	if !strings.Contains(errOut, want) {
 		t.Errorf("stderr lacks %q:\n%s", want, errOut)
+	}
+}
+
+// --lock names the file init writes.
+func TestInitWritesTheLockTheFlagNames(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "site")
+	elsewhere := filepath.Join(t.TempDir(), "elsewhere.lock")
+	code, _, errOut := docyard(t, "init", dir, "--lock", elsewhere)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !exists(t, elsewhere) {
+		t.Fatal("no lock at the path --lock names")
+	}
+	if exists(t, filepath.Join(dir, "docyard.lock")) {
+		t.Fatal("init wrote the lock beside docyard.toml")
+	}
+
+	// A lock that exists there stays as it is.
+	before := readFile(t, elsewhere)
+	other := filepath.Join(t.TempDir(), "other")
+	if code, _, errOut := docyard(t, "init", other, "--lock", elsewhere); code != 0 {
+		t.Fatalf("second init: exit %d: %s", code, errOut)
+	}
+	if !bytes.Equal(readFile(t, elsewhere), before) {
+		t.Fatal("init changed an existing lock")
 	}
 }
 
@@ -491,17 +517,6 @@ func TestSiteExportWithASourceDirectory(t *testing.T) {
 	noGitCalls(t, log)
 }
 
-// extract all reads no design, so --source has nothing to replace there.
-func TestExtractAllRefusesASourceDirectory(t *testing.T) {
-	privateCache(t)
-	root, _, _ := gitDesignProject(t)
-	work := workTree(t)
-	code, _, errOut := docyard(t, "extract", "all", "--root", root, "--source", "design="+work)
-	if code != 1 || !strings.Contains(errOut, "--source design="+work+": ") {
-		t.Fatalf("exit %d, want 1 and an error naming --source:\n%s", code, errOut)
-	}
-}
-
 func TestSourceFlagNamesABadValue(t *testing.T) {
 	root := checkedProject(t)
 	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools", "--source", "nope")
@@ -517,6 +532,36 @@ func TestSourceFlagHelp(t *testing.T) {
 	}
 	if want := "Use this directory instead of the locked source <role> (design), given as role=dir; repeatable"; !strings.Contains(out, want) {
 		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+}
+
+// A command that reads no lock refuses the flags about it,
+// instead of ignoring them.
+func TestCommandsRefuseLockFlagsTheyDoNotUse(t *testing.T) {
+	root := checkedProject(t)
+	dir := t.TempDir()
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"preview", "--source", "design=" + dir}, "docyard preview does not take --source; build, check, deploy, dev, lock, site export, and update do"},
+		{[]string{"preview", "--locked"}, "docyard preview does not take --locked; build, check, deploy, dev, extract all, lock, site export, and update do"},
+		{[]string{"preview", "--lock", "x.lock"}, "docyard preview does not take --lock; "},
+		{[]string{"design", "preview", "--locked"}, "docyard design preview does not take --locked"},
+		{[]string{"extract", "python", "--lock", "x.lock"}, "docyard extract python does not take --lock"},
+		{[]string{"extract", "all", "--source", "design=" + dir}, "docyard extract all does not take --source"},
+		{[]string{"pypi", "build", "--locked"}, "docyard pypi build does not take --locked"},
+		{[]string{"init", t.TempDir(), "--locked"}, "docyard init does not take --locked"},
+		{[]string{"init", t.TempDir(), "--source", "design=" + dir}, "docyard init does not take --source"},
+		{[]string{"schema", "--lock", "x.lock"}, "docyard schema does not take --lock"},
+		{[]string{"versions", "--locked"}, "docyard versions does not take --locked"},
+		{[]string{"diff", "a.json", "b.json", "--locked"}, "docyard diff does not take --locked"},
+	} {
+		args := append(tt.args, "--root", root)
+		code, _, errOut := docyard(t, args...)
+		if code != 1 || !strings.Contains(errOut, tt.want) {
+			t.Errorf("%q: exit %d, want 1 and %q:\n%s", tt.args, code, tt.want, errOut)
+		}
 	}
 }
 

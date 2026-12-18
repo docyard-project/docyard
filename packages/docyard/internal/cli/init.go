@@ -20,7 +20,7 @@ import (
 
 var ciProviders = []string{"github-pages", "cloudflare-pages", "cloudflare-workers"}
 
-func newInitCmd() *cobra.Command {
+func newInitCmd(opts *options) *cobra.Command {
 	var ci string
 	cmd := &cobra.Command{
 		Use:   "init [directory]",
@@ -62,7 +62,13 @@ func newInitCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			wrote, err := initLock(cmd.ErrOrStderr(), project)
+			// The new project's lock goes beside its configuration, or where
+			// --lock says; DOCYARD_LOCK names the lock of another project.
+			lockPath := opts.lock
+			if lockPath == "" {
+				lockPath = deps.DefaultLockPath(project.ConfigPath)
+			}
+			wrote, err := initLock(cmd.ErrOrStderr(), project, lockPath)
 			if err != nil {
 				return err
 			}
@@ -72,7 +78,7 @@ func newInitCmd() *cobra.Command {
 			if err := create(cmd.ErrOrStderr(), root, workflow, workflowFor(project.Config, ci)); err != nil {
 				// The lock goes with the workflow it was written for.
 				if wrote {
-					err = errors.Join(err, os.Remove(deps.DefaultLockPath(project.ConfigPath)))
+					err = errors.Join(err, os.Remove(lockPath))
 				}
 				return err
 			}
@@ -83,16 +89,15 @@ func newInitCmd() *cobra.Command {
 	return cmd
 }
 
-// initLock writes docyard.lock beside the configuration when there is none.
-// It ignores --lock and DOCYARD_LOCK: the new project's lock belongs to it.
+// initLock writes the lock at path when there is none there.
 // A lock the project has stays as it is.
 // wrote reports whether it wrote the file.
-func initLock(log io.Writer, p *config.Project) (wrote bool, err error) {
-	_, err = os.Stat(deps.DefaultLockPath(p.ConfigPath))
+func initLock(log io.Writer, p *config.Project, path string) (wrote bool, err error) {
+	_, err = os.Stat(path)
 	if err == nil || !errors.Is(err, fs.ErrNotExist) {
 		return false, err
 	}
-	res, err := deps.Lock(p, deps.Options{Version: version.Version, Log: log})
+	res, err := deps.Lock(p, deps.Options{LockPath: path, Version: version.Version, Log: log})
 	if err != nil {
 		return false, err
 	}

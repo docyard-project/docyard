@@ -82,7 +82,7 @@ func newExtractCmd(opts *options) *cobra.Command {
 		c.Flags().Bool("strict", false, "Fail when the extraction reports warnings or errors")
 	}
 
-	extract.AddCommand(all, python, rustCmd, typescriptCmd, openapiCmd)
+	extract.AddCommand(takes(all, "lock", "locked"), python, rustCmd, typescriptCmd, openapiCmd)
 	return extract
 }
 

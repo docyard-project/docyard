@@ -86,6 +86,10 @@ and uses its section as the GitHub release notes.
   and the settings it supplies.
   `docyard deploy --no-build` checks the lock but reads no design,
   so a job that only publishes needs no access to the design's repository.
+- Only the commands that use `--lock`, `--locked`, and `--source` take them;
+  the others, such as `docyard preview` and `docyard extract python`, refuse them
+  and name the commands that take them.
+  `docyard init --lock <path>` writes the new project's lock there.
 - The tree of a git source, or of a local source read at a tag,
   no longer depends on the machine's git settings:
   the user's and the system's attributes files (`core.attributesFile`, `~/.config/git/attributes`),
