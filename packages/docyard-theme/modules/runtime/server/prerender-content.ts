@@ -15,7 +15,7 @@ export default defineNitroPlugin((nitroApp) => {
       (await queryCollection(event, "content").select("path").all()).map(
         (page) => page.path,
       ),
-    prerenderHeader: (event) => getRequestHeader(event, "x-nitro-prerender"),
+    header: (event, name) => getRequestHeader(event, name),
     // Nuxt names the page's payload in the same header, so it is added to.
     send: (event, value) =>
       appendResponseHeader(event, "x-nitro-prerender", value),

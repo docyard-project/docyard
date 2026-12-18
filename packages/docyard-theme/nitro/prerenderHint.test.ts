@@ -85,21 +85,27 @@ describe("contentHint", () => {
     headers: { "content-type": "text/html;charset=utf-8" },
   };
   interface Event {
-    prerender?: string;
+    headers: Record<string, string>;
     sent: string[];
   }
-  const event = (prerender?: string): Event => ({ prerender, sent: [] });
+  const event = (prerender?: string, more: Record<string, string> = {}) => ({
+    headers: {
+      ...(prerender ? { "x-nitro-prerender": prerender } : {}),
+      ...more,
+    },
+    sent: [] as string[],
+  });
   const hook = (read: () => Promise<string[]>) =>
     contentHint<Event>({
       read,
-      prerenderHeader: (e) => e.prerender,
+      header: (e, name) => e.headers[name],
       send: (e, value) => e.sent.push(value),
     });
 
   it("names the pages to the prerenderer's own request only", async () => {
     const run = hook(async () => ["/direct"]);
-    // A request of the page's own (an error page it fetches, say) does not
-    // carry Nitro's header, and its response never reaches the prerenderer.
+    // A request the server makes itself without Nitro's header never
+    // reaches the prerenderer.
     const inner = event();
     await run(page, { event: inner });
     expect(inner.sent).toEqual([]);
@@ -110,6 +116,20 @@ describe("contentHint", () => {
     const next = event("/other");
     await run(page, { event: next });
     expect(next.sent).toEqual([]);
+  });
+
+  // Nuxt's error handler renders the error page with a request of its own
+  // that carries every header of the failed request, Nitro's included, and
+  // that page answers 200. Its response never reaches the prerenderer, which
+  // gets the failed page's 404 or 500 and reads no links from it.
+  it("skips the error page Nuxt renders for a failed request", async () => {
+    const run = hook(async () => ["/direct"]);
+    const error = event("/missing", { "x-nuxt-error": "true" });
+    await run(page, { event: error });
+    expect(error.sent).toEqual([]);
+    const later = event("/guide");
+    await run(page, { event: later });
+    expect(later.sent).toEqual([prerenderHint(["/direct"])]);
   });
 
   it("skips a response whose links the prerenderer ignores", async () => {

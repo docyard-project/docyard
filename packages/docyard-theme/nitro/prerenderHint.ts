@@ -40,34 +40,39 @@ export const CONTENT_UNREADABLE = "Docyard could not read the content pages";
 export interface ContentHintOptions<E> {
   /** The paths of every content page. */
   read: (event: E) => Promise<string[]>;
-  /**
-   * The request's `x-nitro-prerender` header, which Nitro sets on each of its
-   * own prerender requests (and a page's own requests, such as for its error
-   * page, do not carry).
-   */
-  prerenderHeader: (event: E) => string | undefined;
+  /** A header of the request, by its lower-case name. */
+  header: (event: E, name: string) => string | undefined;
   /** Adds a value to the response's `x-nitro-prerender` header. */
   send: (event: E, value: string) => void;
 }
 
 /**
  * A `render:response` hook that names every content page to the prerenderer
- * once, with the first page of its own requests it reads links from. When
+ * once, with the first page of its own requests it reads links from (not the
+ * error page Nuxt renders for one of them). When
  * the content pages cannot be read, it fails that page with the status text
  * CONTENT_UNREADABLE, so the build can stop: pages nothing links to would
  * otherwise be missing without a word.
  */
 export function contentHint<E>({
   read,
-  prerenderHeader,
+  header,
   send,
 }: ContentHintOptions<E>): (
   response: RenderResponse,
   context: { event: E },
 ) => Promise<void> {
+  // Nitro sets `x-nitro-prerender` on each of its own prerender requests.
+  // Nuxt's error handler renders the error page of a failed request with a
+  // request of its own that carries every header of the failed one, Nitro's
+  // included, and adds `x-nuxt-error`; that page answers 200, but the
+  // prerenderer gets the failed page's 404 or 500 and reads no links from it.
+  const fromPrerenderer = (event: E) =>
+    header(event, "x-nitro-prerender") !== undefined &&
+    header(event, "x-nuxt-error") === undefined;
   let named = false;
   return async (response, { event }) => {
-    if (named || !carriesLinks(response) || !prerenderHeader(event)) return;
+    if (named || !carriesLinks(response) || !fromPrerenderer(event)) return;
     named = true;
     let paths: string[];
     try {
@@ -79,8 +84,8 @@ export function contentHint<E>({
         statusMessage: CONTENT_UNREADABLE,
       });
     }
-    const header = prerenderHint(paths);
-    if (header) send(event, header);
+    const hint = prerenderHint(paths);
+    if (hint) send(event, hint);
   };
 }
 
