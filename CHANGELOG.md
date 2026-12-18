@@ -58,6 +58,16 @@ and uses its section as the GitHub release notes.
   passes SIGINT, SIGTERM, and SIGHUP on to the Docyard binary
   and ends by the signal the binary ends by.
   A launcher killed outright (SIGKILL) still leaves the binary running.
+- The git commands that `docyard deploy` runs to publish to GitHub Pages,
+  such as `git push`,
+  and the ones that read past versions for `[versions]`
+  now end with Docyard as the other programs it runs do,
+  and each is stopped after 15 minutes, as an extractor is.
+  `DOCYARD_SUBPROCESS_TIMEOUT` sets another limit, in seconds.
+  Before, such a `git push` kept running after Docyard was stopped,
+  with no time limit.
+  The version queries that `docyard check` and the extraction cache run,
+  such as `node --version`, end with Docyard too.
 - A `hybrid` or `ssr` site on the `node` target gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.

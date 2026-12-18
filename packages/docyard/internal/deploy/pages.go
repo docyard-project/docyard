@@ -7,7 +7,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -15,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -97,7 +97,7 @@ func (p Pages) attempt() (*pushResult, error) {
 	if err := p.git(work, "add", "--all", "--force"); err != nil {
 		return nil, err
 	}
-	if exec.Command(tools.Path("git"), "-C", work, "diff", "--cached", "--quiet").Run() == nil {
+	if proc.Command(tools.Path("git"), "-C", work, "diff", "--cached", "--quiet").Run("git diff") == nil {
 		fmt.Fprintln(p.Log, "docyard: the published site is already up to date")
 		return nil, nil
 	}
@@ -212,19 +212,16 @@ func (p Pages) commit(work string) error {
 }
 
 func (p Pages) git(dir string, args ...string) error {
-	cmd := exec.Command(tools.Path("git"), args...)
+	cmd := proc.Command(tools.Path("git"), args...)
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = p.Log, p.Log
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("git %s: %w", args[0], err)
-	}
-	return nil
+	return cmd.Run("git " + args[0])
 }
 
 func (p Pages) output(dir string, args ...string) (string, error) {
-	cmd := exec.Command(tools.Path("git"), args...)
+	cmd := proc.Command(tools.Path("git"), args...)
 	cmd.Dir = dir
 	cmd.Stderr = p.Log
-	out, err := cmd.Output()
+	out, err := cmd.Output("git " + args[0])
 	return string(out), err
 }

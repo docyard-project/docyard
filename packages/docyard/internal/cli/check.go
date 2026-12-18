@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
@@ -120,7 +120,7 @@ func checkTools(c *config.Config) []error {
 		problems = append(problems, errors.New("bun or npm: neither found on PATH (one of them installs the site's dependencies; npm comes with Node, Bun is at https://bun.sh)"))
 	}
 	if !missing("node", fmt.Sprintf("builds the site; version %d or newer", minimumNode)) {
-		out, err := exec.Command(tools.Path("node"), "--version").Output()
+		out, err := proc.Command(tools.Path("node"), "--version").Output("node --version")
 		version := strings.TrimSpace(string(out))
 		major, _ := strconv.Atoi(strings.Split(strings.TrimPrefix(version, "v"), ".")[0])
 		if err != nil || major < minimumNode {
@@ -155,5 +155,5 @@ func pythonImports(module string) bool {
 	if err != nil {
 		return false
 	}
-	return exec.Command(path, "-c", "import "+module).Run() == nil
+	return proc.Command(path, "-c", "import "+module).Run("python") == nil
 }

@@ -27,6 +27,9 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	case "exit1":
 		os.Exit(1)
+	case "print":
+		fmt.Print("printed")
+		os.Exit(0)
 	case "hang":
 		// Far longer than any deadline under test: the point is that the
 		// parent kills it, not that it finishes.
@@ -151,6 +154,32 @@ func TestRunTimesOut(t *testing.T) {
 	err := helper("hang").Run("sleeper")
 	if err == nil || !strings.Contains(err.Error(), "timed out after 1s") {
 		t.Fatalf("Run: got %v, want a timeout error", err)
+	}
+	if elapsed := time.Since(start); elapsed > 30*time.Second {
+		t.Errorf("Run took %s; the deadline did not kill the child", elapsed)
+	}
+}
+
+func TestOutput(t *testing.T) {
+	out, err := helper("print").Output("printer")
+	if err != nil || string(out) != "printed" {
+		t.Errorf("Output: got %q, %v; want \"printed\"", out, err)
+	}
+	if _, err := helper("exit1").Output("probe"); err == nil || !strings.HasPrefix(err.Error(), "probe: ") {
+		t.Errorf("Output: got %v, want a labelled error", err)
+	}
+}
+
+// A deadline the caller chose is not the one TimeoutEnv sets, so its error
+// does not name the variable.
+func TestCommandTimeout(t *testing.T) {
+	t.Setenv(proc.TimeoutEnv, "600")
+	cmd := proc.CommandTimeout(time.Second, os.Args[0])
+	cmd.Env = append(os.Environ(), helperEnv+"=hang")
+	start := time.Now()
+	err := cmd.Run("probe")
+	if err == nil || err.Error() != "probe: timed out after 1s" {
+		t.Fatalf("Run: got %v, want \"probe: timed out after 1s\"", err)
 	}
 	if elapsed := time.Since(start); elapsed > 30*time.Second {
 		t.Errorf("Run took %s; the deadline did not kill the child", elapsed)

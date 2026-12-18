@@ -13,7 +13,9 @@
 package proc
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -51,6 +53,9 @@ type Cmd struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 	timeout time.Duration
+	// fixed is set when the caller chose the deadline, which TimeoutEnv
+	// does not change.
+	fixed bool
 }
 
 // Command builds a deadline-bound command. Close releases its resources; Run
@@ -59,6 +64,16 @@ func Command(name string, args ...string) *Cmd {
 	timeout := Timeout()
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	return build(ctx, cancel, timeout, name, args)
+}
+
+// CommandTimeout builds a command with a deadline of its own, for a quick
+// query such as a version probe, which should not wait as long as a build
+// tool may.
+func CommandTimeout(timeout time.Duration, name string, args ...string) *Cmd {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	cmd := build(ctx, cancel, timeout, name, args)
+	cmd.fixed = true
+	return cmd
 }
 
 // Untimed builds a command without a deadline, for a server that runs until it
@@ -88,6 +103,9 @@ func (c *Cmd) Run(label string) error {
 	defer c.Close()
 	err := run(c.Cmd)
 	if c.ctx.Err() == context.DeadlineExceeded {
+		if c.fixed {
+			return fmt.Errorf("%s: timed out after %s", label, c.timeout)
+		}
 		return fmt.Errorf("%s: timed out after %s (set %s, in seconds, to allow longer)",
 			label, c.timeout, TimeoutEnv)
 	}
@@ -95,4 +113,17 @@ func (c *Cmd) Run(label string) error {
 		return fmt.Errorf("%s: %w", label, err)
 	}
 	return nil
+}
+
+// Output runs the command as Run does and returns what it wrote to its
+// standard output.
+func (c *Cmd) Output(label string) ([]byte, error) {
+	if c.Stdout != nil {
+		c.Close()
+		return nil, errors.New(label + ": the standard output is already set")
+	}
+	var out bytes.Buffer
+	c.Stdout = &out
+	err := c.Run(label)
+	return out.Bytes(), err
 }
