@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
 // fakeNuxt records how it was run, then writes the tree Nitro would for the
@@ -298,6 +299,10 @@ func systemTools(t *testing.T, names ...string) string {
 // A machine with Node and npm but no Bun still installs from the shipped
 // lockfile: npm fetches the pinned Bun and runs the same install with it.
 func TestBuildInstallsThroughNpmWhenBunIsMissing(t *testing.T) {
+	// A Bun given for the run (--bun, or DOCYARD_BUN, which the command line
+	// reads into the same place) would be found without PATH.
+	tools.Reset()
+	t.Cleanup(tools.Reset)
 	f := newFixture(t, "")
 	tools := filepath.Dir(f.log)
 	if err := os.Remove(filepath.Join(tools, "bun")); err != nil {
