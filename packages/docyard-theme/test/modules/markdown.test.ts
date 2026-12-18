@@ -366,7 +366,9 @@ describe("the Markdown module", () => {
     it("reads the content database once", () => {
       const { run } = setup();
       run("build:before");
-      expect(content.files).toHaveLength(1);
+      expect(content.files).toEqual([
+        join(root, ".data/content/contents.sqlite"),
+      ]);
     });
   });
 });

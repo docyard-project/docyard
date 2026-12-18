@@ -107,6 +107,8 @@ export default defineNuxtModule({
         ).content?._localDatabase?.filename ?? CONTENT_DATABASE;
       rows = readContentRows(resolvePath(nuxt.options.rootDir, database));
       if (settings.preview) return;
+      const projectFiles = markdownFiles(publicDir);
+      if (projectFiles.length === 0) return;
 
       // A project file at the Markdown address of a page wins: Nitro does not
       // prerender a route that is a public file, and every server serves
@@ -125,10 +127,7 @@ export default defineNuxtModule({
         pages.push(...apiPlan().pages);
       }
       const logger = useLogger("docyard:theme");
-      for (const { file, page } of markdownClashes(
-        markdownFiles(publicDir),
-        pages,
-      )) {
+      for (const { file, page } of markdownClashes(projectFiles, pages)) {
         logger.info(
           `public file ${file} is at the Markdown address of the page ${page}, so the site serves the file and Docyard writes no Markdown for that page`,
         );
