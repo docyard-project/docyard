@@ -81,6 +81,10 @@ and uses its section as the GitHub release notes.
   `(`, `)`, `!`, `'`, and `*` as themselves, `$` and `|` escaped as `%24` and `%7C`.
   Links spelled `()` as `%28%29` and kept `$`, and `sitemap.xml` kept `$` and `|`,
   so on Cloudflare Workers following such an address cost a redirect.
+- A Pagefind search result (`search.backend = "pagefind"`) leads to the page's address,
+  without `.html` and with its name spelled as the site's links spell it.
+  It led to the name of the page's file, such as `/guide.html` or `/api/pets/total$.html`,
+  which is not the page's address.
 - `render.route_rules` entries can now carry nested values,
   such as `headers = { "cache-control" = "public, max-age=3600" }`,
   `redirect = { to = "/new", statusCode = 301 }`, or `cache = { maxAge = 3600 }`.
