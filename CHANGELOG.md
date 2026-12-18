@@ -156,34 +156,37 @@ and uses its section as the GitHub release notes.
   so a `hybrid` site with a `/**` entry of its own
   lost the theme's `prerender = true` for every page.
 - A `render.route_rules` entry with `prerender = false` is rejected
-  when it matches a page that the build would then leave out:
-  in a `static` build on every target,
-  where the pattern is checked against the pages of the project
-  (the content files at the addresses the theme gives them,
+  where nothing would serve a page it keeps from being prerendered,
+  which then answered 404.
+  The checks run whenever a command loads the project, `docyard check` included.
+  Rules that turn prerendering on are accepted,
+  and so is every rule for `hybrid` on `node` or with D1.
+- In a `static` build on every target,
+  the pattern is checked against the pages of the project:
+  the content files at the addresses the theme gives them,
   the home page, the blog and papers listings, the license and cookie pages,
   every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
-  `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes),
-  with a file or folder name the command cannot spell as the theme does
-  (beyond printable ASCII, or with a colon) standing for any number of path segments,
-  and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
-  without `content_runtime = "d1"`, where every pattern counts as a page
+  `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes.
+  A file or folder name the command cannot spell as the theme does
+  (beyond printable ASCII, or with a colon)
+  stands for any number of path segments.
+  A pattern that matches no page or file is accepted,
+  such as the folder of a sample copied in after the build.
+  This check makes no exception for `_`:
+  `/_og/**` is rejected when a page matches it,
+  such as a page whose first path segment comes from a name that cannot be spelled.
+  The error names the pattern, the page or file it matches,
+  and the content file that gives a matched page.
+- In a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"`, every pattern counts as a page,
   except one whose first path segment starts with `_`, such as `/_og/**`,
   that does not end in `_payload.json`
   and matches no content page, as `/_foo` matches the page of `docs/_foo.md`;
   the error then names the content file.
-  Neither can serve a page it did not prerender, so such a page answered 404.
-  A pattern that matches no page or file of a static build is accepted,
-  such as the folder of a sample copied in after the build.
-  The static check makes no exception for `_`:
-  `/_og/**` is rejected there when a page matches it,
-  such as a page whose first path segment comes from a name that cannot be spelled.
-  Rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
-  A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
-  has pages its files do not show, so there every pattern counts as a page,
+- In a `static` project with an application of its own (`site.nuxt_project`) or with `[versions]`,
+  which has pages its files do not show,
+  every pattern counts as a page,
   with the same exception for `_` as on Cloudflare.
-  Both checks run whenever a command loads the project, `docyard check` included.
-  The error of a static build names the pattern, the page or file it matches,
-  and the content file that gives a matched page.
 - A build renders the social images (`og:image`) of the pages it prerenders one at a time.
   On a machine with many CPUs, many renders started together,
   and the ones that waited longer than 15 seconds were never written,
