@@ -28,3 +28,73 @@ export function carriesLinks(response: RenderResponse): boolean {
   const type = response.headers?.["content-type"] ?? "";
   return status === 200 && type.startsWith("text/html");
 }
+
+/**
+ * The status text of the page the prerenderer failed to name the content
+ * pages with (see contentHint), which the build looks for among the failed
+ * routes (see contentUnreadable).
+ */
+export const CONTENT_UNREADABLE = "Docyard could not read the content pages";
+
+/** What contentHint needs of the request it answers. */
+export interface ContentHintOptions<E> {
+  /** The paths of every content page. */
+  read: (event: E) => Promise<string[]>;
+  /**
+   * The request's `x-nitro-prerender` header, which Nitro sets on each of its
+   * own prerender requests (and a page's own requests, such as for its error
+   * page, do not carry).
+   */
+  prerenderHeader: (event: E) => string | undefined;
+  /** Adds a value to the response's `x-nitro-prerender` header. */
+  send: (event: E, value: string) => void;
+}
+
+/**
+ * A `render:response` hook that names every content page to the prerenderer
+ * once, with the first page of its own requests it reads links from. When
+ * the content pages cannot be read, it fails that page with the status text
+ * CONTENT_UNREADABLE, so the build can stop: pages nothing links to would
+ * otherwise be missing without a word.
+ */
+export function contentHint<E>({
+  read,
+  prerenderHeader,
+  send,
+}: ContentHintOptions<E>): (
+  response: RenderResponse,
+  context: { event: E },
+) => Promise<void> {
+  let named = false;
+  return async (response, { event }) => {
+    if (named || !carriesLinks(response) || !prerenderHeader(event)) return;
+    named = true;
+    let paths: string[];
+    try {
+      paths = await read(event);
+    } catch (err) {
+      console.error("[docyard] the content pages could not be read:", err);
+      throw Object.assign(new Error(CONTENT_UNREADABLE, { cause: err }), {
+        statusCode: 500,
+        statusMessage: CONTENT_UNREADABLE,
+      });
+    }
+    const header = prerenderHint(paths);
+    if (header) send(event, header);
+  };
+}
+
+/** A route as Nitro's prerenderer reports it. */
+export interface PrerenderedRoute {
+  route: string;
+  error?: { statusMessage?: string };
+}
+
+/** Whether contentHint failed one of these routes. */
+export function contentUnreadable(
+  failed: readonly PrerenderedRoute[],
+): boolean {
+  return failed.some(
+    (route) => route.error?.statusMessage === CONTENT_UNREADABLE,
+  );
+}

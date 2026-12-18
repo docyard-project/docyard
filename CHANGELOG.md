@@ -67,6 +67,8 @@ and uses its section as the GitHub release notes.
   and a hybrid server on Cloudflare cannot read content without D1, so it did too.
   `sitemap.xml` lists these pages, except unlisted ones.
   The hybrid site's `sitemap.xml` is now prerendered as well.
+  A build that cannot read its content pages while prerendering fails,
+  rather than leave out the pages no other page links to.
 - `render.route_rules` entries can now carry nested values,
   such as `headers = { "cache-control" = "public, max-age=3600" }`,
   `redirect = { to = "/new", statusCode = 301 }`, or `cache = { maxAge = 3600 }`.

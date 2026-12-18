@@ -9,7 +9,8 @@
 //                 uses the next port
 //
 // The Cloudflare cases need several gigabytes of memory to build. Cases run
-// one after another; CI runs one per job. No Cloudflare account is used: D1 is the local one.
+// one after another; CI runs one per job. No Cloudflare account is used: D1
+// is the local one.
 // No npm dependencies; plain Node ESM.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -33,8 +34,9 @@ const render = (mode, target, extra = "") =>
 // Pages whose og:image the server must answer with a 1200 by 600 PNG. Nothing
 // links to /direct, so a server renders it, and its image, on request: an ssr
 // server, and a hybrid one on Node, which does not prerender it. A static
-// build prerenders it with every other content page. A Cloudflare server renders social images only
-// with render.og_images; without it, pages name none.
+// build prerenders it with every other content page. A Cloudflare server
+// renders social images only with render.og_images; without it, pages name
+// none.
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 
@@ -75,7 +77,6 @@ const CASES = {
     toml: render("static", "node"),
     socialImages: SOCIAL_IMAGES,
     fromFile: ["/direct", "/hidden"],
-    sitemapListed: ["/direct"],
   },
   "hybrid-node": {
     toml: render("hybrid", "node"),
@@ -99,7 +100,6 @@ const CASES = {
     noSocialImages: SOCIAL_IMAGES,
     manyPages: 120,
     fromFile: PAGES_FROM_FILE,
-    sitemapListed: ["/direct"],
   },
   // Pages writes the files below the base path, and the server sees the
   // path with it.
@@ -109,7 +109,6 @@ const CASES = {
     noSocialImages: SOCIAL_IMAGES,
     manyPages: 120,
     fromFile: PAGES_FROM_FILE,
-    sitemapListed: ["/direct"],
   },
   "hybrid-workers": {
     toml:
@@ -117,7 +116,6 @@ const CASES = {
       '[deploy]\nproject_name = "docyard-e2e"\n',
     noSocialImages: SOCIAL_IMAGES,
     fromFile: CLOUDFLARE_FROM_FILE,
-    sitemapListed: ["/direct"],
   },
   "static-workers": {
     toml:
@@ -125,7 +123,6 @@ const CASES = {
       '[deploy]\nproject_name = "docyard-e2e"\n',
     socialImages: SOCIAL_IMAGES,
     fromFile: ["/direct", "/hidden"],
-    sitemapListed: ["/direct"],
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
@@ -196,9 +193,11 @@ function project(toml, manyPages = 0, below = "") {
   return root;
 }
 
-// What the sitemap must list in every mode, and what it must not. A case
-// adds the pages its sitemap lists besides (`sitemapListed`).
-const SITEMAP_LISTED = ["/", "/guide", "/api/pets"];
+// What the sitemap must list in every mode, and what it must not. Every
+// mode lists /direct, which nothing links to: a static build and a hybrid
+// one on Cloudflare without D1 prerender every content page, and a server
+// that renders pages on request lists them all.
+const SITEMAP_LISTED = ["/", "/guide", "/api/pets", "/direct"];
 const SITEMAP_ABSENT = ["/hidden"];
 
 // The address in a page's og:image tag.
@@ -276,7 +275,6 @@ async function check(
     below = "",
     fromFile: filePages = [],
     rendered: renderedPages = [],
-    sitemapListed = [],
   },
   port,
 ) {
@@ -331,9 +329,9 @@ async function check(
     if (sitemap.status !== 200) {
       return failure("/sitemap.xml", sitemap, "expected status 200");
     }
-    const missing = [...SITEMAP_LISTED, ...sitemapListed]
-      .map((path) => `<loc>${site}${path}</loc>`)
-      .filter((loc) => !sitemap.body.includes(loc));
+    const missing = SITEMAP_LISTED.map(
+      (path) => `<loc>${site}${path}</loc>`,
+    ).filter((loc) => !sitemap.body.includes(loc));
     if (missing.length) {
       return failure("/sitemap.xml", sitemap, `missing ${missing.join(", ")}`);
     }
