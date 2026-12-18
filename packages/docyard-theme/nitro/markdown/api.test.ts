@@ -16,7 +16,7 @@ import {
   demoApi,
   type DemoApi,
 } from "../../test/fixtures/markdown/demoApis";
-import { apiPageToMarkdown, type ApiPageInput } from "./api";
+import { apiPageToMarkdown, escapeText, type ApiPageInput } from "./api";
 
 const md = (href: string) => {
   const hash = href.indexOf("#");
@@ -171,7 +171,17 @@ describe("apiPageToMarkdown", () => {
       {
         id: "pkg.use",
         kind: "function",
-        description: "See [the queue](docyard:pkg.Queue).",
+        description: [
+          "See [the queue](docyard:pkg.Queue).",
+          "Also [this](<docyard:pkg.Queue>) and <docyard:pkg.Queue>.",
+          "Code `[x](docyard:pkg.Queue)` stays.",
+          "",
+          "```md",
+          "[y](docyard:pkg.Queue)",
+          "```",
+          "",
+          "[ref]: docyard:pkg.Queue",
+        ].join("\n"),
         params: [
           {
             name: "q",
@@ -185,8 +195,62 @@ describe("apiPageToMarkdown", () => {
     ]);
     const out = page(file, ["use"]);
     expect(out).toContain("See [the queue](/api/pkg/Queue.md).");
+    expect(out).toContain(
+      "Also [this](/api/pkg/Queue.md) and [docyard:pkg.Queue](/api/pkg/Queue.md).",
+    );
+    expect(out).toContain("Code `[x](docyard:pkg.Queue)` stays.");
+    expect(out).toContain("```md\n[y](docyard:pkg.Queue)\n```");
+    expect(out).toContain("[ref]: /api/pkg/Queue.md");
     expect(out).toContain("A [queue](/api/pkg/Queue.md#m-put).");
     expect(out).toContain("Bad [link](docyard:) stays.");
+  });
+
+  it("links the names inside a type", () => {
+    const file = makeFile("python", "pkg", [
+      { id: "pkg", kind: "module" },
+      { id: "pkg.Job", kind: "class" },
+      {
+        id: "pkg.run",
+        kind: "function",
+        params: [{ name: "jobs", kind: "positional", type: "list[Job]" }],
+        returns: { type: "Job | None" },
+        refs: [{ text: "Job", id: "pkg.Job" }],
+      },
+    ]);
+    const out = page(file, ["run"]);
+    expect(out).toContain("| `jobs` | `list[`[`Job`](/api/pkg/Job.md)`]` |");
+    expect(out).toContain("| [`Job`](/api/pkg/Job.md)` \\| None` |");
+  });
+
+  it("shows each member's signature on an item page, not under the index's modules", () => {
+    const file = demo("docyard_demo_py");
+    const index = indexApiFile(file);
+    const cls = item(
+      file,
+      (it) =>
+        it.kind === "class" &&
+        (index.children.get(it.id) ?? []).some((m) => m.signature),
+    );
+    const mount = mountOf(file);
+    const out = page(file, idSlug(cls.id));
+    for (const m of index.children.get(cls.id)!.filter((m) => m.signature)) {
+      const line = out
+        .split("\n")
+        .findIndex((l) =>
+          l.startsWith(
+            `- [${escapeText(m.name)}](${md(apiIdHref(mount, m.id))})`,
+          ),
+        );
+      expect(line, m.id).toBeGreaterThan(0);
+      expect(out.split("\n")[line + 1]!.startsWith("  `")).toBe(true);
+    }
+    // On the index, the items listed under a module have no signature line.
+    const lines = page(file, []).split("\n");
+    const nested = lines.findIndex((l) => /^ {2}- \[/.test(l));
+    expect(nested).toBeGreaterThan(0);
+    for (const [i, l] of lines.entries()) {
+      if (/^ {2,}- \[/.test(l)) expect(lines[i + 1] ?? "").not.toMatch(/^ +`/);
+    }
   });
 
   it("lists an index", () => {
@@ -275,14 +339,46 @@ describe("apiPageToMarkdown", () => {
   });
 
   it("puts a hand-written page first", () => {
-    const file = pythonLikeFile();
-    const out = page(file, [], { contentPage: "Intro text\n" });
-    const intro = out.indexOf("Intro text");
-    const rule = out.indexOf("\n---\n");
-    expect(out.startsWith("# pkg\n\nIntro text\n")).toBe(true);
-    expect(intro).toBeGreaterThan(0);
-    expect(rule).toBeGreaterThan(intro);
-    expect(out.indexOf("The package.")).toBeGreaterThan(rule);
+    // The hand-written page replaces the header's kind, summary, and facts;
+    // the root's description and the blocks follow the rule.
+    const file = makeFile("python", "pkg", [
+      {
+        id: "pkg",
+        kind: "module",
+        subkind: "package",
+        summary: "The package.",
+        description: "Root description.",
+        source: { file: "pkg/__init__.py", line: 1 },
+      },
+      { id: "pkg.Queue", kind: "class", summary: "A queue." },
+    ]);
+    const out = page(file, [], {
+      contentPage: "Intro text\n",
+      contentTitle: "Overview",
+    });
+    expect(
+      out.startsWith("# Overview\n\nIntro text\n\n---\n\nRoot description.\n"),
+    ).toBe(true);
+    expect(out).toContain("\n## Classes\n");
+    expect(out).not.toContain("The package.");
+    expect(out).not.toContain("Package");
+    expect(out).not.toContain("Source:");
+    // Without a title of its own, the page keeps the API's.
+    expect(page(file, [], { contentPage: "Intro text" })).toMatch(
+      /^# pkg\n\nIntro text\n/,
+    );
+  });
+
+  it("shows no hand-written page on an OpenAPI index", () => {
+    const file = demo("widgets");
+    const out = page(file, [], {
+      contentPage: "Intro text",
+      contentTitle: "Overview",
+      specUrl: "/spec.yaml",
+    });
+    expect(out.startsWith(`# ${file.title}\n`)).toBe(true);
+    expect(out).not.toContain("Intro text");
+    expect(out).not.toContain("\n---\n");
   });
 
   it("names the version", () => {
@@ -311,7 +407,7 @@ describe("apiPageToMarkdown", () => {
         ],
       },
     });
-    expect(out.split("\n")[2]).toBe("Package, version v3.0 (pre-release)");
+    expect(out.split("\n")[2]).toBe("Package, version v3.0 · pre-release");
   });
 
   it("stays small", () => {

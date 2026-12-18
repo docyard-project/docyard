@@ -33,11 +33,12 @@ import {
 } from "../../app/utils/apiLabels";
 import { resolveProseHref } from "../../app/utils/apiMarkdown";
 import { paramBadges, paramName } from "../../app/utils/apiParams";
-import { unlinkedSee } from "../../app/utils/apiRefs";
+import { linkifyTypeText, unlinkedSee } from "../../app/utils/apiRefs";
 import {
   apiIdHref,
   type ApiMount,
   type ApiVersions,
+  versionLabel,
 } from "../../app/utils/apiRoute";
 import {
   nestedModules,
@@ -64,6 +65,9 @@ export interface ApiPageInput {
   versions: ApiVersions | null;
   // bodyToMarkdown of a hand-written page at this address.
   contentPage: string | null;
+  // The hand-written page's title, which the HTML header shows instead of
+  // the API's.
+  contentTitle?: string;
   // The published OpenAPI file, through link.
   specUrl: string | null;
   // linkRewriter of the page's site.
@@ -88,19 +92,31 @@ export function apiPageToMarkdown(input: ApiPageInput): string | null {
     link: input.link,
   };
   const subject = view.item ?? view.root;
-  const parts: string[] = [`# ${escapeText(pageTitle(view.file, view.item))}`];
-  if (input.contentPage?.trim()) parts.push(input.contentPage.trim(), "---");
-  if (subject) parts.push(kindLine(w, view, subject, input.versions));
+  const title = pageTitle(view.file, view.item);
 
-  // An OpenAPI file's index is a page of its own, as on the site.
+  // An OpenAPI file's index is a page of its own, as on the site; it shows
+  // no hand-written page.
   if (view.file.language === "openapi" && !view.item && view.file.spec) {
-    parts.push(...openApiIndex(w, input.specUrl));
-    return finish(parts);
+    return finish([
+      `# ${escapeText(title)}`,
+      subject ? kindLine(w, view, subject, input.versions) : "",
+      ...openApiIndex(w, input.specUrl),
+    ]);
   }
 
-  if (subject?.summary) parts.push(prose(w, subject.summary));
-  const facts = factsLine(w, subject, !view.item);
-  if (facts) parts.push(facts);
+  // A hand-written page comes first under its own title, and the header's
+  // kind, summary, and facts give way to it, as on the HTML page.
+  const content = input.contentPage?.trim() ?? "";
+  const parts: string[] = [
+    `# ${escapeText((content && input.contentTitle) || title)}`,
+  ];
+  if (content) {
+    parts.push(content, "---");
+  } else if (subject) {
+    parts.push(kindLine(w, view, subject, input.versions));
+    if (subject.summary) parts.push(prose(w, subject.summary));
+    parts.push(factsLine(w, subject, !view.item));
+  }
   if (view.item) {
     parts.push(...itemParts(w, view.item));
   } else if (view.root?.description) {
@@ -144,10 +160,9 @@ function kindLine(
 // The version as the version selector names it.
 function versionText(mount: ApiMount, versions: ApiVersions | null): string {
   const version = versions?.versions.find((v) => v.slug === mount.version);
-  if (!version) return escapeText(mount.version ?? "");
-  if (version.unreleased) return `${escapeText(version.version)} (unreleased)`;
-  if (version.prerelease) return `${escapeText(version.slug)} (pre-release)`;
-  return escapeText(version.slug);
+  return escapeText(
+    version ? versionLabel(version).label : (mount.version ?? ""),
+  );
 }
 
 // What the HTML header shows beside the kind: modifiers, visibility,
@@ -325,7 +340,11 @@ function memberList(
   const indent = "  ".repeat(depth);
   return members
     .map((m) => {
-      const line = `${indent}${itemLine(w, m, m.name, false)}`;
+      let line = `${indent}${itemLine(w, m, m.name, false)}`;
+      // Each card shows the member's signature; the lines nested under a
+      // module on the index stay short.
+      if (depth === 0 && m.signature)
+        line += `\n${indent}  ${code(m.signature)}`;
       if (!nested || (m.kind !== "module" && m.kind !== "namespace")) {
         return line;
       }
@@ -606,33 +625,96 @@ function belowRoot(w: Writer, id: string): string {
   return qualifiedName(w.file, names.length > 1 ? names.slice(1) : names);
 }
 
-// A type as code, linked to its page when it names a documented item as a
-// whole (through `id` or the item's refs) or to a page outside the API.
+// A type as adjacent code spans, each name the item's refs resolve linked
+// to its page or its documentation, as ApiTypeText links them. A row's own
+// `id` names the whole type.
 function typeText(
   w: Writer,
   type: string,
   refs: readonly DocyardRef[] | undefined,
   id?: string,
 ): string {
-  const target = id ?? refs?.find((r) => r.text === type && r.id)?.id;
-  if (target) {
-    return `[${code(type)}](${destination(w.link(apiIdHref(w.mount, target)))})`;
-  }
-  const url = refs?.find((r) => r.text === type && r.url)?.url;
-  return url ? `[${code(type)}](${destination(url)})` : code(type);
+  const all = id ? [{ text: type, id }, ...(refs ?? [])] : refs;
+  return linkifyTypeText(type, all)
+    .map((part) => {
+      const href = part.id
+        ? w.link(apiIdHref(w.mount, part.id))
+        : (part.url ?? null);
+      return href === null
+        ? code(part.text)
+        : `[${code(part.text)}](${destination(href)})`;
+    })
+    .join("");
 }
 
+// A `docyard:` link target in prose: an inline link's destination
+// (`](docyard:x)`, `](<docyard:x>)`), a reference definition's
+// (`[r]: docyard:x`, `[r]: <docyard:x>`), or an autolink (`<docyard:x>`).
+const DOCYARD_TARGET =
+  /(\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]*)(?:<(docyard:[^\s<>]*)>|(docyard:[^\s)<>]*))|<(docyard:[^\s<>]*)>/gm;
+
 // Prose of the API file with each `docyard:` target replaced by the address
-// of the item's page; a target that names no item stays as it is.
+// of the item's page. Code (fences and code spans) stays as written, and a
+// target that names no item keeps its text.
 function prose(w: Writer, markdown: string): string {
-  const resolve = (whole: string, before: string, target: string) => {
-    const href = resolveProseHref(target, w.mount);
-    return href === null ? whole : before + destination(w.link(href));
-  };
-  return markdown
-    .trim()
-    .replace(/(\]\(\s*)(docyard:[^\s)]*)/g, resolve)
-    .replace(/^( {0,3}\[[^\]\n]+\]:[ \t]*)(docyard:\S*)/gm, resolve);
+  const text = markdown.trim();
+  const inCode = codeRanges(text);
+  return text.replace(
+    DOCYARD_TARGET,
+    (
+      whole: string,
+      before: string | undefined,
+      bracketed: string | undefined,
+      bare: string | undefined,
+      autolink: string | undefined,
+      at: number,
+    ) => {
+      if (inCode.some(([start, end]) => at >= start && at < end)) return whole;
+      const target = bracketed ?? bare ?? autolink ?? "";
+      const href = resolveProseHref(target, w.mount);
+      if (href === null) return whole;
+      const address = destination(w.link(href));
+      // An autolink shows its target as its text.
+      return autolink
+        ? `[${escapeText(autolink)}](${address})`
+        : `${before}${address}`;
+    },
+  );
+}
+
+// The ranges of a Markdown text that are code: fenced blocks, then code
+// spans in the rest.
+function codeRanges(text: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  let fence: { marker: string; start: number } | null = null;
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    const end = offset + line.length + 1;
+    if (fence) {
+      if (
+        marker &&
+        marker[0] === fence.marker[0] &&
+        marker.length >= fence.marker.length
+      ) {
+        ranges.push([fence.start, end]);
+        fence = null;
+      }
+    } else if (marker) {
+      fence = { marker, start: offset };
+    }
+    offset = end;
+  }
+  if (fence) ranges.push([fence.start, text.length]);
+  // Code spans, found with the fences blanked out.
+  let rest = text;
+  for (const [start, end] of ranges) {
+    rest = rest.slice(0, start) + " ".repeat(end - start) + rest.slice(end);
+  }
+  for (const m of rest.matchAll(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g)) {
+    ranges.push([m.index, m.index + m[0].length]);
+  }
+  return ranges;
 }
 
 // Prose on one line, for a list item or a table cell.
