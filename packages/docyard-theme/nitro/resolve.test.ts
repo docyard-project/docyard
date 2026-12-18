@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { resolveOgImage, resolveRender, resolveRouteRules } from "./resolve";
+import {
+  resolveOgImage,
+  resolvePageAliases,
+  resolveRender,
+  resolveRouteRules,
+} from "./resolve";
 
 describe("resolveRender", () => {
   it.each([
@@ -81,5 +86,27 @@ describe("resolveOgImage", () => {
     expect(resolveOgImage("ssr", "cloudflare-pages", false)).not.toHaveProperty(
       "runtimeCacheStorage",
     );
+  });
+});
+
+describe("resolvePageAliases", () => {
+  it.each([
+    // A static build has no server: its host serves the files.
+    ["static", "node", null],
+    ["static", "cloudflare-pages", null],
+    ["static", "cloudflare-workers", null],
+    // Nitro's static handler looks a request up by its decoded path.
+    ["hybrid", "node", { encoded: false }],
+    ["ssr", "node", { encoded: false }],
+    // The Pages function hands a request to the static assets when its
+    // still-encoded path is in the manifest.
+    ["hybrid", "cloudflare-pages", { encoded: true }],
+    ["ssr", "cloudflare-pages", { encoded: true }],
+    // Workers answer a request from the static assets before the server
+    // runs, so a request that reaches the server has no file.
+    ["hybrid", "cloudflare-workers", null],
+    ["ssr", "cloudflare-workers", null],
+  ] as const)("(%s,%s) -> %j", (mode, target, expected) => {
+    expect(resolvePageAliases(mode, target)).toEqual(expected);
   });
 });

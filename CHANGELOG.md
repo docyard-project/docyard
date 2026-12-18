@@ -49,6 +49,13 @@ and uses its section as the GitHub release notes.
   `env.NUXT_OG_IMAGE_SECRET` there is rejected.
   The workflow `docyard init --ci` writes for such a Cloudflare site
   passes the repository secret `NUXT_OG_IMAGE_SECRET` to `docyard deploy`.
+- The server of a `hybrid` site answers a request for a prerendered page from the page's file,
+  as a static host does.
+  On the `node` target it rendered every prerendered page but the home page again on each request.
+  On `cloudflare-pages`, every prerendered page past roughly the first 95 files of the build
+  reached the server,
+  which without `content_runtime = "d1"` answered a content page with 404.
+  The same holds for the pages an `ssr` site lists in `render.prerender`.
 
 ## 1.0.7
 

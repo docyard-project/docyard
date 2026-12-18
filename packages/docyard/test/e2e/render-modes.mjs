@@ -38,6 +38,17 @@ const render = (mode, target, extra = "") =>
 const SOCIAL_IMAGES = ["/", "/guide"];
 const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 
+// An API page whose name the address escapes.
+const ESCAPED = "/api/pets/default/find%20pets%3Call%3E";
+
+// Pages a server answers from their prerendered files (`fromFile`), and pages
+// it renders on request (`rendered`). A server must not render a page again
+// that the build prerendered, whatever its address: the prerenderer writes
+// `<path>.html`, which a static host serves at `<path>`. Without D1 a
+// Cloudflare server cannot render a content page, so the Cloudflare cases
+// check no rendered page.
+const HYBRID_FROM_FILE = ["/", "/guide", "/guide/", "/api/pets", ESCAPED];
+
 const CASES = {
   "static-node": {
     toml: render("static", "node"),
@@ -46,20 +57,32 @@ const CASES = {
   "hybrid-node": {
     toml: render("hybrid", "node"),
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
+    fromFile: HYBRID_FROM_FILE,
+    rendered: ["/direct"],
   },
+  // An ssr site may still prerender a page. /guide stays rendered on
+  // request, with the bibliography the server reads.
   "ssr-node": {
-    toml: render("ssr", "node"),
+    toml: render("ssr", "node", 'prerender = ["/api/pets"]\n'),
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
+    fromFile: ["/api/pets"],
+    rendered: ["/", "/guide", "/direct"],
   },
+  // Pages sends a request to the server unless _routes.json lists its path,
+  // and the list holds at most 100 entries, so the last of these pages
+  // reaches the server.
   "hybrid-pages": {
     toml: render("hybrid", "cloudflare-pages"),
     noSocialImages: SOCIAL_IMAGES,
+    manyPages: 120,
+    fromFile: ["/many/p120", "/many/p001", ...HYBRID_FROM_FILE],
   },
   "hybrid-workers": {
     toml:
       render("hybrid", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
     noSocialImages: SOCIAL_IMAGES,
+    fromFile: HYBRID_FROM_FILE,
   },
   "static-workers": {
     toml:
@@ -93,7 +116,7 @@ const PAGES = [
   { path: "/docyard/pets.docs.json", text: "List pets" },
 ];
 
-function project(toml) {
+function project(toml, manyPages = 0) {
   const root = mkdtempSync(join(tmpdir(), "docyard-render-"));
   const put = (name, body) => {
     mkdirSync(dirname(join(root, name)), { recursive: true });
@@ -105,8 +128,12 @@ function project(toml) {
   );
   put(
     "pets.yaml",
-    'openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\npaths:\n  /pets:\n    get: { summary: List pets, responses: { "200": { description: ok } } }\n',
+    'openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\npaths:\n  /pets:\n    get: { summary: List pets, responses: { "200": { description: ok } } }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: { "200": { description: ok } } }\n',
   );
+  for (let i = 1; i <= manyPages; i++) {
+    const n = String(i).padStart(3, "0");
+    put(`docs/many/p${n}.md`, `---\ntitle: Page ${n}\n---\n\nPage ${n}.\n`);
+  }
   put(
     "docs/index.md",
     "---\ntitle: Home\n---\n\nWelcome to the render check.\n",
@@ -184,12 +211,38 @@ async function fetchPage(url) {
   }
 }
 
+// Whether a response came from a file: a static handler names the file's
+// version (ETag), while the renderer names Nuxt (X-Powered-By).
+const fromFile = (headers) =>
+  headers.has("etag") && !headers.has("x-powered-by");
+const rendered = (headers) => headers.get("x-powered-by") === "Nuxt";
+
+async function fetchHeaders(url) {
+  try {
+    const res = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(30_000),
+    });
+    await res.arrayBuffer();
+    return { status: res.status, headers: res.headers };
+  } catch (err) {
+    return { status: 0, headers: new Headers(), error: String(err) };
+  }
+}
+
 async function check(
   name,
-  { toml, socialImages = [], noSocialImages = [] },
+  {
+    toml,
+    socialImages = [],
+    noSocialImages = [],
+    manyPages = 0,
+    fromFile: filePages = [],
+    rendered: renderedPages = [],
+  },
   port,
 ) {
-  const root = project(toml);
+  const root = project(toml, manyPages);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
     encoding: "utf8",
@@ -257,6 +310,33 @@ async function check(
       !robots.body.includes("Sitemap: https://example.org/sitemap.xml")
     ) {
       return failure("/robots.txt", robots, "expected the Sitemap line");
+    }
+    const head = (res) =>
+      [...res.headers]
+        .filter(([key]) =>
+          /^(etag|x-powered-by|location|content-type)$/.test(key),
+        )
+        .map(([key, value]) => `${key}: ${value}`)
+        .join(", ") || "none";
+    for (const path of filePages) {
+      const res = await fetchHeaders(base + path);
+      // A static host answers "<path>/" with the page or with a redirect to
+      // "<path>".
+      const location = res.headers.get("location");
+      const redirect =
+        path.endsWith("/") &&
+        (res.status === 307 || res.status === 308) &&
+        location !== null &&
+        new URL(location, base).pathname === path.slice(0, -1);
+      if (!redirect && (res.status !== 200 || !fromFile(res.headers))) {
+        return `GET ${path}: status ${res.status}, expected the prerendered file; headers ${head(res)}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      }
+    }
+    for (const path of renderedPages) {
+      const res = await fetchHeaders(base + path);
+      if (res.status !== 200 || !rendered(res.headers)) {
+        return `GET ${path}: status ${res.status}, expected a page rendered on request; headers ${head(res)}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      }
     }
     for (const path of socialImages) {
       const page = await fetchPage(base + path);

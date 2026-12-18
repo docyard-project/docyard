@@ -8,6 +8,7 @@ import rehypeCrossrefFloats from "./remark/crossref-floats";
 import { variablesHighlightTheme } from "./modules/runtime/utils/syntax-theme";
 import {
   resolveOgImage,
+  resolvePageAliases,
   resolveRender,
   resolveRouteRules,
   type RenderMode,
@@ -257,6 +258,12 @@ export default defineNuxtConfig({
     // Gives directory index addresses of the sitemap their trailing slash and
     // writes a robots.txt that names the sitemap (see modules/sitemap.ts).
     resolve("./modules/sitemap"),
+    // Lets a server answer a request for a prerendered page from its file
+    // (see modules/page-aliases.ts).
+    [
+      resolve("./modules/page-aliases"),
+      { aliases: resolvePageAliases(renderMode, renderTarget) ?? false },
+    ],
     // Loads sharp on the main thread in dev so reloaded Nitro workers can use it.
     resolve("./modules/preload-sharp"),
     // Exposes DOCYARD_VERSIONS to runtime app config for version picker/banner.

@@ -121,3 +121,34 @@ export function resolveOgImage(
     runtimeCacheStorage: IMAGE_CACHE,
   };
 }
+
+export interface ResolvedPageAliases {
+  /** Also register each address in the escaped form a request carries. */
+  encoded: boolean;
+}
+
+/**
+ * Whether the server registers each prerendered page in Nitro's public asset
+ * manifest at its address (see pageAliases), so the page is answered from its
+ * file. The prerenderer writes `<path>.html`, while Nitro looks a request up
+ * only at `<path>` and `<path>/index.html` (its static handler on Node), or
+ * at the request's path itself (the Cloudflare Pages function, which hands
+ * such a request to the static assets).
+ */
+export function resolvePageAliases(
+  mode: RenderMode,
+  target: RenderTarget,
+): ResolvedPageAliases | null {
+  // A static build has no server.
+  if (mode === "static") return null;
+  // Nitro's static handler decodes the request's path before it looks it up.
+  if (target === "node") return { encoded: false };
+  // Pages sends a request to the function unless _routes.json excludes its
+  // path, and that list holds at most 100 entries, so most pages of a larger
+  // site reach the function, which looks up the path as the request spells
+  // it.
+  if (target === "cloudflare-pages") return { encoded: true };
+  // Workers answer a request from the static assets before the server runs,
+  // so a request that reaches the server has no file.
+  return null;
+}
