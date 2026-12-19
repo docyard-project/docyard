@@ -205,19 +205,30 @@ describe("sitemapOptions", () => {
   });
 
   it("leaves out past site versions", () => {
+    const md = expect.any(RegExp);
     expect(
       sitemapOptions({
         DOCYARD_VERSIONS:
           '[{"slug":"v1.2","tag":"v1.2.0"},{"slug":"v1.1","tag":"v1.1.3"}]',
       }).exclude,
-    ).toEqual(["/v1.2", "/v1.2/**", "/v1.1", "/v1.1/**"]);
-    expect(sitemapOptions({}).exclude).toEqual([]);
-    expect(sitemapOptions({ DOCYARD_VERSIONS: "not json" }).exclude).toEqual(
-      [],
-    );
+    ).toEqual(["/v1.2", "/v1.2/**", "/v1.1", "/v1.1/**", md]);
+    expect(sitemapOptions({}).exclude).toEqual([md]);
+    expect(sitemapOptions({ DOCYARD_VERSIONS: "not json" }).exclude).toEqual([
+      md,
+    ]);
     expect(
       sitemapOptions({ DOCYARD_VERSIONS: '[{"tag":"v1"}]' }).exclude,
-    ).toEqual([]);
+    ).toEqual([md]);
+  });
+
+  it("leaves out Markdown addresses", () => {
+    const rule = sitemapOptions({ DOCYARD_SITEMAP: "1" }).exclude.at(-1);
+    expect(rule).toBeInstanceOf(RegExp);
+    const pattern = rule as RegExp;
+    expect(pattern.test("/docs.md")).toBe(true);
+    expect(pattern.test("/index.md")).toBe(true);
+    expect(pattern.test("/docs")).toBe(false);
+    expect(pattern.test("/md")).toBe(false);
   });
 
   it("renders on request in hybrid and ssr", () => {

@@ -10,7 +10,7 @@ export interface SitemapOptions {
     | "nuxt:route-rules"
     | "@nuxt/content@v3:urls"
   )[];
-  exclude: string[];
+  exclude: (string | RegExp)[];
   discoverImages: false;
   discoverVideos: false;
   xsl: false;
@@ -81,11 +81,17 @@ export function sitemapOptions(env: Env): SitemapOptions {
       "@nuxt/content@v3:urls",
     ],
     // The module keeps its own default `/_**`: Nuxt merges module options over
-    // the defaults with defu, which concatenates arrays.
-    exclude: versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
-      `/${slug}`,
-      `/${slug}/**`,
-    ]),
+    // the defaults with defu, which concatenates arrays. The last rule keeps
+    // the Markdown version of a page (`<page>.md`) out of the sitemap. The
+    // prerender source already drops `.md` routes; the rule keeps every
+    // source honest.
+    exclude: [
+      ...versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
+        `/${slug}`,
+        `/${slug}/**`,
+      ]),
+      /\.md$/,
+    ],
     discoverImages: false,
     discoverVideos: false,
     xsl: false,
