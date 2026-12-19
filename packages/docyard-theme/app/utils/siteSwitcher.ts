@@ -13,22 +13,28 @@ export type SwitcherItem = SwitcherSite & {
 };
 
 /**
- * A path in the form the command compares site addresses in: decoded, with
- * repeated slashes joined, "." and ".." segments resolved, and a trailing
- * slash. A path that does not decode is compared as written.
+ * A path in the form the command compares site addresses in: split at its
+ * slashes first, then each segment decoded, so an escaped slash ("%2F")
+ * stays part of its segment (and is written as "%2F" again, so it differs
+ * from a separator); repeated slashes joined, "." and ".." segments
+ * resolved, and a trailing slash. A segment that does not decode is compared
+ * as written.
  */
 function normalPath(path: string): string {
-  let decoded = path;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    // Kept as written.
-  }
   const segments: string[] = [];
-  for (const segment of decoded.split("/")) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") segments.pop();
-    else segments.push(segment);
+  for (const raw of path.split("/")) {
+    if (raw === "" || raw === ".") continue;
+    if (raw === "..") {
+      segments.pop();
+      continue;
+    }
+    let segment = raw;
+    try {
+      segment = decodeURIComponent(raw);
+    } catch {
+      // Kept as written.
+    }
+    segments.push(segment.replace(/\//g, "%2F"));
   }
   return segments.length > 0 ? `/${segments.join("/")}/` : "/";
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -155,15 +156,33 @@ func SitesJSON(f *config.FamilyView) []byte {
 
 // SitemapIndex lists the sitemaps the root's sitemap index names: the
 // root's own sitemap.xml, then that of each member that publishes one
-// (FamilySite.PublishesSitemap).
+// (FamilySite.PublishesSitemap). The root's address is in the form the
+// robots.txt check compares in: its origin, then its base path.
 func SitemapIndex(f *config.FamilyView) []string {
-	out := []string{withSlash(f.RootURL) + "sitemap.xml"}
+	out := []string{rootSitemap(f.RootURL)}
 	for _, s := range f.Sites {
 		if s.PublishesSitemap() {
 			out = append(out, withSlash(s.URL)+"sitemap.xml")
 		}
 	}
 	return out
+}
+
+// rootSitemap is the address of the root's sitemap.xml: the origin of its
+// address, the path as written but without repeated slashes at its ends
+// (BasePath trims them, and decodes escapes, which a <loc> must keep), then
+// the file name.
+func rootSitemap(rootURL string) string {
+	site := config.Site{URL: rootURL}
+	u, err := url.Parse(rootURL)
+	if err != nil {
+		return withSlash(rootURL) + "sitemap.xml"
+	}
+	dir := "/"
+	if trimmed := strings.Trim(u.EscapedPath(), "/"); trimmed != "" {
+		dir = "/" + trimmed + "/"
+	}
+	return site.Origin() + dir + "sitemap.xml"
 }
 
 // withSlash is a site's address with a trailing slash, so a file name can

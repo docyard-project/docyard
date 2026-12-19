@@ -115,6 +115,25 @@ describe("llmsTxt", () => {
     );
   });
 
+  // A parenthesis or a space in a member's address would end the link early.
+  it("escapes what would end a family link early", () => {
+    const text = llmsTxt({
+      title: "All projects",
+      description: "",
+      pages: [],
+      apis: [],
+      fullHref: "/llms-full.txt",
+      family: [
+        { title: "A", href: "https://example.org/a b/llms.txt" },
+        { title: "B", href: "https://example.org/b(1)/llms.txt" },
+        { title: "C", href: "https://example.org/c%20d/é/llms.txt" },
+      ],
+    });
+    expect(text).toBe(
+      "# All projects\n\n## Family sites\n\n- [A](https://example.org/a%20b/llms.txt)\n- [B](https://example.org/b%281%29/llms.txt)\n- [C](https://example.org/c%20d/%C3%A9/llms.txt)\n",
+    );
+  });
+
   it("has no family section without family sites", () => {
     for (const family of [undefined, []]) {
       const text = llmsTxt({
@@ -323,5 +342,22 @@ describe("llmsFiles", () => {
     expect(llmsFiles(true, true)).toEqual(["llms.txt", "llms-full.txt"]);
     expect(llmsFiles(false, true)).toEqual(["llms.txt"]);
     expect(llmsFiles(false, false)).toEqual([]);
+  });
+
+  // The handler of /llms.txt answers 404 when llmsFiles writes no llms.txt,
+  // which a family root's links to its members do not change: they are a
+  // section of the file, not a reason for one.
+  it("writes no llms.txt for a site that lists nothing, family links or not", () => {
+    expect(llmsFiles(false, false)).not.toContain("llms.txt");
+    const text = llmsTxt({
+      title: "Root",
+      description: "",
+      pages: [],
+      apis: [],
+      fullHref: "/llms-full.txt",
+      family: [{ title: "A", href: "https://example.org/a/llms.txt" }],
+    });
+    // The text exists, but nothing calls llmsTxt for it.
+    expect(text).toContain("## Family sites");
   });
 });

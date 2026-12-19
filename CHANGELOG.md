@@ -280,6 +280,7 @@ and uses its section as the GitHub release notes.
   with an error that names it.
   The build of a root at the root of its host warns
   when a `robots.txt` in `site.assets` has no `Sitemap:` line naming the family's sitemap index.
+  A `site.url` with a query or a fragment is an error.
   `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
   a root's own, without reading its lock,
   and a member's from the root at the commit in the member's `docyard.lock`,
@@ -300,6 +301,7 @@ and uses its section as the GitHub release notes.
   links the `llms.txt` of each member under the heading "Family sites".
   A `[[family.sites]]` entry with `llms = false` leaves its member out,
   for a site that publishes no `llms.txt`.
+  A space, a parenthesis, or an angle bracket in a member's address is percent-encoded in that link.
   The root's `llms-full.txt` holds its own pages only.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error

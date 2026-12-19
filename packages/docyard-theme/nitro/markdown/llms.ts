@@ -40,6 +40,18 @@ function withoutSlash(href: string): string {
   return href.replace(/(.)\/+$/, "$1");
 }
 
+// An address as the target of a Markdown link: a character that would end
+// the link early or is no part of a URL (a space, a parenthesis, an angle
+// bracket, anything beyond ASCII) is percent-encoded; an escape that is
+// already there stays as written.
+export function linkTarget(address: string): string {
+  return address.replace(/[\s()<>]|[^\p{ASCII}]+/gu, (match) =>
+    encodeURIComponent(match).replace(/[()]/g, (c) =>
+      c === "(" ? "%28" : "%29",
+    ),
+  );
+}
+
 // llms.txt: the site's title, its description when set, the pages, the APIs
 // when there are any, when a page is listed, the link to llms-full.txt, and
 // on a family root, the llms.txt of its members.
@@ -72,7 +84,13 @@ export function llmsTxt(input: {
   if (input.pages.length > 0) {
     section("Full text", [{ title: "llms-full.txt", href: input.fullHref }]);
   }
-  section("Family sites", input.family ?? []);
+  section(
+    "Family sites",
+    (input.family ?? []).map((site) => ({
+      ...site,
+      href: linkTarget(site.href),
+    })),
+  );
   return `${blocks.join("\n\n")}\n`;
 }
 

@@ -68,6 +68,20 @@ describe("switcherItems", () => {
     }
   });
 
+  // An escaped slash belongs to its segment; it is no separator.
+  it("keeps an escaped slash inside its segment", () => {
+    const entries = [
+      { label: "P8N", to: "https://example.org/" },
+      { label: "Here", to: "https://example.org/a%2Fb/" },
+    ];
+    expect(
+      switcherItems(entries, "/a/b/", home).map((item) => item.current),
+    ).toEqual([true, false, false]);
+    expect(
+      switcherItems(entries, "/a%2Fb/", home).map((item) => item.current),
+    ).toEqual([false, true]);
+  });
+
   it("keeps an address it cannot decode apart from others", () => {
     const items = switcherItems(
       [{ label: "Odd", to: "https://example.org/%E0%A4%A/" }],

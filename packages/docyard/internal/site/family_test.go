@@ -386,6 +386,23 @@ func TestSitemapIndex(t *testing.T) {
 	}
 }
 
+// The root's entry is built from the origin and the base path, as the robots
+// check builds the index's address, so repeated slashes at the ends of the
+// path do not reach the list, and an escape stays one.
+func TestSitemapIndexNamesTheRootInOneForm(t *testing.T) {
+	for address, want := range map[string]string{
+		"https://example.org/docs//":    "https://example.org/docs/sitemap.xml",
+		"https://example.org//docs":     "https://example.org/docs/sitemap.xml",
+		"https://example.org//":         "https://example.org/sitemap.xml",
+		"https://example.org/my%20site": "https://example.org/my%20site/sitemap.xml",
+	} {
+		got := SitemapIndex(&config.FamilyView{RootURL: address})[0]
+		if got != want {
+			t.Errorf("RootURL %q: the root's sitemap is %q, want %q", address, got, want)
+		}
+	}
+}
+
 // rootProject is a family root's project with its view.
 func rootProject(t *testing.T, toml string, files ...string) *config.Project {
 	t.Helper()

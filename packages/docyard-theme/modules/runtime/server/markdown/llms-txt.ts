@@ -23,6 +23,9 @@ export default defineEventHandler(async (event) => {
     return failure(event, "/llms.txt", err);
   }
   const { site, pages, apis } = listing;
+  // A family root's links to its members are a section of this file, not a
+  // reason for one: a root that lists no page and no API writes no llms.txt.
+  // A root has a home page in practice, so this does not occur.
   const written = llmsFiles(pages.length > 0, apis.length > 0);
   setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
   if (!written.includes("llms.txt")) {

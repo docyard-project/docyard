@@ -337,6 +337,10 @@ func (c *Config) validateSite(fail failer) {
 		u, err := url.Parse(s.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			fail("site.url: %q is not an http or https address", s.URL)
+		} else if strings.ContainsAny(s.URL, "?#") {
+			// The address is joined with file names (sitemap.xml, robots.txt),
+			// and an empty query or fragment leaves no other trace.
+			fail("site.url: %q holds a query or a fragment; write the site's address alone", s.URL)
 		}
 	}
 

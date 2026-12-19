@@ -355,6 +355,9 @@ func TestValidateRejects(t *testing.T) {
 		{"bad version filter", "[versions]\nfilter = \"(\"", "versions.filter"},
 		{"port out of range", "[dev]\nport = 70000", "dev.port"},
 		{"url without scheme", "[site]\nurl = \"example.com/docs\"", "site.url"},
+		{"url with a query", "[site]\nurl = \"https://example.org/docs/?q=1\"", "site.url: \"https://example.org/docs/?q=1\" holds a query or a fragment"},
+		{"url with an empty query", "[site]\nurl = \"https://example.org/docs/?\"", "site.url: \"https://example.org/docs/?\" holds a query or a fragment"},
+		{"url with a fragment", "[site]\nurl = \"https://example.org/docs/#top\"", "site.url: \"https://example.org/docs/#top\" holds a query or a fragment"},
 		{"nuxt project outside", "[site]\nnuxt_project = \"..\"", "site.nuxt_project"},
 		// Nitro writes these itself; replacing them would delete the build.
 		{"output over nitro's", "[site]\nnuxt_project = \".\"\noutput = \".output/public\"", "site.output"},
@@ -373,6 +376,7 @@ func TestValidateRejects(t *testing.T) {
 		{"member with a bare bar table", familySite + familyMember + "[family.bar]\n", "family.bar: a member's bar replaces"},
 		{"member without site.url", "[family]\nroot = \"git+https://github.com/o/o.github.io\"", "site.url: a family site needs its address"},
 		{"root without site.url", "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"", "site.url: a family site needs its address"},
+		{"family root with an application of its own", familySite + "nuxt_project = \"web\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"", "family: needs the managed application; an application of the project's own sets its header itself"},
 		{"family with an application of its own", familySite + "nuxt_project = \"web\"\n" + familyMember, "family: needs the managed application; an application of the project's own sets its header itself"},
 		{"root with a git design", "[site]\nurl = \"https://docs.khws.io\"\ndesign = \"git+https://x/r@v1#brand/DESIGN.md\"\n[family.bar]\nmark = \"X\"", "site.design: a family root keeps its design in its own repository"},
 		{"site without a label", familySite + "[[family.sites]]\nurl = \"https://docs.khws.io/a/\"", "family.sites[0].label: required"},
