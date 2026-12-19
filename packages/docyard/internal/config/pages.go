@@ -155,9 +155,9 @@ func markdownAddress(address string) string {
 // papers listings, the pages the command generates, the API pages, the
 // Markdown of each page, and the generated files that are not pages. A
 // page's front matter can turn its Markdown off or on, and the LLM files on;
-// these follow the site's settings, which is what most pages do. It reports false when the project has
-// pages it cannot know from its files: an application of its own, or the
-// content of other versions.
+// these follow the site's settings, which is what most pages do. It reports
+// false when the project has pages it cannot know from its files: an
+// application of its own, or the content of other versions.
 func (p *Project) addresses() (siteAddresses, bool, error) {
 	c := p.Config
 	if c.Site.NuxtProject != "" || c.Versions != nil {

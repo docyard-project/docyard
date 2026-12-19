@@ -20,7 +20,7 @@ const props = defineProps<{ citation: Citation }>();
 const appConfig = useAppConfig();
 
 // Reuses the same brace-aware, LaTeX-accent-aware parser as @key prose
-// citations (utils/bibtex.ts) rather than a partial reimplementation —
+// citations (utils/bibtex.ts) rather than a partial reimplementation:
 // a single pasted entry is just the one-entry case of that parser's input.
 const entry = computed<BibEntry | undefined>(() => {
   if (props.citation.bibtex) return parseBibTeX(props.citation.bibtex)[0];
