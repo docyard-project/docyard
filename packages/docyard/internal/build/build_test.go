@@ -355,3 +355,27 @@ func TestInstallerNeedsBunOrNpm(t *testing.T) {
 		t.Errorf("npm: %q %v", name, err)
 	}
 }
+
+// docyard dev copies a static file added while it runs with the check the
+// build gives it: a name with "%" is reported and not copied, and the
+// server goes on.
+func TestDevMirrorLeavesOutAPercentInAnAssetName(t *testing.T) {
+	f := newFixture(t, "[site]\nassets = \"assets\"\n",
+		"assets/ok.txt", "ok",
+		"assets/100%.txt", "x",
+	)
+	dir := t.TempDir()
+	var warn strings.Builder
+	stop := mirror(f.p, dir, &warn)
+	stop()
+	if _, err := os.Stat(filepath.Join(dir, "public", "ok.txt")); err != nil {
+		t.Errorf("the accepted file was not copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "public", "100%.txt")); err == nil {
+		t.Error("the file with a percent sign was copied")
+	}
+	want := `site.assets: the file assets/100%.txt has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`
+	if !strings.Contains(warn.String(), want) {
+		t.Errorf("output lacks %q:\n%s", want, warn.String())
+	}
+}

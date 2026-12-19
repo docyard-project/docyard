@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
@@ -150,13 +151,18 @@ func Dev(p *config.Project, o Options, args []string) error {
 // application reads it where it is.
 func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
 	var mirrors []*fsutil.Mirror
-	add := func(src, dst string) {
+	add := func(src, dst string, reject func(string, fs.FileInfo) error) {
 		if src != "" {
-			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst)))
+			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst), reject))
 		}
 	}
-	add(p.Config.Site.Components, filepath.Join("app", "components", "content"))
-	add(p.Config.Site.Assets, "public")
+	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
+	// A static file added while the server runs gets the check the build
+	// gives it (site.CheckNames); one that fails it is reported, not copied.
+	assets := p.Config.Site.Assets
+	add(assets, "public", func(rel string, info fs.FileInfo) error {
+		return site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir())
+	})
 
 	sync := func() {
 		for _, m := range mirrors {

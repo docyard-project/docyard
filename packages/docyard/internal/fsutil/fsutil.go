@@ -2,11 +2,13 @@
 package fsutil
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -95,17 +97,47 @@ func walk(root, rel string, depth int, fn func(string, fs.FileInfo) error) error
 type Mirror struct {
 	src, dst string
 	copied   map[string]time.Time // relative path -> source modification time
+	// reject, when set, returns an error for a file or folder not to copy.
+	reject   func(rel string, info fs.FileInfo) error
+	reported map[string]bool // rejected paths already reported
 }
 
-// NewMirror mirrors src into dst.
-func NewMirror(src, dst string) *Mirror {
-	return &Mirror{src: src, dst: dst, copied: map[string]time.Time{}}
+// NewMirror mirrors src into dst. reject, if not nil, returns an error for
+// each file or folder (by its path below src) that must not be copied; Sync
+// leaves it and what is below it out and reports it once.
+func NewMirror(src, dst string, reject func(rel string, info fs.FileInfo) error) *Mirror {
+	return &Mirror{src: src, dst: dst, copied: map[string]time.Time{}, reject: reject, reported: map[string]bool{}}
 }
 
 // Sync copies new and changed files and removes those deleted from the source.
+// It returns the errors of the files and folders it newly rejects, after it
+// has copied the rest.
 func (m *Mirror) Sync() error {
 	seen := map[string]bool{}
+	rejected := map[string]bool{}
+	var rejectedDirs []string
+	var problems []error
 	err := walk(m.src, "", 0, func(rel string, info fs.FileInfo) error {
+		if rel == "" {
+			return nil
+		}
+		for _, dir := range rejectedDirs {
+			if strings.HasPrefix(rel, dir+string(filepath.Separator)) {
+				return nil
+			}
+		}
+		if m.reject != nil {
+			if err := m.reject(rel, info); err != nil {
+				rejected[rel] = true
+				if info.IsDir() {
+					rejectedDirs = append(rejectedDirs, rel)
+				}
+				if !m.reported[rel] {
+					problems = append(problems, err)
+				}
+				return nil
+			}
+		}
 		if info.IsDir() {
 			return nil
 		}
@@ -122,6 +154,8 @@ func (m *Mirror) Sync() error {
 	if err != nil {
 		return err
 	}
+	// A path renamed and added again is reported again.
+	m.reported = rejected
 	for rel := range m.copied {
 		if !seen[rel] {
 			if err := os.Remove(filepath.Join(m.dst, rel)); err != nil && !os.IsNotExist(err) {
@@ -130,5 +164,5 @@ func (m *Mirror) Sync() error {
 			delete(m.copied, rel)
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
