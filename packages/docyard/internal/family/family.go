@@ -84,6 +84,12 @@ func ReadRoot(top, sub string) (*Root, error) {
 		return nil, fmt.Errorf("#%s: the root's directory leaves its repository", sub)
 	}
 	dir := filepath.Join(top, rel)
+	// A linked directory would read another tree's configuration and lock.
+	if _, err := inside(top, dir); errors.Is(err, errLeaves) {
+		return nil, fmt.Errorf("#%s: the root's directory leaves its repository", sub)
+	} else if err != nil {
+		return nil, fmt.Errorf("#%s: %w", sub, err)
+	}
 	file, err := config.FileIn(dir)
 	if err != nil {
 		return nil, err
@@ -139,6 +145,11 @@ func ReadRoot(top, sub string) (*Root, error) {
 	if err := r.checkFiles(top); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
+	if r.Cookies != nil {
+		if err := r.Cookies.Validate(); err != nil {
+			return nil, fmt.Errorf("%s:\n%w", file, err)
+		}
+	}
 
 	r.Lock, err = lock.Read(filepath.Join(dir, lock.FileName))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -150,20 +161,20 @@ func ReadRoot(top, sub string) (*Root, error) {
 	return r, nil
 }
 
-// checkFiles fails when the root's design or favicon lies outside top.
-// A design path must name a file; a favicon file may be missing.
+// checkFiles fails when the root's design, the extra.css beside it, or the
+// favicon lies outside top. A design must be a file; the extra.css and the
+// favicon file may be missing. The favicon's path may not climb with "..",
+// since a member serves the file at that path.
 func (r *Root) checkFiles(top string) error {
 	design, err := r.design()
 	if err != nil {
 		return err
 	}
-	switch {
-	case r.Design == "" && design != "":
-		if _, err := inside(top, design); err != nil {
-			return named("DESIGN.md", err)
+	if filepath.IsAbs(design) {
+		name := "DESIGN.md"
+		if r.Design != "" {
+			name = fmt.Sprintf("site.design: %q", r.Design)
 		}
-	case filepath.IsAbs(design):
-		name := fmt.Sprintf("site.design: %q", r.Design)
 		if absolute(r.Design) {
 			return named(name, errLeaves)
 		}
@@ -174,6 +185,10 @@ func (r *Root) checkFiles(top string) error {
 		if !found {
 			return fmt.Errorf("%s is not a file in the root's repository", name)
 		}
+		// The theme publishes the extra.css beside the design.
+		if _, err := inside(top, filepath.Join(filepath.Dir(design), "extra.css")); err != nil {
+			return named(name+": extra.css", err)
+		}
 	}
 	if file := r.faviconFile(); file != "" {
 		name := fmt.Sprintf("site.favicon: %q", r.Favicon)
@@ -182,6 +197,9 @@ func (r *Root) checkFiles(top string) error {
 		}
 		if _, err := inside(top, file); err != nil {
 			return named(name, err)
+		}
+		if slices.Contains(strings.FieldsFunc(r.Favicon, func(c rune) bool { return c == '/' || c == '\\' }), "..") {
+			return fmt.Errorf("%s has a \"..\" segment; name a file below site.assets", name)
 		}
 	}
 	return nil
@@ -335,6 +353,7 @@ func Inherit(p *config.Project, r *Root) ([]string, error) {
 		view.Bar = c.Family.Bar
 	} else if r.Family.Bar != nil {
 		bar := *r.Family.Bar
+		bar.Links = slices.Clone(bar.Links)
 		view.Bar, view.BarInherited = &bar, true
 	}
 	menuOff := c.Family.Switcher != nil && !*c.Family.Switcher

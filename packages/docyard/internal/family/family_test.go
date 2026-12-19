@@ -690,3 +690,78 @@ func TestOwnIsNilForAMemberOrWithoutAFamily(t *testing.T) {
 		t.Errorf("no family: Own = %+v", v)
 	}
 }
+
+func TestReadRootKeepsTheExtraCSSInside(t *testing.T) {
+	outside := tree(t, map[string]string{"extra.css": "body { background: url(secret) }"})
+	for _, c := range []struct {
+		name, site, dir, want string
+	}{
+		{"beside a design path", "design = \"brand/DESIGN.md\"\n", "brand", "site.design: \"brand/DESIGN.md\": extra.css leaves the root's repository"},
+		{"beside the root's own DESIGN.md", "", "", "DESIGN.md: extra.css leaves the root's repository"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			design := filepath.ToSlash(filepath.Join(c.dir, "DESIGN.md"))
+			top := tree(t, map[string]string{
+				"docyard.toml": rootSite + c.site + rootFamily,
+				design:         "---\nname: P8N\n---\n",
+			})
+			link := filepath.Join(top, c.dir, "extra.css")
+			if err := os.Symlink(filepath.Join(outside, "extra.css"), link); err != nil {
+				t.Skipf("cannot make a symbolic link: %v", err)
+			}
+			_, err := family.ReadRoot(top, "")
+			wantError(t, err, c.want)
+
+			// The same file inside the tree is fine.
+			if err := os.Remove(link); err != nil {
+				t.Fatal(err)
+			}
+			write(t, link, "body { color: red }")
+			if _, err := family.ReadRoot(top, ""); err != nil {
+				t.Errorf("an extra.css inside the tree: %v", err)
+			}
+		})
+	}
+}
+
+func TestReadRootFollowsALinkedDirectory(t *testing.T) {
+	outside := tree(t, map[string]string{"docyard.toml": rootSite + rootFamily})
+	top := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(top, "site")); err != nil {
+		t.Skipf("cannot make a symbolic link: %v", err)
+	}
+	_, err := family.ReadRoot(top, "site")
+	wantError(t, err, "#site: the root's directory leaves its repository")
+}
+
+func TestReadRootRefusesADesignDirectory(t *testing.T) {
+	_, err := readRootFile(t, rootSite+rootFamily, map[string]string{"DESIGN.md/x": "x"})
+	wantError(t, err, "DESIGN.md is not a file in the root's repository")
+}
+
+func TestReadRootRefusesAFaviconThatClimbs(t *testing.T) {
+	// The file lies inside the tree, but its public path would leave the
+	// member's public directory.
+	_, err := readRootFile(t, rootSite+"assets = \"public/icons\"\nfavicon = \"/../favicon.svg\"\n"+rootFamily,
+		map[string]string{"public/favicon.svg": "<svg/>"})
+	wantError(t, err, "site.favicon: \"/../favicon.svg\" has a \"..\" segment")
+}
+
+func TestReadRootChecksTheCookiePolicy(t *testing.T) {
+	_, err := readRootFile(t, rootSite+rootFamily+"\n[legal.cookies]\npolicy = true\n", nil)
+	wantError(t, err, "legal.cookies.contact: required with policy = true")
+}
+
+func TestInheritedBarIsACopy(t *testing.T) {
+	body := strings.Replace(rootSite+rootFamily, "sites = true\n", "sites = true\nlinks = [{ label = \"Home\", to = \"https://p8n.example/\" }]\n", 1)
+	r, err := readRootFile(t, body, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := member(t, "", "", nil)
+	inherit(t, p, r)
+	p.Family.Bar.Links[0].Label = "Changed"
+	if got := r.Family.Bar.Links[0].Label; got != "Home" {
+		t.Errorf("changing the member's bar changed the root's link to %q", got)
+	}
+}
