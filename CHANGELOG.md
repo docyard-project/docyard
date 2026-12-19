@@ -557,6 +557,18 @@ and uses its section as the GitHub release notes.
 - When a `--source` does not fit,
   `docyard check` reports it with the other problems it finds;
   before, it reported only that one.
+- The workflow `docyard init --ci` writes installs the Docyard version
+  that `docyard.lock` names, read with `jq` when the workflow runs,
+  where it installed the version of the Docyard that wrote it.
+  A lock that names none fails the step and says what to run:
+  `docyard update docyard` for a site,
+  and for a member of a family, `docyard update docyard` in the root,
+  then `docyard update family`.
+  The build job also passes the repository secret `DOCYARD_GIT_TOKEN` as an environment variable,
+  and when it is set, a step lets Git read private sources on GitHub with it
+  (the family root, a Git design, Git API sources).
+  A fine-grained token with read access to the contents of those repositories will do;
+  a site whose sources are public needs no secret.
 
 ## 1.0.7
 

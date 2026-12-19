@@ -5,11 +5,15 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
-	"github.com/docyard-project/docyard/packages/docyard/internal/version"
 )
 
 // workflowFor writes the GitHub Actions workflow that builds and publishes the
 // project, with only the setup its configuration needs.
+// The workflow installs the Docyard version docyard.lock names, so one written
+// by any build, release or not, is the same, and the build uses the version the
+// lock pins.
+// A member's lock copies its root's version, so the install step's error for a
+// lock without one names the fix a member has.
 func workflowFor(c *config.Config, ci string) string {
 	pagesHere := ci == "github-pages" && c.Deploy.Repository == ""
 
@@ -39,6 +43,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      DOCYARD_GIT_TOKEN: ${{ secrets.DOCYARD_GIT_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 `)
@@ -72,11 +78,26 @@ jobs:
 			break
 		}
 	}
-	install := "docyard"
-	if version.Version != "dev" {
-		install += "@" + version.Version
+	fix := "run docyard update docyard with a release and commit it"
+	if c.Family.IsMember() {
+		fix = "run docyard update docyard in the root with a release, push it, run docyard update family, and commit the lock"
 	}
-	fmt.Fprintf(&b, "      - run: bun add --global %s\n", install)
+	fmt.Fprintf(&b, `      - name: Install the Docyard version docyard.lock names
+        run: |
+          version="$(jq -r '.docyard // empty' docyard.lock)"
+          if [ -z "$version" ]; then
+            echo "::error::docyard.lock names no Docyard version; %s"
+            exit 1
+          fi
+          bun add --global "docyard@$version"
+`, fix)
+	b.WriteString(`      # Private sources (the family root, a Git design, Git API sources) need
+      # the secret DOCYARD_GIT_TOKEN: a fine-grained token with read access to
+      # the contents of those repositories. Public sites need nothing.
+      - name: Give Git read access to private sources
+        if: env.DOCYARD_GIT_TOKEN != ''
+        run: git config --global url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/".insteadOf "https://github.com/"
+`)
 
 	switch {
 	case pagesHere:
