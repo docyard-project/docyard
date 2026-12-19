@@ -51,6 +51,12 @@ and uses its section as the GitHub release notes.
 - Removed: the `/raw/<path>.md` files; use `<path>.md`.
 - An application with its own Nuxt configuration that sets `llms` fails with an error;
   remove the block.
+- A `hybrid` or `ssr` server reads the site's public files,
+  such as the extracted API files and bibliographies,
+  from its own build output,
+  never from the host a request's `Host` header names.
+  Before, a request with another `Host` header made a Node server
+  fetch these files from that host while rendering the page.
 - A file in `site.assets` at a page's Markdown address
   is served in place of the generated Markdown, in every render mode,
   and the build log names the file and the page.

@@ -14,6 +14,7 @@
 // No npm dependencies; plain Node ESM.
 
 import { spawn, spawnSync } from "node:child_process";
+import { request as httpRequest } from "node:http";
 import {
   existsSync,
   mkdirSync,
@@ -157,12 +158,14 @@ const CASES = {
     rendered: ["/direct"],
   },
   // An ssr site may still prerender a page. /guide stays rendered on
-  // request, with the bibliography the server reads. Its home page is
-  // unlisted: the sitemap it builds on request must leave it out, although
-  // the app's home page route is listed otherwise.
+  // request, with the bibliography the server reads, also for a request
+  // whose Host header names another site. Its home page is unlisted: the
+  // sitemap it builds on request must leave it out, although the app's home
+  // page route is listed otherwise.
   "ssr-node": {
     toml: render("ssr", "node", 'prerender = ["/api/pets"]\n'),
     plainNotFound: true,
+    forgedHost: true,
     unlistedHome: true,
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
     fromFile: ["/api/pets"],
@@ -441,6 +444,33 @@ const fromFile = (headers) =>
   !headers.has("x-powered-by");
 const rendered = (headers) => headers.get("x-powered-by") === "Nuxt";
 
+// A GET request whose Host header names another site.
+function fetchForged(url, host) {
+  return new Promise((resolve) => {
+    const req = httpRequest(
+      url,
+      { headers: { host }, timeout: 60_000 },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (body += chunk));
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            type: res.headers["content-type"] ?? "",
+            body,
+          }),
+        );
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("timed out")));
+    req.on("error", (err) =>
+      resolve({ status: 0, type: "", body: String(err) }),
+    );
+    req.end();
+  });
+}
+
 async function fetchHeaders(url) {
   try {
     const res = await fetch(url, {
@@ -466,6 +496,7 @@ async function check(
     rendered: renderedPages = [],
     unlistedHome = false,
     plainNotFound = false,
+    forgedHost = false,
     env = {},
     windowsNames = false,
   },
@@ -506,6 +537,25 @@ async function check(
       if (server.exitCode !== null) break;
       await sleep(1000);
       first = await fetchPage(`${base}/`);
+    }
+    // A server reads its public files from itself, never from the site a
+    // request's Host header names, and what it keeps for later requests
+    // comes from there too: these requests come first, and the pages below
+    // must still show the bibliography.
+    if (forgedHost) {
+      const problems = [];
+      for (const path of ["/guide", "/guide.md"]) {
+        const res = await fetchForged(base + path, "attacker.invalid");
+        if (res.status !== 200 || !res.body.includes("The TeXbook")) {
+          const body = res.body.slice(0, 300).replace(/\s+/g, " ");
+          problems.push(
+            `GET ${path} with Host attacker.invalid: status ${res.status}, expected text The TeXbook\nresponse: ${body}`,
+          );
+        }
+      }
+      if (problems.length) {
+        return `${problems.join("\n")}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      }
     }
     for (const page of PAGES) {
       const res = await fetchPage(base + page.path);

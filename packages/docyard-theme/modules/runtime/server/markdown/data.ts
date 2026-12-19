@@ -1,6 +1,4 @@
 import type { H3Event } from "h3";
-import { getRequestURL } from "h3";
-import { joinURL } from "ufo";
 import {
   queryCollection,
   queryCollectionNavigation,
@@ -13,6 +11,7 @@ import { createApiFileCache } from "../../../../app/utils/apiFileCache";
 import { apiFileUrl, type ApiMount } from "../../../../app/utils/apiRoute";
 import { indexApiFile, type ApiIndex } from "../../../../app/utils/apiView";
 import { parseBibTeX, type BibEntry } from "../../../../app/utils/bibtex";
+import { readPublicFile as readSiteFile } from "../../../../app/utils/publicFile";
 import {
   collectCrossrefs,
   type CrossrefEntry,
@@ -44,42 +43,15 @@ import {
 
 const catalog = apiCatalog(manifest);
 
-// Cloudflare's binding for a site's static files.
-interface AssetBinding {
-  fetch(url: URL): Promise<Response>;
-}
-
 // The text of one of the site's public files, such as an API file or a
-// bibliography, as usePublicFile reads it: from Cloudflare's static assets,
-// then from the public directory (the site root while prerendering,
-// `.output/public` in a Node server), then from the site's own address.
-// Null when none has it.
+// bibliography, read as the HTML page reads it (see app/utils/publicFile.ts),
+// or null when no source has it.
 export async function readPublicFile(
   event: H3Event,
   path: string,
 ): Promise<string | null> {
-  const origin = getRequestURL(event).origin;
-  const assets = (
-    event.context as { cloudflare?: { env?: { ASSETS?: AssetBinding } } }
-  ).cloudflare?.env?.ASSETS;
-  if (assets) {
-    try {
-      const response = await assets.fetch(new URL(path, origin));
-      if (response.ok) return await response.text();
-    } catch {
-      // Not among the static assets: read it below.
-    }
-  }
   try {
-    const { readFile } = await import("node:fs/promises");
-    const { join } = await import("node:path");
-    return await readFile(join(process.cwd(), "public", path), "utf8");
-  } catch {
-    // Not on disk: fetch it from the site's own address.
-  }
-  try {
-    const baseURL = joinURL(origin, useRuntimeConfig(event).app.baseURL);
-    return (await $fetch(path, { baseURL, responseType: "text" })) as string;
+    return await readSiteFile(event, path, useRuntimeConfig(event).app.baseURL);
   } catch {
     return null;
   }
@@ -159,6 +131,7 @@ const bibliographies = new Map<string, Promise<BibEntry[] | null>>();
 
 // The entries of the bibliography file at the public path `path`, or null
 // when it cannot be read or parsed, as useBibliography gives the HTML page.
+// A file that could not be read or parsed is read again on the next call.
 export function loadBibliography(
   event: H3Event,
   path: string,
@@ -179,8 +152,14 @@ export function loadBibliography(
   if (import.meta.dev) return read();
   let kept = bibliographies.get(path);
   if (!kept) {
-    kept = read();
-    bibliographies.set(path, kept);
+    const reading = read();
+    kept = reading;
+    bibliographies.set(path, reading);
+    void reading.then((entries) => {
+      if (entries === null && bibliographies.get(path) === reading) {
+        bibliographies.delete(path);
+      }
+    });
   }
   return kept;
 }
@@ -197,11 +176,9 @@ export function loadApiIndex(
   event: H3Event,
   mount: ApiMount,
 ): Promise<ApiIndex | null> {
-  return apiIndexes.load(apiFileUrl(mount), async (path) => {
-    const text = await readPublicFile(event, path);
-    if (text === null) throw new Error(`${path} cannot be read`);
-    return text;
-  });
+  return apiIndexes.load(apiFileUrl(mount), (path) =>
+    readSiteFile(event, path, useRuntimeConfig(event).app.baseURL),
+  );
 }
 
 // What every page's Markdown of the site shares.
