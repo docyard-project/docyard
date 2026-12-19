@@ -570,12 +570,7 @@ function openApiIndex(w: Writer, specUrl: string | null): string[] {
   if (servers.length > 0) {
     parts.push(
       "## Servers",
-      servers
-        .map(
-          (s) =>
-            `- ${code(s.url)}${s.description ? `: ${inline(prose(w, s.description))}` : ""}`,
-        )
-        .join("\n"),
+      servers.map((s) => serverItem(w, s.url, s.description)).join("\n"),
     );
   }
   const schemes = w.file.securitySchemes ?? [];
@@ -736,6 +731,19 @@ function codeRanges(text: string): [number, number][] {
     ranges.push([m.index, m.index + m[0].length]);
   }
   return ranges;
+}
+
+// A server's list item: its address, its description's first paragraph on
+// the same line, and the further paragraphs (such as the text of the
+// server's variables) indented below it.
+function serverItem(w: Writer, url: string, description?: string): string {
+  const line = `- ${code(url)}`;
+  if (!description) return line;
+  const text = prose(w, description).trim();
+  const end = text.search(/\n[ \t]*\n/);
+  const first = end === -1 ? text : text.slice(0, end);
+  const rest = end === -1 ? "" : text.slice(end).trim();
+  return `${line}: ${inline(first)}${rest ? `\n\n${indent(rest, "  ")}` : ""}`;
 }
 
 // Prose on one line, for a list item or a table cell.

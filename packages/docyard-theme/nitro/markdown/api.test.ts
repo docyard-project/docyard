@@ -381,10 +381,17 @@ describe("apiPageToMarkdown", () => {
     expect(out).toContain(
       `[\`${op.http!.method} ${op.http!.route}\`](${md(apiIdHref(mountOf(file), op.id))})`,
     );
-    // A server's description stays in its list item.
-    const servers = section(out, "Servers").trim().split("\n").slice(2);
-    expect(servers).toHaveLength(file.servers!.length);
-    for (const line of servers) expect(line).toMatch(/^- `/);
+    // A server's description stays in its list item: its first paragraph
+    // on the item's line, any further one (such as the text of the server's
+    // variables) indented below it, so paragraphs do not run together.
+    const servers = section(out, "Servers");
+    expect(servers.match(/^- `/gm)).toHaveLength(file.servers!.length);
+    expect(servers).toContain(
+      "- `https://api.example.com/v1`: Production\n\n  The API version segment. `version` is one of `v1` (default), `v2`.\n",
+    );
+    expect(servers).toContain(
+      "- `https://staging.example.com/v1`: Staging, reset every night\n",
+    );
   });
 
   it("writes an operation's request, responses, and authentication", () => {
