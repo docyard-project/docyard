@@ -143,6 +143,25 @@ func TestAppConfigFamilyAddresses(t *testing.T) {
 	}
 }
 
+// On a member, the landing cards list the same sites as on the root: every
+// member, the one being built among them.
+func TestAppConfigListsTheWholeFamilyOnAMember(t *testing.T) {
+	got := appConfigFor(t, "[site]\nurl = \"https://tue-p8n.github.io/deformops/\"\n", &config.FamilyView{
+		RootTitle: "P8N",
+		RootURL:   "https://tue-p8n.github.io/",
+		Bar:       &config.FamilyBar{Mark: "P8N"},
+		Sites:     p8nMembers,
+		Member:    true,
+	})
+	want := []map[string]any{
+		{"label": "DeformOps", "to": "https://tue-p8n.github.io/deformops/", "description": "Deformable operations.", "icon": "i-lucide-box"},
+		{"label": "PTWM", "to": "https://tue-p8n.github.io/ptwm/"},
+	}
+	if sites := asObjects(t, got["docyard"]["family"].(map[string]any)["sites"]); !reflect.DeepEqual(sites, want) {
+		t.Errorf("docyard.family.sites = %v, want every member, this one included", sites)
+	}
+}
+
 func TestAppConfigWithoutAFamily(t *testing.T) {
 	got := appConfig(t, "")
 	if _, ok := got["header"]["network"]; ok {

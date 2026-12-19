@@ -38,8 +38,9 @@ import {
   formatInlineCite,
   isNumberedCslStyle,
 } from "../../app/utils/csl";
+import { familyCards, type FamilySite } from "../../app/utils/familyCards";
 import { webLink } from "../../app/utils/licenseCard";
-import type { ConvertContext, FamilySite } from "./content";
+import type { ConvertContext } from "./content";
 import { linkTarget } from "./llms";
 
 export type FlowContent = BlockContent | FootnoteDefinition;
@@ -320,25 +321,16 @@ export function teamList(members: unknown, linkFn: LinkFn): List[] {
   );
 }
 
-// One line of text: runs of white space, line breaks included, as one space.
-function oneLine(value: string | undefined): string {
-  return (value ?? "").replace(/\s+/g, " ").trim();
-}
-
-// "- [Label](address): Description" for each site of the family, in the
-// order the root lists them. The address, as the root's docyard.toml writes
-// it, is escaped as a link target of llms.txt is; the label and description
-// are escaped when the list is written.
+// "- [Label](address): Description" for each site of the family that the
+// cards show, in the order the root lists them. The address, as the root's
+// docyard.toml writes it, is escaped as a link target of llms.txt is; the
+// label and description are escaped when the list is written.
 export function familySitesList(sites: readonly FamilySite[]): List[] {
   return lineList(
-    sites.flatMap((site) => {
-      const label = oneLine(site.label);
-      const address = oneLine(site.to);
-      if (!label || !address) return [];
-      const description = oneLine(site.description);
-      const line: PhrasingContent[] = [link(linkTarget(address), label)];
-      if (description) line.push(text(`: ${description}`));
-      return [line];
+    familyCards(sites).map((site) => {
+      const line: PhrasingContent[] = [link(linkTarget(site.to), site.label)];
+      if (site.description) line.push(text(`: ${site.description}`));
+      return line;
     }),
   );
 }

@@ -13,20 +13,11 @@ import {
   listedCitationKeys,
   type CslStyle,
 } from "../../app/utils/csl";
+import type { FamilySite } from "../../app/utils/familyCards";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownHandlers, prepareHast } from "./handlers";
 import { citedKeys } from "./links";
 import { minimarkToHast } from "./tree";
-
-// A site of the family the page belongs to, as appConfig.docyard.family.sites
-// holds it.
-export interface FamilySite {
-  label: string;
-  // The site's address, as the root's docyard.toml writes it.
-  to: string;
-  description?: string;
-  icon?: string;
-}
 
 export interface ConvertContext {
   // The page's own path, for anchors and per-page numbers.

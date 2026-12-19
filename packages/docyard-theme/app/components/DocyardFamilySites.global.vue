@@ -3,13 +3,17 @@
  * The sites of the family this site belongs to, as a grid of cards: the label,
  * the description, and the icon of each site that the family root's
  * `[[family.sites]]` sets, in the order the root lists them, each card
- * linking to its site. It renders nothing on a site without a family.
+ * linking to its site. It renders nothing on a site without a family. On a
+ * member it shows the same cards as on the root, its own among them.
  *
- * Authored in Markdown as `::docyard-family-sites`; it takes no props.
+ * Authored in Markdown as `::docyard-family-sites`; it takes no props. The
+ * page's Markdown lists the same sites (familyCards).
  */
+import { familyCards } from "../utils/familyCards";
+
 const appConfig = useAppConfig();
 
-const sites = computed(() => appConfig.docyard?.family?.sites ?? []);
+const sites = computed(() => familyCards(appConfig.docyard?.family?.sites));
 </script>
 
 <template>

@@ -183,6 +183,21 @@ describe("the context a page is converted in", () => {
     expect((await context()).familySites).toEqual(state.family.sites);
   });
 
+  // The app config of a member at /docs/: its root's members, this site
+  // among them. The cards on a member list the whole family, as on the root.
+  it("holds every member on a member's page, the member's own site too", async () => {
+    state.family = {
+      sites: [
+        { label: "Docs", to: "https://example.org/docs/", description: "D" },
+        { label: "Other", to: "https://example.org/other" },
+      ],
+    };
+    expect((await context()).familySites).toEqual([
+      { label: "Docs", to: "https://example.org/docs/", description: "D" },
+      { label: "Other", to: "https://example.org/other" },
+    ]);
+  });
+
   it("holds no site without a family", async () => {
     expect((await context()).familySites).toEqual([]);
   });

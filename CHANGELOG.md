@@ -289,6 +289,9 @@ and uses its section as the GitHub release notes.
   an encoded slash (`%2F`), or a `.` or `..` segment written with encoded dots is an error for any site,
   and a member refuses a root whose `site.url` is one of these;
   a `[[family.sites]]` `url` with a backslash, an encoded slash, or an encoded dot segment is an error too.
+  So is a `site.url` or a `[[family.sites]]` `url` whose host has a non-ASCII character,
+  written or percent-encoded;
+  the error names the host's ASCII form, such as `xn--exmple-cua.org` for `exämple.org`.
   `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
   a root's own, without reading its lock,
   and a member's from the root at the commit in the member's `docyard.lock`,
@@ -316,7 +319,8 @@ and uses its section as the GitHub release notes.
 - `::docyard-family-sites` in a page lists the family's sites as a grid of cards,
   each with the site's label, description, and icon, in the order `[[family.sites]]` lists them,
   and shows nothing on a site without a family.
-  The page's `.md` lists them as `- [label](address): description`, without the colon when a site has no description,
+  On a member's pages it lists the same sites as on the root's, the member among them.
+  The page's `.md` lists the same sites as `- [label](address): description`, without the colon when a site has no description,
   with the address percent-encoded as in `llms.txt`.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error

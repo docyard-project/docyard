@@ -365,6 +365,8 @@ func TestValidateRejects(t *testing.T) {
 		{"url with a lower-case encoded backslash", "[site]\nurl = \"https://example.org/a%5cb/\"", "site.url: \"https://example.org/a%5cb/\" holds a backslash, an encoded slash, or an encoded dot segment"},
 		{"url with an encoded dot segment", "[site]\nurl = \"https://example.org/%2e%2e/b/\"", "site.url: \"https://example.org/%2e%2e/b/\" holds a backslash, an encoded slash, or an encoded dot segment"},
 		{"url with a half-encoded dot segment", "[site]\nurl = \"https://example.org/.%2E/b/\"", "site.url: \"https://example.org/.%2E/b/\" holds a backslash, an encoded slash, or an encoded dot segment"},
+		{"url with a non-ASCII host", "[site]\nurl = \"https://Exämple.org/docs/\"", "site.url: \"https://Exämple.org/docs/\" has a host with non-ASCII characters; write the host in its ASCII form, xn--exmple-cua.org"},
+		{"url with a percent-encoded non-ASCII host", "[site]\nurl = \"https://ex%C3%A4mple.org:8443/\"", "site.url: \"https://ex%C3%A4mple.org:8443/\" has a host with non-ASCII characters; write the host in its ASCII form, xn--exmple-cua.org"},
 		{"nuxt project outside", "[site]\nnuxt_project = \"..\"", "site.nuxt_project"},
 		// Nitro writes these itself; replacing them would delete the build.
 		{"output over nitro's", "[site]\nnuxt_project = \".\"\noutput = \".output/public\"", "site.output"},
@@ -411,6 +413,8 @@ func TestValidateRejects(t *testing.T) {
 		{"site address with an encoded dot segment", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs/%2e%2e/other/\"", "family.sites[0].url: \"https://docs.khws.io/docs/%2e%2e/other/\" holds a backslash, an encoded slash, or an encoded dot segment"},
 		{"site address with a half-encoded dot segment", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs/.%2E/other/\"", "family.sites[0].url: \"https://docs.khws.io/docs/.%2E/other/\" holds a backslash, an encoded slash, or an encoded dot segment"},
 		{"site address with an encoded single dot", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs/%2e/a/\"", "family.sites[0].url: \"https://docs.khws.io/docs/%2e/a/\" holds a backslash, an encoded slash, or an encoded dot segment"},
+		{"site address with a non-ASCII host", "[site]\nurl = \"https://xn--dcs-gna.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://dócs.khws.io/docs/a/\"", "family.sites[0].url: \"https://dócs.khws.io/docs/a/\" has a host with non-ASCII characters; write the host in its ASCII form, xn--dcs-gna.khws.io"},
+		{"site address with a percent-encoded non-ASCII host", "[site]\nurl = \"https://xn--dcs-gna.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://d%C3%B3cs.khws.io/docs/a/\"", "family.sites[0].url: \"https://d%C3%B3cs.khws.io/docs/a/\" has a host with non-ASCII characters; write the host in its ASCII form, xn--dcs-gna.khws.io"},
 		{"site sitemap flag that is not a boolean", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nsitemap = \"no\"", "family.sites.sitemap"},
 		{"site llms flag that is not a boolean", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nllms = \"no\"", "family.sites.llms"},
 		{"site icon without the prefix", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nicon = \"lucide-braces\"", "family.sites[0].icon"},
@@ -514,6 +518,7 @@ func TestValidateAccepts(t *testing.T) {
 		"a member with the menu off and its own bar": "[site]\nurl = \"https://x.example/m/\"\n[family]\nroot = \"git+https://github.com/o/o.github.io\"\nswitcher = false\n" +
 			"[family.bar]\nlabel = \"Projects\"",
 		"a root with a bar and no sites":       "[site]\nurl = \"https://x.example/\"\n[family.bar]\nmark = \"P8N\"\nlabel = \"documentation\"\nsites = true",
+		"a family on an ASCII-encoded host":    "[site]\nurl = \"https://xn--exmple-cua.org/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://xn--exmple-cua.org/a/\"",
 		"a root with a path and members below": "[site]\nurl = \"https://x.example/docs\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://X.example/docs/a\"",
 	}
 	for name, body := range cases {

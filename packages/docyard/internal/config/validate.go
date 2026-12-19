@@ -352,6 +352,8 @@ func (c *Config) validateSiteURL(fail failer) {
 	switch {
 	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
 		fail("site.url: %q is not an http or https address", address)
+	case !isASCII(u.Hostname()):
+		fail("site.url: %s", nonASCIIHost(address, u))
 	case strings.ContainsAny(address, "?#"):
 		// The address is joined with file names (sitemap.xml, robots.txt),
 		// and an empty query or fragment leaves no other trace.
@@ -521,6 +523,10 @@ func (c *Config) validateFamily(fail failer) {
 			fail("%s: %q is not an absolute http or https address", key("url"), site.URL)
 			continue
 		}
+		if !isASCII(u.Hostname()) {
+			fail("%s: %s", key("url"), nonASCIIHost(site.URL, u))
+			continue
+		}
 		// A "?" or "#" cannot stand in a URL unescaped for anything else, and
 		// an empty query or fragment leaves no other trace.
 		if u.User != nil || strings.ContainsAny(site.URL, "?#") {
@@ -550,6 +556,14 @@ func (c *Config) validateFamily(fail failer) {
 			fail("%s: %q must lie below the path of site.url (%s)", key("url"), site.URL, c.Site.URL)
 		}
 	}
+}
+
+// nonASCIIHost says that an address has a host outside ASCII, written or
+// percent-encoded, and names the host's ASCII form. The sitemap, the robots
+// file, and the links of llms.txt need one written form of each address, and
+// hosts and browsers compare the ASCII one.
+func nonASCIIHost(address string, u *url.URL) string {
+	return fmt.Sprintf("%q has a host with non-ASCII characters; write the host in its ASCII form, %s", address, asciiHost(u.Hostname()))
 }
 
 // hasEncodedSlash reports whether an address holds "%2F" in either case.
