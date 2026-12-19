@@ -380,6 +380,66 @@ func TestDevMirrorLeavesOutAPercentInAnAssetName(t *testing.T) {
 	}
 }
 
+// docyard dev refuses the files the family owns the address of with the
+// messages the build gives, so the server serves what the build would.
+func TestDevMirrorRefusesTheFamilysFiles(t *testing.T) {
+	root := &config.FamilyView{}
+	member := func(t *testing.T) *config.FamilyView {
+		source := filepath.Join(t.TempDir(), "favicon.svg")
+		if err := os.WriteFile(source, []byte("<svg id=\"root\"/>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return &config.FamilyView{Member: true, Favicon: &config.InheritedFile{Public: "/favicon.svg", Source: source}}
+	}
+	for _, c := range []struct {
+		name   string
+		family func(t *testing.T) *config.FamilyView
+		files  []string
+		copied []string
+		left   []string // not copied
+		want   []string
+	}{
+		{"a favicon with other bytes", member, []string{"assets/favicon.svg", "<svg id=\"own\"/>", "assets/ok.txt", "ok"},
+			[]string{"ok.txt"}, []string{"favicon.svg"},
+			[]string{"site.favicon: the family's favicon /favicon.svg and site.assets/favicon.svg differ; set site.favicon to use your own, or remove the file"}},
+		{"the favicon's own bytes", member, []string{"assets/favicon.svg", "<svg id=\"root\"/>"},
+			[]string{"favicon.svg"}, nil, nil},
+		{"the root's files", func(*testing.T) *config.FamilyView { return root },
+			[]string{"assets/sites.json", "{}", "assets/sitemap_index.xml", "<x/>", "assets/docs/sites.json", "{}", "assets/ok.txt", "ok"},
+			[]string{"docs/sites.json", "ok.txt"}, []string{"sites.json", "sitemap_index.xml"},
+			[]string{"site.assets: assets/sites.json is written by the family root; remove it",
+				"site.assets: assets/sitemap_index.xml is written by the family root; remove it"}},
+		{"a member's sites.json", member, []string{"assets/sites.json", "{}"}, []string{"sites.json"}, nil, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, "[site]\nassets = \"assets\"\n", c.files...)
+			f.p.Family = c.family(t)
+			dir := t.TempDir()
+			var warn strings.Builder
+			stop := mirror(f.p, dir, &warn)
+			stop()
+			for _, name := range c.copied {
+				if _, err := os.Stat(filepath.Join(dir, "public", filepath.FromSlash(name))); err != nil {
+					t.Errorf("%s was not copied: %v", name, err)
+				}
+			}
+			for _, name := range c.left {
+				if _, err := os.Stat(filepath.Join(dir, "public", name)); err == nil {
+					t.Errorf("%s was copied", name)
+				}
+			}
+			for _, want := range c.want {
+				if !strings.Contains(warn.String(), want) {
+					t.Errorf("output lacks %q:\n%s", want, warn.String())
+				}
+			}
+			if len(c.want) == 0 && warn.Len() > 0 {
+				t.Errorf("output %q, want none", warn.String())
+			}
+		})
+	}
+}
+
 // An application of the project's own serves its public folder as it is, so
 // its names get the check site.assets gets, before Nuxt runs, in a build and
 // when the development server starts.

@@ -161,11 +161,15 @@ func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
 		}
 	}
 	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
-	// A static file added while the server runs gets the check the build
-	// gives it (site.CheckNames); one that fails it is reported, not copied.
+	// A static file added while the server runs gets the checks the build
+	// gives it (site.CheckNames, and the files the family owns); one that
+	// fails them is reported, not copied.
 	assets := p.Config.Site.Assets
 	add(assets, "public", func(rel string, info fs.FileInfo) error {
-		return site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir())
+		if err := site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir()); err != nil {
+			return err
+		}
+		return site.FamilyFileError(p.Family, assets, filepath.ToSlash(rel), filepath.Join(p.Root, assets, rel), info.IsDir())
 	})
 
 	sync := func() {

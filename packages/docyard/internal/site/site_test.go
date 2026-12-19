@@ -157,7 +157,12 @@ func TestMaterializeRefusesAForeignDirectory(t *testing.T) {
 
 func appConfig(t *testing.T, toml string) map[string]map[string]any {
 	t.Helper()
-	src := AppConfig(project(t, toml).Config)
+	return appConfigFor(t, toml, nil)
+}
+
+func appConfigFor(t *testing.T, toml string, f *config.FamilyView) map[string]map[string]any {
+	t.Helper()
+	src := AppConfig(project(t, toml).Config, f)
 	_, body, ok := strings.Cut(src, "defineAppConfig(")
 	if !ok {
 		t.Fatalf("not an app config:\n%s", src)

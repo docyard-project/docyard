@@ -252,10 +252,21 @@ and uses its section as the GitHub release notes.
   the lock still copies the version at the locked commit,
   and a locked build fails when the working copy's lock names another version,
   which `docyard lock` repairs when the directory is the locked commit.
-  `docyard check` prints the root's commit and the settings it supplies.
+  `docyard check` prints the root's commit and the settings it supplies,
+  such as `site.design`, `site.favicon`, and `family.bar`.
   `docyard deploy --no-build` on a member checks only the member's own lock in CI,
   and outside CI fetches the root only to complete a missing or out-of-date `family` entry
   or a missing `docyardFollows` marker.
+  The site export and the build show the family:
+  the bar above the header, with the members as links when `sites` is set,
+  and the menu of sites in the header when the root sets `switcher`.
+  A member serves the root's favicon file at the root's `site.favicon` address,
+  unless it sets its own `site.favicon`.
+  A file in the member's `site.assets` at that address with other contents is an error
+  that names both;
+  the root's favicon file may not have a `%` in its name.
+  `docyard dev` leaves such a file, and on a root a `sites.json` or `sitemap_index.xml`,
+  out of the served files and reports it.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.

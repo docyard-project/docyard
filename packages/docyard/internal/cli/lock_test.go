@@ -810,3 +810,99 @@ func TestBuildCommandsExtractAtThePin(t *testing.T) {
 		})
 	}
 }
+
+const (
+	familyFavicon = "<svg id=\"root\"/>\n"
+	familyMember  = "https://tue-p8n.github.io/deformops"
+)
+
+// familyProject makes a root repository, tagged root-v1, and a member of it
+// at familyMember, and returns the member's directory, the root's src, and
+// the repository.
+func familyProject(t *testing.T) (root, src string, r *gittest.Repo) {
+	t.Helper()
+	files := map[string]string{
+		"docyard.toml": "[site]\ntitle = \"P8N\"\nurl = \"https://tue-p8n.github.io\"\n" +
+			"design = \"brand/DESIGN.md\"\nassets = \"public\"\nfavicon = \"/favicon.svg\"\n\n" +
+			"[family]\nswitcher = true\n\n[family.bar]\nmark = \"P8N\"\nlabel = \"documentation\"\nsites = true\n\n" +
+			"[[family.sites]]\nlabel = \"DeformOps\"\nurl = \"" + familyMember + "/\"\n",
+		"docyard.lock":       "{\n  \"lockVersion\": 1,\n  \"sources\": {}\n}\n",
+		"public/favicon.svg": familyFavicon,
+	}
+	for name, body := range designFiles {
+		files[name] = body
+	}
+	r = gittest.New(t, files)
+	r.Tag(t, "root-v1")
+	src = r.Src() + "@root-v1"
+	root = checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\ntitle = \"DeformOps\"\nurl = \""+familyMember+"\"\n\n[family]\nroot = \""+src+"\"\n")
+	return root, src, r
+}
+
+func TestCheckPrintsWhatTheFamilyGave(t *testing.T) {
+	privateCache(t)
+	root, src, r := familyProject(t)
+	code, out, errOut := docyard(t, "check", "--root", root, "--skip-tools")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	want := "family: " + src + " at " + r.Head()[:12] + "\n  site.design\n  site.favicon\n"
+	if !strings.Contains(out, want) || !strings.Contains(out, "\n  family.bar\n") {
+		t.Errorf("stdout lacks %q and a line for family.bar:\n%s", want, out)
+	}
+}
+
+// A member's export holds the root's bar and favicon, taken from the source
+// cache without running git.
+func TestSiteExportOfAMember(t *testing.T) {
+	privateCache(t)
+	root, _, _ := familyProject(t)
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	git, log := failingGit(t)
+	app := filepath.Join(t.TempDir(), "app")
+	if code, _, errOut := docyard(t, "site", "export", app, "--root", root, git); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	noGitCalls(t, log)
+	cfg := string(readFile(t, filepath.Join(app, "app", "app.config.ts")))
+	for _, want := range []string{`"mark": "P8N"`, `"label": "documentation"`, `"url": "https://tue-p8n.github.io/"`, `"to": "` + familyMember + `/"`} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("app.config.ts lacks %s:\n%s", want, cfg)
+		}
+	}
+	if got := string(readFile(t, filepath.Join(app, "public", "favicon.svg"))); got != familyFavicon {
+		t.Errorf("public/favicon.svg = %q, want the root's %q", got, familyFavicon)
+	}
+}
+
+// A member's file at the root's favicon address, with other contents, stops
+// the export; a site.favicon of the member's own leaves the root's alone.
+func TestSiteExportRefusesAFaviconClash(t *testing.T) {
+	privateCache(t)
+	root, _, _ := familyProject(t)
+	body := string(readFile(t, filepath.Join(root, "docyard.toml")))
+	put(t, root, "docyard.toml", "[site]\nassets = \"assets\"\n"+strings.TrimPrefix(body, "[site]\n"))
+	put(t, root, "assets/favicon.svg", "<svg id=\"own\"/>\n")
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	app := filepath.Join(t.TempDir(), "app")
+	code, _, errOut := docyard(t, "site", "export", app, "--root", root)
+	want := "site.favicon: the family's favicon /favicon.svg and site.assets/favicon.svg differ; " +
+		"set site.favicon to use your own, or remove the file"
+	if code != 1 || !strings.Contains(errOut, want) {
+		t.Fatalf("exit %d, want 1 and %q:\n%s", code, want, errOut)
+	}
+
+	put(t, root, "docyard.toml", strings.Replace(string(readFile(t, filepath.Join(root, "docyard.toml"))),
+		"assets = \"assets\"\n", "assets = \"assets\"\nfavicon = \"/favicon.svg\"\n", 1))
+	if code, _, errOut := docyard(t, "site", "export", app, "--root", root); code != 0 {
+		t.Fatalf("with its own site.favicon: exit %d: %s", code, errOut)
+	}
+	if got := string(readFile(t, filepath.Join(app, "public", "favicon.svg"))); got != "<svg id=\"own\"/>\n" {
+		t.Errorf("public/favicon.svg = %q, want the member's own file", got)
+	}
+}
