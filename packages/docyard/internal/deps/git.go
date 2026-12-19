@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
@@ -203,11 +204,48 @@ func (r *resolver) apply(p *config.Project, f *lock.File, want map[string]lock.W
 		}
 		switch role {
 		case "design":
+			if err := keepDesignInside(top, file, spec.Sub); err != nil {
+				return nil, fmt.Errorf("%s: %s: %w", key, where(role, e, dir), err)
+			}
 			p.Config.Site.Design = file
 		}
 		origins = append(origins, Origin{Role: role, Src: e.Src, Commit: e.Commit, Dir: dir, Keys: []string{key}})
 	}
 	return origins, nil
+}
+
+// where names the tree of role for a message: the --source directory dir,
+// or the source at the commit e pins.
+func where(role string, e lock.Entry, dir string) string {
+	if dir != "" {
+		return fmt.Sprintf("--source %s=%s", role, dir)
+	}
+	commit := e.Commit
+	if len(commit) > 12 {
+		commit = commit[:12]
+	}
+	return fmt.Sprintf("%s at %s", e.Src, commit)
+}
+
+// keepDesignInside fails when the design file, or the extra.css the theme
+// reads beside it, lies outside the tree top once symbolic links are
+// followed. sub is the design's path in the tree, for the message.
+func keepDesignInside(top, file, sub string) error {
+	if _, err := fsutil.Inside(top, file); err != nil {
+		return leaves(sub, err)
+	}
+	if _, err := fsutil.Inside(top, filepath.Join(filepath.Dir(file), "extra.css")); err != nil {
+		return leaves("extra.css beside "+sub, err)
+	}
+	return nil
+}
+
+// leaves describes an error of fsutil.Inside for the file name.
+func leaves(name string, err error) error {
+	if errors.Is(err, fsutil.ErrOutside) {
+		return fmt.Errorf("%s leaves its repository", name)
+	}
+	return fmt.Errorf("%s: %w", name, err)
 }
 
 // moveNone moves no entry that is current.

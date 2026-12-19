@@ -765,3 +765,69 @@ func TestInheritedBarIsACopy(t *testing.T) {
 		t.Errorf("changing the member's bar changed the root's link to %q", got)
 	}
 }
+
+// A docyard.toml or docyard.lock linked to a file outside the tree would
+// read another repository's configuration or version.
+func TestReadRootKeepsItsFilesInside(t *testing.T) {
+	outside := tree(t, map[string]string{
+		"docyard.toml": rootSite + rootFamily,
+		"docyard.lock": "{\n  \"docyard\": \"9.9.9\",\n  \"lockVersion\": 1,\n  \"sources\": {}\n}\n",
+	})
+	for _, c := range []struct {
+		name, want string
+		files      map[string]string
+	}{
+		{"docyard.toml", "#site: docyard.toml leaves the root's repository", nil},
+		{"docyard.lock", "#site: docyard.lock leaves the root's repository", map[string]string{"site/docyard.toml": rootSite + rootFamily}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			top := tree(t, c.files)
+			link := filepath.Join(top, "site", c.name)
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(outside, c.name), link); err != nil {
+				t.Skipf("cannot make a symbolic link: %v", err)
+			}
+			_, err := family.ReadRoot(top, "site")
+			wantError(t, err, c.want)
+		})
+	}
+}
+
+// The theme reads the extra.css in the directory of the design's path as
+// the member passes it, not beside the file a link points to, so that is
+// the extra.css that must stay inside.
+func TestReadRootChecksTheExtraCSSTheThemeReads(t *testing.T) {
+	outside := tree(t, map[string]string{"extra.css": "body { background: url(secret) }"})
+	for _, c := range []struct {
+		name, link, want string
+	}{
+		{"beside the link", "brand/extra.css", "site.design: \"brand/DESIGN.md\": extra.css leaves the root's repository"},
+		{"beside the linked file", "other/extra.css", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			top := tree(t, map[string]string{
+				"docyard.toml":    rootSite + "design = \"brand/DESIGN.md\"\n" + rootFamily,
+				"other/DESIGN.md": "---\nname: P8N\n---\n",
+			})
+			if err := os.MkdirAll(filepath.Join(top, "brand"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join("..", "other", "DESIGN.md"), filepath.Join(top, "brand", "DESIGN.md")); err != nil {
+				t.Skipf("cannot make a symbolic link: %v", err)
+			}
+			if err := os.Symlink(filepath.Join(outside, "extra.css"), filepath.Join(top, filepath.FromSlash(c.link))); err != nil {
+				t.Fatal(err)
+			}
+			_, err := family.ReadRoot(top, "")
+			if c.want == "" {
+				if err != nil {
+					t.Fatalf("the theme never reads %s: %v", c.link, err)
+				}
+				return
+			}
+			wantError(t, err, c.want)
+		})
+	}
+}

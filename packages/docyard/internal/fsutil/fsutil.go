@@ -1,4 +1,5 @@
-// Package fsutil copies directory trees.
+// Package fsutil copies directory trees and tells whether a path stays
+// inside one.
 package fsutil
 
 import (
@@ -171,4 +172,40 @@ func (m *Mirror) Sync() error {
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// ErrOutside is the error Inside returns for a path outside the directory.
+var ErrOutside = errors.New("lies outside the directory")
+
+// Inside fails with ErrOutside when file lies outside top, before or after
+// following symbolic links, and reports whether it is a regular file that
+// exists. A file that does not exist, or a link to nothing, is inside when
+// its path is.
+func Inside(top, file string) (found bool, err error) {
+	within := func(top, file string) bool {
+		rel, err := filepath.Rel(top, file)
+		return err == nil && filepath.IsLocal(rel)
+	}
+	if !within(top, file) {
+		return false, ErrOutside
+	}
+	real, err := filepath.EvalSymlinks(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	realTop, err := filepath.EvalSymlinks(top)
+	if err != nil {
+		return false, err
+	}
+	if !within(realTop, real) {
+		return false, ErrOutside
+	}
+	info, err := os.Stat(real)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsRegular(), nil
 }

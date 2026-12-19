@@ -195,6 +195,8 @@ and uses its section as the GitHub release notes.
   (`git+https://…@<tag>#path/DESIGN.md`).
   `docyard.lock` pins its commit;
   `docyard update design` moves it.
+  The DESIGN.md and the `extra.css` beside it must lie inside that repository,
+  also through a symbolic link.
   `--source design=<dir>` uses a working copy instead,
   and `docyard site export` reads it from the source cache or `--source` without network access.
   `docyard check` prints the commit of the design, or the directory `--source` gave,
@@ -216,6 +218,10 @@ and uses its section as the GitHub release notes.
   It also takes the bar and the menu;
   its own `[family.bar]` replaces the bar's contents,
   and `switcher = false` turns the menu off.
+  The files a member reads from the root,
+  its `docyard.toml` among them,
+  must lie inside the root's repository,
+  also through a symbolic link.
   A member reads no other key of the root's file,
   so a root on a newer Docyard does not break it,
   but an unknown key in the root's `[family]` is an error.

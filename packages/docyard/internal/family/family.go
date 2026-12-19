@@ -21,6 +21,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
 )
@@ -72,23 +73,9 @@ var presets = sync.OnceValues(site.Presets)
 // or favicon lies outside top, symbolic links followed. It reads the
 // docyard.lock beside the file when there is one.
 func ReadRoot(top, sub string) (*Root, error) {
-	top, err := filepath.Abs(top)
+	top, dir, err := rootDir(top, sub)
 	if err != nil {
 		return nil, err
-	}
-	rel := filepath.FromSlash(sub)
-	if rel == "" {
-		rel = "."
-	}
-	if !filepath.IsLocal(rel) {
-		return nil, fmt.Errorf("#%s: the root's directory leaves its repository", sub)
-	}
-	dir := filepath.Join(top, rel)
-	// A linked directory would read another tree's configuration and lock.
-	if _, err := inside(top, dir); errors.Is(err, errLeaves) {
-		return nil, fmt.Errorf("#%s: the root's directory leaves its repository", sub)
-	} else if err != nil {
-		return nil, fmt.Errorf("#%s: %w", sub, err)
 	}
 	file, err := config.FileIn(dir)
 	if err != nil {
@@ -96,6 +83,10 @@ func ReadRoot(top, sub string) (*Root, error) {
 	}
 	if file == "" {
 		return nil, fmt.Errorf("no %s in %s", config.Filenames[0], dir)
+	}
+	// A linked file would read another tree's configuration.
+	if err := keepInside(top, sub, file); err != nil {
+		return nil, err
 	}
 
 	var raw rootFile
@@ -151,14 +142,62 @@ func ReadRoot(top, sub string) (*Root, error) {
 		}
 	}
 
-	r.Lock, err = lock.Read(filepath.Join(dir, lock.FileName))
-	if errors.Is(err, fs.ErrNotExist) {
-		r.Lock, err = nil, nil
-	}
-	if err != nil {
+	if r.Lock, err = readLock(top, sub, dir); err != nil {
 		return nil, err
 	}
 	return r, nil
+}
+
+// rootDir checks that the directory sub (a slash path, "" for the top) stays
+// inside the tree top, symbolic links followed, and returns top as an
+// absolute path and the directory.
+func rootDir(top, sub string) (absTop, dir string, err error) {
+	if absTop, err = filepath.Abs(top); err != nil {
+		return "", "", err
+	}
+	rel := filepath.FromSlash(sub)
+	if rel == "" {
+		rel = "."
+	}
+	if !filepath.IsLocal(rel) {
+		return "", "", fmt.Errorf("#%s: the root's directory leaves its repository", sub)
+	}
+	dir = filepath.Join(absTop, rel)
+	// A linked directory would read another tree's configuration and lock.
+	if _, err := inside(absTop, dir); errors.Is(err, errLeaves) {
+		return "", "", fmt.Errorf("#%s: the root's directory leaves its repository", sub)
+	} else if err != nil {
+		return "", "", fmt.Errorf("#%s: %w", sub, err)
+	}
+	return absTop, dir, nil
+}
+
+// keepInside fails when file, in the root's directory sub, lies outside top
+// once symbolic links are followed.
+func keepInside(top, sub, file string) error {
+	if _, err := inside(top, file); err != nil {
+		name := filepath.Base(file)
+		if sub != "" {
+			name = "#" + sub + ": " + name
+		}
+		return named(name, err)
+	}
+	return nil
+}
+
+// readLock reads the docyard.lock in the root's directory dir, or returns
+// nil when there is none.
+func readLock(top, sub, dir string) (*lock.File, error) {
+	path := filepath.Join(dir, lock.FileName)
+	// A linked file would name another tree's Docyard version.
+	if err := keepInside(top, sub, path); err != nil {
+		return nil, err
+	}
+	f, err := lock.Read(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return f, err
 }
 
 // checkFiles fails when the root's design, the extra.css beside it, or the
@@ -222,35 +261,14 @@ func absolute(path string) bool {
 	return filepath.IsAbs(path) || strings.HasPrefix(path, "/") || strings.HasPrefix(path, `\`)
 }
 
-// inside fails when file lies outside top, before or after following
-// symbolic links, and reports whether it is a file that exists.
+// inside fails with errLeaves when file lies outside top, before or after
+// following symbolic links, and reports whether it is a file that exists.
 func inside(top, file string) (found bool, err error) {
-	within := func(top, file string) bool {
-		rel, err := filepath.Rel(top, file)
-		return err == nil && filepath.IsLocal(rel)
-	}
-	if !within(top, file) {
+	found, err = fsutil.Inside(top, file)
+	if errors.Is(err, fsutil.ErrOutside) {
 		return false, errLeaves
 	}
-	real, err := filepath.EvalSymlinks(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	realTop, err := filepath.EvalSymlinks(top)
-	if err != nil {
-		return false, err
-	}
-	if !within(realTop, real) {
-		return false, errLeaves
-	}
-	info, err := os.Stat(real)
-	if err != nil {
-		return false, err
-	}
-	return info.Mode().IsRegular(), nil
+	return found, err
 }
 
 // design is the root's design as a member uses it: a preset or "none" as

@@ -586,3 +586,38 @@ func TestLockOnlyReadsNoTree(t *testing.T) {
 	_, err = Resolve(load(), o)
 	wantContains(t, err, "--source design=", "nothing to replace")
 }
+
+// A git design's DESIGN.md, and the extra.css the theme reads beside it,
+// stay inside the design's tree, also through a link.
+func TestGitDesignStaysInsideItsTree(t *testing.T) {
+	r := designRepo(t)
+	src := r.Src() + "@design-v1#brand/DESIGN.md"
+	load, path := designProject(t, src)
+	if _, err := Lock(load(), gitOptions(path, Write, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	outside := workCopy(t, map[string]string{"DESIGN.md": "# Elsewhere\n", "extra.css": "a { background: url(secret) }\n"})
+	for _, c := range []struct {
+		name, want string
+	}{
+		{"DESIGN.md", "brand/DESIGN.md leaves its repository"},
+		{"extra.css", "extra.css beside brand/DESIGN.md leaves its repository"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := map[string]string{}
+			for name, body := range designFiles {
+				if name != "brand/"+c.name {
+					files[name] = body
+				}
+			}
+			work := workCopy(t, files)
+			if err := os.Symlink(filepath.Join(outside, c.name), filepath.Join(work, "brand", c.name)); err != nil {
+				t.Skipf("cannot make a symbolic link: %v", err)
+			}
+			o := gitOptions(path, Locked, t.TempDir())
+			o.Sources = map[string]string{"design": work}
+			_, err := Resolve(load(), o)
+			wantError(t, err, "site.design: --source design="+work+": "+c.want)
+		})
+	}
+}
