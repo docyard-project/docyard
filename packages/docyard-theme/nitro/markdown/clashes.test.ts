@@ -44,13 +44,6 @@ describe("markdownClashes", () => {
     ]);
   });
 
-  it("does not match a file whose name holds a literal escape", () => {
-    expect(markdownClashes(["a%20b.md"], ["/a%20b"])).toEqual([]);
-    expect(markdownClashes(["a b.md"], ["/a%20b"])).toEqual([
-      { file: "a b.md", page: "/a%20b" },
-    ]);
-  });
-
   it("keeps an escaped slash out of the folder structure", () => {
     expect(markdownClashes(["a/b.md"], ["/a%2Fb"])).toEqual([]);
   });

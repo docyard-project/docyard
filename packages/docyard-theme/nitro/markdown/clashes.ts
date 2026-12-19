@@ -21,9 +21,9 @@ function decodedAddress(address: string): string {
 // Each public file, relative to the public folder ("guide/elements.md"),
 // that sits at the Markdown address of one of `pages` (the pages that would
 // have Markdown), in the order of `files`. A page path keeps its percent
-// escapes, so both sides are compared decoded: the file "a#b.md" is at the
-// address of the page "/a%23b", and a file named "a%20b.md" is not at the
-// address of the page "/a%20b".
+// escapes, so it is compared decoded: the file "a#b.md" is at the address of
+// the page "/a%23b". A file name is compared as it is: the Go command
+// rejects a "%" in the names of site.assets.
 export function markdownClashes(
   files: readonly string[],
   pages: readonly string[],
