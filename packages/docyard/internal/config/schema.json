@@ -584,6 +584,11 @@
                 "type": "boolean",
                 "default": true,
                 "description": "List the member's sitemap.xml in the root's sitemap index. Set false for a site that publishes none, such as a page not built with Docyard."
+              },
+              "llms": {
+                "type": "boolean",
+                "default": true,
+                "description": "Link the member's llms.txt from the root's llms.txt. Set false for a site that publishes none, such as one with site.llms = false or a page not built with Docyard."
               }
             }
           }

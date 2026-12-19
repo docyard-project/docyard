@@ -347,6 +347,7 @@ func TestValidateRejects(t *testing.T) {
 		{"reserved env key that unlists every page", "[env]\nDOCYARD_UNLISTED = \"1\"", "env.DOCYARD_UNLISTED: set by the command line"},
 		{"reserved env key that turns the sitemap on", "[env]\nDOCYARD_SITEMAP = \"1\"", "env.DOCYARD_SITEMAP: set by the command line"},
 		{"reserved env key that names the family's sitemaps", "[env]\nDOCYARD_SITEMAP_INDEX = \"[]\"", "env.DOCYARD_SITEMAP_INDEX: set by the command line"},
+		{"reserved env key that links the family's LLM files", "[env]\nDOCYARD_FAMILY_LLMS = \"[]\"", "env.DOCYARD_FAMILY_LLMS: set by the command line"},
 		{"reserved env key that turns the Markdown pages on", "[env]\nDOCYARD_MARKDOWN_PAGES = \"1\"", "env.DOCYARD_MARKDOWN_PAGES: set by the command line"},
 		{"reserved env key that turns the LLM files on", "[env]\nDOCYARD_LLMS = \"1\"", "env.DOCYARD_LLMS: set by the command line"},
 		{"reserved env key that turns the page actions on", "[env]\nDOCYARD_PAGE_ACTIONS = \"1\"", "env.DOCYARD_PAGE_ACTIONS: set by the command line"},
@@ -397,6 +398,8 @@ func TestValidateRejects(t *testing.T) {
 		{"site address with an encoded dot segment", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs/%2e%2e/other/\"", "family.sites[0].url: \"https://docs.khws.io/docs/%2e%2e/other/\" holds a backslash or an encoded dot segment"},
 		{"site address with a half-encoded dot segment", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs/.%2E/other/\"", "family.sites[0].url: \"https://docs.khws.io/docs/.%2E/other/\" holds a backslash or an encoded dot segment"},
 		{"site address with an encoded single dot", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs/%2e/a/\"", "family.sites[0].url: \"https://docs.khws.io/docs/%2e/a/\" holds a backslash or an encoded dot segment"},
+		{"site sitemap flag that is not a boolean", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nsitemap = \"no\"", "family.sites.sitemap"},
+		{"site llms flag that is not a boolean", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nllms = \"no\"", "family.sites.llms"},
 		{"site icon without the prefix", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nicon = \"lucide-braces\"", "family.sites[0].icon"},
 		{"bar link without a label", familySite + "[family.bar]\nlinks = [{ to = \"https://khws.io/\" }]", "family.bar.links[0].label: required"},
 		{"bar link without a target", familySite + "[family.bar]\nlinks = [{ label = \"Profile\" }]", "family.bar.links[0].to: required"},
@@ -490,8 +493,8 @@ func TestValidateAccepts(t *testing.T) {
 		"prebuilt with uppercase hash": "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
 		"a family root": "[site]\nurl = \"https://docs.khws.io\"\n[family]\nswitcher = true\n" +
 			"[family.bar]\nmark = \"KHWS.IO\"\nlinks = [{ label = \"Profile\", to = \"https://khws.io/\" }]\n" +
-			"[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"\ndescription = \"Configuration.\"\nicon = \"i-lucide-braces\"\nsitemap = false\n" +
-			"[[family.sites]]\nlabel = \"Deformops\"\nurl = \"https://docs.khws.io/deformops\"",
+			"[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"\ndescription = \"Configuration.\"\nicon = \"i-lucide-braces\"\nsitemap = false\nllms = false\n" +
+			"[[family.sites]]\nlabel = \"Deformops\"\nurl = \"https://docs.khws.io/deformops\"\nllms = true",
 		"a family member":                   "[site]\nurl = \"https://tue-p8n.github.io/deformops\"\n" + familyMember,
 		"a member with a git root revision": "[site]\nurl = \"https://x.example/m/\"\n[family]\nroot = \"git+https://github.com/o/o.github.io@v1#site\"",
 		"a member with its own git design":  "[site]\nurl = \"https://x.example/m/\"\ndesign = \"git+https://x/r@v1#brand/DESIGN.md\"\n" + familyMember,
@@ -679,7 +682,7 @@ func TestFamilyIsRead(t *testing.T) {
 	cfg, err := load(t, "[site]\nurl = \"https://docs.khws.io\"\n[family]\nswitcher = true\n"+
 		"[family.bar]\nmark = \"M\"\nlabel = \"L\"\nsites = true\nlinks = [{ label = \"Profile\", to = \"https://khws.io/\" }]\n"+
 		"[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"\ndescription = \"D\"\nicon = \"i-lucide-braces\"\n"+
-		"[[family.sites]]\nlabel = \"Other\"\nurl = \"https://docs.khws.io/o/\"\nsitemap = false\n")
+		"[[family.sites]]\nlabel = \"Other\"\nurl = \"https://docs.khws.io/o/\"\nsitemap = false\nllms = false\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,6 +701,9 @@ func TestFamilyIsRead(t *testing.T) {
 	}
 	if !f.Sites[0].PublishesSitemap() || f.Sites[1].PublishesSitemap() {
 		t.Errorf("sitemap flags: %+v", f.Sites)
+	}
+	if !f.Sites[0].PublishesLLMs() || f.Sites[1].PublishesLLMs() {
+		t.Errorf("llms flags: %+v", f.Sites)
 	}
 }
 

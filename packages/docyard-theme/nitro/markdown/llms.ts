@@ -41,7 +41,8 @@ function withoutSlash(href: string): string {
 }
 
 // llms.txt: the site's title, its description when set, the pages, the APIs
-// when there are any, and, when a page is listed, the link to llms-full.txt.
+// when there are any, when a page is listed, the link to llms-full.txt, and
+// on a family root, the llms.txt of its members.
 // A page whose address is also an API's (the hand-written page above an
 // API's index) is listed once, under the API.
 export function llmsTxt(input: {
@@ -52,6 +53,8 @@ export function llmsTxt(input: {
   // One per API index, the latest version of a versioned API.
   apis: readonly LlmsEntry[];
   fullHref: string;
+  // The members' llms.txt, on a family root.
+  family?: readonly LlmsEntry[];
 }): string {
   const apiHrefs = new Set(input.apis.map((api) => withoutSlash(api.href)));
   const pages = input.pages.filter(
@@ -69,6 +72,7 @@ export function llmsTxt(input: {
   if (input.pages.length > 0) {
     section("Full text", [{ title: "llms-full.txt", href: input.fullHref }]);
   }
+  section("Family sites", input.family ?? []);
   return `${blocks.join("\n\n")}\n`;
 }
 

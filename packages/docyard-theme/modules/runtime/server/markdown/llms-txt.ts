@@ -11,8 +11,9 @@ import { failure } from "./failure";
 
 // The site's llms.txt: its title and description, the content pages and API
 // indexes in the LLM files at their Markdown addresses (their own addresses
-// when they have no Markdown), and the link to llms-full.txt when a page is
-// listed. 404 when it would list nothing.
+// when they have no Markdown), the link to llms-full.txt when a page is
+// listed, and on a family root the members' llms.txt. 404 when it would list
+// nothing.
 export default defineEventHandler(async (event) => {
   // Only while prerendering does reading the content throw.
   let listing: Awaited<ReturnType<typeof loadLlmsListing>>;
@@ -35,5 +36,9 @@ export default defineEventHandler(async (event) => {
     pages: pages.map((page) => llmsPageEntry(page, site.link)),
     apis: apis.map((api) => ({ title: api.title, href: site.link(api.path) })),
     fullHref: siteAddress("/llms-full.txt", site.base, site.settings.origin),
+    family: site.settings.familyLlms.map(({ label, url }) => ({
+      title: label,
+      href: url,
+    })),
   });
 });

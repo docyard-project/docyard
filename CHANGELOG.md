@@ -296,6 +296,11 @@ and uses its section as the GitHub release notes.
   the design is the `DESIGN.md` in the project directory
   that `--root`, `--config`, `DOCYARD_ROOT`, or `DOCYARD_CONFIG` names,
   else the one in the working directory.
+- The `llms.txt` of a family root with `site.llms` on
+  links the `llms.txt` of each member under the heading "Family sites".
+  A `[[family.sites]]` entry with `llms = false` leaves its member out,
+  for a site that publishes no `llms.txt`.
+  The root's `llms-full.txt` holds its own pages only.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
   that names the replacement:

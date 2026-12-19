@@ -14,6 +14,7 @@ describe("markdownSettings", () => {
       pageActions: true,
       preview: false,
       origin: "",
+      familyLlms: [],
     });
   });
 
@@ -33,7 +34,33 @@ describe("markdownSettings", () => {
       pageActions: true,
       preview: true,
       origin: "",
+      familyLlms: [],
     });
+  });
+
+  it("reads the links to the family's LLM files", () => {
+    const links = [
+      { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+      { label: "Expath", url: "https://docs.khws.io/expath/llms.txt" },
+    ];
+    expect(
+      markdownSettings({ DOCYARD_FAMILY_LLMS: JSON.stringify(links) })
+        .familyLlms,
+    ).toEqual(links);
+    for (const value of [
+      undefined,
+      "",
+      "[]",
+      "not json",
+      '{"a":1}',
+      "[1]",
+      '[{"label":"A"}]',
+    ]) {
+      expect(
+        markdownSettings({ DOCYARD_FAMILY_LLMS: value }).familyLlms,
+        String(value),
+      ).toEqual([]);
+    }
   });
 
   it("keeps the origin without a slash", () => {

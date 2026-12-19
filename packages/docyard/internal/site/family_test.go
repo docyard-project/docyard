@@ -479,3 +479,47 @@ func TestEnvNamesTheSitemapIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvLinksTheFamilysLLMFiles(t *testing.T) {
+	off := false
+	view := khwsView()
+	view.Sites = append(view.Sites, config.FamilySite{Label: "Page", URL: "https://docs.khws.io/page/", LLMs: &off})
+	p := project(t, "[site]\nurl = \"https://docs.khws.io\"\n")
+	p.Family = view
+	var links []map[string]string
+	got := env(t, p, nil, nil)
+	if err := json.Unmarshal([]byte(got["DOCYARD_FAMILY_LLMS"]), &links); err != nil {
+		t.Fatalf("DOCYARD_FAMILY_LLMS = %q: %v", got["DOCYARD_FAMILY_LLMS"], err)
+	}
+	// Each member's llms.txt, the address given its slash; not one whose
+	// entry sets llms = false.
+	want := []map[string]string{
+		{"label": "Laco", "url": "https://docs.khws.io/laco/llms.txt"},
+		{"label": "Expath", "url": "https://docs.khws.io/expath/llms.txt"},
+	}
+	if !reflect.DeepEqual(links, want) {
+		t.Errorf("DOCYARD_FAMILY_LLMS = %v, want %v", links, want)
+	}
+
+	noneListed := khwsView()
+	for i := range noneListed.Sites {
+		noneListed.Sites[i].LLMs = &off
+	}
+	for name, c := range map[string]struct {
+		toml string
+		view *config.FamilyView
+	}{
+		"llms = false":     {"[site]\nurl = \"https://docs.khws.io\"\nllms = false\n", khwsView()},
+		"a member":         {"[site]\nurl = \"https://docs.khws.io/laco/\"\n", &config.FamilyView{Member: true, RootURL: "https://docs.khws.io/", Sites: khwsView().Sites}},
+		"no family":        {"[site]\nurl = \"https://docs.khws.io\"\n", nil},
+		"no member listed": {"[site]\nurl = \"https://docs.khws.io\"\n", noneListed},
+		"a preview":        {"[site]\nurl = \"https://docs.khws.io\"\n", khwsView()},
+	} {
+		p := project(t, c.toml)
+		p.Family = c.view
+		p.Preview = name == "a preview"
+		if v, ok := env(t, p, nil, nil)["DOCYARD_FAMILY_LLMS"]; ok {
+			t.Errorf("%s: DOCYARD_FAMILY_LLMS = %q, want it unset", name, v)
+		}
+	}
+}

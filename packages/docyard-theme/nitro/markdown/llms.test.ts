@@ -98,6 +98,37 @@ describe("llmsTxt", () => {
     expect(text).toBe("# Docs\n\n## API reference\n\n- [pkg](/api/pkg.md)\n");
   });
 
+  it("links the family's sites last", () => {
+    const text = llmsTxt({
+      title: "All projects",
+      description: "",
+      pages: [{ title: "Home", href: "/index.md" }],
+      apis: [],
+      fullHref: "/llms-full.txt",
+      family: [
+        { title: "Laco", href: "https://docs.khws.io/laco/llms.txt" },
+        { title: "Expath", href: "https://docs.khws.io/expath/llms.txt" },
+      ],
+    });
+    expect(text).toBe(
+      "# All projects\n\n## Documentation\n\n- [Home](/index.md)\n\n## Full text\n\n- [llms-full.txt](/llms-full.txt)\n\n## Family sites\n\n- [Laco](https://docs.khws.io/laco/llms.txt)\n- [Expath](https://docs.khws.io/expath/llms.txt)\n",
+    );
+  });
+
+  it("has no family section without family sites", () => {
+    for (const family of [undefined, []]) {
+      const text = llmsTxt({
+        title: "Docs",
+        description: "",
+        pages: [{ title: "Guide", href: "/guide.md" }],
+        apis: [],
+        fullHref: "/llms-full.txt",
+        family,
+      });
+      expect(text).not.toContain("## Family sites");
+    }
+  });
+
   it("keeps titles and descriptions on their line", () => {
     const text = llmsTxt({
       title: "Docs",

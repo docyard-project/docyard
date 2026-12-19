@@ -115,11 +115,18 @@ type FamilySite struct {
 	// Sitemap, unset or true, lists the member's sitemap.xml in the root's
 	// sitemap index. Set it to false for a site that publishes none.
 	Sitemap *bool `toml:"sitemap"`
+	// LLMs, unset or true, links the member's llms.txt in the root's
+	// llms.txt. Set it to false for a site that publishes none.
+	LLMs *bool `toml:"llms"`
 }
 
 // PublishesSitemap reports whether the member publishes a sitemap.xml for
 // the root's sitemap index to list.
 func (s FamilySite) PublishesSitemap() bool { return s.Sitemap == nil || *s.Sitemap }
+
+// PublishesLLMs reports whether the member publishes an llms.txt for the
+// root's llms.txt to link.
+func (s FamilySite) PublishesLLMs() bool { return s.LLMs == nil || *s.LLMs }
 
 // IsMember reports whether the site names a root.
 func (f *Family) IsMember() bool { return f != nil && f.Root != "" }
@@ -544,6 +551,7 @@ type Hooks struct {
 // that control them are used instead.
 var ReservedEnv = []string{
 	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_FAMILY_LLMS",
 	"DOCYARD_FILE_NAMES",
 	"DOCYARD_LLMS",
 	"DOCYARD_MARKDOWN_PAGES",

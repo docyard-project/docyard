@@ -219,3 +219,21 @@ func writeSitesJSON(p *config.Project, dir string) error {
 	}
 	return fsutil.WriteFile(filepath.Join(dir, "public", "sites.json"), bytes.NewReader(SitesJSON(p.Family)))
 }
+
+// FamilyLink is one member's llms.txt as the root's llms.txt links it.
+type FamilyLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+// FamilyLLMs lists the llms.txt of each member whose entry does not set
+// llms = false (FamilySite.PublishesLLMs), at <address with slash>llms.txt.
+func FamilyLLMs(f *config.FamilyView) []FamilyLink {
+	var out []FamilyLink
+	for _, s := range f.Sites {
+		if s.PublishesLLMs() {
+			out = append(out, FamilyLink{Label: s.Label, URL: withSlash(s.URL) + "llms.txt"})
+		}
+	}
+	return out
+}

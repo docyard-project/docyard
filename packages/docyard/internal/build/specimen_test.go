@@ -291,9 +291,9 @@ func TestPreviewDesignShowsTheSampleFamily(t *testing.T) {
 	}
 }
 
-// A design preview publishes nothing of the family it shows: no sites.json
-// and no sitemap index of a root, and no address from which a member's page
-// would refresh its bar and menu.
+// A design preview publishes nothing of the family it shows: no sites.json,
+// no sitemap index, and no links to the members' LLM files of a root, and no
+// address from which a member's page would refresh its bar and menu.
 func TestPreviewPublishesNothingOfAFamily(t *testing.T) {
 	member := &config.FamilyView{
 		RootTitle: "P8N", RootURL: "https://example.org/",
@@ -323,7 +323,7 @@ func TestPreviewPublishesNothingOfAFamily(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, key := range []string{"DOCYARD_SITEMAP", "DOCYARD_SITEMAP_INDEX"} {
+		for _, key := range []string{"DOCYARD_SITEMAP", "DOCYARD_SITEMAP_INDEX", "DOCYARD_FAMILY_LLMS"} {
 			if v, ok := env[key]; ok {
 				t.Errorf("%s: %s = %q, want it unset", name, key, v)
 			}

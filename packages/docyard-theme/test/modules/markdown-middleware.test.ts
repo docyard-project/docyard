@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   siteError: null as Error | null,
   // Whether the request comes from the prerenderer.
   prerendering: false,
+  // The links to the family's LLM files the settings hold.
+  familyLlms: [] as { label: string; url: string }[],
 }));
 
 vi.mock("#imports", () => ({
@@ -85,7 +87,7 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
     if (state.siteError) throw state.siteError;
     return {
       site: {
-        settings: { origin: "" },
+        settings: { origin: "", familyLlms: state.familyLlms },
         base: "/",
         link: (href: string) => href,
       },
@@ -143,6 +145,7 @@ beforeEach(() => {
   state.prerendering = false;
   state.apiIndex = null;
   state.views = 0;
+  state.familyLlms = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -297,6 +300,22 @@ describe("Markdown middleware", () => {
         `the Markdown of ${name} cannot be written: no such table: _content_content\n`,
       );
     }
+  });
+
+  it("links the family's LLM files in llms.txt", async () => {
+    const answer = async () => {
+      const { event } = request("/llms.txt");
+      return (await (llmsTxt as unknown as (e: unknown) => unknown)(
+        event,
+      )) as string;
+    };
+    expect(await answer()).not.toContain("## Family sites");
+    state.familyLlms = [
+      { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+    ];
+    expect(await answer()).toContain(
+      "## Family sites\n\n- [Laco](https://docs.khws.io/laco/llms.txt)\n",
+    );
   });
 
   it("lets a failing page of llms-full.txt through on a server", async () => {

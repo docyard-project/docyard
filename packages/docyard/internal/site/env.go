@@ -67,6 +67,12 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 	// and DOCYARD_UNLISTED is what turns its Markdown pages and LLM files off.
 	env["DOCYARD_MARKDOWN_PAGES"] = flag(c.Site.WantsMarkdownPages())
 	env["DOCYARD_LLMS"] = flag(c.Site.WantsLLMs())
+	// A family root's llms.txt links its members' (a preview has none).
+	if publishesFamily(p) && c.Site.WantsLLMs() {
+		if links := FamilyLLMs(p.Family); len(links) > 0 {
+			env["DOCYARD_FAMILY_LLMS"] = jsonValue(links)
+		}
+	}
 	env["DOCYARD_PAGE_ACTIONS"] = flag(c.Site.ShowsPageActions())
 	if len(slots) > 0 {
 		env["DOCYARD_VERSIONS"] = jsonValue(slots)

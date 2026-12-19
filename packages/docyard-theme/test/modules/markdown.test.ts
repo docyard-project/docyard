@@ -44,6 +44,7 @@ vi.mock("../../modules/lib/contentRows", () => ({
 const { default: markdownModule } = await import("../../modules/markdown");
 
 const ENV = [
+  "DOCYARD_FAMILY_LLMS",
   "DOCYARD_MARKDOWN_PAGES",
   "DOCYARD_LLMS",
   "DOCYARD_PAGE_ACTIONS",
@@ -140,7 +141,23 @@ describe("the Markdown module", () => {
       pageActions: true,
       preview: false,
       origin: "https://example.org",
+      familyLlms: [],
     });
+  });
+
+  it("passes the links to the family's LLM files to runtime code", () => {
+    const links = [
+      { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+    ];
+    vi.stubEnv("DOCYARD_FAMILY_LLMS", JSON.stringify(links));
+    const { nuxt } = setup();
+    expect(
+      (
+        nuxt.options.runtimeConfig.public.docyardMarkdown as {
+          familyLlms: unknown;
+        }
+      ).familyLlms,
+    ).toEqual(links);
   });
 
   it("serves both LLM files", () => {

@@ -15,6 +15,14 @@ export interface MarkdownSettings {
   preview: boolean;
   // The site's URL without a trailing slash, "" when unset.
   origin: string;
+  // The llms.txt of each member of the family a root's llms.txt links
+  // (DOCYARD_FAMILY_LLMS); empty on any other site.
+  familyLlms: FamilyLlmsLink[];
+}
+
+export interface FamilyLlmsLink {
+  label: string;
+  url: string;
 }
 
 export function markdownSettings(env: Env): MarkdownSettings {
@@ -24,7 +32,27 @@ export function markdownSettings(env: Env): MarkdownSettings {
     pageActions: env.DOCYARD_PAGE_ACTIONS !== "0",
     preview: env.DOCYARD_UNLISTED === "1",
     origin: (env.NUXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, ""),
+    familyLlms: familyLlms(env.DOCYARD_FAMILY_LLMS),
   };
+}
+
+// The links DOCYARD_FAMILY_LLMS holds, a JSON list of {label, url}; none
+// when it is unset or not such a list.
+function familyLlms(value: string | undefined): FamilyLlmsLink[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value ?? "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const links = parsed.filter(
+    (item): item is FamilyLlmsLink =>
+      typeof item?.label === "string" && typeof item?.url === "string",
+  );
+  return links.length === parsed.length
+    ? links.map(({ label, url }) => ({ label, url }))
+    : [];
 }
 
 // The front matter keys through which a page overrides the site's settings.
