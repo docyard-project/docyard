@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -111,7 +110,7 @@ func publish(cmd *cobra.Command, p *config.Project, force bool) error {
 
 // message names what is published, with the source commit when there is one.
 func message(p *config.Project) string {
-	out, err := exec.Command(tools.Path("git"), "-C", p.Root, "rev-parse", "--short", "HEAD").Output()
+	out, err := proc.Command(tools.Path("git"), "-C", p.Root, "rev-parse", "--short", "HEAD").Output("git rev-parse")
 	if err != nil {
 		return "Deploy " + p.Config.Site.Title
 	}

@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -20,8 +21,9 @@ func newVersionsCmd(opts *options) *cobra.Command {
 		Long: `Reads git tags from the project's repository (--root, else the directory of
 docyard.toml, else the current directory), applies a filter regex,
 groups by granularity, and picks the highest patch release per group.
-With --extract, archives content from each tag into --out/<slug>/ and
-emits each slot's contentDir. Without it, emits only each slot's slug and tag.
+With --extract, archives content from each tag into --out/<slug>/ (a
+relative --out is in the project directory) and emits each slot's
+contentDir. Without it, emits only each slot's slug and tag.
 
 docyard dev and docyard build do this themselves from [versions].`,
 		Args: cobra.NoArgs,
@@ -39,6 +41,9 @@ docyard dev and docyard build do this themselves from [versions].`,
 				if out == "" {
 					return fmt.Errorf("--out is required when --extract is set")
 				}
+				if !filepath.IsAbs(out) {
+					out = filepath.Join(dir, out)
+				}
 				if slots, err = versions.Extract(dir, slots, content, out, cmd.ErrOrStderr()); err != nil {
 					return err
 				}
@@ -50,7 +55,7 @@ docyard dev and docyard build do this themselves from [versions].`,
 	f.StringVar(&o.Filter, "filter", config.DefaultVersionFilter, "Regex applied to git tags (default excludes pre-releases)")
 	f.StringVar(&o.Granularity, "granularity", "minor", "Group tags by major, minor, or patch release")
 	f.BoolVar(&extract, "extract", false, "Extract each tag's content with git archive into --out/<slug>/")
-	f.StringVar(&out, "out", "", "Parent directory for extracted content trees (required with --extract)")
+	f.StringVar(&out, "out", "", "Parent directory for extracted content trees, relative to the project directory (required with --extract)")
 	f.StringVar(&content, "content", "docs", "Path of the content directory within the tagged tree")
 	f.StringArrayVar(&o.Exclude, "disable", nil, "Version slugs to exclude from output (repeatable)")
 	return cmd

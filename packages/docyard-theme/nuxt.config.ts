@@ -262,6 +262,10 @@ export default defineNuxtConfig({
     // Gives directory index addresses of the sitemap their trailing slash and
     // writes a robots.txt that names the sitemap (see modules/sitemap.ts).
     resolve("./modules/sitemap"),
+    // Renders social cards one at a time while prerendering, and fails a
+    // build in which a page names a card that was not written (see
+    // modules/social-cards.ts).
+    resolve("./modules/social-cards"),
     // Lets a server answer a request for a prerendered page from its file
     // (see modules/page-aliases.ts).
     [

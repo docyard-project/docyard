@@ -6,17 +6,58 @@ and uses its section as the GitHub release notes.
 
 ## 1.0.8
 
+- A site with `site.url` publishes `sitemap.xml` at its base path,
+  listing every page of the current site version, API pages and blog posts included,
+  but no page of a past version from `[versions]`
+  and no page with `unlisted: true` in its front matter,
+  the home page included, in every render mode.
+  The blog and papers listings are listed
+  even when a content page at their address is unlisted,
+  since the listing, without a `noindex` tag, is the page served there.
+  A `static` site lists the pages it prerenders;
+  a `hybrid` or `ssr` site lists every content page and every API page,
+  including those its server renders on request.
+  An `ssr` site, and a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  with `content_runtime = "d1"`,
+  builds its sitemap on request and keeps it for ten minutes;
+  every other site prerenders it.
+  `site.sitemap = false` turns it off.
+  Without `site.url`, `docyard build` warns and writes none,
+  and a build of `docyard design preview` has none.
+- A site at the root of its host also gets a `robots.txt` that names the sitemap,
+  unless `site.assets` holds a `robots.txt` of its own.
+- The theme depends on `@nuxtjs/sitemap` 8.6,
+  and on `nuxt-og-image` ~6.8.0 instead of ^6.6.0.
+  An application of its own (`site.nuxt_project`) that lists `nuxt-og-image` itself
+  should list the same range.
 - `docyard versions` reads the git tags of the project given by `--root`
   (or `DOCYARD_ROOT`, or the directory of the configuration file),
   not of the current directory's repository.
   `docyard extract python`, `rust`, `typescript`, and `openapi`
   likewise take their sources and output directory from `--root`.
+  A relative `--out` of `docyard versions --extract` is in the project too,
+  where it was in the current directory.
+  `docyard versions` still reads the current directory's repository
+  when no configuration file is found,
+  but a search for one that fails for another reason,
+  such as two configuration files in one directory,
+  now fails as it does for every other command.
+- `docyard versions --extract`, and a build with `[versions]`,
+  refuse a symbolic link in a past version's content
+  whose target starts with `/` or `\` or names a drive, such as `C:`,
+  on every system.
+  On Windows such a target passed the check for links that leave the content folder,
+  and the link written pointed into the root of the current drive.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
   Previews built by `docyard design preview` are unlisted without a setting.
-- `kill` (SIGTERM) or SIGHUP sent to `docyard` alone
+- `env.DOCYARD_UNLISTED` and `env.DOCYARD_SITEMAP` in `docyard.toml` are rejected,
+  as the other variables the command sets are.
+  The first gave every page a robots `noindex` tag and turned the sitemap off;
+  the second turned the sitemap on against `site.sitemap`, or without `site.url`.
+- On Linux and macOS, `kill` (SIGTERM) or SIGHUP sent to `docyard` alone
   no longer leaves the program it runs behind,
   such as the server of `docyard preview` or `docyard dev`, which kept the port.
   Docyard passes the signal on to that program,
@@ -25,7 +66,21 @@ and uses its section as the GitHub release notes.
   After Ctrl-C, Docyard waits for the program and ends with status 130.
   On Linux, the program also gets SIGTERM when Docyard is killed outright (SIGKILL).
   The `docyard` launcher of the npm packages
-  passes these signals on to the Docyard binary in the same way.
+  passes SIGINT, SIGTERM, and SIGHUP on to the Docyard binary
+  and ends by the signal the binary ends by.
+  A launcher killed outright (SIGKILL) still leaves the binary running.
+- The git commands that `docyard deploy` runs to publish to GitHub Pages,
+  such as `git push`,
+  and the ones that read past versions for `[versions]`
+  now end with Docyard as the other programs it runs do.
+  Before, such a `git push` kept running after Docyard was stopped.
+  Fetching and pushing the published branch have no time limit,
+  since they take as long as the site is large,
+  as the upload to Cloudflare has none.
+  Each of the other git commands is stopped after 15 minutes, as an extractor is;
+  `DOCYARD_SUBPROCESS_TIMEOUT` sets another limit, in seconds.
+  The version queries that `docyard check` and the extraction cache run,
+  such as `node --version`, end with Docyard too.
 - A `hybrid` or `ssr` site on the `node` target gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.
@@ -38,7 +93,8 @@ and uses its section as the GitHub release notes.
   The server renders with the WebAssembly build of resvg,
   which the site now depends on (`@resvg/resvg-wasm`).
   `render.og_images` is rejected on the `node` target and in `static` mode,
-  which render social images without it.
+  which render social images without it,
+  and with `site.og_image.enabled = false`.
 - The addresses of social images rendered on request are signed
   with the secret in `NUXT_OG_IMAGE_SECRET`,
   read from the environment `docyard build` runs in.
@@ -76,7 +132,6 @@ and uses its section as the GitHub release notes.
   A static build left such a page out, so its host answered 404,
   and a hybrid server on Cloudflare cannot read content without D1, so it did too.
   `sitemap.xml` lists these pages, except unlisted ones.
-  The hybrid site's `sitemap.xml` is now prerendered as well.
   A build that cannot read its content pages while prerendering fails,
   rather than leave out the pages no other page links to.
 - An API item named `index`, such as an OpenAPI tag or operation,
@@ -89,8 +144,19 @@ and uses its section as the GitHub release notes.
 - Links, `sitemap.xml`, and the search index spell the name in an API page's address
   as Cloudflare's static assets serve it without a redirect:
   `(`, `)`, `!`, `'`, and `*` as themselves, `$` and `|` escaped as `%24` and `%7C`.
-  Links spelled `()` as `%28%29` and kept `$`, and `sitemap.xml` kept `$` and `|`,
-  so on Cloudflare Workers following such an address cost a redirect.
+  Links spelled `()` as `%28%29` and kept `$`,
+  so on Cloudflare Workers following such a link cost a redirect.
+  The breadcrumb trail of an API page reached at another spelling of its address,
+  such as `C%28%29` for `C()`,
+  finds the navigation entries along the way and shows their titles,
+  where it showed the names from the address.
+- An API page whose name holds an escaped `~` (`%7E`)
+  is no longer prerendered with another item's content:
+  the prerenderer requested `a%7Eb` as `a~b`,
+  which the theme reads as the item `a` with the tag `b`.
+  Such a page is left out of the prerendered pages,
+  as names with other escapes the prerenderer changes already were,
+  and a `hybrid` or `ssr` server renders it on request.
 - A Pagefind search result (`search.backend = "pagefind"`) leads to the page's address,
   without `.html` and with its name spelled as the site's links spell it.
   It led to the name of the page's file, such as `/guide.html` or `/api/pets/total$.html`,
@@ -104,28 +170,55 @@ and uses its section as the GitHub release notes.
   An entry with any other option, or a value of the wrong type, is rejected with an error that names it.
   An entry that is not a table is rejected too; it used to be read as an empty rule.
   `isr` is rejected, since it has no effect on a Node or Cloudflare target.
+- A `render.route_rules` entry for a pattern the theme also has a rule for,
+  such as headers on `/**`, is merged with the theme's rule,
+  and the project's value wins on an option both set.
+  It replaced the theme's rule,
+  so a `hybrid` site with a `/**` entry of its own
+  lost the theme's `prerender = true` for every page.
 - A `render.route_rules` entry with `prerender = false` is rejected
-  when it matches a page that the build would then leave out:
-  in a `static` build on every target,
-  where the pattern is checked against the pages of the project
-  (the content files at the addresses the theme gives them,
+  where nothing would serve a page it keeps from being prerendered,
+  which then answered 404.
+  The checks run whenever a command loads the project, `docyard check` included.
+  Rules that turn prerendering on are accepted,
+  and so is every rule for `hybrid` on `node` or with D1.
+- A `prerender = false` rule in a `static` build on every target
+  is checked against the pages of the project:
+  the content files at the addresses the theme gives them,
   the home page, the blog and papers listings, the license and cookie pages,
   every page of each API, the Markdown of each page at its address plus `.md`
-  (unless `site.markdown_pages = false`), and the generated files
+  (unless `site.markdown_pages = false`), the generated files
   `llms.txt` and `llms-full.txt` (unless `site.llms = false`),
-  `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes),
-  with a file name the command cannot spell as the theme does
-  (beyond printable ASCII, or with a colon) standing for any name,
-  and in a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
-  without `content_runtime = "d1"`, where any pattern but Nuxt's own is rejected.
-  Neither can serve a page it did not prerender, so such a page answered 404.
-  A pattern that matches no page of a static build is accepted,
-  such as the folder of a sample copied in after the build,
-  and so are rules below a path segment starting with `_`, such as `/_og/**`,
-  except a rule for a page's `_payload.json`, which a static build writes;
-  rules that turn prerendering on, and the same rules for `hybrid` on `node` or with D1, are accepted.
-  A static project with an application of its own (`site.nuxt_project`) or with `[versions]`
-  has pages its files do not show, so there every pattern but Nuxt's own is rejected.
+  `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes.
+  A file or folder name the command cannot spell as the theme does
+  (beyond printable ASCII, or with a colon)
+  stands for any number of path segments.
+  A pattern that matches no page or file is accepted,
+  such as the folder of a sample copied in after the build.
+  This check makes no exception for `_`:
+  `/_og/**` is rejected when a page matches it,
+  such as a page whose first path segment comes from a name that cannot be spelled.
+  The error names the pattern, the page or file it matches,
+  and the content file that gives a matched page.
+- A `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
+  without `content_runtime = "d1"` rejects a `prerender = false` rule for every pattern,
+  except one whose first path segment starts with `_`, such as `/_og/**`,
+  that does not end in `_payload.json`
+  and matches no content page, as `/_foo` matches the page of `docs/_foo.md`;
+  the error then names the content file.
+- A `static` project with an application of its own (`site.nuxt_project`) or with `[versions]`,
+  which has pages its files do not show,
+  rejects a `prerender = false` rule for every pattern,
+  with the same exception for `_` as on Cloudflare.
+- A build renders the social images (`og:image`) of the pages it prerenders one at a time,
+  and stops a render only after 5 minutes, where it stopped one after 15 seconds.
+  On a machine with many CPUs, many renders started together,
+  and the ones that waited longer than 15 seconds were never written,
+  so their pages named an image that did not exist.
+  On a busy machine, a single render could take longer than 15 seconds as well.
+  A server that renders social images on request still stops a render after 15 seconds.
+  A build in which a prerendered page names a social image that was not written now fails,
+  with an error that lists each such page, its image, and why the image is missing.
 - The blog's RSS feed is titled with `site.title`
   (or `blog.feed.title` of the app config, when a site sets it).
   It was always titled "Blog",

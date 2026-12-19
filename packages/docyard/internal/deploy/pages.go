@@ -7,7 +7,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -15,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -97,14 +97,14 @@ func (p Pages) attempt() (*pushResult, error) {
 	if err := p.git(work, "add", "--all", "--force"); err != nil {
 		return nil, err
 	}
-	if exec.Command(tools.Path("git"), "-C", work, "diff", "--cached", "--quiet").Run() == nil {
+	if proc.Command(tools.Path("git"), "-C", work, "diff", "--cached", "--quiet").Run("git diff") == nil {
 		fmt.Fprintln(p.Log, "docyard: the published site is already up to date")
 		return nil, nil
 	}
 	if err := p.commit(work); err != nil {
 		return nil, err
 	}
-	err = p.git(work, "push", "--quiet", "origin", "HEAD:refs/heads/"+p.Branch)
+	err = p.transfer(work, "push", "--quiet", "origin", "HEAD:refs/heads/"+p.Branch)
 	if err == nil {
 		fmt.Fprintf(p.Log, "docyard: published to %s, branch %s\n", p.Repository, p.Branch)
 	}
@@ -120,7 +120,7 @@ func (p Pages) checkout(work string) error {
 	if strings.TrimSpace(list) == "" {
 		return nil // a new branch starts from the empty repository
 	}
-	if err := p.git(work, "fetch", "--quiet", "--depth", "1", "origin", p.Branch); err != nil {
+	if err := p.transfer(work, "fetch", "--quiet", "--depth", "1", "origin", p.Branch); err != nil {
 		return err
 	}
 	if err := p.git(work, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"); err != nil {
@@ -211,20 +211,29 @@ func (p Pages) commit(work string) error {
 	return p.git(work, append(args, "commit", "--quiet", "--no-verify", "-m", p.Message)...)
 }
 
+// git runs a git command that is quick whatever the size of the site,
+// under proc's deadline.
 func (p Pages) git(dir string, args ...string) error {
-	cmd := exec.Command(tools.Path("git"), args...)
+	return p.run(proc.Command(tools.Path("git"), args...), dir, args[0])
+}
+
+// transfer runs a git command that moves the published files to or from the
+// remote. It takes as long as the site is large, so it has no deadline, as
+// the upload to Cloudflare has none; Publish retries a push that fails.
+func (p Pages) transfer(dir string, args ...string) error {
+	return p.run(proc.Untimed(tools.Path("git"), args...), dir, args[0])
+}
+
+func (p Pages) run(cmd *proc.Cmd, dir, command string) error {
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = p.Log, p.Log
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("git %s: %w", args[0], err)
-	}
-	return nil
+	return cmd.Run("git " + command)
 }
 
 func (p Pages) output(dir string, args ...string) (string, error) {
-	cmd := exec.Command(tools.Path("git"), args...)
+	cmd := proc.Command(tools.Path("git"), args...)
 	cmd.Dir = dir
 	cmd.Stderr = p.Log
-	out, err := cmd.Output()
+	out, err := cmd.Output("git " + args[0])
 	return string(out), err
 }

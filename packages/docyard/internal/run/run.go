@@ -3,7 +3,6 @@ package run
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/openapi"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/python"
 	"github.com/docyard-project/docyard/packages/docyard/internal/rust"
 	"github.com/docyard-project/docyard/packages/docyard/internal/schema"
@@ -192,7 +192,7 @@ func extractAPI(api config.API, root, buildDir, rev string) (*schema.File, error
 // revision returns the commit HEAD of the git repository at dir, or "" when
 // there is none.
 func revision(dir string) string {
-	out, err := exec.Command(tools.Path("git"), "-C", dir, "rev-parse", "HEAD").Output()
+	out, err := proc.Command(tools.Path("git"), "-C", dir, "rev-parse", "HEAD").Output("git rev-parse")
 	if err != nil {
 		return ""
 	}

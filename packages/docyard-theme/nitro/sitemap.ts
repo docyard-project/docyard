@@ -140,8 +140,10 @@ export function withDirectorySlashes(
 // slash, so "/docs/" came out as https://example.org/docs/docs. This lists
 // that entry at "/", which the module merges with the home page's own. Every
 // other base-prefixed route keeps the base's slash, so the module strips the
-// base itself; a page's own path never ends in "/", so one that equals the
-// base without its slash stays a page of its own.
+// base itself. Only a page whose own path ends in "/", an API version's index
+// or an API item named index (such as /api/shop/v1.0/), could equal the base
+// too, and only on a site whose base path is that address; it would be listed
+// as the home page.
 export function withBaseFreeHome(
   urls: readonly unknown[],
   baseURL: string,
@@ -237,23 +239,35 @@ export interface ContentPage {
   meta?: { unlisted?: unknown } | null;
 }
 
+// The app routes whose page renders the content page at its address and
+// applies that page's robots tag (with unlistedHead): the home page,
+// app/pages/index.vue. Every other app route, such as the blog and papers
+// listings, is a page of its own without that tag.
+export const CONTENT_ROBOTS_ROUTES: ReadonlySet<string> = new Set(["/"]);
+
 // The pages a site that renders on request serves beyond its prerendered
 // routes: each content page but those with `unlisted: true` in their front
 // matter, which carry a robots noindex tag, each API page, and each of
 // `appRoutes` (see pageRoutes), which a static build of the same project
-// prerenders and lists. A listing such as the blog's is a page of its own
-// without that tag, so it is listed even when its entries are unlisted.
+// prerenders and lists. An app route at the address of an unlisted content
+// page is left out only if it takes that page's robots tag
+// (CONTENT_ROBOTS_ROUTES). A listing such as the blog's is listed even when a
+// content page at its address, or each of its entries, is unlisted.
 export function pageEntries(
   contentPages: readonly ContentPage[],
   apiPages: readonly string[],
   appRoutes: readonly string[],
 ): PageEntry[] {
-  const content = new Set(
-    contentPages
-      .filter((page) => page.meta?.unlisted !== true)
-      .map((page) => page.path),
-  );
-  for (const route of appRoutes) content.add(route);
+  const unlisted = new Set<string>();
+  const content = new Set<string>();
+  for (const page of contentPages) {
+    (page.meta?.unlisted === true ? unlisted : content).add(page.path);
+  }
+  for (const route of appRoutes) {
+    if (!(unlisted.has(route) && CONTENT_ROBOTS_ROUTES.has(route))) {
+      content.add(route);
+    }
+  }
   // An API path keeps the escapes of its item's id ("%3A" belongs to the
   // name), so it is marked as encoded once its non-ASCII characters are.
   const api = apiPages.map(

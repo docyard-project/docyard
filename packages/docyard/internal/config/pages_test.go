@@ -485,3 +485,30 @@ func TestStaticBuildNamesTheFileOfThePage(t *testing.T) {
 		t.Errorf("a content directory of its own: %v", err)
 	}
 }
+
+// Where a rule is checked without the project's pages (a hybrid site on
+// Cloudflare without D1, a static project with pages its files do not show),
+// a route below a segment starting with "_" is taken for Nuxt's own, but a
+// content file can have such an address too, and then the rule drops it.
+func TestRulesForNuxtsRoutesRejectAContentPageThere(t *testing.T) {
+	for name, toml := range map[string]string{
+		"hybrid on cloudflare without d1": "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\n",
+		"an application of its own":       "[site]\nnuxt_project = \".\"\n",
+		"versions":                        "[versions]\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := project(t, toml+rule("/_foo"), "docs/_foo.md", "docs/guide.md")
+			if err == nil {
+				t.Fatal("accepted a rule for the page of docs/_foo.md")
+			}
+			for _, want := range []string{`render.route_rules: "/_foo"`, `the page "/_foo" (from docs/_foo.md)`} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not mention %q", err, want)
+				}
+			}
+			if _, err := project(t, toml+rule("/_og/**")+rule("/_ipx/**"), "docs/guide.md", "docs/_partials/x.txt"); err != nil {
+				t.Errorf("rejected Nuxt's own routes in a tree without such pages: %v", err)
+			}
+		})
+	}
+}

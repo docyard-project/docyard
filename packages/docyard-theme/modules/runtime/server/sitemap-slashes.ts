@@ -18,7 +18,8 @@ export default defineNitroPlugin((nitroApp) => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const hook = nitroApp.hooks.hook as (...args: any[]) => any;
   hook("sitemap:input", (ctx: { urls: unknown[] }) => {
-    // In place, as another plugin adds entries to the same list.
+    // Each entry is replaced where it is. The list stays the one the hook
+    // was given, which the module reads from ctx once the hooks have run.
     const urls = withBaseFreeHome(ctx.urls, useRuntimeConfig().app.baseURL);
     urls.forEach((entry, i) => {
       ctx.urls[i] = entry;

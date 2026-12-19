@@ -14,10 +14,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/contentfile"
 	"github.com/docyard-project/docyard/packages/docyard/internal/license"
 )
 
@@ -465,10 +465,6 @@ func contactText(contact string) string {
 	return escapeText(contact)
 }
 
-var numericPrefix = regexp.MustCompile(`^\d+\.`)
-
-var pageExtensions = map[string]bool{".md": true, ".qmd": true, ".ipynb": true, ".mdoc": true, ".markdoc": true}
-
 // hasPage reports whether the project's content has a page at route (such as
 // "legal/license"), whatever its extension and numeric ordering prefixes.
 func hasPage(contentDir, route string) bool {
@@ -478,7 +474,7 @@ func hasPage(contentDir, route string) bool {
 			return nil
 		}
 		ext := filepath.Ext(path)
-		if d.IsDir() || !pageExtensions[ext] {
+		if d.IsDir() || !contentfile.IsPage(ext) {
 			return nil
 		}
 		rel, err := filepath.Rel(contentDir, strings.TrimSuffix(path, ext))
@@ -487,7 +483,7 @@ func hasPage(contentDir, route string) bool {
 		}
 		parts := strings.Split(filepath.ToSlash(rel), "/")
 		for i, p := range parts {
-			parts[i] = numericPrefix.ReplaceAllString(p, "")
+			parts[i] = contentfile.WithoutOrder(p)
 		}
 		if strings.Join(parts, "/") == route {
 			found = true

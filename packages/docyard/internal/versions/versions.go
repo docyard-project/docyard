@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -189,11 +189,11 @@ func tagToSlug(sv semverTag, granularity string) string {
 // Discover reads the repository's tags, groups them by granularity, keeps the
 // highest release of each group, and returns them newest first.
 func Discover(o Options) ([]Slot, error) {
-	list := exec.Command(tools.Path("git"), "tag", "-l")
+	list := proc.Command(tools.Path("git"), "tag", "-l")
 	list.Dir = o.Dir
-	out, err := list.Output()
+	out, err := list.Output("git tag -l")
 	if err != nil {
-		return nil, fmt.Errorf("git tag -l: %w", err)
+		return nil, err
 	}
 
 	filterRe, err := regexp.Compile(o.Filter)
@@ -263,24 +263,28 @@ func gitArchiveExtract(dir, tag, contentPath, destDir string) error {
 		stripDepth = strings.Count(contentPath, "/") + 1
 	}
 
-	cmd := exec.Command(tools.Path("git"), cmdArgs...)
+	cmd := proc.Command(tools.Path("git"), cmdArgs...)
 	cmd.Dir = dir
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
 	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("git archive: %w", err)
-	}
+	stdout, pipe := io.Pipe()
+	cmd.Stdout = pipe
+	done := make(chan error, 1)
+	go func() {
+		err := cmd.Run("git archive")
+		// The archive ends here; an error of git's is returned below.
+		pipe.Close()
+		done <- err
+	}()
 
-	// Kill and reap the subprocess on early return so it doesn't deadlock
-	// trying to write to a stdout pipe that we've stopped reading.
+	// On an early return, stop git and wait for it: closing the reader ends
+	// the copy of git's output, and Close kills git, which may be blocked
+	// writing to it.
 	var completed bool
 	defer func() {
 		if !completed {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			stdout.Close()
+			cmd.Close()
+			<-done
 		}
 	}()
 
@@ -319,7 +323,7 @@ func gitArchiveExtract(dir, tag, contentPath, destDir string) error {
 			continue
 		}
 		if hdr.Typeflag == tar.TypeSymlink {
-			if filepath.IsAbs(hdr.Linkname) {
+			if rootedLink(hdr.Linkname) {
 				return fmt.Errorf("absolute symlink target not allowed: %s", hdr.Linkname)
 			}
 			targetPath := filepath.Join(filepath.Dir(dest), hdr.Linkname)
@@ -354,6 +358,26 @@ func gitArchiveExtract(dir, tag, contentPath, destDir string) error {
 		}
 	}
 
+	// The tar reader stops at the end-of-archive marker, before the padding
+	// git writes after it, which git cannot finish writing unless it is read.
+	if _, err := io.Copy(io.Discard, stdout); err != nil {
+		return fmt.Errorf("read archive: %w", err)
+	}
 	completed = true
-	return cmd.Wait()
+	return <-done
+}
+
+// rootedLink reports whether a symlink target starts at the root of a drive
+// or file system rather than at the link's directory: it starts with a slash
+// or backslash, which a share (\\host\share or //host/share) does too, or
+// with a drive letter and a colon (C:\, C:). The test is the same on every
+// system, though only Windows reads a backslash or a drive this way: Windows
+// counts neither "/etc/passwd" nor "C:etc" as absolute, yet a link to either
+// leaves the directory it is extracted to.
+func rootedLink(target string) bool {
+	if strings.HasPrefix(target, "/") || strings.HasPrefix(target, `\`) {
+		return true
+	}
+	return len(target) >= 2 && target[1] == ':' &&
+		('a' <= target[0] && target[0] <= 'z' || 'A' <= target[0] && target[0] <= 'Z')
 }

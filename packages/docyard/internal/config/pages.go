@@ -10,22 +10,18 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/contentfile"
 	"github.com/docyard-project/docyard/packages/docyard/internal/legal"
 )
 
-// pageExtensions are the files the theme's content collection reads as pages
-// (the include glob of templates/site/content.config.ts).
-var pageExtensions = map[string]bool{".md": true, ".qmd": true, ".ipynb": true, ".mdoc": true, ".markdoc": true}
-
 // PageExtensions lists the file extensions of pages.
 func PageExtensions() []string {
-	return sortedKeys(pageExtensions)
+	return contentfile.Extensions()
 }
 
 var (
 	// A version-like name keeps its numbers: "1.2.x", "2024".
 	versionLikeName = regexp.MustCompile(`^\d+(?:\.\d+)*(?:\.x)?$`)
-	numberPrefix    = regexp.MustCompile(`^\d+\.`)
 	indexName       = regexp.MustCompile(`^index(\.draft)?$`)
 	draftSuffix     = regexp.MustCompile(`\.draft$`)
 	unslugged       = regexp.MustCompile(`[^\w\s$*_+~.()'"!\-:@]+`)
@@ -83,7 +79,7 @@ func refineSegment(name string) string {
 	if versionLikeName.MatchString(name) {
 		return name
 	}
-	name = numberPrefix.ReplaceAllString(name, "")
+	name = contentfile.WithoutOrder(name)
 	name = indexName.ReplaceAllString(name, "")
 	return draftSuffix.ReplaceAllString(name, "")
 }
@@ -94,7 +90,7 @@ func refineSegment(name string) string {
 // (see unknownSegment) is "?".
 func ContentAddress(rel string) (string, bool) {
 	ext := path.Ext(rel)
-	if !pageExtensions[ext] || ext == rel {
+	if !contentfile.IsPage(ext) || ext == rel {
 		return "", false
 	}
 	segments := strings.Split(strings.TrimSuffix(rel, ext), "/")
@@ -202,24 +198,42 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 		set.subtrees = append(set.subtrees, "/api/"+api.EffectiveName())
 	}
 
+	content, err := p.contentPages()
+	if err != nil {
+		return siteAddresses{}, false, err
+	}
+	set.pages = append(set.pages, content...)
+	sortPages(set.pages)
+	return set, true, nil
+}
+
+// contentPages lists the pages of the content files in site.content, at the
+// addresses the content collection gives them.
+func (p *Project) contentPages() ([]page, error) {
+	c := p.Config
 	content := filepath.Join(p.Root, c.Site.Content)
 	skip := map[string]bool{}
 	for _, glob := range c.Site.ContentExclude() {
 		skip[strings.TrimSuffix(glob, "/**")] = true
 	}
+	var pages []page
 	err := walkContent(content, "", skip, nil, func(rel string) {
 		if address, ok := ContentAddress(rel); ok {
-			set.pages = append(set.pages, page{address, path.Join(c.Site.Content, rel)})
+			pages = append(pages, page{address, path.Join(c.Site.Content, rel)})
 		}
 	})
 	if err != nil {
-		return siteAddresses{}, false, fmt.Errorf("reading the pages in %s: %w", content, err)
+		return nil, fmt.Errorf("reading the pages in %s: %w", content, err)
 	}
-	sort.Slice(set.pages, func(i, j int) bool {
-		a, b := set.pages[i], set.pages[j]
+	sortPages(pages)
+	return pages, nil
+}
+
+func sortPages(pages []page) {
+	sort.Slice(pages, func(i, j int) bool {
+		a, b := pages[i], pages[j]
 		return a.address < b.address || a.address == b.address && a.file < b.file
 	})
-	return set, true, nil
 }
 
 // walkContent calls visit with the slash-separated path, below root, of every
@@ -375,14 +389,19 @@ type RouteRulesError struct {
 
 func (e *RouteRulesError) Error() string { return strings.Join(e.Problems, "\n") }
 
-// ValidateRoutes reports the route rules of a static build that keep a page
-// from being prerendered, which needs the project's files; a static build
-// serves only what it prerenders. The error is a *RouteRulesError.
+// ValidateRoutes reports the route rules that keep a page from being
+// prerendered where nothing serves a page that was not, which needs the
+// project's files: a static build, and a hybrid site on Cloudflare without D1.
+// Config.validate already rejects the hybrid site's rules for any route but
+// Nuxt's own (see mayMatchContentPage); a content file can have an address
+// below a segment starting with "_" as well, so those rules are checked here
+// against the content pages. The error is a *RouteRulesError.
 func (p *Project) ValidateRoutes() error {
 	r := p.Config.Render
-	if r.Mode != "static" {
+	if !r.PrerendersEveryContentPage() {
 		return nil
 	}
+	static := r.Mode == "static"
 	var patterns []string
 	for _, pattern := range sortedKeys(r.RouteRules) {
 		if r.RouteRules[pattern]["prerender"] == false {
@@ -392,19 +411,43 @@ func (p *Project) ValidateRoutes() error {
 	if len(patterns) == 0 {
 		return nil
 	}
-	set, known, err := p.addresses()
-	if err != nil {
-		return err
+	var set siteAddresses
+	known := false
+	reason := "a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\""
+	if static {
+		var err error
+		if set, known, err = p.addresses(); err != nil {
+			return err
+		}
+		reason = "a static build serves only what it prerenders; render.mode = \"hybrid\" renders the others on request (with render.content_runtime = \"d1\" on Cloudflare)"
 	}
-	const reason = "a static build serves only what it prerenders; render.mode = \"hybrid\" renders the others on request (with render.content_runtime = \"d1\" on Cloudflare)"
+	// Without every page of the project, a rule counts as a page's unless it
+	// is for a route of Nuxt's own; such a rule counts when a content page
+	// has its address all the same.
+	var content *siteAddresses
 	var problems []string
 	for _, pattern := range patterns {
-		if known {
+		switch {
+		case known:
 			if what, ok := set.firstMatch(pattern); ok {
 				problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but it %s, and %s", pattern, what, reason))
 			}
-		} else if mayMatchContentPage(pattern) {
-			problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but %s", pattern, reason))
+		case mayMatchContentPage(pattern):
+			// Config.validate reports the hybrid site's rule.
+			if static {
+				problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but %s", pattern, reason))
+			}
+		default:
+			if content == nil {
+				pages, err := p.contentPages()
+				if err != nil {
+					return err
+				}
+				content = &siteAddresses{pages: pages}
+			}
+			if what, ok := content.firstMatch(pattern); ok {
+				problems = append(problems, fmt.Sprintf("render.route_rules: %q sets prerender = false, but it %s, and %s", pattern, what, reason))
+			}
 		}
 	}
 	if len(problems) > 0 {

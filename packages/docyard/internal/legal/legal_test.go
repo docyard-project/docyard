@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/contentfile"
 )
 
 func writeFile(t *testing.T, root, name, body string) {
@@ -437,5 +439,16 @@ func TestGenerateRemovesItsOwnStaleOutput(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "legal", "old.md")); err == nil {
 		t.Error("a page from an earlier build remains")
+	}
+}
+
+// A project page counts in every format the content collection reads.
+func TestHasPageReadsEveryPageExtension(t *testing.T) {
+	for _, ext := range contentfile.Extensions() {
+		content := t.TempDir()
+		writeFile(t, content, "3.legal/1.cookies"+ext, "the operator's own policy")
+		if !hasPage(content, "legal/cookies") {
+			t.Errorf("a cookie policy in %s is not found", ext)
+		}
 	}
 }

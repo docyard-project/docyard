@@ -405,8 +405,9 @@ func (c *Config) validateRender(fail failer) {
 	// The server of a hybrid site on Cloudflare without D1 reads content only
 	// from D1, so it serves just the pages it prerendered, and a page a rule
 	// keeps from being prerendered answers 404. (A static build has no server;
-	// Project.ValidateRoutes checks it, with the project's pages.)
-	if r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1" {
+	// Project.ValidateRoutes checks it, with the project's pages, and checks
+	// the rules this leaves alone against the content pages.)
+	if r.Mode != "static" && r.PrerendersEveryContentPage() {
 		for _, pattern := range sortedKeys(r.RouteRules) {
 			if r.RouteRules[pattern]["prerender"] == false && mayMatchContentPage(pattern) {
 				fail("render.route_rules: %q sets prerender = false, but a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\"", pattern)
@@ -432,6 +433,8 @@ func (c *Config) validateRender(fail failer) {
 // (useSiteNavigation() in the theme's app/app.vue, which queries the content
 // collection), so only the routes below a segment starting with "_" are left
 // out, which belong to Nuxt and its modules (/_nuxt/, /_og/, /__nuxt_content/).
+// A content file can have such an address too (docs/_foo.md is /_foo), so
+// Project.ValidateRoutes checks those routes against the content pages.
 // The payload of a page, _payload.json, is not left out: a static build writes
 // it beside the page (the home page's is /_payload.json), so a rule that keeps
 // it from being prerendered drops the file.

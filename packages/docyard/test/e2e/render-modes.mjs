@@ -102,9 +102,12 @@ const CASES = {
     rendered: ["/direct"],
   },
   // An ssr site may still prerender a page. /guide stays rendered on
-  // request, with the bibliography the server reads.
+  // request, with the bibliography the server reads. Its home page is
+  // unlisted: the sitemap it builds on request must leave it out, although
+  // the app's home page route is listed otherwise.
   "ssr-node": {
     toml: render("ssr", "node", 'prerender = ["/api/pets"]\n'),
+    unlistedHome: true,
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
     fromFile: ["/api/pets"],
     rendered: ["/", "/guide", "/direct"],
@@ -171,7 +174,7 @@ const PAGES = [
   { path: VERSION_INDEX, text: "Shop" },
 ];
 
-function project(toml, manyPages = 0, below = "") {
+function project(toml, manyPages = 0, below = "", unlistedHome = false) {
   const root = mkdtempSync(join(tmpdir(), "docyard-render-"));
   const put = (name, body) => {
     mkdirSync(dirname(join(root, name)), { recursive: true });
@@ -197,7 +200,7 @@ function project(toml, manyPages = 0, below = "") {
   }
   put(
     "docs/index.md",
-    "---\ntitle: Home\n---\n\nWelcome to the render check.\n",
+    `---\ntitle: Home\n${unlistedHome ? "unlisted: true\n" : ""}---\n\nWelcome to the render check.\n`,
   );
   put(
     "docs/guide.md",
@@ -247,6 +250,16 @@ const SITEMAP_LISTED = [
   ...INDEX_PAGES,
 ];
 const SITEMAP_ABSENT = ["/hidden"];
+
+// Whether a page carries a robots meta tag with noindex.
+function noindex(html) {
+  for (const tag of html.match(/<meta\b[^>]*>/g) ?? []) {
+    if (!/\sname="robots"/.test(tag)) continue;
+    const content = tag.match(/\scontent="([^"]*)"/);
+    if (content && /\bnoindex\b/.test(content[1])) return true;
+  }
+  return false;
+}
 
 // The address in a page's og:image tag.
 function socialImage(html) {
@@ -333,10 +346,11 @@ async function check(
     below = "",
     fromFile: filePages = [],
     rendered: renderedPages = [],
+    unlistedHome = false,
   },
   port,
 ) {
-  const root = project(toml, manyPages, below);
+  const root = project(toml, manyPages, below, unlistedHome);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
     encoding: "utf8",
@@ -396,18 +410,38 @@ async function check(
         );
       }
     }
+    // An unlisted page is served, with a robots noindex tag, and left out
+    // of the sitemap; a listed page has no such tag.
+    const unlisted = unlistedHome ? [...SITEMAP_ABSENT, "/"] : SITEMAP_ABSENT;
+    for (const path of ["/hidden", "/", "/guide"]) {
+      const res = await fetchPage(base + path);
+      const want = unlisted.includes(path);
+      if (res.status !== 200 || noindex(res.body) !== want) {
+        return failure(
+          path,
+          res,
+          `expected status 200 and ${want ? "a" : "no"} robots noindex tag`,
+        );
+      }
+    }
     const sitemap = await fetchPage(`${base}/sitemap.xml`);
     if (sitemap.status !== 200) {
       return failure("/sitemap.xml", sitemap, "expected status 200");
     }
-    const missing = SITEMAP_LISTED.map(
-      (path) => `<loc>${site}${path}</loc>`,
-    ).filter((loc) => !sitemap.body.includes(loc));
+    const missing = SITEMAP_LISTED.filter((path) => !unlisted.includes(path))
+      .map((path) => `<loc>${site}${path}</loc>`)
+      .filter((loc) => !sitemap.body.includes(loc));
     if (missing.length) {
       return failure("/sitemap.xml", sitemap, `missing ${missing.join(", ")}`);
     }
-    const listed = SITEMAP_ABSENT.filter((path) =>
-      sitemap.body.includes(`${site}${path}</loc>`),
+    // The home page at the root of the host is the origin itself, with or
+    // without its slash.
+    const locs = (path) =>
+      path === "/"
+        ? [`<loc>${site}</loc>`, `<loc>${site}/</loc>`]
+        : [`<loc>${site}${path}</loc>`];
+    const listed = unlisted.filter((path) =>
+      locs(path).some((loc) => sitemap.body.includes(loc)),
     );
     if (listed.length) {
       return failure(
