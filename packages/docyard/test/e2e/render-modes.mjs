@@ -198,12 +198,26 @@ const PROJECT_FILES = [
   // Not at a Markdown address: the content page of the file a&b.md is
   // /aandb, as the content collection spells the name.
   { file: "a&b.md", path: "/a%26b.md", body: "Project ampersand file\n" },
+  // A name that holds a literal escape. A static host serves the file at
+  // the address that escapes its "%", while the page
+  // /api/pets/default/total%24 keeps its own Markdown.
+  {
+    file: "api/pets/default/total%24.md",
+    path: "/api/pets/default/total%2524.md",
+    body: "Project literal escape file\n",
+  },
 ];
 
 // Pages whose Markdown the site serves, each starting with its title: a
-// content page, an API page, and the content page that only looks like a
-// public file's name.
-const MARKDOWN_PAGES = ["/guide.md", "/api/pets.md", "/aandb.md"];
+// content page, an API page, the content page that only looks like a public
+// file's name, and the API page that a public file's literal escape only
+// looks like.
+const MARKDOWN_PAGES = [
+  "/guide.md",
+  "/api/pets.md",
+  "/aandb.md",
+  `${DOLLAR}.md`,
+];
 
 const PAGES = [
   { path: "/", text: "Welcome to the render check" },
