@@ -228,8 +228,7 @@ and uses its section as the GitHub release notes.
 - A `hybrid` or `ssr` site on `cloudflare-pages` serves a file of `site.assets`
   whose name needs escapes in an address, such as a space,
   from its static files.
-  The request reached the server instead, which does not serve the files,
-  so a project file at the Markdown address of a page was answered with the page's Markdown.
+  The request reached the server instead, which does not serve those files.
 
 ## 1.0.7
 
