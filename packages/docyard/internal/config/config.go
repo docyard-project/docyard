@@ -418,7 +418,10 @@ type Hooks struct {
 // that control them are used instead.
 var ReservedEnv = []string{
 	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_LLMS",
+	"DOCYARD_MARKDOWN_PAGES",
 	"DOCYARD_OG_IMAGES",
+	"DOCYARD_PAGE_ACTIONS",
 	"DOCYARD_RENDER_MODE",
 	"DOCYARD_RENDER_TARGET",
 	"DOCYARD_SITEMAP",
