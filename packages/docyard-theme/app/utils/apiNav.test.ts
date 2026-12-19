@@ -359,6 +359,12 @@ describe("the sidebar rows below an item without a page", () => {
     expect(open(markOpenGroups(items, "/api/g", "#m-pets_2Ev1/getV1"))).toEqual(
       ["/api/g#m-pets_2Ev1"],
     );
+    // The page's own row compares fragments then, so the link does not
+    // light it from the router's match, which ignores the fragment.
+    const own = markActiveLink(items, "/api/g", "#m-pets_2Ev1").find(
+      (item) => item.path === "/api/g",
+    );
+    expect(own?.exactHash).toBe(true);
     // A fragment no row names leaves the page's own row current.
     expect(current(markActiveLink(items, "/api/g", "#operations"))).toEqual([
       "/api/g",

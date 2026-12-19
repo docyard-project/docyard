@@ -377,7 +377,11 @@ function normalizeRoutePath(path: string): string {
  * unmarked: an ancestor group of the active page is the
  * `li[data-slot="itemWithChildren"]` that contains the marked link. A leaf
  * whose path names a place on a page is current only at that place (`hash`
- * the route's fragment), and then it is the only current leaf.
+ * the route's fragment), and then it is the only current leaf. The link
+ * element also highlights a leaf the router matches, which ignores the
+ * fragment, so the page's own leaves get `exactHash` then: the link compares
+ * fragments and leaves them unlit. (A false `active` would not do: the
+ * navigation component drops falsy keys of an item.)
  */
 export function markActiveLink<T extends SidebarNavItem>(
   items: T[],
@@ -395,10 +399,13 @@ export function markActiveLink<T extends SidebarNavItem>(
     nodes.map((item) => {
       if (item.children?.length)
         return { ...item, children: mark(item.children as T[]) };
-      const at = item.path?.includes("#")
-        ? item.path === place
-        : !placed && !!item.path && normalizeRoutePath(item.path) === current;
-      return at ? { ...item, "aria-current": "page" } : item;
+      if (item.path?.includes("#")) {
+        return item.path === place ? { ...item, "aria-current": "page" } : item;
+      }
+      if (!item.path || normalizeRoutePath(item.path) !== current) return item;
+      return placed
+        ? { ...item, exactHash: true }
+        : { ...item, "aria-current": "page" };
     });
   return mark(items);
 }
