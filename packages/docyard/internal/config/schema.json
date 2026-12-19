@@ -510,6 +510,86 @@
       "additionalProperties": false,
       "properties": { "before_build": { "type": "string" } }
     },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A family of sites that share a design, a bar, and a menu. A root lists the members and gives the bar; a member names its root. Set root (a member) or sites or bar (a root).",
+      "properties": {
+        "root": {
+          "type": "string",
+          "description": "A member's root: the root's repository in the [[api]] src form, such as git+https://github.com/org/site or git+https://github.com/org/site@v1#docs. #dir names the directory of the root's docyard.toml. docyard.lock pins the commit, and the member takes its design, bar, menu, and Docyard version from the root at that commit. Cannot be set with sites."
+        },
+        "switcher": {
+          "type": "boolean",
+          "description": "The site title in the header opens a menu of the family's sites: the root first, then the members. A root sets it to true and needs sites. A member can only set false, which turns the inherited menu off."
+        },
+        "bar": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The bar above the header. A member's bar replaces the contents of the inherited one, so it needs a mark, a label, or links.",
+          "properties": {
+            "mark": {
+              "type": "string",
+              "description": "A short name set before the label, such as the operator's."
+            },
+            "label": {
+              "type": "string",
+              "description": "Text after the mark."
+            },
+            "links": {
+              "type": "array",
+              "description": "Links shown after the name, which links to the root. They may point anywhere.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "label": { "type": "string" },
+                  "to": { "type": "string" }
+                }
+              }
+            },
+            "sites": {
+              "type": "boolean",
+              "default": false,
+              "description": "List the family's members after the links."
+            }
+          }
+        },
+        "sites": {
+          "type": "array",
+          "description": "The members of a root, in the order the menu lists them. Each address lies on the origin of site.url and below its path.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "The member's name."
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The member's absolute http or https address, on the origin of site.url and below its path."
+              },
+              "description": {
+                "type": "string",
+                "description": "One line shown with the member in the menu and on the landing page."
+              },
+              "icon": {
+                "type": "string",
+                "pattern": "^$|^i-",
+                "description": "An icon name, such as i-lucide-braces."
+              },
+              "sitemap": {
+                "type": "boolean",
+                "default": true,
+                "description": "List the member's sitemap.xml in the root's sitemap index. Set false for a site that publishes none, such as a page not built with Docyard."
+              }
+            }
+          }
+        }
+      }
+    },
     "env": { "type": "object", "additionalProperties": { "type": "string" } }
   }
 }

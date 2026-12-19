@@ -40,6 +40,7 @@ func (c *Config) Validate() error {
 	oneOf("deploy.provider", c.Deploy.Provider, "none", "github-pages", "cloudflare-pages", "cloudflare-workers")
 
 	c.validateSite(fail)
+	c.validateFamily(fail)
 	c.validateLegal(fail)
 	c.validateRender(fail)
 	c.validateDeploy(fail)
@@ -391,6 +392,121 @@ func (c *Config) validateSite(fail failer) {
 			fail("site.output: %q overlaps %q, where Nitro builds the application; choose another directory", s.Output, tree)
 		}
 	}
+}
+
+// validateFamily checks the [family] table. A member names its root and
+// lists no sites; a root lists the members' addresses, which must lie below its
+// own. The command checks a member against its root's table when it reads it.
+func (c *Config) validateFamily(fail failer) {
+	f := c.Family
+	if f == nil {
+		return
+	}
+	if f.Root == "" && len(f.Sites) == 0 && f.Bar == nil {
+		fail("family: set root (a member) or [[family.sites]] or [family.bar] (a root)")
+	}
+	if f.Root != "" && len(f.Sites) > 0 {
+		fail("family.root and family.sites: a member lists no sites; its root does")
+	}
+	if c.Site.URL == "" {
+		fail("site.url: a family site needs its address")
+	}
+	if c.Site.NuxtProject != "" {
+		fail("family: needs the managed application; an application of the project's own sets its header itself")
+	}
+
+	if f.IsMember() {
+		spec, err := source.Parse(f.Root)
+		switch {
+		case err != nil:
+			fail("family.root: %v", err)
+		case spec.Kind != source.KindGit:
+			fail("family.root: %q is not a Git repository; write it as git+https://github.com/org/site", f.Root)
+		}
+		if f.Switcher != nil && *f.Switcher {
+			fail("family.switcher: a member can only turn the inherited menu off (switcher = false)")
+		}
+		if b := f.Bar; b != nil && b.Mark == "" && b.Label == "" && len(b.Links) == 0 {
+			fail("family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links")
+		}
+	} else {
+		if f.Switcher != nil && *f.Switcher && len(f.Sites) == 0 {
+			fail("family.switcher: the menu needs [[family.sites]]")
+		}
+		if strings.HasPrefix(c.Site.Design, "git+") {
+			fail("site.design: a family root keeps its design in its own repository")
+		}
+	}
+
+	if f.Bar != nil {
+		for i, link := range f.Bar.Links {
+			if link.Label == "" {
+				fail("family.bar.links[%d].label: required", i)
+			}
+			if link.To == "" {
+				fail("family.bar.links[%d].to: required", i)
+			}
+		}
+	}
+
+	own := siteAddress(c.Site.URL)
+	seen := map[string]int{}
+	for i, site := range f.Sites {
+		key := func(name string) string { return fmt.Sprintf("family.sites[%d].%s", i, name) }
+		if site.Label == "" {
+			fail("%s: required", key("label"))
+		}
+		if site.Icon != "" && !strings.HasPrefix(site.Icon, "i-") {
+			fail("%s: %q is not an icon name; icon names start with i-, as in i-lucide-braces", key("icon"), site.Icon)
+		}
+		if site.URL == "" {
+			fail("%s: required", key("url"))
+			continue
+		}
+		u, err := url.Parse(site.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			fail("%s: %q is not an absolute http or https address", key("url"), site.URL)
+			continue
+		}
+		address := NormalizeSiteURL(site.URL)
+		if first, ok := seen[address]; ok {
+			fail("%s: %q is the address of family.sites[%d] too", key("url"), site.URL, first)
+		} else {
+			seen[address] = i
+		}
+		if own == "" {
+			// site.url is missing or malformed, which is reported above.
+			continue
+		}
+		switch {
+		case !sameOrigin(address, own):
+			fail("%s: %q is not on the origin of site.url (%s)", key("url"), site.URL, c.Site.URL)
+		case address == own || !strings.HasPrefix(address, own):
+			fail("%s: %q must lie below the path of site.url (%s)", key("url"), site.URL, c.Site.URL)
+		}
+	}
+}
+
+// siteAddress is the normalized address of the site, or empty when it is not
+// an absolute http or https address.
+func siteAddress(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return NormalizeSiteURL(address)
+}
+
+// sameOrigin reports whether two normalized addresses have one scheme and host.
+func sameOrigin(a, b string) bool {
+	origin := func(address string) string {
+		u, err := url.Parse(address)
+		if err != nil {
+			return ""
+		}
+		return u.Scheme + "://" + u.Host
+	}
+	return origin(a) == origin(b)
 }
 
 func (c *Config) validateRender(fail failer) {

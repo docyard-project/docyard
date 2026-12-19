@@ -223,6 +223,13 @@ func TestLoadRejectsUnknownKeys(t *testing.T) {
 	}
 }
 
+// familySite is a site address for the [family] cases; familyMember starts a
+// member's [family] table.
+const (
+	familySite   = "[site]\nurl = \"https://docs.khws.io\"\n"
+	familyMember = "[family]\nroot = \"git+https://github.com/o/o.github.io\"\n"
+)
+
 // Every rule below was an evaluation-time assertion in the Nix module the CLI
 // replaces; each case names the key a user has to change.
 func TestValidateRejects(t *testing.T) {
@@ -351,6 +358,34 @@ func TestValidateRejects(t *testing.T) {
 		{"output over nitro's", "[site]\nnuxt_project = \".\"\noutput = \".output/public\"", "site.output"},
 		{"output over a nested app's nitro tree", "[site]\nnuxt_project = \"web\"\noutput = \"web/.output\"", "site.output"},
 		{"output over the pages bundle", "[site]\nnuxt_project = \".\"\n[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"", "site.output"},
+		// [family]
+		{"empty family", familySite + "[family]\n", "family: set root (a member) or [[family.sites]] or [family.bar] (a root)"},
+		{"family with only a switcher turned off", familySite + "[family]\nswitcher = false", "family: set root (a member) or [[family.sites]] or [family.bar] (a root)"},
+		{"member that lists sites", familySite + familyMember + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"", "family.root and family.sites: a member lists no sites; its root does"},
+		{"root that is a path", familySite + "[family]\nroot = \"../root\"", "family.root"},
+		{"root that is a registry package", familySite + "[family]\nroot = \"pypi:torch@2.0\"", "family.root"},
+		{"root that does not parse", familySite + "[family]\nroot = \"git+\"", "family.root"},
+		{"switcher of a root without sites", familySite + "[family]\nswitcher = true\n[family.bar]\nmark = \"X\"", "family.switcher: the menu needs [[family.sites]]"},
+		{"switcher turned on by a member", familySite + familyMember + "switcher = true", "family.switcher: a member can only turn the inherited menu off (switcher = false)"},
+		{"member with an empty bar", familySite + familyMember + "[family.bar]\nsites = true", "family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links"},
+		{"member with a bare bar table", familySite + familyMember + "[family.bar]\n", "family.bar: a member's bar replaces"},
+		{"member without site.url", "[family]\nroot = \"git+https://github.com/o/o.github.io\"", "site.url: a family site needs its address"},
+		{"root without site.url", "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"", "site.url: a family site needs its address"},
+		{"family with an application of its own", familySite + "nuxt_project = \"web\"\n" + familyMember, "family: needs the managed application; an application of the project's own sets its header itself"},
+		{"root with a git design", "[site]\nurl = \"https://docs.khws.io\"\ndesign = \"git+https://x/r@v1#brand/DESIGN.md\"\n[family.bar]\nmark = \"X\"", "site.design: a family root keeps its design in its own repository"},
+		{"site without a label", familySite + "[[family.sites]]\nurl = \"https://docs.khws.io/a/\"", "family.sites[0].label: required"},
+		{"site without an address", familySite + "[[family.sites]]\nlabel = \"A\"", "family.sites[0].url: required"},
+		{"site with a relative address", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"/a/\"", "family.sites[0].url"},
+		{"site with another scheme", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"ftp://docs.khws.io/a/\"", "family.sites[0].url"},
+		{"site on another host", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://khws.io/a/\"", "family.sites[0].url: \"https://khws.io/a/\" is not on the origin of site.url"},
+		{"site on another scheme of the host", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"http://docs.khws.io/a/\"", "is not on the origin of site.url"},
+		{"site at the root's own address", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io\"", "family.sites[0].url: \"https://docs.khws.io\" must lie below the path of site.url"},
+		{"site above the root's path", "[site]\nurl = \"https://docs.khws.io/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"", "must lie below the path of site.url"},
+		{"site beside the root's path", "[site]\nurl = \"https://docs.khws.io/docs\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/docs-b/\"", "must lie below the path of site.url"},
+		{"site address twice, once without the slash", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\n[[family.sites]]\nlabel = \"B\"\nurl = \"https://docs.khws.io/a\"", "family.sites[1].url: \"https://docs.khws.io/a\" is the address of family.sites[0] too"},
+		{"site icon without the prefix", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nicon = \"lucide-braces\"", "family.sites[0].icon"},
+		{"bar link without a label", familySite + "[family.bar]\nlinks = [{ to = \"https://khws.io/\" }]", "family.bar.links[0].label: required"},
+		{"bar link without a target", familySite + "[family.bar]\nlinks = [{ label = \"Profile\" }]", "family.bar.links[0].to: required"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -439,6 +474,17 @@ func TestValidateAccepts(t *testing.T) {
 		"push to another repository":   "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\nkeep = [\"demo/\"]",
 		"publish into a subdirectory":  "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\npath = \"demo\"",
 		"prebuilt with uppercase hash": "[python]\npackages = [{name=\"a\", index_path=\"cu128\", prebuilt=[{filename=\"f\", url=\"u\", sha256=\"" + sha + "\"}]}]",
+		"a family root": "[site]\nurl = \"https://docs.khws.io\"\n[family]\nswitcher = true\n" +
+			"[family.bar]\nmark = \"KHWS.IO\"\nlinks = [{ label = \"Profile\", to = \"https://khws.io/\" }]\n" +
+			"[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"\ndescription = \"Configuration.\"\nicon = \"i-lucide-braces\"\nsitemap = false\n" +
+			"[[family.sites]]\nlabel = \"Deformops\"\nurl = \"https://docs.khws.io/deformops\"",
+		"a family member":                   "[site]\nurl = \"https://tue-p8n.github.io/deformops\"\n" + familyMember,
+		"a member with a git root revision": "[site]\nurl = \"https://x.example/m/\"\n[family]\nroot = \"git+https://github.com/o/o.github.io@v1#site\"",
+		"a member with its own git design":  "[site]\nurl = \"https://x.example/m/\"\ndesign = \"git+https://x/r@v1#brand/DESIGN.md\"\n" + familyMember,
+		"a member with the menu off and its own bar": "[site]\nurl = \"https://x.example/m/\"\n[family]\nroot = \"git+https://github.com/o/o.github.io\"\nswitcher = false\n" +
+			"[family.bar]\nlabel = \"Projects\"",
+		"a root with a bar and no sites":       "[site]\nurl = \"https://x.example/\"\n[family.bar]\nmark = \"P8N\"\nlabel = \"documentation\"\nsites = true",
+		"a root with a path and members below": "[site]\nurl = \"https://x.example/docs\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://X.example/docs/a\"",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -612,5 +658,117 @@ contact = "privacy@example.org"
 	}
 	if cfg.Legal.License.Page {
 		t.Error("page = false must turn the license page off")
+	}
+}
+
+func TestFamilyIsRead(t *testing.T) {
+	cfg, err := load(t, "[site]\nurl = \"https://docs.khws.io\"\n[family]\nswitcher = true\n"+
+		"[family.bar]\nmark = \"M\"\nlabel = \"L\"\nsites = true\nlinks = [{ label = \"Profile\", to = \"https://khws.io/\" }]\n"+
+		"[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"\ndescription = \"D\"\nicon = \"i-lucide-braces\"\n"+
+		"[[family.sites]]\nlabel = \"Other\"\nurl = \"https://docs.khws.io/o/\"\nsitemap = false\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := cfg.Family
+	if !f.IsRoot() || f.IsMember() {
+		t.Errorf("a table without root is a root: %+v", f)
+	}
+	if f.Switcher == nil || !*f.Switcher {
+		t.Errorf("switcher not read: %+v", f.Switcher)
+	}
+	if b := f.Bar; b == nil || b.Mark != "M" || b.Label != "L" || !b.Sites || len(b.Links) != 1 || b.Links[0].To != "https://khws.io/" {
+		t.Errorf("bar not read: %+v", b)
+	}
+	if len(f.Sites) != 2 || f.Sites[0] != (config.FamilySite{Label: "Laco", URL: "https://docs.khws.io/laco/", Description: "D", Icon: "i-lucide-braces"}) {
+		t.Errorf("sites not read: %+v", f.Sites)
+	}
+	if !f.Sites[0].PublishesSitemap() || f.Sites[1].PublishesSitemap() {
+		t.Errorf("sitemap flags: %+v", f.Sites)
+	}
+}
+
+func TestFamilyIsAbsentWithoutTheTable(t *testing.T) {
+	cfg, err := load(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Family != nil || cfg.Family.IsRoot() || cfg.Family.IsMember() {
+		t.Errorf("a site without [family] is neither root nor member: %+v", cfg.Family)
+	}
+}
+
+func TestFamilyMember(t *testing.T) {
+	cfg, err := load(t, "[site]\nurl = \"https://x.example/m/\"\n"+familyMember)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Family.IsMember() || cfg.Family.IsRoot() {
+		t.Errorf("a table with root is a member: %+v", cfg.Family)
+	}
+}
+
+func TestPublishesSitemap(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		name string
+		set  *bool
+		want bool
+	}{{"unset", nil, true}, {"true", &yes, true}, {"false", &no, false}} {
+		if got := (config.FamilySite{Sitemap: c.set}).PublishesSitemap(); got != c.want {
+			t.Errorf("%s: PublishesSitemap = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestIsSet(t *testing.T) {
+	cfg, err := load(t, "[site]\ndesign = \"x\"\n[legal.cookies]\npolicy = false\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]bool{
+		"site":                 true,
+		"site.design":          true,
+		"legal":                true,
+		"legal.cookies":        true,
+		"legal.cookies.policy": true,
+		"site.favicon":         false,
+		"legal.license":        false,
+		"family":               false,
+	} {
+		if got := cfg.IsSet(key); got != want {
+			t.Errorf("IsSet(%q) = %v, want %v", key, got, want)
+		}
+	}
+}
+
+// A key set to its default is still set, and a key of a dotted or inline
+// table counts like one of a table with a header.
+func TestIsSetSeesWhatTheFileWritesNotWhatItMeans(t *testing.T) {
+	cfg, err := load(t, "legal = { cookies = { policy = false } }\n[site]\ntitle = \"Docs\"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.IsSet("site.title") || !cfg.IsSet("legal.cookies") || !cfg.IsSet("legal.cookies.policy") || cfg.IsSet("site.design") {
+		t.Errorf("keys of the file not recorded")
+	}
+	if got := (&config.Config{}).IsSet("site.title"); got {
+		t.Error("a configuration that was not loaded sets nothing")
+	}
+}
+
+func TestNormalizeSiteURL(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://docs.khws.io":                  "https://docs.khws.io/",
+		"https://docs.khws.io/":                 "https://docs.khws.io/",
+		"https://docs.khws.io/laco":             "https://docs.khws.io/laco/",
+		"https://docs.khws.io/laco/?q=1#top":    "https://docs.khws.io/laco/",
+		"HTTPS://Docs.KHWS.io/Laco":             "https://docs.khws.io/Laco/",
+		"https://user:pw@docs.khws.io:8443/a/b": "https://docs.khws.io:8443/a/b/",
+		"https://docs.khws.io/a%20b":            "https://docs.khws.io/a%20b/",
+		"/relative":                             "/relative",
+	} {
+		if got := config.NormalizeSiteURL(in); got != want {
+			t.Errorf("NormalizeSiteURL(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
