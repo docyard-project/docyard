@@ -5,14 +5,16 @@ import {
 } from "../../app/utils/csl";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownAddress, siteAddress } from "./address";
+import type { MarkdownLink } from "./route";
 
 export interface LinkOptions {
   // The runtime app.baseURL.
   base: string;
   // MarkdownSettings.origin.
   origin: string;
-  // Whether the page at a path has a Markdown address.
-  hasMarkdown: (pagePath: string) => boolean;
+  // The page whose Markdown a link to a path leads to, or null when the
+  // link keeps its own address (MarkdownPages.markdownLink).
+  markdownLink: (pagePath: string) => MarkdownLink | null;
   // Whether a path is a page the site knows (in the page index or an API
   // catalog), so a dotted last segment (`/releases/v1.2`) does not make it a
   // file.
@@ -27,12 +29,13 @@ const FILE_NAME = /[^/]\.[^/.]+$/;
 // A link of a site page: "#x", relative links, and links with a scheme or
 // "//" stay as they are; a path whose last segment has an extension is a
 // file and gets siteAddress, query and fragment kept; any other path, and a
-// dotted one that isPage knows, is a page and gets its .md address when
-// hasMarkdown is true, its own address otherwise, the query dropped and the
-// fragment kept. A .md address drops the fragment of an API card ("#m-…",
-// see cardAnchor), an id of the HTML page that its Markdown does not have.
+// dotted one that isPage knows, is a page and gets the .md address of the
+// page markdownLink names, its own address when it names none, the query
+// dropped and the fragment kept. The .md address of an API page drops the
+// fragment of a card ("#m-…", see cardAnchor), an id of the HTML page that
+// its Markdown does not have.
 export function linkRewriter(options: LinkOptions): (href: string) => string {
-  const { base, origin, hasMarkdown, isPage } = options;
+  const { base, origin, markdownLink, isPage } = options;
   return (href) => {
     if (!href.startsWith("/") || OTHER_SITE.test(href)) return href;
     const end = href.search(/[?#]/);
@@ -43,10 +46,10 @@ export function linkRewriter(options: LinkOptions): (href: string) => string {
     if (FILE_NAME.test(path) && !isPage(pagePath)) {
       return siteAddress(href, base, origin);
     }
-    if (!hasMarkdown(pagePath))
-      return siteAddress(path, base, origin) + fragment;
-    const kept = fragment.startsWith("#m-") ? "" : fragment;
-    return siteAddress(markdownAddress(pagePath), base, origin) + kept;
+    const target = markdownLink(pagePath);
+    if (!target) return siteAddress(path, base, origin) + fragment;
+    const kept = target.api && fragment.startsWith("#m-") ? "" : fragment;
+    return siteAddress(markdownAddress(target.path), base, origin) + kept;
   };
 }
 

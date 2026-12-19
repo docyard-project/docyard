@@ -101,14 +101,23 @@ export interface MarkdownPages {
   // What the Markdown address of a page serves, or null when the page has no
   // Markdown. An API target carries the page's canonical route.
   markdownOf(pagePath: string): MarkdownTarget | null;
-  // Whether the page at a path has a Markdown address (LinkOptions).
+  // Whether the page at a path has a Markdown address.
   hasMarkdown(pagePath: string): boolean;
+  // The page whose Markdown a link to a path leads to (LinkOptions).
+  markdownLink(pagePath: string): MarkdownLink | null;
   // Whether a path is a page of the site (LinkOptions).
   isPage(pagePath: string): boolean;
   // The content page at a path, as stored or as a link escapes it.
   page(pagePath: string): PageIndexEntry | undefined;
   // Whether the blog and papers listings list a page.
   listings: { blog: boolean; papers: boolean };
+}
+
+// The page whose Markdown a link leads to, and whether it is an API page,
+// whose cards are places of its HTML page only.
+export interface MarkdownLink {
+  path: string;
+  api: boolean;
 }
 
 function decoded(path: string): string | null {
@@ -171,9 +180,26 @@ export function markdownPages(
     }
   };
 
+  // The page itself when it has Markdown. An API path that the API page
+  // redirects to another page, such as a versioned API's own path to its
+  // latest version's index, leads to that page's Markdown when it has some;
+  // an item without a page is left to its own link (apiSlugLinkHref).
+  const markdownLink = (path: string): MarkdownLink | null => {
+    const pagePath = withoutTrailingSlash(path);
+    const own = markdownOf(pagePath);
+    if (own) return { path: pagePath, api: own.kind === "api" };
+    const redirect = apiRedirect(pagePath, catalog);
+    if (!redirect || redirect.hash) return null;
+    const target = withoutTrailingSlash(redirect.path);
+    return markdownOf(target)?.kind === "api"
+      ? { path: target, api: true }
+      : null;
+  };
+
   return {
     markdownOf,
     hasMarkdown: (pagePath) => markdownOf(pagePath) !== null,
+    markdownLink,
     isPage: (pagePath) =>
       page(pagePath) !== undefined || !!parseApiRoute(pagePath, catalog)?.mount,
     page,

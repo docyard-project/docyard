@@ -715,7 +715,7 @@ function floatsContext(overrides: Partial<ConvertContext> = {}) {
     link: linkRewriter({
       base: "/",
       origin: "",
-      hasMarkdown: () => true,
+      markdownLink: (path: string) => ({ path, api: path.startsWith("/api/") }),
       isPage: () => false,
     }),
     ...overrides,
@@ -1030,7 +1030,10 @@ describe("demo pages", () => {
         link: linkRewriter({
           base: "/",
           origin: "",
-          hasMarkdown: () => true,
+          markdownLink: (path: string) => ({
+            path,
+            api: path.startsWith("/api/"),
+          }),
           isPage: () => false,
         }),
       });

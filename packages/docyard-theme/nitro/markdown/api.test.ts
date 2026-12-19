@@ -185,7 +185,7 @@ describe("apiPageToMarkdown", () => {
     const link = linkRewriter({
       base: "/",
       origin: "",
-      hasMarkdown: () => true,
+      markdownLink: (path: string) => ({ path, api: path.startsWith("/api/") }),
       isPage: () => true,
     });
     const own = (slug: string[]) =>
@@ -328,7 +328,7 @@ describe("apiPageToMarkdown", () => {
     const link = linkRewriter({
       base: "/",
       origin: "",
-      hasMarkdown: () => true,
+      markdownLink: (path: string) => ({ path, api: path.startsWith("/api/") }),
       isPage: () => true,
     });
     const out = page(file, [], { link });
@@ -342,7 +342,7 @@ describe("apiPageToMarkdown", () => {
     const link = linkRewriter({
       base: "/",
       origin: "",
-      hasMarkdown: () => true,
+      markdownLink: (path: string) => ({ path, api: path.startsWith("/api/") }),
       isPage: () => true,
     });
     const line = `You are viewing archived docs for **v1**. [View latest](/api/${file.name}.md)`;

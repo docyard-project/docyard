@@ -239,7 +239,7 @@ export async function loadMarkdownSite(event: H3Event): Promise<MarkdownSite> {
     link: linkRewriter({
       base,
       origin: settings.origin,
-      hasMarkdown: pages.hasMarkdown,
+      markdownLink: pages.markdownLink,
       isPage: pages.isPage,
     }),
   };

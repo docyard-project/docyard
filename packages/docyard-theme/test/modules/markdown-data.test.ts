@@ -50,8 +50,22 @@ vi.mock("@nuxt/content/nitro", () => ({
   },
   queryCollectionNavigation: async () => [],
 }));
+// An unversioned API pkg and a versioned API w, whose latest version is 2.0.
 vi.mock("#docyard/api-manifest.mjs", () => ({
-  default: { apis: [], sites: {} },
+  default: {
+    apis: [
+      { name: "pkg", title: "pkg", versions: null },
+      {
+        name: "w",
+        title: "Widgets",
+        versions: {
+          latest: "2.0",
+          versions: [{ slug: "2.0", version: "2.0.1", unreleased: false }],
+        },
+      },
+    ],
+    sites: {},
+  },
 }));
 
 // The module keeps what it reads for the life of the process, so each test
@@ -219,5 +233,28 @@ describe("the Markdown site", () => {
     const second = await data.loadMarkdownSite(forgedRequest());
     expect(second).toBe(first);
     expect(first.pages.listings.blog).toBe(true);
+  });
+});
+
+describe("the links of a page's Markdown", () => {
+  // Only the cards of an API page have ids starting with "m-", which its
+  // Markdown lacks; a heading such as "M-estimators" keeps its fragment.
+  it("keeps a content heading's fragment that starts with m-", async () => {
+    state.rows = [{ path: "/guide", title: "Guide", meta: {} }];
+    const site = await data.loadMarkdownSite(forgedRequest());
+    expect(site.link("/guide#m-estimators")).toBe(
+      "/docs/guide.md#m-estimators",
+    );
+    expect(site.link("/api/pkg/Queue#m-put")).toBe("/docs/api/pkg/Queue.md");
+  });
+
+  // A versioned API's own path redirects to its latest version's index,
+  // whose Markdown a link leads to.
+  it("leads a link to a versioned API's own path to its latest version's Markdown", async () => {
+    const site = await data.loadMarkdownSite(forgedRequest());
+    expect(site.link("/api/w")).toBe("/docs/api/w/2.0.md");
+    expect(site.link("/api/w/")).toBe("/docs/api/w/2.0.md");
+    expect(site.link("/api/w#m-x")).toBe("/docs/api/w/2.0.md");
+    expect(site.link("/api/w/2.0/")).toBe("/docs/api/w/2.0.md");
   });
 });

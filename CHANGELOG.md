@@ -36,7 +36,8 @@ and uses its section as the GitHub release notes.
   including the typed templates, the landing page, the blog and papers listings,
   archived versions, and every API reference page.
   Each page links it with `<link rel="alternate" type="text/markdown">`.
-  Links between pages point to the linked page's `.md` address when it has one.
+  Links between pages point to the linked page's `.md` address when it has one,
+  and a link to a versioned API's own path to its latest version's `.md` address.
   A build in which a page's Markdown cannot be written fails,
   naming the page and the cause.
   Template data of another shape than the template reads,

@@ -307,6 +307,56 @@ describe("markdownPages", () => {
   });
 });
 
+describe("markdownLink", () => {
+  const settings = markdownSettings({});
+  const pages = markdownPages(
+    settings,
+    catalog,
+    index({ "/guide": {}, "/off": { markdown: false } }),
+  );
+
+  it("names a page with Markdown itself", () => {
+    expect(pages.markdownLink("/guide")).toEqual({
+      path: "/guide",
+      api: false,
+    });
+    expect(pages.markdownLink("/guide/")).toEqual({
+      path: "/guide",
+      api: false,
+    });
+    expect(pages.markdownLink("/api/pkg")).toEqual({
+      path: "/api/pkg",
+      api: true,
+    });
+    expect(pages.markdownLink("/api/w/2.0/")).toEqual({
+      path: "/api/w/2.0",
+      api: true,
+    });
+  });
+
+  it("names the page an API path redirects to", () => {
+    expect(pages.markdownLink("/api/w")).toEqual({
+      path: "/api/w/2.0",
+      api: true,
+    });
+    expect(pages.markdownLink("/api/w/9.9")).toEqual({
+      path: "/api/w/2.0",
+      api: true,
+    });
+  });
+
+  it("names nothing for a page without Markdown", () => {
+    expect(pages.markdownLink("/off")).toBeNull();
+    expect(pages.markdownLink("/missing")).toBeNull();
+    const off = markdownPages(
+      markdownSettings({ DOCYARD_MARKDOWN_PAGES: "0" }),
+      catalog,
+      index({}),
+    );
+    expect(off.markdownLink("/api/w")).toBeNull();
+  });
+});
+
 describe("archivedPage", () => {
   const slugs = ["v1"];
 
