@@ -517,7 +517,7 @@
       "properties": {
         "root": {
           "type": "string",
-          "description": "A member's root: the root's repository in the [[api]] src form, such as git+https://github.com/org/site or git+https://github.com/org/site@v1#docs. #dir names the directory of the root's docyard.toml. docyard.lock pins the commit, and the member takes its design, bar, menu, and Docyard version from the root at that commit. Cannot be set with sites."
+          "description": "A member's root: the root's repository in the [[api]] src form, such as git+https://github.com/org/site or git+https://github.com/org/site@v1#docs. #dir names the directory of the root's docyard.toml. docyard.lock pins the commit, and the member takes its bar, menu, and Docyard version from the root at that commit, and site.design, site.favicon, site.sitemap, site.markdown_pages, site.llms, site.page_actions, and [legal.cookies] unless its own file sets them (or, for the design, it has a DESIGN.md). Cannot be set with sites."
         },
         "switcher": {
           "type": "boolean",

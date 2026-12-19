@@ -394,6 +394,17 @@ func (c *Config) validateSite(fail failer) {
 	}
 }
 
+// ValidateFamily reports the problems of the [family] table alone, with the
+// keys of [site] it is checked against. It serves a member, which reads only
+// these keys of its root's file.
+func (c *Config) ValidateFamily() error {
+	var problems []error
+	c.validateFamily(func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(format, args...))
+	})
+	return errors.Join(problems...)
+}
+
 // validateFamily checks the [family] table. A member names its root and
 // lists no sites; a root lists the members' addresses, which must lie below its
 // own. The command checks a member against its root's table when it reads it.

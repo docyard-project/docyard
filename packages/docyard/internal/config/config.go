@@ -232,7 +232,8 @@ type Site struct {
 	// whose commit docyard.lock pins), "none",
 	// or empty: the project's DESIGN.md if it has one, else the default preset.
 	// deps.Resolve replaces a git design with the absolute path of that file
-	// in the fetched tree.
+	// in the fetched tree, and family.Inherit gives a member that sets none
+	// its root's design.
 	Design string `toml:"design"`
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
 	Navigation string `toml:"navigation"`
@@ -555,10 +556,13 @@ var ReservedEnv = []string{
 	"NUXT_APP_BASE_URL",
 }
 
+// DefaultTitle is the site title of a file that sets none.
+const DefaultTitle = "Docs"
+
 func defaults() Config {
 	return Config{
 		Site: Site{
-			Title:   "Docs",
+			Title:   DefaultTitle,
 			Content: "docs",
 			Output:  "dist",
 			OGImage: OGImage{Template: "DocyardCard"},
@@ -692,7 +696,7 @@ func Resolve(src Source) (*Project, error) {
 	case src.ConfigPath != "":
 		path = abs(src.ConfigPath)
 	case root != "":
-		found, err := inDir(root)
+		found, err := FileIn(root)
 		if err != nil {
 			return nil, err
 		}
@@ -732,7 +736,7 @@ func Find(dir string) (string, error) {
 		return "", err
 	}
 	for current := start; ; current = filepath.Dir(current) {
-		found, err := inDir(current)
+		found, err := FileIn(current)
 		if err != nil || found != "" {
 			return found, err
 		}
@@ -742,7 +746,9 @@ func Find(dir string) (string, error) {
 	}
 }
 
-func inDir(dir string) (string, error) {
+// FileIn returns the configuration file in dir, or "" when dir has none.
+// A directory holding more than one of Filenames is an error.
+func FileIn(dir string) (string, error) {
 	var found []string
 	for _, name := range Filenames {
 		path := filepath.Join(dir, name)

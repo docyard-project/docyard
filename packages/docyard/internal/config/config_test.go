@@ -765,6 +765,9 @@ func TestIsSetSeesWhatTheFileWritesNotWhatItMeans(t *testing.T) {
 
 func TestNormalizeSiteURL(t *testing.T) {
 	for in, want := range map[string]string{
+		"https://a.io":                          "https://a.io/",
+		"https://a.io/x":                        "https://a.io/x/",
+		"https://a.io/x/?q#f":                   "https://a.io/x/",
 		"https://docs.khws.io":                  "https://docs.khws.io/",
 		"https://docs.khws.io/":                 "https://docs.khws.io/",
 		"https://docs.khws.io/laco":             "https://docs.khws.io/laco/",

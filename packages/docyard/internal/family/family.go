@@ -1,0 +1,388 @@
+// Package family reads the root of a family of sites and applies to a member
+// what it takes from its root: the design, the favicon, the cookie policy, the
+// site switches, the bar, and the menu.
+//
+// A member reads only those keys and [family] from its root's file, so a root
+// on a newer Docyard does not break a member over a key the member does not
+// use; [family] itself is read strictly.
+package family
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/BurntSushi/toml"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
+	"github.com/docyard-project/docyard/packages/docyard/internal/site"
+)
+
+// Root is what a member reads from its root's docyard.toml: the inherited
+// keys and [family], nothing else.
+type Root struct {
+	// Dir is the directory holding the root's docyard.toml.
+	Dir string
+	// File is the root's docyard.toml (or .docyard.toml).
+	File string
+
+	Title, URL, Assets, Design, Favicon string
+	// The site switches; each is nil when the root's file leaves it out.
+	Sitemap, MarkdownPages, LLMs, PageActions *bool
+	// Cookies is nil when the file sets no [legal.cookies].
+	Cookies *config.LegalCookies
+	Family  config.Family
+	// Lock is the root's docyard.lock, or nil when it has none.
+	Lock *lock.File
+}
+
+// rootFile holds the keys a member reads from its root's file.
+type rootFile struct {
+	Site struct {
+		Title         string `toml:"title"`
+		URL           string `toml:"url"`
+		Assets        string `toml:"assets"`
+		Design        string `toml:"design"`
+		Favicon       string `toml:"favicon"`
+		Sitemap       *bool  `toml:"sitemap"`
+		MarkdownPages *bool  `toml:"markdown_pages"`
+		LLMs          *bool  `toml:"llms"`
+		PageActions   *bool  `toml:"page_actions"`
+	} `toml:"site"`
+	Legal struct {
+		Cookies *config.LegalCookies `toml:"cookies"`
+	} `toml:"legal"`
+	Family *config.Family `toml:"family"`
+}
+
+// presets lists the built-in designs once.
+var presets = sync.OnceValues(site.Presets)
+
+// ReadRoot reads the root's docyard.toml in the directory sub (a slash path,
+// "" for the top) of the repository tree top. It fails when [family] has a
+// key this Docyard does not know or breaks a rule of a root's table, when the
+// file names a root of its own or lists no sites, and when the root's design
+// or favicon lies outside top, symbolic links followed. It reads the
+// docyard.lock beside the file when there is one.
+func ReadRoot(top, sub string) (*Root, error) {
+	top, err := filepath.Abs(top)
+	if err != nil {
+		return nil, err
+	}
+	rel := filepath.FromSlash(sub)
+	if rel == "" {
+		rel = "."
+	}
+	if !filepath.IsLocal(rel) {
+		return nil, fmt.Errorf("#%s: the root's directory leaves its repository", sub)
+	}
+	dir := filepath.Join(top, rel)
+	file, err := config.FileIn(dir)
+	if err != nil {
+		return nil, err
+	}
+	if file == "" {
+		return nil, fmt.Errorf("no %s in %s", config.Filenames[0], dir)
+	}
+
+	var raw rootFile
+	raw.Site.Title = config.DefaultTitle
+	meta, err := toml.DecodeFile(file, &raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	var unknown []string
+	for _, k := range meta.Undecoded() {
+		if k[0] == "family" {
+			unknown = append(unknown, k.String())
+		}
+	}
+	if len(unknown) > 0 {
+		sort.Strings(unknown)
+		return nil, fmt.Errorf("%s: unknown keys: %s", file, strings.Join(unknown, ", "))
+	}
+
+	f := raw.Family
+	switch {
+	case f.IsMember():
+		return nil, fmt.Errorf("%s: the root names a root of its own (family.root); families do not nest", file)
+	case f == nil || len(f.Sites) == 0:
+		return nil, fmt.Errorf("%s: the root lists no [[family.sites]], so it has no members", file)
+	}
+	c := &config.Config{Site: config.Site{URL: raw.Site.URL, Design: raw.Site.Design}, Family: f}
+	if err := c.ValidateFamily(); err != nil {
+		return nil, fmt.Errorf("%s:\n%w", file, err)
+	}
+
+	r := &Root{
+		Dir:           dir,
+		File:          file,
+		Title:         raw.Site.Title,
+		URL:           raw.Site.URL,
+		Assets:        raw.Site.Assets,
+		Design:        raw.Site.Design,
+		Favicon:       raw.Site.Favicon,
+		Sitemap:       raw.Site.Sitemap,
+		MarkdownPages: raw.Site.MarkdownPages,
+		LLMs:          raw.Site.LLMs,
+		PageActions:   raw.Site.PageActions,
+		Cookies:       raw.Legal.Cookies,
+		Family:        *f,
+	}
+	if err := r.checkFiles(top); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+
+	r.Lock, err = lock.Read(filepath.Join(dir, lock.FileName))
+	if errors.Is(err, fs.ErrNotExist) {
+		r.Lock, err = nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// checkFiles fails when the root's design or favicon lies outside top.
+// A design path must name a file; a favicon file may be missing.
+func (r *Root) checkFiles(top string) error {
+	design, err := r.design()
+	if err != nil {
+		return err
+	}
+	switch {
+	case r.Design == "" && design != "":
+		if _, err := inside(top, design); err != nil {
+			return named("DESIGN.md", err)
+		}
+	case filepath.IsAbs(design):
+		name := fmt.Sprintf("site.design: %q", r.Design)
+		if absolute(r.Design) {
+			return named(name, errLeaves)
+		}
+		found, err := inside(top, design)
+		if err != nil {
+			return named(name, err)
+		}
+		if !found {
+			return fmt.Errorf("%s is not a file in the root's repository", name)
+		}
+	}
+	if file := r.faviconFile(); file != "" {
+		name := fmt.Sprintf("site.favicon: %q", r.Favicon)
+		if absolute(r.Assets) {
+			return named(name, errLeaves)
+		}
+		if _, err := inside(top, file); err != nil {
+			return named(name, err)
+		}
+	}
+	return nil
+}
+
+var errLeaves = errors.New("leaves the root's repository")
+
+// named puts name before err: "<name> leaves the root's repository", or
+// "<name>: <err>".
+func named(name string, err error) error {
+	if errors.Is(err, errLeaves) {
+		return fmt.Errorf("%s %w", name, err)
+	}
+	return fmt.Errorf("%s: %w", name, err)
+}
+
+// absolute reports whether a path the root's file gives is absolute, also
+// when it is written with a leading slash on Windows.
+func absolute(path string) bool {
+	return filepath.IsAbs(path) || strings.HasPrefix(path, "/") || strings.HasPrefix(path, `\`)
+}
+
+// inside fails when file lies outside top, before or after following
+// symbolic links, and reports whether it is a file that exists.
+func inside(top, file string) (found bool, err error) {
+	within := func(top, file string) bool {
+		rel, err := filepath.Rel(top, file)
+		return err == nil && filepath.IsLocal(rel)
+	}
+	if !within(top, file) {
+		return false, errLeaves
+	}
+	real, err := filepath.EvalSymlinks(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	realTop, err := filepath.EvalSymlinks(top)
+	if err != nil {
+		return false, err
+	}
+	if !within(realTop, real) {
+		return false, errLeaves
+	}
+	info, err := os.Stat(real)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsRegular(), nil
+}
+
+// design is the root's design as a member uses it: a preset or "none" as
+// written, a path as the absolute path below r.Dir, and no design as the
+// DESIGN.md in r.Dir when there is one, else "".
+func (r *Root) design() (string, error) {
+	switch d := r.Design; d {
+	case "":
+		own := filepath.Join(r.Dir, "DESIGN.md")
+		if exists(own) {
+			return own, nil
+		}
+		return "", nil
+	case "none":
+		return d, nil
+	}
+	names, err := presets()
+	if err != nil {
+		return "", err
+	}
+	if slices.Contains(names, r.Design) {
+		return r.Design, nil
+	}
+	return filepath.Join(r.Dir, filepath.FromSlash(r.Design)), nil
+}
+
+// faviconFile is where the root's favicon would be in its assets, or ""
+// when the root has no assets or the favicon is an address elsewhere.
+func (r *Root) faviconFile() string {
+	if r.Favicon == "" || r.Assets == "" || strings.Contains(r.Favicon, "://") {
+		return ""
+	}
+	return filepath.Join(r.Dir, filepath.FromSlash(r.Assets), filepath.FromSlash(strings.TrimPrefix(r.Favicon, "/")))
+}
+
+// Own is a root's view of its own [family] table; nil for a member or a
+// site without [family].
+func Own(c *config.Config) *config.FamilyView {
+	f := c.Family
+	if !f.IsRoot() {
+		return nil
+	}
+	return &config.FamilyView{
+		RootTitle: c.Site.Title,
+		RootURL:   config.NormalizeSiteURL(c.Site.URL),
+		Switcher:  f.Switcher != nil && *f.Switcher,
+		Bar:       f.Bar,
+		Sites:     normalized(f.Sites),
+	}
+}
+
+// normalized copies sites with each address in its compared form, which
+// ends in "/".
+func normalized(sites []config.FamilySite) []config.FamilySite {
+	out := slices.Clone(sites)
+	for i := range out {
+		out[i].URL = config.NormalizeSiteURL(out[i].URL)
+	}
+	return out
+}
+
+// Inherit applies the root to the member p and sets p.Family to the
+// member's view of the family. It returns the keys the root supplied, in a
+// fixed order. A key the member's file sets is the member's own and is left
+// alone, and so is the design of a member with a DESIGN.md at its root.
+// It fails, changing nothing, when the member's site.url is not among the
+// root's sites, or when the member replaces a bar the root does not have.
+func Inherit(p *config.Project, r *Root) ([]string, error) {
+	c := p.Config
+	if !c.Family.IsMember() {
+		return nil, errors.New("family.root: the site names no root to inherit from")
+	}
+	src := c.Family.Root
+	own := config.NormalizeSiteURL(c.Site.URL)
+	if !slices.ContainsFunc(r.Family.Sites, func(s config.FamilySite) bool {
+		return config.NormalizeSiteURL(s.URL) == own
+	}) {
+		return nil, fmt.Errorf("site.url: %s is not among the [[family.sites]] of %s; "+
+			"add it to the root's docyard.toml, push it, and run docyard update family", c.Site.URL, src)
+	}
+	if c.Family.Bar != nil && r.Family.Bar == nil {
+		return nil, fmt.Errorf("family.bar: %s has no bar to replace", src)
+	}
+
+	design := ""
+	if !c.IsSet("site.design") && !exists(filepath.Join(p.Root, "DESIGN.md")) {
+		var err error
+		if design, err = r.design(); err != nil {
+			return nil, err
+		}
+	}
+
+	view := &config.FamilyView{
+		RootTitle: r.Title,
+		RootURL:   config.NormalizeSiteURL(r.URL),
+		Sites:     normalized(r.Family.Sites),
+		Member:    true,
+	}
+	if c.Family.Bar != nil {
+		view.Bar = c.Family.Bar
+	} else if r.Family.Bar != nil {
+		bar := *r.Family.Bar
+		view.Bar, view.BarInherited = &bar, true
+	}
+	menuOff := c.Family.Switcher != nil && !*c.Family.Switcher
+	view.Switcher = r.Family.Switcher != nil && *r.Family.Switcher && !menuOff
+	view.MenuInherited = view.Switcher
+
+	var keys []string
+	if design != "" {
+		c.Site.Design = design
+		keys = append(keys, "site.design")
+	}
+	if !c.IsSet("site.favicon") && r.Favicon != "" {
+		c.Site.Favicon = r.Favicon
+		keys = append(keys, "site.favicon")
+		if file := r.faviconFile(); file != "" && isFile(file) {
+			view.Favicon = &config.InheritedFile{Public: "/" + strings.TrimPrefix(r.Favicon, "/"), Source: file}
+		}
+	}
+	for _, s := range []struct {
+		key  string
+		root *bool
+		own  **bool
+	}{
+		{"site.sitemap", r.Sitemap, &c.Site.Sitemap},
+		{"site.markdown_pages", r.MarkdownPages, &c.Site.MarkdownPages},
+		{"site.llms", r.LLMs, &c.Site.LLMs},
+		{"site.page_actions", r.PageActions, &c.Site.PageActions},
+	} {
+		if s.root != nil && !c.IsSet(s.key) {
+			v := *s.root
+			*s.own = &v
+			keys = append(keys, s.key)
+		}
+	}
+	if !c.IsSet("legal.cookies") && r.Cookies != nil {
+		c.Legal.Cookies = *r.Cookies
+		keys = append(keys, "legal.cookies")
+	}
+	p.Family = view
+	return keys, nil
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}

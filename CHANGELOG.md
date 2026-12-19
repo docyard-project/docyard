@@ -201,6 +201,28 @@ and uses its section as the GitHub release notes.
   and the settings it supplies.
   `docyard deploy --no-build` checks the lock but reads no design,
   so a job that only publishes needs no access to the design's repository.
+- Sites can form a family:
+  a root site and member sites below its address,
+  such as the project sites of a GitHub organization below its Pages site.
+  The root's `[family]` table lists the members in `[[family.sites]]`,
+  sets the bar above the header in `[family.bar]`,
+  and turns on the menu of sites with `switcher = true`;
+  a member names the root's Git repository in `family.root`.
+  A member takes from the root's `docyard.toml`
+  `site.design` (with the `extra.css` beside it), `site.favicon`, `legal.cookies`,
+  `site.sitemap`, `site.markdown_pages`, `site.llms`, and `site.page_actions`,
+  each only when its own `docyard.toml` leaves the key out,
+  and the design only when it has no `DESIGN.md` of its own.
+  It also takes the bar and the menu;
+  its own `[family.bar]` replaces the bar's contents,
+  and `switcher = false` turns the menu off.
+  A member reads no other key of the root's file,
+  so a root on a newer Docyard does not break it,
+  but an unknown key in the root's `[family]` is an error.
+  A member whose `site.url` is not among the root's sites fails
+  and says to add it to the root.
+  Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
+  without user information, a query, or a fragment.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.
