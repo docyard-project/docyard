@@ -106,6 +106,32 @@ describe("Markdown middleware", () => {
     expect(body).toBe("Not found: /guide.md\n");
   });
 
+  // A cause such as a missing database fails every request alike, so the
+  // log names it once for each kind of read, not once per request.
+  it("warns once for each kind of failed read", async () => {
+    vi.resetModules();
+    const { default: fresh } =
+      await import("../../modules/runtime/server/markdown/middleware");
+    const call = (event: unknown) =>
+      (fresh as unknown as (event: unknown) => Promise<unknown>)(event);
+    const warn = vi.mocked(console.warn);
+    warn.mockClear();
+    state.target = { kind: "content", path: "/guide" };
+    state.queryError = new Error("no such table: _content_content");
+    await call(request("/guide.md").event);
+    await call(request("/guide.md").event);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain("the page /guide");
+    state.queryError = null;
+    state.contextError = new Error("no such table: _content_content");
+    await call(request("/guide.md").event);
+    await call(request("/guide.md").event);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[1]![0])).toContain(
+      "the context of the page /guide",
+    );
+  });
+
   it("answers a page's Markdown", async () => {
     state.target = { kind: "content", path: "/guide" };
     const { event, res, headers } = request("/guide.md");

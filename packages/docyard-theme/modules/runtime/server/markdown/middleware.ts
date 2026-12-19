@@ -72,17 +72,26 @@ export default defineEventHandler(async (event) => {
 // is caught; a failing conversion is a server error.
 const UNREADABLE = Symbol("unreadable");
 
+// The kinds of read that have failed. Each is warned about once per process,
+// as loadMarkdownSite does, since a cause such as a missing database fails
+// every request alike.
+const warned = new Set<string>();
+
 async function read<T>(
   load: Promise<T>,
+  kind: "page" | "context",
   path: string,
 ): Promise<T | typeof UNREADABLE> {
   try {
     return await load;
   } catch (err) {
-    console.warn(
-      `[docyard] the page ${path} could not be read, so its Markdown address answers 404:`,
-      err,
-    );
+    if (!warned.has(kind)) {
+      warned.add(kind);
+      console.warn(
+        `[docyard] the ${kind === "page" ? "page" : "context of the page"} ${path} could not be read, so its Markdown address answers 404 (later failures of this kind are not logged):`,
+        err,
+      );
+    }
     return UNREADABLE;
   }
 }
@@ -102,9 +111,17 @@ async function render(
     case "content": {
       const entry = site.pages.page(target.path);
       if (!entry) return null;
-      const stored = await read(loadPage(event, entry.path), entry.path);
+      const stored = await read(
+        loadPage(event, entry.path),
+        "page",
+        entry.path,
+      );
       if (!stored || stored === UNREADABLE) return null;
-      const ctx = await read(buildPageContext(event, site, stored), entry.path);
+      const ctx = await read(
+        buildPageContext(event, site, stored),
+        "context",
+        entry.path,
+      );
       if (ctx === UNREADABLE) return null;
       return { markdown: pageToMarkdown(stored, ctx), htmlPath: target.path };
     }
@@ -148,13 +165,15 @@ async function renderApi(
   const index = await loadApiIndex(event, mount);
   const view = index ? buildApiView(index, route.slug) : null;
   if (view?.notFound) return null;
-  // The page index tells whether there is a hand-written page, so a site
-  // whose content cannot be read still answers its API pages.
+  // The page index tells whether there is a hand-written page. A site whose
+  // content cannot be read has an empty index, so it still answers its API
+  // pages, without a hand-written part. A listed hand-written page that
+  // cannot be read makes the address answer 404, as a content page would.
   const listed = showsContentPage(route, view)
     ? site.pages.page(apiContentPath(route.path))
     : undefined;
   const written = listed
-    ? await read(loadPage(event, listed.path), listed.path)
+    ? await read(loadPage(event, listed.path), "page", listed.path)
     : null;
   if (written === UNREADABLE) return null;
 
@@ -162,13 +181,17 @@ async function renderApi(
   // with `markdown: false` (markdownPages).
   if (!index) {
     if (!written) return null;
-    const ctx = await read(buildPageContext(event, site, written), route.path);
+    const ctx = await read(
+      buildPageContext(event, site, written),
+      "context",
+      route.path,
+    );
     if (ctx === UNREADABLE) return null;
     return { markdown: pageToMarkdown(written, ctx), htmlPath: route.path };
   }
 
   const ctx = written?.body
-    ? await read(buildPageContext(event, site, written), route.path)
+    ? await read(buildPageContext(event, site, written), "context", route.path)
     : null;
   if (ctx === UNREADABLE) return null;
   const content =
