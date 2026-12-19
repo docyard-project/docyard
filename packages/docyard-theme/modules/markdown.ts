@@ -56,10 +56,11 @@ export default defineNuxtModule({
   meta: { name: "docyard-markdown" },
   setup(_options, nuxt) {
     // nuxt-llms read its settings from an `llms` block; the theme writes the
-    // files itself.
+    // files itself. Only an application of its own has a nuxt.config to set
+    // the block in, and its title and description come from its app config.
     if ((nuxt.options as { llms?: unknown }).llms !== undefined) {
       throw new Error(
-        "[docyard:theme] the llms option is not used: the theme writes llms.txt from site.title and site.description; remove the llms block from nuxt.config",
+        "[docyard:theme] the llms option is not used: the theme writes llms.txt from docyard.name and docyard.description in the app config; remove the llms block from nuxt.config",
       );
     }
     const { resolve } = createResolver(import.meta.url);

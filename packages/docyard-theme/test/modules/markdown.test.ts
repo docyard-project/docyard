@@ -226,7 +226,7 @@ describe("the Markdown module", () => {
       "remove the llms block",
     );
     expect(() => setup({ llms: { domain: "x" } })).toThrow(
-      "[docyard:theme] the llms option is not used: the theme writes llms.txt from site.title and site.description; remove the llms block from nuxt.config",
+      "[docyard:theme] the llms option is not used: the theme writes llms.txt from docyard.name and docyard.description in the app config; remove the llms block from nuxt.config",
     );
   });
 
