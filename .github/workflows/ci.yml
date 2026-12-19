@@ -348,6 +348,7 @@ jobs:
           - hybrid-node
           - ssr-node
           - hybrid-pages
+          - hybrid-pages-below
           - hybrid-workers
           - static-workers
           - ssr-pages-d1
