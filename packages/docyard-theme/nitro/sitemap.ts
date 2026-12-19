@@ -83,8 +83,8 @@ export function sitemapOptions(env: Env): SitemapOptions {
     // The module keeps its own default `/_**`: Nuxt merges module options over
     // the defaults with defu, which concatenates arrays. The last rule keeps
     // the Markdown version of a page (`<page>.md`) out of the sitemap. The
-    // prerender source already drops `.md` routes; the rule keeps every
-    // source honest.
+    // prerender source already drops `.md` routes; the rule keeps the
+    // exclusion independent of which sources are enabled.
     exclude: [
       ...versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
         `/${slug}`,
