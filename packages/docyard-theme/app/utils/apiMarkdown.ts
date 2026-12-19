@@ -1,5 +1,5 @@
 import { docyardLinkId } from "./apiId";
-import { apiIdHref, type ApiMount } from "./apiRoute";
+import { apiLinkHref, type ApiMount } from "./apiRoute";
 
 /**
  * The one path generated API prose takes to the screen.
@@ -83,9 +83,11 @@ const SAFE_SCHEMES = new Set(["http", "https", "mailto"]);
 
 /**
  * The URL a link in API prose points to, or null when it must not be a link.
- * `docyard:<id>` becomes the item's page in the API at `mount`; web and mail
- * URLs and in-page fragments stay; anything else (including `javascript:`,
- * `data:`, and relative paths) is dropped.
+ * `docyard:<id>` becomes the item's page in the API at `mount` (apiLinkHref;
+ * a fragment of the link is kept unless it leads to the item's card on
+ * another page instead); web and mail URLs and in-page fragments stay;
+ * anything else (including `javascript:`, `data:`, and relative paths) is
+ * dropped.
  */
 export function resolveProseHref(href: string, mount: ApiMount): string | null {
   const compact = href.replace(/[\p{Cc}\s]/gu, "");
@@ -98,7 +100,8 @@ export function resolveProseHref(href: string, mount: ApiMount): string | null {
     const hash = compact.includes("#")
       ? compact.slice(compact.indexOf("#"))
       : "";
-    return apiIdHref(mount, id) + hash;
+    const target = apiLinkHref(mount, id);
+    return target.includes("#") ? target : target + hash;
   }
   if (scheme !== undefined)
     return SAFE_SCHEMES.has(scheme) ? href.trim() : null;

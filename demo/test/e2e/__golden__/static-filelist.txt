@@ -32,6 +32,9 @@ api/docyard-demo-ts/ElementOf.md
 api/docyard-demo-ts/ElementOf/_payload.json
 api/docyard-demo-ts/JsonObject.html
 api/docyard-demo-ts/JsonObject.md
+api/docyard-demo-ts/JsonObject/[key: string].html
+api/docyard-demo-ts/JsonObject/[key: string].md
+api/docyard-demo-ts/JsonObject/[key: string]/_payload.json
 api/docyard-demo-ts/JsonObject/_payload.json
 api/docyard-demo-ts/JsonValue.html
 api/docyard-demo-ts/JsonValue.md

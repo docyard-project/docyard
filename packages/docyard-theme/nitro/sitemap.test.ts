@@ -112,6 +112,24 @@ describe("withAssetSpelling", () => {
     );
   });
 
+  // The route of a page with an index signature spells its ":" as itself
+  // (see prerenderRoute), and so does the module's address of that page.
+  it("escapes the other reserved characters encodePath keeps", () => {
+    expect(
+      withAssetSpelling(
+        loc("https://example.org:8080/api/pkg/J/%5Bkey:%20string%5D"),
+      ),
+    ).toBe(loc("https://example.org:8080/api/pkg/J/%5Bkey%3A%20string%5D"));
+    expect(
+      withAssetSpelling(loc("https://example.org/api/pkg/a,b;c=d@e")),
+    ).toBe(loc("https://example.org/api/pkg/a%2Cb%3Bc%3Dd%40e"));
+  });
+
+  it("keeps an XML character reference", () => {
+    const xml = loc("https://example.org/api/pkg/a&amp;b&#38;c&#x26;d");
+    expect(withAssetSpelling(xml)).toBe(xml);
+  });
+
   it("leaves the characters encodeURIComponent keeps, and the rest of the file", () => {
     const xml = [
       "<urlset>",
@@ -377,12 +395,12 @@ describe("pageEntries", () => {
     expect(routes.sort()).toEqual([...CONTENT_ROBOTS_ROUTES].sort());
   });
 
-  // An API path keeps the escapes of its id ("%3A" is part of the name), so
+  // An API path keeps the escapes of its id ("%26" is part of the name), so
   // the sitemap module must not encode it again; a non-ASCII character is
   // still encoded here.
   it("keeps API paths as escaped and encodes the rest", () => {
-    expect(pageEntries([], ["/api/pkg/f%3Ag", "/api/pkg/über"], [])).toEqual([
-      { loc: "/api/pkg/f%3Ag", _encoded: true },
+    expect(pageEntries([], ["/api/pkg/f%26g", "/api/pkg/über"], [])).toEqual([
+      { loc: "/api/pkg/f%26g", _encoded: true },
       { loc: "/api/pkg/%C3%BCber", _encoded: true },
     ]);
   });
@@ -399,6 +417,11 @@ describe("pageEntries", () => {
       ["/api/pkg/%24", "/api/pkg/$"],
       ["/api/pkg/a%24b~2", "/api/pkg/a$b~2"],
       ["/api/pkg/a%7Cb", "/api/pkg/a|b"],
+      [
+        "/api/pkg/Queue/%5Bkey%3A%20string%5D",
+        "/api/pkg/Queue/%5Bkey:%20string%5D",
+      ],
+      ["/api/pkg/a%2Cb%3Bc%3Dd%40e", "/api/pkg/a,b;c=d@e"],
       ["/api/pkg/index/", "/api/pkg/index/"],
     ];
     for (const [path, loc] of cases) {
@@ -406,11 +429,11 @@ describe("pageEntries", () => {
     }
   });
 
-  // These escapes come out of a prerendered route unchanged, or belong to a
-  // page that is never prerendered ("%3A", "%2E", "%7E").
+  // These escapes come out of a prerendered route unchanged ("%26", "%2B"),
+  // or belong to a page that is never prerendered ("%2E", "%7E").
   it("keeps every other escape", () => {
     for (const path of [
-      "/api/pkg/Queue/%5Bkey%3A%20string%5D",
+      "/api/pkg/a%26b%2Bc",
       "/api/pkg/a%3Cb%3E",
       "/api/pkg/%7Edrop",
       "/api/pkg/Queue/a%7Eb",

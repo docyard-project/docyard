@@ -4,7 +4,12 @@ import type {
   DocyardKind,
 } from "../types/docyard-api";
 import { idSlug } from "./apiId";
-import { apiIndexHref, apiRoot, apiSlugHref, type ApiMount } from "./apiRoute";
+import {
+  apiIndexHref,
+  apiRoot,
+  apiSlugLinkHref,
+  type ApiMount,
+} from "./apiRoute";
 
 /**
  * Sidebar tree of one API, as flat rows to keep the page payload small:
@@ -86,7 +91,9 @@ export function nestApiTree(
   const stack: ApiNavNode[] = [root];
   for (const [depth, name, slug] of rows) {
     const path =
-      slug === "" ? apiIndexHref(mount) : apiSlugHref(mount, slug.split("/"));
+      slug === ""
+        ? apiIndexHref(mount)
+        : apiSlugLinkHref(mount, slug.split("/"));
     const node: ApiNavNode = { title: name, path, code: true };
     // A row deeper than its predecessor's children opens a group.
     const parent = stack[Math.min(depth, stack.length - 1)]!;

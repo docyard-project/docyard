@@ -3,13 +3,16 @@ import {
   apiFileUrl,
   apiIdHref,
   apiIndexHref,
+  apiLinkHref,
   apiRoot,
   apiSlugHref,
+  apiSlugLinkHref,
   apiContentPath,
   apiRedirect,
   canonicalUrl,
   missingItemRedirect,
   parseApiRoute,
+  prerenderRoute,
   showsContentPage,
   versionCanonicalPath,
   versionLabel,
@@ -609,5 +612,107 @@ describe("canonicalUrl", () => {
   it("is absent without a site url", () => {
     expect(canonicalUrl("", "/pets/", "/api/pkg")).toBeNull();
     expect(canonicalUrl(undefined, "/", "/api/pkg")).toBeNull();
+  });
+});
+
+describe("prerenderRoute", () => {
+  // Nitro's prerenderer decodes a route with decodeURI, requests encodeURI
+  // of that, and writes the response to the file named by the decoded
+  // route. A static host serves that file at the address whose segments
+  // decodeURIComponent turns into the file's name.
+  const prerender = (address: string) => {
+    const route = prerenderRoute(address);
+    if (route === null) return null;
+    const decoded = decodeURI(route);
+    return { requested: encodeURI(decoded), file: decoded };
+  };
+  const served = (address: string) =>
+    address.split("/").map(decodeURIComponent).join("/");
+
+  it("spells the escapes a request path may hold as characters", () => {
+    expect(prerenderRoute("/api/pkg/JsonObject/%5Bkey%3A%20string%5D")).toBe(
+      "/api/pkg/JsonObject/%5Bkey:%20string%5D",
+    );
+    expect(prerenderRoute("/api/pkg/a%24%26%2B%2C%3A%3B%3D%40b")).toBe(
+      "/api/pkg/a$&+,:;=@b",
+    );
+    expect(prerenderRoute("/api/pkg/a%3a%3b")).toBe("/api/pkg/a:;");
+    expect(prerenderRoute("/api/pkg/()")).toBe("/api/pkg/()");
+    expect(prerenderRoute("/api/pkg/100%25")).toBe("/api/pkg/100%25");
+    expect(prerenderRoute("/api/pkg/v2.0/")).toBe("/api/pkg/v2.0/");
+  });
+
+  it("has the prerenderer request the page and write the file served at its address", () => {
+    for (const address of [
+      "/api/pkg/JsonObject/%5Bkey%3A%20string%5D",
+      "/api/pkg/a%26b",
+      "/api/pkg/a%2Bb%2Cc%3Bd%3De%40f",
+      "/api/pkg/total%24",
+      "/api/pkg/find%20pets%3Call%3E",
+      "/api/pkg/count(pets)",
+      "/api/pkg/100%25",
+      "/api/pkg/caf%C3%A9",
+    ]) {
+      const run = prerender(address)!;
+      // The page reads the request as the item of the address, without a
+      // redirect.
+      const asked = parse(run.requested)!;
+      expect(asked.canonical, address).toBe(true);
+      expect(asked.slug, address).toEqual(parse(address)!.slug);
+      expect(run.file, address).toBe(served(address));
+    }
+  });
+
+  // A "#" or "?" ends the path, a "/" separates segments, a "." splits one
+  // (the dotted form), and a "~" starts a tag suffix.
+  it("gives no route for a page whose address no route can carry", () => {
+    for (const segment of [
+      "%5BSymbol%2Eiterator%5D",
+      "a%2eb",
+      "a%7Eb",
+      "a%23b",
+      "a%3Fb",
+      "a%2Fb",
+    ]) {
+      expect(prerenderRoute(`/api/pkg/Queue/${segment}`), segment).toBeNull();
+    }
+  });
+});
+
+describe("apiLinkHref", () => {
+  // No build has a page for an item whose name holds a character no route
+  // can carry: the prerenderer cannot request it, and a server's router
+  // gives the page the name with the escape decoded.
+  it("links an item without a page to its card on its parent's page", () => {
+    expect(apiLinkHref(plain, "pkg.Iterable.%5BSymbol%2Eiterator%5D")).toBe(
+      "/api/pkg/Iterable#m-_5BSymbol_2Eiterator_5D",
+    );
+    expect(apiLinkHref(v20, "pkg.a%7Eb")).toBe("/api/pkg/v2.0/#m-a_7Eb");
+    expect(apiLinkHref(past, "pkg.a%2Fb~2")).toBe("/v1.0/api/pkg#m-a_2Fb~2");
+    expect(apiLinkHref(plain, "pkg.C.a%3Fb")).toBe("/api/pkg/C#m-a_3Fb");
+  });
+
+  // The items below it have no page either; the link leads to the card of
+  // the first item on the way that has none.
+  it("links an item below such an item to that item's card", () => {
+    expect(apiLinkHref(plain, "pkg.a%2Eb.C.d")).toBe("/api/pkg#m-a_2Eb");
+    expect(apiSlugLinkHref(plain, ["A", "b%23c", "d"])).toBe(
+      "/api/pkg/A#m-b_23c",
+    );
+  });
+
+  it("links every other item to its own page", () => {
+    for (const id of [
+      "pkg.JsonObject.%5Bkey%3A%20string%5D",
+      "pkg.a%26b",
+      "pkg.total%24",
+      "pkg.%28%29",
+      "pkg.index",
+      "pkg.point~macro",
+      "pkg",
+    ]) {
+      expect(apiLinkHref(plain, id), id).toBe(apiIdHref(plain, id));
+      expect(apiLinkHref(v20, id), id).toBe(apiIdHref(v20, id));
+    }
   });
 });

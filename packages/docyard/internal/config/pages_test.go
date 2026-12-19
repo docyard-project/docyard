@@ -104,7 +104,9 @@ func TestContentAddressesMatchTheDemoBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	built := map[string]bool{}
-	for _, file := range strings.Fields(string(golden)) {
+	// One file per line: a file name may hold a space, such as the page of
+	// a TypeScript index signature ("[key: string].html").
+	for _, file := range strings.Split(strings.TrimSpace(string(golden)), "\n") {
 		if address, ok := strings.CutSuffix(file, ".html"); ok && !strings.HasPrefix(address, "api/") {
 			built["/"+address] = true
 		}

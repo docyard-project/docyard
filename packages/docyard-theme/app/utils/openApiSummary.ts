@@ -3,7 +3,7 @@ import type {
   DocyardHttpMethod,
   DocyardSecurityScheme,
 } from "../types/docyard-api";
-import { apiIdHref, type ApiMount } from "./apiRoute";
+import { apiLinkHref, type ApiMount } from "./apiRoute";
 
 /** One operation in the server-rendered summary. */
 export interface OpenApiOperationRow {
@@ -141,7 +141,7 @@ export function buildOpenApiOverview(
               group.name || undefined,
             ),
         webhook,
-        href: apiIdHref(mount, item.id),
+        href: apiLinkHref(mount, item.id),
       };
       if (item.http.operationId) row.operationId = item.http.operationId;
       if (item.summary) row.summary = item.summary;

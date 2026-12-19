@@ -35,7 +35,7 @@ import { resolveProseHref } from "../../app/utils/apiMarkdown";
 import { paramBadges, paramName } from "../../app/utils/apiParams";
 import { linkifyTypeText, unlinkedSee } from "../../app/utils/apiRefs";
 import {
-  apiIdHref,
+  apiLinkHref,
   type ApiMount,
   type ApiVersions,
   versionLabel,
@@ -423,7 +423,7 @@ function itemLine(
       `inherited from ${code(qualifiedName(w.file, names.slice(-2)))}`,
     );
   }
-  let line = `- [${escapeText(name)}](${destination(w.link(apiIdHref(w.mount, m.id)))})`;
+  let line = `- [${escapeText(name)}](${destination(w.link(apiLinkHref(w.mount, m.id)))})`;
   if (badges.length > 0) line += ` (${badges.join(", ")})`;
   if (m.summary) line += `: ${inline(prose(w, m.summary))}`;
   return line;
@@ -541,7 +541,7 @@ function seeList(w: Writer, links: readonly DocyardRef[]): string {
   return links
     .map((ref) => {
       if (ref.id) {
-        const href = destination(w.link(apiIdHref(w.mount, ref.id)));
+        const href = destination(w.link(apiLinkHref(w.mount, ref.id)));
         return `- [${code(ref.text)}](${href})`;
       }
       if (ref.url) {
@@ -636,7 +636,7 @@ function operationGroup(
 
 // A link to a documented item, labeled with its path below the root.
 function itemLink(w: Writer, id: string): string {
-  const href = destination(w.link(apiIdHref(w.mount, id)));
+  const href = destination(w.link(apiLinkHref(w.mount, id)));
   return `[${code(belowRoot(w, id))}](${href})`;
 }
 
@@ -658,7 +658,7 @@ function typeText(
   return linkifyTypeText(type, all)
     .map((part) => {
       const href = part.id
-        ? w.link(apiIdHref(w.mount, part.id))
+        ? w.link(apiLinkHref(w.mount, part.id))
         : (part.url ?? null);
       return href === null
         ? code(part.text)

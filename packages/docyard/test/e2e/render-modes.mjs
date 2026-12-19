@@ -47,6 +47,19 @@ const SOCIAL_IMAGES_ON_REQUEST = [...SOCIAL_IMAGES, "/direct"];
 const ESCAPED = "/api/pets/default/find%20pets%3Call%3E";
 const PARENTHESES = "/api/pets/default/count(pets)";
 const DOLLAR = "/api/pets/default/total%24";
+// API pages whose names hold a reserved character that a request path may
+// hold as itself: the prerenderer is given the route with the character
+// (":", "&") and writes the file a static host serves at the address.
+const COLON = "/api/pets/default/ratio%3Apets";
+const RESERVED = "/api/pets/default/a%26b";
+
+// An API item whose name holds a ".", which no route can carry (a "." splits
+// a segment): the prerenderer cannot request its page, and a server's router
+// gives the page the name with the dot. No build has the page, so every
+// build links to the operation's card on its parent's page instead.
+const NO_ROUTE_PARENT = "/api/pets/default";
+const NO_ROUTE_PAGE = `${NO_ROUTE_PARENT}/sum%2Epets`;
+const NO_ROUTE_CARD = `${NO_ROUTE_PARENT}#m-sum_2Epets`;
 
 // Pages named index, each next to another index page: an operation in the
 // default group, a tag at the top of an unversioned API, and a tag at the top
@@ -81,6 +94,8 @@ const HYBRID_FROM_FILE = [
   ESCAPED,
   PARENTHESES,
   DOLLAR,
+  COLON,
+  RESERVED,
   ...INDEX_PAGES,
 ];
 const CLOUDFLARE_FROM_FILE = [...HYBRID_FROM_FILE, "/direct"];
@@ -96,7 +111,15 @@ const CASES = {
   "static-node": {
     toml: render("static", "node"),
     socialImages: SOCIAL_IMAGES,
-    fromFile: ["/direct", "/hidden", PARENTHESES, DOLLAR, ...INDEX_PAGES],
+    fromFile: [
+      "/direct",
+      "/hidden",
+      PARENTHESES,
+      DOLLAR,
+      COLON,
+      RESERVED,
+      ...INDEX_PAGES,
+    ],
   },
   "hybrid-node": {
     toml: render("hybrid", "node"),
@@ -147,7 +170,15 @@ const CASES = {
       render("static", "cloudflare-workers") +
       '[deploy]\nproject_name = "docyard-e2e"\n',
     socialImages: SOCIAL_IMAGES,
-    fromFile: ["/direct", "/hidden", PARENTHESES, DOLLAR, ...INDEX_PAGES],
+    fromFile: [
+      "/direct",
+      "/hidden",
+      PARENTHESES,
+      DOLLAR,
+      COLON,
+      RESERVED,
+      ...INDEX_PAGES,
+    ],
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
@@ -171,7 +202,6 @@ const CASES = {
 // that only look like one. A public file at the Markdown address of a page
 // wins over the page's Markdown, and the build names it; the comparison is
 // of decoded addresses, as a server looks the file up.
-const RESERVED = "/api/pets/default/a%26b";
 const PROJECT_FILES = [
   // A content page's address.
   {
@@ -187,8 +217,8 @@ const PROJECT_FILES = [
     page: ESCAPED,
     body: "Project escaped file\n",
   },
-  // An API page whose name holds a reserved character, which the
-  // prerenderer leaves to the server (PRERENDER_UNSAFE).
+  // An API page whose name holds a reserved character, which its route
+  // spells as itself (see prerenderRoute in the theme).
   {
     file: "api/pets/default/a&b.md",
     path: `${RESERVED}.md`,
@@ -232,7 +262,7 @@ function project(toml, manyPages = 0, below = "", unlistedHome = false) {
   const ok = '{ "200": { description: ok } }';
   put(
     "pets.yaml",
-    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/both:\n    get: { operationId: "a&b", summary: Both pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n`,
+    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/both:\n    get: { operationId: "a&b", summary: Both pets, responses: ${ok} }\n  /pets/ratio:\n    get: { operationId: "ratio:pets", summary: Ratio of pets, responses: ${ok} }\n  /pets/sum:\n    get: { operationId: "sum.pets", summary: Sum of pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n`,
   );
   // A versioned API takes its versions from the project's git tags.
   put(
@@ -301,6 +331,8 @@ const SITEMAP_LISTED = [
   "/direct",
   PARENTHESES,
   DOLLAR,
+  COLON,
+  RESERVED,
   ...INDEX_PAGES,
 ];
 const SITEMAP_ABSENT = ["/hidden"];
@@ -513,6 +545,34 @@ async function check(
         return `build log ${page ? "lacks" : "has"} "${line}", log: ${log}`;
       }
     }
+    // A link to an API item that no route can reach leads to its card on
+    // its parent's page (which has the anchor), in the page's HTML and in
+    // its Markdown.
+    {
+      const html = await fetchPage(base + NO_ROUTE_PARENT);
+      if (
+        html.status !== 200 ||
+        !html.body.includes(`href="${below}${NO_ROUTE_CARD}"`) ||
+        !html.body.includes(`id="${NO_ROUTE_CARD.split("#")[1]}"`) ||
+        html.body.includes(`href="${below}${NO_ROUTE_PAGE}"`)
+      ) {
+        return failure(
+          NO_ROUTE_PARENT,
+          html,
+          `expected a link to ${below}${NO_ROUTE_CARD} and none to the page`,
+        );
+      }
+      const path = `${NO_ROUTE_PARENT}.md`;
+      const md = await fetchPage(base + path);
+      const card = `${site}${NO_ROUTE_PARENT}.md#m-sum_2Epets`;
+      if (
+        md.status !== 200 ||
+        !md.body.includes(`](${card})`) ||
+        md.body.includes(`${NO_ROUTE_PAGE}.md`)
+      ) {
+        return failure(path, md, `expected a link to ${card}`);
+      }
+    }
     // A page named index and the index next to it are two pages, each
     // answered at its own address with its own canonical link.
     for (const path of INDEX_PAGES) {
@@ -566,8 +626,15 @@ async function check(
         `lists unlisted ${listed.join(", ")}`,
       );
     }
-    // The Markdown of a page and the LLM files are served, but are no pages.
-    const notPages = ["/guide.md", "/hidden.md", "/llms.txt", "/llms-full.txt"];
+    // The Markdown of a page and the LLM files are served, but are no pages,
+    // and no build has the page of an item that no route can reach.
+    const notPages = [
+      "/guide.md",
+      "/hidden.md",
+      "/llms.txt",
+      "/llms-full.txt",
+      NO_ROUTE_PAGE,
+    ];
     const filesListed = notPages.filter((path) =>
       locs(path).some((loc) => sitemap.body.includes(loc)),
     );
@@ -575,7 +642,7 @@ async function check(
       return failure(
         "/sitemap.xml",
         sitemap,
-        `lists files that are no pages: ${filesListed.join(", ")}`,
+        `lists addresses that are no pages: ${filesListed.join(", ")}`,
       );
     }
     // A crawler reads robots.txt only at the root of a host, so a site below

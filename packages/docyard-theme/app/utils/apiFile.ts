@@ -5,7 +5,9 @@ import {
   apiIdHref,
   apiIndexHref,
   apiRoot,
+  hasApiPage,
   parseApiRoute,
+  prerenderRoute,
   type ApiCatalog,
   type ApiMount,
   type ApiVersion,
@@ -91,35 +93,33 @@ export function parseApiVersions(
  * item (the root's own route is the index). Nothing is reachable only by
  * typing its URL, so every one of them is prerendered. A version's index ends
  * in a slash, so the prerenderer writes `<version>/index.html`, and so does a
- * page named index (`index/index.html`). The prerenderer requests a route as
- * encodeURI spells its decodeURI, which keeps "%24" and escapes its "%"
- * again, so a "$" goes as itself; the crawler skips the "%24" a link spells
- * (PRERENDER_UNSAFE), so the page is prerendered once.
+ * page named index (`index/index.html`). Each route is spelled as
+ * prerenderRoute spells it ("$" and ":" as themselves).
  */
 export function apiPageRoutes(file: DocyardFile, mount: ApiMount): string[] {
-  return apiPagePaths(file, mount)
-    .map((path) => path.replace(/%24/g, "$"))
-    .filter((route) => !PRERENDER_UNSAFE.test(route));
+  return apiPagePaths(file, mount).map((path) => prerenderRoute(path)!);
 }
 
 /**
- * Every page path of an API file at `mount`, the ones the prerenderer cannot
- * request (see PRERENDER_UNSAFE) included: a server renders those on request.
+ * Every page path of an API file at `mount`. An item whose address holds a
+ * character no route can carry has no page (see hasApiPage), and neither
+ * have the items below it; links lead to its card on its parent's page.
  */
 function apiPagePaths(file: DocyardFile, mount: ApiMount): string[] {
   const paths = new Set<string>([apiIndexHref(mount)]);
-  for (const item of file.items) paths.add(apiIdHref(mount, item.id));
+  for (const item of file.items) {
+    const path = apiIdHref(mount, item.id);
+    if (hasApiPage(path)) paths.add(path);
+  }
   return [...paths];
 }
 
-// The prerenderer decodes a route and encodes it again to request it. That
-// turns an escaped reserved character into one with its "%" escaped again
-// ("%3A" becomes "%253A"), an escaped dot into a path separator, and an
-// escaped "~" into the start of a tag suffix ("a%7Eb" becomes "a~b", item
-// "a" tagged "b"), so the request never finds its item. A page whose name
-// needs such an escape (an index signature such as `[key: string]`, a symbol
-// key) is left out of the prerendered list; a server still renders it on
-// demand.
+// The links the crawler leaves alone: an address that holds an escape the
+// prerenderer cannot request as it is spelled (see prerenderRoute). The
+// crawler would request "%3A" as "%253A", which names no item. A page whose
+// escapes a route can spell as characters is in the route list in that
+// spelling (apiPageRoutes); a link never leads to an address that no route
+// can carry (apiSlugLinkHref).
 export const PRERENDER_UNSAFE =
   /%(?:23|24|26|2[bBcCeEfF]|3[aAbBdDfF]|40|7[eE])/;
 
@@ -164,9 +164,9 @@ export interface ApiPlan {
   /**
    * Every page of the current site's APIs, every version included, as
    * `apiIdHref` and `apiIndexHref` give it (still escaped): the pages a
-   * server renders on request, which its sitemap lists. Pages the
-   * prerenderer cannot request are among them; past site versions' pages
-   * and a versioned API's own path, which redirects, are not.
+   * server renders on request, which its sitemap lists. Past site
+   * versions' pages, a versioned API's own path, which redirects, and the
+   * items no build has a page for (see hasApiPage) are not among them.
    */
   pages: string[];
   warnings: string[];

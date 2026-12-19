@@ -2,7 +2,7 @@
 import type { ItemSummary } from "../types/docyard-api";
 import { anchorId, idNames } from "../utils/apiId";
 import { qualifiedName } from "../utils/apiLabels";
-import { apiSlugHref } from "../utils/apiRoute";
+import { apiSlugLinkHref } from "../utils/apiRoute";
 
 // One member of a type or module: name (a link to the member's own page, the
 // deep link), badges, signature, and summary, with an anchor so the card can
@@ -12,7 +12,7 @@ const props = defineProps<{ member: ItemSummary }>();
 const context = useApiContext();
 const id = computed(() => anchorId(props.member.id));
 const href = computed(() =>
-  apiSlugHref(context.value.mount, props.member.slug),
+  apiSlugLinkHref(context.value.mount, props.member.slug),
 );
 // "Base.member": the member and the type it comes from.
 const origin = computed(() => {

@@ -413,7 +413,9 @@ export default defineNuxtConfig({
       routes: [...render.prerenderRoutes, "/blog/rss.xml", ...extraPrerender],
       // The crawler follows links on the pages it renders, and requests an
       // API page whose name needs an escaped reserved character with that
-      // escape escaped again, so it can never be found (see apiPageRoutes).
+      // escape escaped again, so it can never be found. apiPageRoutes lists
+      // such a page in a spelling the prerenderer can request, when it has
+      // one (see prerenderRoute).
       ignore: [PRERENDER_UNSAFE],
       autoSubfolderIndex: false,
       failOnError: false,

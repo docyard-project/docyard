@@ -1,4 +1,4 @@
-import { addressSegment, canonicalSlug, idSlug } from "./apiId";
+import { addressSegment, anchorId, canonicalSlug, idSlug } from "./apiId";
 
 /** Where every generated API of the current site version lives. */
 export const API_PREFIX = "/api";
@@ -83,6 +83,66 @@ export function apiSlugHref(mount: ApiMount, slug: readonly string[]): string {
   return slug.length === 0
     ? apiIndexHref(mount)
     : pageAddress(`${apiRoot(mount)}/${slug.map(addressSegment).join("/")}`);
+}
+
+// Nitro's prerenderer decodes a route with decodeURI and requests encodeURI
+// of that. decodeURI keeps the escape of a reserved character, whose "%"
+// encodeURI then escapes again ("%3A" becomes "%253A"), and decodes an
+// escaped "." or "~" (unreserved) to the character itself.
+//
+// These escapes stand for characters that a request path may hold as
+// themselves ("$ & + , : ; = @"): encodeURI keeps each, and the page reads
+// one as its escape (see normalizeSegment). A route spells them as
+// characters, and the file is named so, which is the name a static host
+// looks up for the address a link spells with the escape.
+const SPELLED_IN_ROUTE = /%(?:24|26|2[bBcC]|3[aAbBdD]|40)/g;
+
+// The escapes no route can carry: "#" and "?" as characters end the path,
+// "/" separates its segments, "." splits a segment (a dotted form such as
+// `Widget.name`), and "~" starts a tag suffix (see canonicalSlug). The
+// prerenderer cannot request a page whose address holds one, nor can a
+// server reach it: the page reads the path as the server's router gives
+// it, with such an escape decoded (an address with "%2E" redirects to the
+// dotted form, split at the dot). No build has such a page.
+const NO_ROUTE = /%(?:23|2[eEfF]|3[fF]|7[eE])/;
+
+/**
+ * The route the prerenderer is given for the page at `address`, so that it
+ * requests the page and writes the file a static host serves at `address`:
+ * each escape of SPELLED_IN_ROUTE as its character. Null when no route can
+ * reach the page (NO_ROUTE).
+ */
+export function prerenderRoute(address: string): string | null {
+  if (NO_ROUTE.test(address)) return null;
+  return address.replace(SPELLED_IN_ROUTE, (escape) =>
+    String.fromCharCode(parseInt(escape.slice(1), 16)),
+  );
+}
+
+/** Whether a build has the page at `address` (see NO_ROUTE). */
+export function hasApiPage(address: string): boolean {
+  return !NO_ROUTE.test(address);
+}
+
+/**
+ * The address a link to the item whose id segments below the API root are
+ * `slug` leads to: the item's page, as apiSlugHref gives it. No build has a
+ * page for an item whose name holds a character no route can carry, nor
+ * for the items below it (see NO_ROUTE); a link to one leads to the card of
+ * the first such item on its parent's page, the nearest page there is.
+ */
+export function apiSlugLinkHref(
+  mount: ApiMount,
+  slug: readonly string[],
+): string {
+  const at = slug.findIndex((segment) => NO_ROUTE.test(segment));
+  if (at < 0) return apiSlugHref(mount, slug);
+  return `${apiSlugHref(mount, slug.slice(0, at))}#${anchorId(slug[at]!)}`;
+}
+
+/** The address a link to the item `id` leads to (see apiSlugLinkHref). */
+export function apiLinkHref(mount: ApiMount, id: string): string {
+  return apiSlugLinkHref(mount, idSlug(id));
 }
 
 /**

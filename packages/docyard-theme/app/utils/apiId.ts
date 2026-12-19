@@ -121,7 +121,7 @@ export function canonicalSlug(raw: string[]): {
  * from the id only in "! ' ( ) *", which encodeURIComponent keeps, and "$",
  * which it escapes. A "." or "~" of a name stays escaped, since unescaped it
  * would read as a separator or a tag; no file answers such a page (see
- * PRERENDER_UNSAFE), so its spelling costs no redirect.
+ * prerenderRoute), so its spelling costs no redirect.
  */
 export function addressSegment(segment: string): string {
   return segment

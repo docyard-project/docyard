@@ -164,7 +164,7 @@ describe("announcedAddress", () => {
   // decodeURI, and requests encodeURI of that.
   const requested = (...addresses: string[]) =>
     addresses
-      .map((address) => encodeURIComponent(announcedAddress(address)))
+      .map((address) => encodeURIComponent(announcedAddress(address)!))
       .join(", ")
       .split(",")
       .map((entry) => encodeURI(decodeURI(decodeURIComponent(entry.trim()))));
@@ -185,6 +185,17 @@ describe("announcedAddress", () => {
     // "%24" would stay escaped and match the prerenderer's ignore list, so
     // it goes as "$", as apiPageRoutes sends it.
     expect(requested("/api/pkg/a%24b.md")).toEqual(["/api/pkg/a$b.md"]);
+    // So do the other reserved characters a request path may hold, such as
+    // the ":" of an index signature.
+    expect(requested("/api/pkg/JsonObject/%5Bkey%3A%20string%5D.md")).toEqual([
+      "/api/pkg/JsonObject/%5Bkey:%20string%5D.md",
+    ]);
+    expect(requested("/api/pkg/a%26b%40c.md")).toEqual(["/api/pkg/a&b@c.md"]);
+  });
+
+  it("announces nothing for an address no request can carry", () => {
+    expect(announcedAddress("/api/pkg/%5BSymbol%2Eiterator%5D.md")).toBeNull();
+    expect(announcedAddress("/api/pkg/a%7Eb.md")).toBeNull();
   });
 
   it("keeps a comma or a non-ASCII letter in one entry", () => {

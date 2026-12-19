@@ -56,8 +56,9 @@ export function usePageMarkdown(
   // The prerenderer requests every address a page announces (Nuxt appends
   // it to x-nitro-prerender, without the base path), so a static build
   // writes the page's Markdown too. Nothing is announced outside a prerender.
-  if (import.meta.prerender && address.value && useRequestEvent()) {
-    prerenderRoutes(announcedAddress(address.value));
+  const announced = address.value ? announcedAddress(address.value) : null;
+  if (import.meta.prerender && announced && useRequestEvent()) {
+    prerenderRoutes(announced);
   }
 
   return {

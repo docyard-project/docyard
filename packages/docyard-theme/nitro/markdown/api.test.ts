@@ -165,6 +165,30 @@ describe("apiPageToMarkdown", () => {
     );
   });
 
+  // No build has a page for an item whose name holds a character no route
+  // can carry (see apiLinkHref), so the Markdown links to the item's card on
+  // its parent's page, as the HTML does.
+  it("links a member without a page of its own to its card", () => {
+    const file = makeFile("typescript", "pkg", [
+      { id: "pkg", kind: "module" },
+      { id: "pkg.Iterable", kind: "interface" },
+      { id: "pkg.Iterable.%5BSymbol%2Eiterator%5D", kind: "method" },
+      { id: "pkg.Iterable.%5Bkey%3A%20string%5D", kind: "field" },
+      {
+        id: "pkg.use",
+        kind: "function",
+        summary: "See [it](docyard:pkg.Iterable.%5BSymbol%2Eiterator%5D).",
+      },
+    ]);
+    const card = "/api/pkg/Iterable.md#m-_5BSymbol_2Eiterator_5D";
+    const members = page(file, ["Iterable"]);
+    expect(members).toContain(`(${card})`);
+    expect(members).not.toContain("/api/pkg/Iterable/%5BSymbol%2Eiterator%5D");
+    // An index signature has a page of its own.
+    expect(members).toContain("(/api/pkg/Iterable/%5Bkey%3A%20string%5D.md)");
+    expect(page(file, ["use"])).toContain(`[it](${card})`);
+  });
+
   it("rewrites docyard links", () => {
     const file = makeFile("python", "pkg", [
       { id: "pkg", kind: "module" },

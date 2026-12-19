@@ -157,8 +157,24 @@ and uses its section as the GitHub release notes.
   the prerenderer requested `a%7Eb` as `a~b`,
   which the theme reads as the item `a` with the tag `b`.
   Such a page is left out of the prerendered pages,
-  as names with other escapes the prerenderer changes already were,
-  and a `hybrid` or `ssr` server renders it on request.
+  as names with other escapes the prerenderer changes already were
+  (see below for where links to it lead).
+- A build prerenders the page of an API item whose name holds
+  `&`, `+`, `,`, `:`, `;`, `=`, or `@`,
+  such as a TypeScript index signature (`[key: string]`),
+  and its Markdown at its address plus `.md`.
+  It left such a page to a server, which a `static` site does not have,
+  so there the links to it, in the pages and in their Markdown, led to no file.
+- Links to an API item whose name holds `.`, `~`, `#`, `?`, or `/`,
+  such as `[Symbol.iterator]`,
+  lead to the item's entry on its parent's page, in every render mode.
+  No build has a page at such an address:
+  the prerenderer cannot request it,
+  and a `hybrid` or `ssr` server redirects an address with an escaped `.`
+  to one split at the `.`.
+  The sitemap of a `hybrid` or `ssr` site no longer lists these addresses.
+- `sitemap.xml` spells `,`, `:`, `;`, `=`, and `@` in an address
+  as `%2C`, `%3A`, `%3B`, `%3D`, and `%40`, as the site's links do.
 - A Pagefind search result (`search.backend = "pagefind"`) leads to the page's address,
   without `.html` and with its name spelled as the site's links spell it.
   It led to the name of the page's file, such as `/guide.html` or `/api/pets/total$.html`,
