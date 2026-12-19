@@ -404,6 +404,8 @@ jobs:
         run: |
           go generate ./internal/site
           go build -o "$RUNNER_TEMP/docyard" ./cmd/docyard
+      - name: Tests of the family script's helpers
+        run: node --test packages/docyard/test/e2e/family.test.mjs
       - name: A family root and its member build together
         env:
           CHROME_BIN: google-chrome

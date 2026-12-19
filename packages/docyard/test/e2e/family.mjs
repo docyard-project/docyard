@@ -18,9 +18,10 @@
 // user's and the system's git configuration. A failed build keeps the
 // directory and prints its path.
 // Then both builds are served as one origin, with a site added to the root's
-// sites.json, and a headless browser loads the member's page: its bar must
-// show the added site, which only the refresh from the root's file can
-// have put there. buildFamily, checkFamily, and checkRefresh are exported.
+// sites.json, and a headless browser loads the member's page: its bar and its
+// opened menu must show the added site, which only the refresh from the
+// root's file can have put there. buildFamily, checkFamily, and
+// checkRefresh are exported.
 // No npm dependencies; plain Node ESM.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -39,6 +40,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 const DOCYARD = process.env.DOCYARD_BIN || "docyard";
 const CHROME = process.env.CHROME_BIN || "chromium";
@@ -465,9 +467,16 @@ const CONTENT_TYPES = {
 
 // Serves a directory of built files: index.html for a directory,
 // <path>.html for a path without an extension, as the static hosts do.
-function serve(dir, port) {
+// A path that is not valid percent-encoding gets a 400.
+export function serve(dir, port) {
   const server = createHttpServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    } catch {
+      res.writeHead(400).end("bad request");
+      return;
+    }
     const base = join(dir, normalize(path).replace(/^(\.\.[/\\])+/, ""));
     const file = [base, join(base, "index.html"), `${base}.html`].find(
       (f) => existsSync(f) && statSync(f).isFile(),
@@ -488,30 +497,65 @@ function serve(dir, port) {
   });
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// What to do when the browser check has no browser to run: fail when CI is
+// set, where a skipped check would go unseen, and otherwise skip it.
+export function withoutBrowser(chrome, env = process.env) {
+  return env.CI
+    ? { problem: `${chrome} is not installed (CI is set)` }
+    : { skipped: "family: browser check skipped" };
+}
+
+// Starts the browser in a process group of its own, so that its helper
+// processes can be ended with it.
+function launch(chrome, args, stdio) {
+  return spawn(
+    chrome,
+    ["--headless=new", "--disable-gpu", "--no-sandbox", "--incognito", ...args],
+    { stdio, detached: true },
+  );
+}
+
+// Ends the browser and every process it started.
+function endGroup(child) {
+  if (child.pid === undefined) return;
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    // The group is gone already.
+  }
+}
+
 // The DOM of the page at url after a headless Chromium has loaded it and
 // run it for ten seconds of virtual time; null when there is no such
-// program.
-function dumpDom(url, profile) {
+// program. Fails when the browser exits with an error or runs past
+// timeoutMs.
+export function dumpDom(
+  url,
+  profile,
+  { chrome = CHROME, timeoutMs = 120_000 } = {},
+) {
   return new Promise((resolve, reject) => {
-    const child = spawn(
-      CHROME,
+    const child = launch(
+      chrome,
       [
-        "--headless=new",
-        "--disable-gpu",
-        "--no-sandbox",
-        "--incognito",
         `--user-data-dir=${profile}`,
         "--virtual-time-budget=10000",
         "--dump-dom",
         url,
       ],
-      { stdio: ["ignore", "pipe", "pipe"] },
+      ["ignore", "pipe", "pipe"],
     );
     let out = "";
     let err = "";
+    let late = false;
     child.stdout.on("data", (chunk) => (out += chunk));
     child.stderr.on("data", (chunk) => (err += chunk));
-    const timer = setTimeout(() => child.kill("SIGKILL"), 120_000);
+    const timer = setTimeout(() => {
+      late = true;
+      endGroup(child);
+    }, timeoutMs);
     child.on("error", (e) => {
       clearTimeout(timer);
       if (e.code === "ENOENT") resolve(null);
@@ -519,12 +563,15 @@ function dumpDom(url, profile) {
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      if (code === 0) resolve(out);
+      endGroup(child);
+      if (code === 0 && !late) resolve(out);
+      else if (late)
+        reject(new Error(`${chrome} did not finish within ${timeoutMs} ms`));
       else {
         const tail = err.split("\n").slice(-20).join("\n");
         reject(
           new Error(
-            `${CHROME} failed (status=${code}, signal=${signal})\n${tail}`,
+            `${chrome} failed (status=${code}, signal=${signal})\n${tail}`,
           ),
         );
       }
@@ -532,45 +579,72 @@ function dumpDom(url, profile) {
   });
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-// The menu and bar links the page at url holds in its app config, as JSON
-// text made inside the page, once the menu lists Four or after thirty
-// seconds. The menu's entries are in the DOM only while it is open, so the
-// config is read from a browser driven over the DevTools protocol. Null when
-// there is no such program.
-async function appConfigOf(url, profile) {
-  const child = spawn(
-    CHROME,
-    [
-      "--headless=new",
-      "--disable-gpu",
-      "--no-sandbox",
-      "--incognito",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${profile}`,
-      "about:blank",
-    ],
-    { stdio: "ignore" },
+// Runs session(send) against a headless browser driven over the DevTools
+// protocol, where send(method, params, sessionId) resolves with the reply.
+// The whole session, the browser's start included, may take timeoutMs; it
+// fails then, and when the browser's socket closes or fails, and in each
+// case the browser and its processes are ended. Returns what session
+// returns; null when there is no such program.
+export async function inBrowser(
+  profile,
+  session,
+  { chrome = CHROME, timeoutMs = 120_000 } = {},
+) {
+  const child = launch(
+    chrome,
+    ["--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"],
+    "ignore",
   );
-  const gone = new Promise((resolve) => child.on("error", resolve));
-  try {
+  const spawned = new Promise((resolve) => child.on("error", resolve));
+  let over = false;
+  let ws;
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(new Error(`${chrome} did not finish within ${timeoutMs} ms`)),
+      timeoutMs,
+    );
+  });
+  const run = async () => {
     // The browser writes its port and the path of its socket to this file.
     const active = join(profile, "DevToolsActivePort");
-    for (let i = 0; !existsSync(active); i++) {
-      if ((await Promise.race([gone, sleep(100)]))?.code === "ENOENT")
-        return null;
-      if (i > 300) throw new Error(`${CHROME} did not open a DevTools port`);
+    let port;
+    let path;
+    while (!over) {
+      if (existsSync(active)) {
+        [port, path] = readFileSync(active, "utf8").split("\n");
+        if (path) break;
+      }
+      const failed = await Promise.race([spawned, sleep(100)]);
+      if (failed?.code === "ENOENT") return null;
+      if (failed) throw failed;
+      if (child.exitCode !== null)
+        throw new Error(`${chrome} exited before it opened a DevTools port`);
     }
-    await sleep(100);
-    const [port, path] = readFileSync(active, "utf8").split("\n");
-    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+    ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
     await new Promise((resolve, reject) => {
       ws.addEventListener("open", resolve, { once: true });
-      ws.addEventListener("error", reject, { once: true });
+      ws.addEventListener(
+        "error",
+        () => reject(new Error(`could not connect to ${chrome}'s DevTools`)),
+        { once: true },
+      );
     });
     let id = 0;
+    let lost = "";
     const pending = new Map();
+    const lose = (why) => {
+      lost ||= why;
+      for (const call of pending.values()) call.reject(new Error(lost));
+      pending.clear();
+    };
+    ws.addEventListener("close", () =>
+      lose(`${chrome} closed its DevTools socket`),
+    );
+    ws.addEventListener("error", () =>
+      lose(`${chrome}'s DevTools socket failed`),
+    );
     ws.addEventListener("message", ({ data }) => {
       const msg = JSON.parse(data);
       const call = pending.get(msg.id);
@@ -581,9 +655,33 @@ async function appConfigOf(url, profile) {
     });
     const send = (method, params = {}, sessionId) =>
       new Promise((resolve, reject) => {
+        if (lost) return reject(new Error(lost));
         pending.set(++id, { resolve, reject });
         ws.send(JSON.stringify({ id, method, params, sessionId }));
       });
+    return session(send);
+  };
+  try {
+    return await Promise.race([limit, run()]);
+  } finally {
+    over = true;
+    clearTimeout(timer);
+    try {
+      ws?.close();
+    } catch {
+      // Closed already.
+    }
+    endGroup(child);
+  }
+}
+
+// What the member's page shows once it has loaded in a browser session: the
+// bar's links, and the entries of the site menu after a click on its button
+// (as an array of {text, to}). A field is null when it did not appear within
+// thirty seconds. Page values are made into text inside the page: a reactive
+// object does not cross the protocol.
+export function shownByPage(url) {
+  return async (send) => {
     const { targetId } = await send("Target.createTarget", {
       url: "about:blank",
     });
@@ -591,41 +689,72 @@ async function appConfigOf(url, profile) {
       targetId,
       flatten: true,
     });
-    await send("Page.navigate", { url }, sessionId);
-    // Serialized in the page: a reactive object does not cross the protocol.
-    const read = `(() => {
-      const header = window.useNuxtApp?.()._appConfig?.header;
-      return header ? JSON.stringify({ sites: header.sites, links: header.network?.links }) : "";
-    })()`;
-    let text = "";
-    for (const deadline = Date.now() + 30_000; Date.now() < deadline; ) {
-      const done = await send(
-        "Runtime.evaluate",
-        { expression: read, returnByValue: true },
-        sessionId,
-      ).catch(() => null);
-      text = done?.result?.value ?? "";
-      if (text.includes('"Four"')) break;
-      await sleep(250);
+    const page = (method, params) => send(method, params, sessionId);
+    await page("Page.navigate", { url });
+    const evaluate = async (expression) =>
+      (await page("Runtime.evaluate", { expression, returnByValue: true }))
+        .result?.value;
+    // The value of expression once it is truthy, or null after thirty seconds.
+    const until = async (expression) => {
+      for (const end = Date.now() + 30_000; Date.now() < end; ) {
+        const value = await evaluate(expression).catch(() => null);
+        if (value) return JSON.parse(value);
+        await sleep(250);
+      }
+      return null;
+    };
+    // The bar is there once its links are; it shows the refresh once they
+    // include the one the root added.
+    const links = await until(`(() => {
+      const found = [...document.querySelectorAll(".dy-network-link")].map(
+        (a) => ({ text: a.textContent.trim(), to: a.getAttribute("href") }),
+      );
+      return found.some((link) => link.text === "Four") ? JSON.stringify(found) : "";
+    })()`);
+    // The menu's button, pressed as a reader does: a script's event does not
+    // open it.
+    const button = await until(`(() => {
+      const box = document.querySelector(".dy-switcher")?.getBoundingClientRect();
+      return box && box.width ? JSON.stringify({ x: box.x + box.width / 2, y: box.y + box.height / 2 }) : "";
+    })()`);
+    let menu = null;
+    if (button) {
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await page("Input.dispatchMouseEvent", {
+          type,
+          ...button,
+          button: "left",
+          clickCount: 1,
+        });
+      }
+      menu = await until(`(() => {
+        const found = [...document.querySelectorAll('[role="menuitem"]')].map((item) => ({
+          text: item.textContent.replace(/\\s+/g, " ").trim(),
+          to: item.getAttribute("href") ?? item.querySelector("a")?.getAttribute("href"),
+        }));
+        return found.length ? JSON.stringify(found) : "";
+      })()`);
     }
-    ws.close();
-    return text;
-  } finally {
-    child.kill("SIGKILL");
-  }
+    return { links, menu };
+  };
 }
 
 // The member's page follows the root's sites.json. The two builds are copied
 // to <dir>/serve (the root at the origin, the member at /one/), a site Four
 // is added to the bar's links and the menu in the copy of sites.json, and a
 // headless browser loads the member's page. The built page does not hold
-// Four, so the bar in the dumped DOM shows it only if the refresh read it.
-// The DOM is kept in <dir>/dom.html. Returns the failed conditions; null
-// when there is no browser to run.
+// Four, so the bar in the dumped DOM, and the bar and the opened menu in a
+// browser session, show it only if the refresh read the file. The DOM is
+// kept in <dir>/dom.html. Returns {problems, browser}: the failed
+// conditions, and whether there was a browser to run.
 export async function checkRefresh({ origin, root, member, dir }) {
   const problems = [];
   const fail = (message) => problems.push(message);
-  const four = { label: "Four", to: `${origin}/four/` };
+  const four = {
+    label: "Four",
+    to: `${origin}/four/`,
+    description: "Added after the member built.",
+  };
   const bar = (html) => slice(html, 'class="dy-network"', "</nav>");
 
   const built = readFileSync(join(member.dist, "index.html"), "utf8");
@@ -638,60 +767,65 @@ export async function checkRefresh({ origin, root, member, dir }) {
   cpSync(member.dist, join(site, "one"), { recursive: true });
   const file = join(site, "sites.json");
   const data = JSON.parse(readFileSync(file, "utf8"));
-  data.network.links.push({ ...four });
-  data.sites.push({ ...four, description: "Added after the member built." });
+  data.network.links.push({ label: four.label, to: four.to });
+  data.sites.push({ ...four });
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 
+  const url = `${origin}/one/`;
   const server = await serve(site, Number(new URL(origin).port));
   let html;
-  let text;
+  let shown;
   try {
-    html = await dumpDom(`${origin}/one/`, mkdtempSync(join(dir, "chrome-")));
+    html = await dumpDom(url, mkdtempSync(join(dir, "chrome-")));
     if (html !== null)
-      text = await appConfigOf(
-        `${origin}/one/`,
+      shown = await inBrowser(
         mkdtempSync(join(dir, "chrome-")),
+        shownByPage(url),
       );
   } finally {
     server.close();
   }
-  if (html === null || text === null) return null;
+  if (html === null || shown === null) return { problems, browser: false };
   writeFileSync(join(dir, "dom.html"), html);
 
-  const shown = bar(html);
-  if (!shown) fail("the member's page shows no bar after loading");
-  else if (!shown.includes(">Four<") || !hrefs(shown).includes(four.to)) {
+  const barOfPage = bar(html);
+  if (!barOfPage) fail("the member's page shows no bar after loading");
+  else if (
+    !barOfPage.includes(">Four<") ||
+    !hrefs(barOfPage).includes(four.to)
+  ) {
     fail(
-      `the member's bar shows no ${quote(four.label)} linking ${four.to} after loading; its links are ${JSON.stringify(hrefs(shown))}`,
+      `the member's bar shows no ${quote(four.label)} linking ${four.to} after loading; its links are ${JSON.stringify(hrefs(barOfPage))}`,
     );
   }
 
-  // The menu holds Four as well, with the description the file gives it, and
-  // the bar's links in the config are the file's.
-  let config = {};
-  try {
-    config = JSON.parse(text);
-  } catch {
+  // The bar of the live page lists the file's links, in its order.
+  const wantLinks = data.network.links.map((link) => link.to);
+  const gotLinks = shown.links?.map((link) => link.to);
+  if (!isDeepStrictEqual(gotLinks, wantLinks)) {
     fail(
-      `the member's app config could not be read in the page: ${quote(text)}`,
+      `the member's bar links ${gotLinks ? JSON.stringify(gotLinks) : "never included Four"} after loading, want ${JSON.stringify(wantLinks)}`,
     );
   }
-  const entry = (config.sites ?? []).find((x) => x.label === four.label);
+  // The opened menu lists the file's sites, in its order, and the entry of
+  // Four shows its label and its description.
+  const wantMenu = data.sites.map((site) => site.to);
+  const gotMenu = shown.menu?.map((item) => item.to);
+  if (!isDeepStrictEqual(gotMenu, wantMenu)) {
+    fail(
+      `the member's menu links ${gotMenu ? JSON.stringify(gotMenu) : "never opened"} once opened, want ${JSON.stringify(wantMenu)}`,
+    );
+  }
+  const entry = shown.menu?.find((item) => item.to === four.to);
   if (
-    !entry ||
-    entry.to !== four.to ||
-    entry.description !== data.sites.at(-1).description
+    entry &&
+    !(entry.text.includes(four.label) && entry.text.includes(four.description))
   ) {
     fail(
-      `the member's menu in its app config has no ${quote(four.label)} as the file gives it: ${JSON.stringify(config.sites)}`,
+      `the member's menu entry for ${four.to} reads ${quote(entry.text)}, want ${quote(four.label)} and ${quote(four.description)}`,
     );
   }
-  if (JSON.stringify(config.links) !== JSON.stringify(data.network.links)) {
-    fail(
-      `the member's bar links in its app config are ${JSON.stringify(config.links)}, want ${JSON.stringify(data.network.links)}`,
-    );
-  }
-  return problems;
+  return { problems, browser: true };
 }
 
 async function main() {
@@ -708,13 +842,15 @@ async function main() {
     `family: ${family.origin}; root ${family.root.dir}; member ${family.member.dir}`,
   );
   const problems = checkFamily(family);
-  const refresh = await checkRefresh(family).catch((err) => [err.message]);
-  if (refresh === null) {
-    // No browser to run: the check is skipped, which CI must not do quietly.
-    if (process.env.CI) problems.push(`${CHROME} is not installed (CI is set)`);
-    else console.log("family: browser check skipped");
-  } else {
-    problems.push(...refresh);
+  const refresh = await checkRefresh(family).catch((err) => ({
+    problems: [err.message],
+    browser: true,
+  }));
+  problems.push(...refresh.problems);
+  if (!refresh.browser) {
+    const decision = withoutBrowser(CHROME);
+    if (decision.problem) problems.push(decision.problem);
+    else console.log(decision.skipped);
   }
   for (const p of problems) console.error(`family: FAIL: ${p}`);
   if (problems.length) {

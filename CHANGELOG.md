@@ -280,13 +280,15 @@ and uses its section as the GitHub release notes.
   When the root answers 404 or 410
   or serves something other than a version 1 file it accepts,
   the browser drops the stored file and the page shows the built menu and links.
-  A request that a redirect sends to another origin fails in the browser unless that origin allows it,
-  which counts as a network error.
-  It refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
+  When a redirect sends the request to another origin,
+  the browser rejects it unless that origin allows it, which counts as a network error;
+  when the origin allows it, the final address is on another origin,
+  which counts as a definite answer, and the page shows the built menu and links.
+  The browser also refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
   a bar link uses a `javascript:`, `data:`, or `vbscript:` address,
   or a list names an address twice.
   A design preview fetches nothing.
-  They link to each address as the root's `docyard.toml` writes it;
+  The bar's links and the menu link to each address as the root's `docyard.toml` writes it;
   only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,
   the case of the host, and a default port.
   A member serves the root's favicon file at the root's `site.favicon` address,
