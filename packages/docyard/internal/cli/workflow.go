@@ -213,13 +213,15 @@ jobs:
             echo "docyard update moved docyard.lock, and the build passed." > "$body"
           else
             touch "$RUNNER_TEMP/build.log"
-            # Without credentials in addresses, in case a tool printed one;
+            # Without bytes that are not UTF-8, which the scrub and the cut
+            # could not match (iconv drops them, and fails when it does);
+            # without credentials in addresses, in case a tool printed one;
             # without color codes, which a pull request shows as text; and with
             # each line cut to 1000 characters (not bytes, in a UTF-8 locale),
             # so the body stays below GitHub's limit of 65536. The cut comes
             # last, so it cannot leave part of a credential that the scrub
             # would no longer match.
-            tail -n 50 "$RUNNER_TEMP/build.log" | LC_ALL=C.UTF-8 sed -e 's/x-access-token:[^@[:space:]]*/x-access-token:***/g' -e 's#https://[^/@[:space:]]*:[^/@[:space:]]*@#https://***@#g' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/^\(.\{1000\}\).*/\1/' > "$RUNNER_TEMP/tail.log"
+            tail -n 50 "$RUNNER_TEMP/build.log" | { iconv -c -f UTF-8 -t UTF-8 2>/dev/null || true; } | LC_ALL=C.UTF-8 sed -e 's/x-access-token:[^@[:space:]]*/x-access-token:***/g' -e 's#https://[^/@[:space:]]*@#https://***@#g' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/^\(.\{1000\}\).*/\1/' > "$RUNNER_TEMP/tail.log"
             # A fence longer than any run of backticks in the log.
             tick="$(printf '\140')"
             fence="$tick$tick$tick"

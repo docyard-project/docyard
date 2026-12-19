@@ -2,10 +2,13 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/version"
@@ -746,9 +749,11 @@ func TestUpdateWorkflowScrubsAndCutsTheLog(t *testing.T) {
 	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
 	steps := updateSteps(t, s)
 	run, _ := steps[stepIndex(steps, runs("gh pr"))]["run"].(string)
-	want := `tail -n 50 "$RUNNER_TEMP/build.log" | LC_ALL=C.UTF-8 sed` +
+	want := `tail -n 50 "$RUNNER_TEMP/build.log"` +
+		` | { iconv -c -f UTF-8 -t UTF-8 2>/dev/null || true; }` +
+		` | LC_ALL=C.UTF-8 sed` +
 		` -e 's/x-access-token:[^@[:space:]]*/x-access-token:***/g'` +
-		` -e 's#https://[^/@[:space:]]*:[^/@[:space:]]*@#https://***@#g'` +
+		` -e 's#https://[^/@[:space:]]*@#https://***@#g'` +
 		` -e 's/\x1b\[[0-9;]*[A-Za-z]//g'` +
 		` -e 's/^\(.\{1000\}\).*/\1/' > "$RUNNER_TEMP/tail.log"`
 	if !strings.Contains(run, want) {
@@ -756,5 +761,78 @@ func TestUpdateWorkflowScrubsAndCutsTheLog(t *testing.T) {
 	}
 	if strings.Index(run, want) > strings.Index(run, "fence=") {
 		t.Errorf("the fence is built before the log is cut:\n%s", run)
+	}
+}
+
+// The scrub and the cut of the log's tail, run as the runner's bash runs
+// them: no credential is left in an address, whether it holds a user and a
+// password or a token alone, and every line is valid UTF-8 of at most 1000
+// characters, invalid bytes included.
+func TestUpdateWorkflowScrubRunsOnALog(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not in PATH")
+	}
+	for _, tool := range []string{"tail", "sed", "iconv"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not in PATH", tool)
+		}
+	}
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	steps := updateSteps(t, s)
+	run, _ := steps[stepIndex(steps, runs("gh pr"))]["run"].(string)
+	var line string
+	for _, l := range strings.Split(run, "\n") {
+		if strings.Contains(l, `tail -n 50 "$RUNNER_TEMP/build.log"`) {
+			line = strings.TrimSpace(l)
+		}
+	}
+	if line == "" {
+		t.Fatalf("the pull request step does not take the log's tail:\n%s", run)
+	}
+	temp := t.TempDir()
+	log := strings.Join([]string{
+		"fatal: could not read from https://x-access-token:SECRET1@github.com/o/root.git",
+		"fatal: unable to access 'https://bot:SECRET2@example.com/o/x.git/': 403",
+		"fatal: unable to access 'https://SECRET3@example.com/o/x.git/': 403",
+		"token without an address: x-access-token:SECRET4 is invalid",
+		"split by a bad byte: https://SEC\xffRET5@example.com/",
+		"bytes: " + strings.Repeat("\xff", 3000),
+		"mixed: " + strings.Repeat("a\xfe", 2000),
+		"wide: " + strings.Repeat("é", 1500),
+		"cut inside a character: \xc3",
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(temp, "build.log"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bash, "-e", "-c", line)
+	cmd.Env = append(os.Environ(), "RUNNER_TEMP="+temp)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	b, err := os.ReadFile(filepath.Join(temp, "tail.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	if !utf8.ValidString(got) {
+		t.Errorf("the tail is not valid UTF-8:\n%.300q", got)
+	}
+	for _, secret := range []string{"SECRET", "RET5"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("the tail holds %s:\n%s", secret, got)
+		}
+	}
+	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
+	if len(lines) != 9 {
+		t.Errorf("the tail has %d lines, want 9:\n%s", len(lines), got)
+	}
+	for _, l := range lines {
+		if n := utf8.RuneCountInString(l); n > 1000 {
+			t.Errorf("a line of %d characters, more than 1000: %.40q", n, l)
+		}
+	}
+	if want := "wide: " + strings.Repeat("é", 994); !slices.Contains(lines, want) {
+		t.Errorf("the line of wide characters is not cut to 1000 characters:\n%s", got)
 	}
 }

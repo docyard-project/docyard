@@ -424,7 +424,8 @@ and uses its section as the GitHub release notes.
   and the update moves the root's commit and the version together.
   The pull request says whether the build passed.
   When it failed, the pull request shows the last 50 lines of the build log,
-  each cut to 1000 characters and with the credentials in addresses replaced by `***`,
+  each cut to 1000 characters, without bytes that are not UTF-8,
+  and with the credentials in addresses replaced by `***`,
   and the workflow run fails.
   The checkout keeps no credential,
   and only the push and the pull request steps get the token that can write to the repository.
