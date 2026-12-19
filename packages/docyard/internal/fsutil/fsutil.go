@@ -58,6 +58,12 @@ func CopyTree(src, dst string) error {
 	})
 }
 
+// Walk calls fn for root and everything below it, as CopyTree visits them:
+// rel is the path below root ("" for root itself), and links are followed.
+func Walk(root string, fn func(rel string, info fs.FileInfo) error) error {
+	return walk(root, "", 0, fn)
+}
+
 func walk(root, rel string, depth int, fn func(string, fs.FileInfo) error) error {
 	if depth > maxDepth {
 		return fmt.Errorf("%s: nested more than %d directories; is there a link loop?", filepath.Join(root, rel), maxDepth)

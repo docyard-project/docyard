@@ -1,0 +1,62 @@
+package site
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A static host and Nitro's server serve a file whose name holds a "%" at
+// different addresses, so the build rejects it before it writes anything.
+func TestMaterializeRejectsAPercentInAnAssetName(t *testing.T) {
+	p := project(t, `[site]
+title = "Pets"
+assets = "assets"
+`,
+		"docs/index.md", "# Hi",
+		"assets/api/pets/default/total%24.md", "Project file\n",
+		"assets/100%.txt", "A bare percent sign\n",
+		"assets/50%off/a.txt", "In a folder\n",
+		"assets/plain/a b&c.md", "No percent sign\n",
+	)
+	_, err := Materialize(p, "")
+	if err == nil {
+		t.Fatal("Materialize accepted asset names with a percent sign")
+	}
+	msg := err.Error()
+	for _, want := range []string{
+		`site.assets: the file assets/api/pets/default/total%24.md has "%" in its name, which an address reads as a percent escape; rename it without the percent escape`,
+		`site.assets: the file assets/100%.txt has "%" in its name`,
+		`site.assets: the folder assets/50%off has "%" in its name`,
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error lacks %q:\n%s", want, msg)
+		}
+	}
+	for _, unwanted := range []string{"50%off/a.txt", "a b&c.md"} {
+		if strings.Contains(msg, unwanted) {
+			t.Errorf("error names %s:\n%s", unwanted, msg)
+		}
+	}
+	if exists(filepath.Join(p.Root, ".docyard", "site")) {
+		t.Error("the workspace was written before the check")
+	}
+}
+
+func TestMaterializeAcceptsAssetNamesWithoutAPercentSign(t *testing.T) {
+	p := project(t, `[site]
+title = "Pets"
+assets = "assets"
+`,
+		"docs/index.md", "# Hi",
+		"assets/api/pets/default/find pets<all>.md", "Project file\n",
+		"assets/a&b.md", "Project file\n",
+	)
+	ws, err := Materialize(p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(ws, "public", "api", "pets", "default", "find pets<all>.md")) {
+		t.Error("the asset was not copied")
+	}
+}

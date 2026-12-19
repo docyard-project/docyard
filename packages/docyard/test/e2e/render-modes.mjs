@@ -198,26 +198,12 @@ const PROJECT_FILES = [
   // Not at a Markdown address: the content page of the file a&b.md is
   // /aandb, as the content collection spells the name.
   { file: "a&b.md", path: "/a%26b.md", body: "Project ampersand file\n" },
-  // A name that holds a literal escape. A static host serves the file at
-  // the address that escapes its "%", while the page
-  // /api/pets/default/total%24 keeps its own Markdown.
-  {
-    file: "api/pets/default/total%24.md",
-    path: "/api/pets/default/total%2524.md",
-    body: "Project literal escape file\n",
-  },
 ];
 
 // Pages whose Markdown the site serves, each starting with its title: a
-// content page, an API page, the content page that only looks like a public
-// file's name, and the API page that a public file's literal escape only
-// looks like.
-const MARKDOWN_PAGES = [
-  "/guide.md",
-  "/api/pets.md",
-  "/aandb.md",
-  `${DOLLAR}.md`,
-];
+// content page, an API page, and the content page that only looks like a
+// public file's name.
+const MARKDOWN_PAGES = ["/guide.md", "/api/pets.md", "/aandb.md"];
 
 const PAGES = [
   { path: "/", text: "Welcome to the render check" },
@@ -702,6 +688,28 @@ function remove(dir) {
   }
 }
 
+// A project file whose name holds a "%" fails the build before Nuxt runs,
+// since hosts disagree on its address: a static host serves "a%24.md" at
+// "/a%2524.md", Nitro's server at "/a%24.md", the address of "a$.md". Each
+// invocation checks it, as it takes a second.
+function percentNameRejected() {
+  const root = project(render("static", "node"));
+  const name = "api/pets/default/total%24.md";
+  mkdirSync(dirname(join(root, "assets", name)), { recursive: true });
+  writeFileSync(join(root, "assets", name), "Project file\n");
+  const built = spawnSync(DOCYARD, ["build", "--root", root], {
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  const out = `${built.stdout ?? ""}${built.stderr ?? ""}`;
+  const want = `site.assets: the file assets/${name} has "%" in its name, which an address reads as a percent escape; rename it without the percent escape`;
+  if (built.status === 0 || !out.includes(want)) {
+    return `docyard build ${built.status === 0 ? "succeeded" : "failed"} without the error "${want}", project: ${root}\n${out.split("\n").slice(-20).join("\n")}`;
+  }
+  remove(root);
+  return null;
+}
+
 const only = (process.env.ONLY ?? "").split(",").filter(Boolean);
 // A misspelled name must not pass by running nothing.
 const unknown = only.filter((name) => !(name in CASES));
@@ -710,6 +718,13 @@ if (unknown.length) {
   process.exit(1);
 }
 let failed = false;
+const percent = percentNameRejected();
+if (percent) {
+  failed = true;
+  console.error(`[percent-names] FAIL: ${percent}`);
+} else {
+  console.log("[percent-names] OK");
+}
 let port = Number(process.env.PORT) || 4600;
 for (const [name, c] of Object.entries(CASES)) {
   if (only.length && !only.includes(name)) continue;

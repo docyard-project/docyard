@@ -22,6 +22,12 @@ func DefaultWorkspace(root string) string {
 // workspace) and returns that directory. Everything in it is rewritten, except
 // the installed dependencies. It needs no network.
 func Materialize(p *config.Project, dir string) (string, error) {
+	// Checked before anything is written, so the error comes first.
+	if assets := p.Config.Site.Assets; assets != "" {
+		if err := checkAssetNames(filepath.Join(p.Root, assets), assets); err != nil {
+			return "", err
+		}
+	}
 	managed := dir == ""
 	if managed {
 		dir = DefaultWorkspace(p.Root)

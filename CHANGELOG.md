@@ -229,6 +229,14 @@ and uses its section as the GitHub release notes.
   whose name needs escapes in an address, such as a space,
   from its static files.
   The request reached the server instead, which does not serve those files.
+- `docyard build`, `docyard dev`, and `docyard site export` fail
+  when a file or folder in `site.assets` has `%` in its name,
+  and name each one.
+  Hosts disagree on the address of such a name:
+  a static host serves `a%20b.md` at `/a%2520b.md`,
+  while the server of a `hybrid` or `ssr` site reads the name as escaped
+  and serves it at `/a%20b.md`, the address of `a b.md`.
+  A `%` without two hex digits after it failed the build of a `hybrid` or `ssr` site.
 
 ## 1.0.7
 
