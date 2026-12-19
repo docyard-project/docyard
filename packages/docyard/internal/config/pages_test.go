@@ -104,9 +104,7 @@ func TestContentAddressesMatchTheDemoBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	built := map[string]bool{}
-	// One file per line: a file name may hold a space, such as the page of
-	// a TypeScript index signature ("[key: string].html").
-	for _, file := range strings.Split(strings.TrimSpace(string(golden)), "\n") {
+	for _, file := range goldenFiles(golden) {
 		if address, ok := strings.CutSuffix(file, ".html"); ok && !strings.HasPrefix(address, "api/") {
 			built["/"+address] = true
 		}
@@ -512,5 +510,27 @@ func TestRulesForNuxtsRoutesRejectAContentPageThere(t *testing.T) {
 				t.Errorf("rejected Nuxt's own routes in a tree without such pages: %v", err)
 			}
 		})
+	}
+}
+
+// The files of a golden file list, one per line. A file name may hold a
+// space, such as the page of a TypeScript index signature
+// ("[key: string].html"), and a checkout that converts line endings ends
+// each line in "\r\n".
+func goldenFiles(golden []byte) []string {
+	var files []string
+	for _, line := range strings.Split(string(golden), "\n") {
+		if line = strings.TrimSuffix(line, "\r"); line != "" {
+			files = append(files, line)
+		}
+	}
+	return files
+}
+
+func TestGoldenFilesReadsOneFilePerLine(t *testing.T) {
+	got := goldenFiles([]byte("a.html\r\napi/x/[key: string].html\r\n\r\nb.md\n"))
+	want := []string{"a.html", "api/x/[key: string].html", "b.md"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("goldenFiles = %q, want %q", got, want)
 	}
 }
