@@ -14,9 +14,10 @@
 //   _og/s/       -- content-derived OG images whose names encode page titles/
 //                   descriptions and change on any frontmatter edit
 //
-// Everything else (HTML routes, _payload.json, raw Markdown,
-// references.bib, _og-static-fonts, __nuxt_content) is route-derived and
-// therefore name-stable between rebuilds.
+// Everything else (HTML routes, _payload.json, the Markdown version of each
+// page at <page>.md, llms.txt and llms-full.txt, references.bib,
+// _og-static-fonts, __nuxt_content) is route-derived and therefore
+// name-stable between rebuilds.
 //
 // OG generation health is checked via a structural assertion (see below)
 // rather than the golden file-list.
@@ -154,10 +155,11 @@ const files = collectFiles(outputPublic).sort(); // JS sort is stable and consis
 
 // ─── Sanity-check the filtered list ──────────────────────────────────────────
 
-const hasIndex = files.includes("index.html");
-if (!hasIndex) {
+const expected = ["index.html", "index.md", "llms.txt"];
+const absent = expected.filter((f) => !files.includes(f));
+if (absent.length > 0) {
   throw new Error(
-    `Filter produced a degenerate golden -- expected index.html, ` +
+    `Filter produced a degenerate golden -- expected ${absent.join(", ")}, ` +
       `got:\n${files.slice(0, 20).join("\n")}`,
   );
 }

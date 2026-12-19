@@ -75,6 +75,9 @@ const HYBRID_FROM_FILE = [
   "/guide",
   "/guide/",
   "/api/pets",
+  // The Markdown of a prerendered page, written as a file beside its HTML.
+  "/guide.md",
+  "/api/pets.md",
   ESCAPED,
   PARENTHESES,
   DOLLAR,
@@ -97,6 +100,7 @@ const CASES = {
   },
   "hybrid-node": {
     toml: render("hybrid", "node"),
+    plainNotFound: true,
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
     fromFile: HYBRID_FROM_FILE,
     rendered: ["/direct"],
@@ -107,6 +111,7 @@ const CASES = {
   // the app's home page route is listed otherwise.
   "ssr-node": {
     toml: render("ssr", "node", 'prerender = ["/api/pets"]\n'),
+    plainNotFound: true,
     unlistedHome: true,
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
     fromFile: ["/api/pets"],
@@ -146,6 +151,7 @@ const CASES = {
   },
   "ssr-pages-d1": {
     toml: render("ssr", "cloudflare-pages", 'content_runtime = "d1"\n') + D1,
+    plainNotFound: true,
     noSocialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
   // Social images rendered on request, which the project turns on.
@@ -156,9 +162,48 @@ const CASES = {
         "cloudflare-workers",
         'content_runtime = "d1"\nog_images = true\n',
       ) + D1,
+    plainNotFound: true,
     socialImages: SOCIAL_IMAGES_ON_REQUEST,
   },
 };
+
+// The project's public files at a page's Markdown address, and at addresses
+// that only look like one. A public file at the Markdown address of a page
+// wins over the page's Markdown, and the build names it; the comparison is
+// of decoded addresses, as a server looks the file up.
+const RESERVED = "/api/pets/default/a%26b";
+const PROJECT_FILES = [
+  // A content page's address.
+  {
+    file: "clash.md",
+    path: "/clash.md",
+    page: "/clash",
+    body: "Project file\n",
+  },
+  // A prerendered API page whose address escapes its name.
+  {
+    file: "api/pets/default/find pets<all>.md",
+    path: `${ESCAPED}.md`,
+    page: ESCAPED,
+    body: "Project escaped file\n",
+  },
+  // An API page whose name holds a reserved character, which the
+  // prerenderer leaves to the server (PRERENDER_UNSAFE).
+  {
+    file: "api/pets/default/a&b.md",
+    path: `${RESERVED}.md`,
+    page: RESERVED,
+    body: "Project reserved file\n",
+  },
+  // Not at a Markdown address: the content page of the file a&b.md is
+  // /aandb, as the content collection spells the name.
+  { file: "a&b.md", path: "/a%26b.md", body: "Project ampersand file\n" },
+];
+
+// Pages whose Markdown the site serves, each starting with its title: a
+// content page, an API page, and the content page that only looks like a
+// public file's name.
+const MARKDOWN_PAGES = ["/guide.md", "/api/pets.md", "/aandb.md"];
 
 const PAGES = [
   { path: "/", text: "Welcome to the render check" },
@@ -187,7 +232,7 @@ function project(toml, manyPages = 0, below = "", unlistedHome = false) {
   const ok = '{ "200": { description: ok } }';
   put(
     "pets.yaml",
-    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n`,
+    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/both:\n    get: { operationId: "a&b", summary: Both pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n`,
   );
   // A versioned API takes its versions from the project's git tags.
   put(
@@ -215,6 +260,15 @@ function project(toml, manyPages = 0, below = "", unlistedHome = false) {
   put(
     "docs/hidden.md",
     "---\ntitle: Hidden\nunlisted: true\n---\n\nAn unlisted page.\n",
+  );
+  for (const { file, body } of PROJECT_FILES) put(`assets/${file}`, body);
+  put(
+    "docs/clash.md",
+    "---\ntitle: Clash\n---\n\nA page beside a project file.\n",
+  );
+  put(
+    "docs/a&b.md",
+    "---\ntitle: A and B\n---\n\nA page named with an ampersand.\n",
   );
   put(
     "assets/references.bib",
@@ -309,9 +363,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function fetchPage(url) {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-    return { status: res.status, body: await res.text() };
+    return {
+      status: res.status,
+      type: res.headers.get("content-type") ?? "",
+      body: await res.text(),
+    };
   } catch (err) {
-    return { status: 0, body: String(err) };
+    return { status: 0, type: "", body: String(err) };
   }
 }
 
@@ -347,6 +405,7 @@ async function check(
     fromFile: filePages = [],
     rendered: renderedPages = [],
     unlistedHome = false,
+    plainNotFound = false,
   },
   port,
 ) {
@@ -390,13 +449,70 @@ async function check(
       if (res.status !== 200 || !res.body.includes(page.text)) {
         // The start of the response says why a server answered with an error.
         const body = res.body.slice(0, 600).replace(/\s+/g, " ");
-        return `GET ${page.path}: status ${res.status}, expected text ${res.body.includes(page.text) ? "present" : "missing"}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+        return `GET ${page.path}: status ${res.status}, content type ${res.type || "none"}, expected text ${res.body.includes(page.text) ? "present" : "missing"}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
       }
     }
     const failure = (path, res, why) => {
       const body = res.body.slice(0, 600).replace(/\s+/g, " ");
-      return `GET ${path}: status ${res.status}, ${why}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
+      return `GET ${path}: status ${res.status}, content type ${res.type || "none"}, ${why}\nresponse: ${body}\nserver output:\n${output.split("\n").slice(-30).join("\n")}`;
     };
+    // Each page's Markdown, at its address plus ".md".
+    for (const path of MARKDOWN_PAGES) {
+      const res = await fetchPage(base + path);
+      if (
+        res.status !== 200 ||
+        !res.type.startsWith("text/markdown") ||
+        !res.body.startsWith("# ")
+      ) {
+        return failure(path, res, "expected Markdown starting with a title");
+      }
+    }
+    // The bibliography, which the server reads from the public files.
+    const guide = await fetchPage(`${base}/guide.md`);
+    if (!guide.body.includes("The TeXbook")) {
+      return failure("/guide.md", guide, "expected text The TeXbook");
+    }
+    // A Markdown address without a page. The theme's server answers in
+    // plain text: a hybrid or ssr server on Node, and an ssr server on
+    // Cloudflare with D1. A static host answers with its own 404 page, and
+    // a Cloudflare hybrid site has no content database, so only the status
+    // is checked there.
+    const notFound = await fetchPage(`${base}/missing.md`);
+    if (
+      notFound.status !== 404 ||
+      (plainNotFound && !notFound.type.startsWith("text/plain"))
+    ) {
+      return failure(
+        "/missing.md",
+        notFound,
+        `expected status 404${plainNotFound ? " in plain text" : ""}`,
+      );
+    }
+    const llms = await fetchPage(`${base}/llms.txt`);
+    if (llms.status !== 200 || !llms.body.includes("/guide.md")) {
+      return failure("/llms.txt", llms, "expected a link to /guide.md");
+    }
+    // The project's own files are served as they are.
+    for (const { path, body } of PROJECT_FILES) {
+      const res = await fetchPage(base + path);
+      if (res.status !== 200 || res.body !== body) {
+        return failure(
+          path,
+          res,
+          `expected the project file ${JSON.stringify(body)}`,
+        );
+      }
+    }
+    // The build names each public file at a page's Markdown address, and no
+    // other. A build runs Nuxt more than once, and the line may print in
+    // each run, so the log is searched for it.
+    const buildLog = readFileSync(log, "utf8");
+    for (const { file, page } of PROJECT_FILES) {
+      const line = `public file ${file} is at the Markdown address of the page${page ? ` ${page}` : ""}`;
+      if (buildLog.includes(line) !== (page !== undefined)) {
+        return `build log ${page ? "lacks" : "has"} "${line}", log: ${log}`;
+      }
+    }
     // A page named index and the index next to it are two pages, each
     // answered at its own address with its own canonical link.
     for (const path of INDEX_PAGES) {
