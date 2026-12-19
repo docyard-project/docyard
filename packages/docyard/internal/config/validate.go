@@ -285,9 +285,23 @@ func (c *Config) validateLegal(fail failer) {
 			fail("%s: %v", key, err)
 		}
 	}
-	if contact := c.Legal.Cookies.Contact; strings.ContainsAny(contact, "\r\n") || len([]rune(contact)) > 200 {
+	c.Legal.Cookies.validate(fail)
+}
+
+// Validate reports the problems of a [legal.cookies] table alone. It serves
+// a member, which takes the table from its root's file.
+func (l LegalCookies) Validate() error {
+	var problems []error
+	l.validate(func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(format, args...))
+	})
+	return errors.Join(problems...)
+}
+
+func (l LegalCookies) validate(fail failer) {
+	if contact := l.Contact; strings.ContainsAny(contact, "\r\n") || len([]rune(contact)) > 200 {
 		fail("legal.cookies.contact: must be one line of at most 200 characters")
-	} else if c.Legal.Cookies.Policy && strings.TrimSpace(contact) == "" {
+	} else if l.Policy && strings.TrimSpace(contact) == "" {
 		fail("legal.cookies.contact: required with policy = true, so readers know whom to ask about the policy")
 	}
 }
@@ -485,6 +499,12 @@ func (c *Config) validateFamily(fail failer) {
 			fail("%s: %q holds user information, a query, or a fragment; write the site's address alone", key("url"), site.URL)
 			continue
 		}
+		// Browsers read "\" as "/", so "..\" climbs out of the root's path
+		// where the comparison below sees one segment.
+		if hasHiddenSegment(site.URL) {
+			fail("%s: %q holds a backslash or an encoded dot segment; write the path with \"/\" and plain segments", key("url"), site.URL)
+			continue
+		}
 		address := NormalizeSiteURL(site.URL)
 		if first, ok := seen[address]; ok {
 			fail("%s: %q is the address of family.sites[%d] too", key("url"), site.URL, first)
@@ -502,6 +522,24 @@ func (c *Config) validateFamily(fail failer) {
 			fail("%s: %q must lie below the path of site.url (%s)", key("url"), site.URL, c.Site.URL)
 		}
 	}
+}
+
+// hasHiddenSegment reports whether an address holds a backslash, written or
+// encoded, or a "." or ".." segment written with an encoded dot: forms a
+// browser reads as a path separator or a dot segment.
+func hasHiddenSegment(address string) bool {
+	lower := strings.ToLower(address)
+	if strings.Contains(lower, `\`) || strings.Contains(lower, "%5c") {
+		return true
+	}
+	for _, segment := range strings.Split(lower, "/") {
+		if strings.Contains(segment, "%2e") {
+			if dots := strings.ReplaceAll(segment, "%2e", "."); dots == "." || dots == ".." {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // siteAddress is the normalized address of the site, or empty when it is not

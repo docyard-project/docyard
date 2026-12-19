@@ -222,7 +222,8 @@ and uses its section as the GitHub release notes.
   A member whose `site.url` is not among the root's sites fails
   and says to add it to the root.
   Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
-  without user information, a query, or a fragment.
+  without user information, a query, a fragment, a backslash,
+  or a dot segment written with an encoded dot.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.
