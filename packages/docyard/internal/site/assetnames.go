@@ -33,7 +33,8 @@ func NameError(key, p string, isDir bool) error {
 
 // CheckNames reports each file and folder below dir whose name holds a "%"
 // (see NameError). rel is dir's path in the project, which the messages use.
-// A folder is named once, not each file in it.
+// A folder is named once, not each file in it. When the walk fails, its error
+// comes with the names found before it.
 func CheckNames(key, dir, rel string) error {
 	var problems []error
 	err := fsutil.Walk(dir, func(sub string, info fs.FileInfo) error {
@@ -47,7 +48,7 @@ func CheckNames(key, dir, rel string) error {
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("%s: %w", key, err)
+		problems = append(problems, fmt.Errorf("%s: %w", key, err))
 	}
 	return errors.Join(problems...)
 }

@@ -1,6 +1,7 @@
 package site
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -60,5 +61,25 @@ assets = "assets"
 	}
 	if !exists(filepath.Join(ws, "public", "api", "pets", "default", "find pets<all>.md")) {
 		t.Error("the asset was not copied")
+	}
+}
+
+func TestCheckNamesReportsNamesWhenTheWalkFails(t *testing.T) {
+	dir := t.TempDir()
+	// The walk visits names in order: the rejected file, then the loop.
+	if err := os.WriteFile(filepath.Join(dir, "a%.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dir, filepath.Join(dir, "z-self")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	err := CheckNames("site.assets", dir, "assets")
+	if err == nil {
+		t.Fatal("CheckNames reported nothing")
+	}
+	for _, want := range []string{`the file assets/a%.txt has "%"`, "link loop"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error lacks %q: %v", want, err)
+		}
 	}
 }

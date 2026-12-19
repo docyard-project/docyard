@@ -111,7 +111,8 @@ func NewMirror(src, dst string, reject func(rel string, info fs.FileInfo) error)
 
 // Sync copies new and changed files and removes those deleted from the source.
 // It returns the errors of the files and folders it newly rejects, after it
-// has copied the rest.
+// has copied the rest. When the walk itself fails, it returns that error with
+// the rejections it found before, and removes nothing.
 func (m *Mirror) Sync() error {
 	seen := map[string]bool{}
 	rejected := map[string]bool{}
@@ -152,7 +153,12 @@ func (m *Mirror) Sync() error {
 		return nil
 	})
 	if err != nil {
-		return err
+		// The walk saw only part of the source: what it rejected is reported
+		// now and not again, and what it did not reach keeps its state.
+		for rel := range rejected {
+			m.reported[rel] = true
+		}
+		return errors.Join(append(problems, err)...)
 	}
 	// A path renamed and added again is reported again.
 	m.reported = rejected
