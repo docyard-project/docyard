@@ -263,6 +263,9 @@ and uses its section as the GitHub release notes.
   The site export and the build show the family:
   the bar above the header, with the members as links when `sites` is set,
   and the menu of sites in the header when the root sets `switcher`.
+  They link to each address as the root's `docyard.toml` writes it;
+  only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,
+  the case of the host, and a default port.
   A member serves the root's favicon file at the root's `site.favicon` address,
   unless it sets its own `site.favicon`.
   A file in the member's `site.assets` at that address with other contents is an error

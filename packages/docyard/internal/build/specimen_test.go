@@ -218,7 +218,9 @@ func TestSampleFamily(t *testing.T) {
 		if f.Bar == nil || f.Bar.Mark != "Docyard" || f.Bar.Label != "sample family" || !f.Bar.Sites || len(f.Bar.Links) != 0 {
 			t.Errorf("%q: bar %+v", tc.url, f.Bar)
 		}
-		want := []struct{ label, url string }{{"Guide", tc.root + "guide/"}, {"API reference", tc.root + "api/"}}
+		// The pages are written as guide.html and api.html, which a static
+		// host serves at /guide and /api, and not always at /guide/.
+		want := []struct{ label, url string }{{"Guide", tc.root + "guide"}, {"API reference", tc.root + "api"}}
 		if len(f.Sites) != len(want) {
 			t.Fatalf("%q: sites %+v", tc.url, f.Sites)
 		}

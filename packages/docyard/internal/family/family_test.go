@@ -577,7 +577,7 @@ func TestMemberView(t *testing.T) {
 	if v == nil {
 		t.Fatal("Family is nil")
 	}
-	if v.RootTitle != "P8N" || v.RootURL != "https://tue-p8n.github.io/" || !v.Member {
+	if v.RootTitle != "P8N" || v.RootURL != "https://tue-p8n.github.io" || !v.Member {
 		t.Errorf("root %q %q, member %v", v.RootTitle, v.RootURL, v.Member)
 	}
 	if v.Bar == nil || v.Bar.Mark != "P8N" || v.Bar.Label != "documentation" || !v.Bar.Sites || !v.BarInherited {
@@ -587,7 +587,7 @@ func TestMemberView(t *testing.T) {
 		t.Errorf("switcher %v, inherited %v", v.Switcher, v.MenuInherited)
 	}
 	if len(v.Sites) != 2 || v.Sites[0].Label != "DeformOps" || v.Sites[0].Description != "Deformable operations." ||
-		v.Sites[0].Icon != "i-lucide-box" || v.Sites[1].URL != "https://tue-p8n.github.io/ptwm/" {
+		v.Sites[0].Icon != "i-lucide-box" || v.Sites[1].URL != "https://tue-p8n.github.io/ptwm" {
 		t.Errorf("sites %+v", v.Sites)
 	}
 	if r.Family.Sites[1].URL != "https://tue-p8n.github.io/ptwm" {
@@ -666,13 +666,13 @@ url = "https://docs.khws.io/evaluators/"
 	if v == nil {
 		t.Fatal("Own = nil")
 	}
-	if v.RootURL != "https://docs.khws.io/" || v.RootTitle != "All projects" || v.Member || !v.Switcher {
+	if v.RootURL != "https://docs.khws.io" || v.RootTitle != "All projects" || v.Member || !v.Switcher {
 		t.Errorf("view %+v", v)
 	}
 	if v.Bar == nil || v.Bar.Mark != "KHWS.IO" || v.BarInherited || v.MenuInherited || v.Favicon != nil {
 		t.Errorf("bar %+v, inherited %v %v, favicon %+v", v.Bar, v.BarInherited, v.MenuInherited, v.Favicon)
 	}
-	if len(v.Sites) != 2 || v.Sites[0].Label != "Laco" || v.Sites[0].URL != "https://docs.khws.io/laco/" || v.Sites[1].Label != "Evaluators" {
+	if len(v.Sites) != 2 || v.Sites[0].Label != "Laco" || v.Sites[0].URL != "https://docs.khws.io/laco" || v.Sites[1].URL != "https://docs.khws.io/evaluators/" {
 		t.Errorf("sites %+v", v.Sites)
 	}
 }

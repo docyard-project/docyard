@@ -344,21 +344,11 @@ func Own(c *config.Config) *config.FamilyView {
 	}
 	return &config.FamilyView{
 		RootTitle: c.Site.Title,
-		RootURL:   config.NormalizeSiteURL(c.Site.URL),
+		RootURL:   c.Site.URL,
 		Switcher:  f.Switcher != nil && *f.Switcher,
 		Bar:       f.Bar,
-		Sites:     normalized(f.Sites),
+		Sites:     slices.Clone(f.Sites),
 	}
-}
-
-// normalized copies sites with each address in its compared form, which
-// ends in "/".
-func normalized(sites []config.FamilySite) []config.FamilySite {
-	out := slices.Clone(sites)
-	for i := range out {
-		out[i].URL = config.NormalizeSiteURL(out[i].URL)
-	}
-	return out
 }
 
 // Inherit applies the root to the member p and sets p.Family to the
@@ -394,8 +384,8 @@ func Inherit(p *config.Project, r *Root) ([]string, error) {
 
 	view := &config.FamilyView{
 		RootTitle: r.Title,
-		RootURL:   config.NormalizeSiteURL(r.URL),
-		Sites:     normalized(r.Family.Sites),
+		RootURL:   r.URL,
+		Sites:     slices.Clone(r.Family.Sites),
 		Member:    true,
 	}
 	if c.Family.Bar != nil {

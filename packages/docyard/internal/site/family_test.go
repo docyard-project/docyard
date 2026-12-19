@@ -126,17 +126,19 @@ func TestAppConfigFamilyAddresses(t *testing.T) {
 		Bar:       &config.FamilyBar{Mark: "P8N", Sites: true},
 		Sites:     []config.FamilySite{{Label: "PTWM", URL: "https://tue-p8n.github.io/ptwm"}},
 	})
+	// The addresses are written as the user gave them: a page written as
+	// ptwm.html is found at /ptwm, and on some hosts not at /ptwm/.
 	menu := asObjects(t, got["header"]["sites"])
-	if menu[0]["to"] != "https://tue-p8n.github.io/" || menu[1]["to"] != "https://tue-p8n.github.io/ptwm/" {
-		t.Errorf("header.sites = %v, want addresses with a slash", menu)
+	if menu[0]["to"] != "https://tue-p8n.github.io" || menu[1]["to"] != "https://tue-p8n.github.io/ptwm" {
+		t.Errorf("header.sites = %v, want the addresses as given", menu)
 	}
 	sites := asObjects(t, got["docyard"]["family"].(map[string]any)["sites"])
-	if len(sites) != 1 || sites[0]["to"] != "https://tue-p8n.github.io/ptwm/" {
-		t.Errorf("docyard.family.sites = %v, want an address with a slash", sites)
+	if len(sites) != 1 || sites[0]["to"] != "https://tue-p8n.github.io/ptwm" {
+		t.Errorf("docyard.family.sites = %v, want the address as given", sites)
 	}
 	network := got["header"]["network"].(map[string]any)
-	if network["url"] != "https://tue-p8n.github.io/" || asObjects(t, network["links"])[0]["to"] != "https://tue-p8n.github.io/ptwm/" {
-		t.Errorf("header.network = %v, want addresses with a slash", network)
+	if network["url"] != "https://tue-p8n.github.io" || asObjects(t, network["links"])[0]["to"] != "https://tue-p8n.github.io/ptwm" {
+		t.Errorf("header.network = %v, want the addresses as given", network)
 	}
 }
 

@@ -74,9 +74,10 @@ func AppConfig(c *config.Config, f *config.FamilyView) string {
 }
 
 // familySite is a member as the bar's menu and the landing cards list it:
-// the address ends in "/", and a description or icon left empty is omitted.
+// the address as the user wrote it, and a description or icon left empty
+// omitted.
 func familySite(s config.FamilySite) object {
-	out := object{"label": s.Label, "to": config.NormalizeSiteURL(s.URL)}
+	out := object{"label": s.Label, "to": s.URL}
 	if s.Description != "" {
 		out["description"] = s.Description
 	}
@@ -104,14 +105,14 @@ func familyBar(f *config.FamilyView) object {
 	}
 	if f.Bar.Sites {
 		for _, s := range f.Sites {
-			links = append(links, object{"label": s.Label, "to": config.NormalizeSiteURL(s.URL)})
+			links = append(links, object{"label": s.Label, "to": s.URL})
 		}
 	}
-	return object{"mark": f.Bar.Mark, "label": f.Bar.Label, "url": config.NormalizeSiteURL(f.RootURL), "links": links}
+	return object{"mark": f.Bar.Mark, "label": f.Bar.Label, "url": f.RootURL, "links": links}
 }
 
 // familyMenu is the menu of sites: the root first, then the members.
 func familyMenu(f *config.FamilyView) []object {
-	out := []object{{"label": f.RootTitle, "to": config.NormalizeSiteURL(f.RootURL)}}
+	out := []object{{"label": f.RootTitle, "to": f.RootURL}}
 	return append(out, familySites(f)...)
 }

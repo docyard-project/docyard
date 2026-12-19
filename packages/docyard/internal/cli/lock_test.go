@@ -868,7 +868,7 @@ func TestSiteExportOfAMember(t *testing.T) {
 	}
 	noGitCalls(t, log)
 	cfg := string(readFile(t, filepath.Join(app, "app", "app.config.ts")))
-	for _, want := range []string{`"mark": "P8N"`, `"label": "documentation"`, `"url": "https://tue-p8n.github.io/"`, `"to": "` + familyMember + `/"`} {
+	for _, want := range []string{`"mark": "P8N"`, `"label": "documentation"`, `"url": "https://tue-p8n.github.io"`, `"to": "` + familyMember + `/"`} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("app.config.ts lacks %s:\n%s", want, cfg)
 		}

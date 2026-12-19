@@ -22,8 +22,11 @@ func SampleFamily(c *config.Config) *config.FamilyView {
 		Switcher:  true,
 		Bar:       &config.FamilyBar{Mark: "Docyard", Label: "sample family", Sites: true},
 		Sites: []config.FamilySite{
-			{Label: "Guide", URL: root + "guide/", Description: "Pages written in Markdown", Icon: "i-lucide-book-open"},
-			{Label: "API reference", URL: root + "api/", Description: "Reference pages of the sample's code", Icon: "i-lucide-braces"},
+			// The build writes these pages as guide.html and api.html, which
+			// a static host serves at /guide and /api, and not always at
+			// /guide/ and /api/.
+			{Label: "Guide", URL: root + "guide", Description: "Pages written in Markdown", Icon: "i-lucide-book-open"},
+			{Label: "API reference", URL: root + "api", Description: "Reference pages of the sample's code", Icon: "i-lucide-braces"},
 		},
 	}
 }

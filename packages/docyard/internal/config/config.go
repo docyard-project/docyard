@@ -156,10 +156,13 @@ func NormalizeSiteURL(address string) string {
 // sitemap index, and sites.json. A root builds it from its own table; a
 // member from its root's at the locked commit.
 type FamilyView struct {
-	RootTitle, RootURL string // RootURL ends in "/"
+	// The addresses are as the root's docyard.toml writes them; only the
+	// comparison of site.url with the members' addresses normalizes them
+	// (NormalizeSiteURL).
+	RootTitle, RootURL string
 	Switcher           bool
 	Bar                *FamilyBar
-	Sites              []FamilySite // the members, in file order; each URL ends in "/"
+	Sites              []FamilySite // the members, in file order
 	Member             bool
 	BarInherited       bool // a member's bar came from the root, so the browser may refresh it
 	MenuInherited      bool
