@@ -271,6 +271,7 @@ and uses its section as the GitHub release notes.
   the browser fetches the root's `/sites.json` when it lies on the page's origin
   and replaces the menu of sites and the bar's links with the file's,
   so a site added to the root shows on the members without a member deploy.
+  Pages work without JavaScript; the built menu stays until the file arrives.
   The bar's mark, label, and address, a member's own `[family.bar]`,
   and every other setting change only through the lock.
   The browser stores the last file it read and shows it on the next page before fetching again.

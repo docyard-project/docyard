@@ -43,6 +43,10 @@ DOCYARD_BIN=/tmp/docyard node packages/docyard/test/e2e/render-modes.mjs
 DOCYARD_BIN=/tmp/docyard node packages/docyard/test/e2e/family.mjs
 ```
 
+The family script also loads a member's page in a headless browser
+(`CHROME_BIN`, default `chromium`);
+without one it prints `family: browser check skipped`, and with `CI` set it fails.
+
 After an intended change to the built files,
 `UPDATE_GOLDEN=1` rewrites the demo's file list.
 The documentation lives in the

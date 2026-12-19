@@ -381,7 +381,8 @@ jobs:
   # locked and committed, and the member locks against a clone of it. The
   # check reads what the root publishes for the family (sites.json, the
   # sitemap index, robots.txt, llms.txt, the landing cards) and what the
-  # member shows of it.
+  # member shows of it. A headless browser then loads the member's page to
+  # see its bar follow a change of the root's sites.json.
   family:
     name: Site family
     runs-on: ubuntu-latest
@@ -404,4 +405,6 @@ jobs:
           go generate ./internal/site
           go build -o "$RUNNER_TEMP/docyard" ./cmd/docyard
       - name: A family root and its member build together
+        env:
+          CHROME_BIN: google-chrome
         run: DOCYARD_BIN="$RUNNER_TEMP/docyard" node packages/docyard/test/e2e/family.mjs

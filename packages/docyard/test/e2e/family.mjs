@@ -8,30 +8,40 @@
 //                 (default: a free port). The sites are built for that
 //                 origin, so a server on it can serve both builds.
 //   KEEP          when set, keeps the temporary directory after a pass
+//   CHROME_BIN    the Chromium or Chrome binary of the browser check
+//                 (default "chromium"). Without one the check is skipped
+//                 with a line saying so, unless CI is set: then it fails.
 //
 // The temporary directory is made in the system's (TMPDIR) and holds the
 // source cache (XDG_CACHE_HOME), so on Linux, where Docyard reads
 // XDG_CACHE_HOME, the user's cache is not touched. Git runs without the
 // user's and the system's git configuration. A failed build keeps the
 // directory and prints its path.
-// buildFamily and checkFamily are exported for a check that serves the
-// builds. No npm dependencies; plain Node ESM.
+// Then both builds are served as one origin, with a site added to the root's
+// sites.json, and a headless browser loads the member's page: its bar must
+// show the added site, which only the refresh from the root's file can
+// have put there. buildFamily, checkFamily, and checkRefresh are exported.
+// No npm dependencies; plain Node ESM.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const DOCYARD = process.env.DOCYARD_BIN || "docyard";
+const CHROME = process.env.CHROME_BIN || "chromium";
 
 // The bar's mark, distinct from any other text of the pages.
 export const MARK = "E2E-FAMILY";
@@ -439,6 +449,251 @@ export function checkFamily({ origin, root, member }) {
   return problems;
 }
 
+const CONTENT_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".xml": "application/xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+};
+
+// Serves a directory of built files: index.html for a directory,
+// <path>.html for a path without an extension, as the static hosts do.
+function serve(dir, port) {
+  const server = createHttpServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    const base = join(dir, normalize(path).replace(/^(\.\.[/\\])+/, ""));
+    const file = [base, join(base, "index.html"), `${base}.html`].find(
+      (f) => existsSync(f) && statSync(f).isFile(),
+    );
+    if (!file) {
+      res.writeHead(404).end("not found");
+      return;
+    }
+    res.writeHead(200, {
+      "content-type":
+        CONTENT_TYPES[extname(file)] ?? "application/octet-stream",
+    });
+    res.end(readFileSync(file));
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve(server));
+  });
+}
+
+// The DOM of the page at url after a headless Chromium has loaded it and
+// run it for ten seconds of virtual time; null when there is no such
+// program.
+function dumpDom(url, profile) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      CHROME,
+      [
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--incognito",
+        `--user-data-dir=${profile}`,
+        "--virtual-time-budget=10000",
+        "--dump-dom",
+        url,
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (chunk) => (out += chunk));
+    child.stderr.on("data", (chunk) => (err += chunk));
+    const timer = setTimeout(() => child.kill("SIGKILL"), 120_000);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      if (e.code === "ENOENT") resolve(null);
+      else reject(e);
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(out);
+      else {
+        const tail = err.split("\n").slice(-20).join("\n");
+        reject(
+          new Error(
+            `${CHROME} failed (status=${code}, signal=${signal})\n${tail}`,
+          ),
+        );
+      }
+    });
+  });
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The menu and bar links the page at url holds in its app config, as JSON
+// text made inside the page, once the menu lists Four or after thirty
+// seconds. The menu's entries are in the DOM only while it is open, so the
+// config is read from a browser driven over the DevTools protocol. Null when
+// there is no such program.
+async function appConfigOf(url, profile) {
+  const child = spawn(
+    CHROME,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--incognito",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profile}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
+  const gone = new Promise((resolve) => child.on("error", resolve));
+  try {
+    // The browser writes its port and the path of its socket to this file.
+    const active = join(profile, "DevToolsActivePort");
+    for (let i = 0; !existsSync(active); i++) {
+      if ((await Promise.race([gone, sleep(100)]))?.code === "ENOENT")
+        return null;
+      if (i > 300) throw new Error(`${CHROME} did not open a DevTools port`);
+    }
+    await sleep(100);
+    const [port, path] = readFileSync(active, "utf8").split("\n");
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", reject, { once: true });
+    });
+    let id = 0;
+    const pending = new Map();
+    ws.addEventListener("message", ({ data }) => {
+      const msg = JSON.parse(data);
+      const call = pending.get(msg.id);
+      if (!call) return;
+      pending.delete(msg.id);
+      if (msg.error) call.reject(new Error(JSON.stringify(msg.error)));
+      else call.resolve(msg.result);
+    });
+    const send = (method, params = {}, sessionId) =>
+      new Promise((resolve, reject) => {
+        pending.set(++id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params, sessionId }));
+      });
+    const { targetId } = await send("Target.createTarget", {
+      url: "about:blank",
+    });
+    const { sessionId } = await send("Target.attachToTarget", {
+      targetId,
+      flatten: true,
+    });
+    await send("Page.navigate", { url }, sessionId);
+    // Serialized in the page: a reactive object does not cross the protocol.
+    const read = `(() => {
+      const header = window.useNuxtApp?.()._appConfig?.header;
+      return header ? JSON.stringify({ sites: header.sites, links: header.network?.links }) : "";
+    })()`;
+    let text = "";
+    for (const deadline = Date.now() + 30_000; Date.now() < deadline; ) {
+      const done = await send(
+        "Runtime.evaluate",
+        { expression: read, returnByValue: true },
+        sessionId,
+      ).catch(() => null);
+      text = done?.result?.value ?? "";
+      if (text.includes('"Four"')) break;
+      await sleep(250);
+    }
+    ws.close();
+    return text;
+  } finally {
+    child.kill("SIGKILL");
+  }
+}
+
+// The member's page follows the root's sites.json. The two builds are copied
+// to <dir>/serve (the root at the origin, the member at /one/), a site Four
+// is added to the bar's links and the menu in the copy of sites.json, and a
+// headless browser loads the member's page. The built page does not hold
+// Four, so the bar in the dumped DOM shows it only if the refresh read it.
+// The DOM is kept in <dir>/dom.html. Returns the failed conditions; null
+// when there is no browser to run.
+export async function checkRefresh({ origin, root, member, dir }) {
+  const problems = [];
+  const fail = (message) => problems.push(message);
+  const four = { label: "Four", to: `${origin}/four/` };
+  const bar = (html) => slice(html, 'class="dy-network"', "</nav>");
+
+  const built = readFileSync(join(member.dist, "index.html"), "utf8");
+  if (!bar(built)) fail("member index.html has no bar to compare with");
+  if (built.includes(four.to) || bar(built).includes(">Four<"))
+    fail("the built member index.html already holds Four");
+
+  const site = join(dir, "serve");
+  cpSync(root.dist, site, { recursive: true });
+  cpSync(member.dist, join(site, "one"), { recursive: true });
+  const file = join(site, "sites.json");
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  data.network.links.push({ ...four });
+  data.sites.push({ ...four, description: "Added after the member built." });
+  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+
+  const server = await serve(site, Number(new URL(origin).port));
+  let html;
+  let text;
+  try {
+    html = await dumpDom(`${origin}/one/`, mkdtempSync(join(dir, "chrome-")));
+    if (html !== null)
+      text = await appConfigOf(
+        `${origin}/one/`,
+        mkdtempSync(join(dir, "chrome-")),
+      );
+  } finally {
+    server.close();
+  }
+  if (html === null || text === null) return null;
+  writeFileSync(join(dir, "dom.html"), html);
+
+  const shown = bar(html);
+  if (!shown) fail("the member's page shows no bar after loading");
+  else if (!shown.includes(">Four<") || !hrefs(shown).includes(four.to)) {
+    fail(
+      `the member's bar shows no ${quote(four.label)} linking ${four.to} after loading; its links are ${JSON.stringify(hrefs(shown))}`,
+    );
+  }
+
+  // The menu holds Four as well, with the description the file gives it, and
+  // the bar's links in the config are the file's.
+  let config = {};
+  try {
+    config = JSON.parse(text);
+  } catch {
+    fail(
+      `the member's app config could not be read in the page: ${quote(text)}`,
+    );
+  }
+  const entry = (config.sites ?? []).find((x) => x.label === four.label);
+  if (
+    !entry ||
+    entry.to !== four.to ||
+    entry.description !== data.sites.at(-1).description
+  ) {
+    fail(
+      `the member's menu in its app config has no ${quote(four.label)} as the file gives it: ${JSON.stringify(config.sites)}`,
+    );
+  }
+  if (JSON.stringify(config.links) !== JSON.stringify(data.network.links)) {
+    fail(
+      `the member's bar links in its app config are ${JSON.stringify(config.links)}, want ${JSON.stringify(data.network.links)}`,
+    );
+  }
+  return problems;
+}
+
 async function main() {
   const port = Number(process.env.PORT) || (await freePort());
   let family;
@@ -453,6 +708,14 @@ async function main() {
     `family: ${family.origin}; root ${family.root.dir}; member ${family.member.dir}`,
   );
   const problems = checkFamily(family);
+  const refresh = await checkRefresh(family).catch((err) => [err.message]);
+  if (refresh === null) {
+    // No browser to run: the check is skipped, which CI must not do quietly.
+    if (process.env.CI) problems.push(`${CHROME} is not installed (CI is set)`);
+    else console.log("family: browser check skipped");
+  } else {
+    problems.push(...refresh);
+  }
   for (const p of problems) console.error(`family: FAIL: ${p}`);
   if (problems.length) {
     console.error(`family: kept ${family.dir}`);
