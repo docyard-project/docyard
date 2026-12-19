@@ -124,6 +124,23 @@ func TestFamilyViewFetchesTheLockedCommit(t *testing.T) {
 	}
 }
 
+// A fetch of the locked commit that fails, such as one without network
+// access, names the remedy.
+func TestFamilyViewNamesTheRemedyForAFailedFetch(t *testing.T) {
+	r := rootRepo(t, "1.1.0")
+	load, path := memberProject(t, r.Src())
+	lockMember(t, load, path)
+
+	gittest.Failing(t)
+	o, _ := options(path, Write, "1.1.0")
+	o.SourceDir = t.TempDir()
+	_, err := FamilyView(load(), o)
+	if err == nil || !strings.HasPrefix(err.Error(), "family.root: ") ||
+		!strings.HasSuffix(err.Error(), "; run docyard lock with network access, or pass --source family=<dir>") {
+		t.Errorf("got error %v, want the fetch's failure and the remedy", err)
+	}
+}
+
 // --source family= replaces the locked tree, as in a build.
 func TestFamilyViewFromASourceDirectory(t *testing.T) {
 	r := rootRepo(t, "1.1.0")

@@ -1087,3 +1087,41 @@ func TestPreviewDesignWarnsWhenItCannotReadTheProject(t *testing.T) {
 		t.Errorf("app.config.ts has a bar:\n%s", cfg)
 	}
 }
+
+// A project whose route rules do not fit its files still shows its family:
+// the rules do not matter to the specimen.
+func TestPreviewDesignShowsTheFamilyDespiteTheRouteRules(t *testing.T) {
+	root := checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\ntitle = \"P8N\"\nurl = \"https://tue-p8n.github.io\"\n\n"+
+		"[render.route_rules.\"/guide/**\"]\nprerender = false\n\n"+
+		"[family.bar]\nmark = \"P8N\"\n\n[[family.sites]]\nlabel = \"DeformOps\"\nurl = \""+familyMember+"/\"\n")
+	put(t, root, "docs/guide.md", "# Guide\n")
+	errOut, cfg := previewIn(t, root)
+	if strings.Contains(errOut, "warning") {
+		t.Errorf("it warned:\n%s", errOut)
+	}
+	if !strings.Contains(cfg, `"mark": "P8N"`) {
+		t.Errorf("app.config.ts lacks the root's bar:\n%s", cfg)
+	}
+}
+
+// A --config that names a file which fails to load is an error, as one
+// that names no file is.
+func TestPreviewDesignNeedsTheConfigurationItIsGivenToLoad(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "docyard.toml")
+	put(t, filepath.Dir(path), "docyard.toml", "[site]\nnot_a_key = 1\n")
+	previewFails(t, t.TempDir(), "not_a_key", "--config", path)
+}
+
+// Without a design argument, --root takes the design from the project it
+// names, as it takes the family, not from the working directory.
+func TestPreviewDesignTakesTheDefaultDesignFromTheRoot(t *testing.T) {
+	root := checkedProject(t)
+	put(t, root, "DESIGN.md", "# Brand\n")
+	failingBun(t)
+	chdir(t, t.TempDir())
+	code, _, errOut := docyard(t, "design", "preview", "--check", "--root", root)
+	if code != 1 || !strings.Contains(errOut, "install dependencies") {
+		t.Fatalf("exit %d, want the install step to fail:\n%s", code, errOut)
+	}
+}

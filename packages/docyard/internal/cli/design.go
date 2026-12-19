@@ -26,7 +26,8 @@ func newDesignCmd(opts *options) *cobra.Command {
 		Short: "Show a design on a specimen site of every page type",
 		Long: `Shows a design on a specimen: a small site with every page type, element, and
 component, and an API reference for each language. The design is a DESIGN.md,
-a directory holding one (default: the current directory), or a built-in preset.
+a directory holding one (default: the current directory, or the project
+directory --root or --config names), or a built-in preset.
 Editing the DESIGN.md or the extra.css beside it, or the presets it extends,
 restarts the server with the change. No docyard.toml is needed.
 
@@ -53,9 +54,17 @@ builds either specimen for the address it is served at.`,
 				return err
 			}
 			s.Dir = dir
-			if len(args) == 1 {
+			switch {
+			case len(args) == 1:
 				s.Design = args[0]
+			// The project --root or --config names holds the default design,
+			// as it holds the family the specimen shows.
+			case opts.namesProject():
+				if s.Design, err = opts.projectDir(); err != nil {
+					return err
+				}
 			}
+			// FamilyView ignores the mode and never writes the lock.
 			do, err := opts.depsOptions(cmd, deps.Write)
 			if err != nil {
 				return err
@@ -89,7 +98,7 @@ func previewFamily(opts *options, do deps.Options, stderr io.Writer) (*config.Fa
 	p, err := opts.project()
 	if p == nil {
 		switch {
-		case first(opts.config, os.Getenv("DOCYARD_CONFIG"), opts.root, os.Getenv("DOCYARD_ROOT")) != "":
+		case opts.namesProject():
 			return nil, err
 		case errors.Is(err, config.ErrNotFound):
 			return nil, deps.RefuseViewSources(nil, do)

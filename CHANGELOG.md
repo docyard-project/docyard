@@ -199,6 +199,9 @@ and uses its section as the GitHub release notes.
   also through a symbolic link.
   `--source design=<dir>` uses a working copy instead,
   and `docyard site export` reads it from the source cache or `--source` without network access.
+  A locked commit that cannot be fetched, such as without network access,
+  fails with an error that says to run `docyard lock` with network access
+  or to pass `--source design=<dir>` (`--source family=<dir>` for a family root).
   `docyard check` prints the commit of the design, or the directory `--source` gave,
   and the settings it supplies.
   `docyard deploy --no-build` checks the lock but reads no design,
@@ -278,7 +281,11 @@ and uses its section as the GitHub release notes.
   and so is a `docyard.toml` found from the working directory that cannot be read;
   the specimen is then shown without a family.
   A `--source` with no tree to replace, such as `--source design=<dir>`,
-  and a `--root` or `--config` that names no configuration are errors.
+  and a `--root` or `--config` that names no configuration,
+  or one that cannot be read, are errors.
+  Without a design argument,
+  the design is the `DESIGN.md` in the project directory that `--root` or `--config` names,
+  else the one in the working directory.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
   that names the replacement:

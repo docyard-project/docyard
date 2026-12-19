@@ -37,6 +37,18 @@ func first(values ...string) string {
 	return ""
 }
 
+// configPath is the configuration file --config, else DOCYARD_CONFIG,
+// names; empty when neither does.
+func (o *options) configPath() string { return first(o.config, os.Getenv("DOCYARD_CONFIG")) }
+
+// rootDir is the project directory --root, else DOCYARD_ROOT, names, as
+// given; empty when neither does.
+func (o *options) rootDir() string { return first(o.root, os.Getenv("DOCYARD_ROOT")) }
+
+// namesProject reports whether the flags or the environment name the
+// project, rather than leaving it to be found from the working directory.
+func (o *options) namesProject() bool { return o.configPath() != "" || o.rootDir() != "" }
+
 // project loads the configuration named by the flags, or else by
 // DOCYARD_CONFIG and DOCYARD_ROOT, or else found from the working directory.
 func (o *options) project() (*config.Project, error) {
@@ -45,8 +57,8 @@ func (o *options) project() (*config.Project, error) {
 		return nil, err
 	}
 	return config.Resolve(config.Source{
-		ConfigPath: first(o.config, os.Getenv("DOCYARD_CONFIG")),
-		Root:       first(o.root, os.Getenv("DOCYARD_ROOT")),
+		ConfigPath: o.configPath(),
+		Root:       o.rootDir(),
 		Dir:        wd,
 	})
 }
@@ -102,7 +114,7 @@ func (o *options) explicitRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root := first(o.root, os.Getenv("DOCYARD_ROOT"))
+	root := o.rootDir()
 	switch {
 	case root == "":
 		return wd, nil
@@ -120,14 +132,14 @@ func (o *options) explicitRoot() (string, error) {
 // directory when no configuration file exists. Any other failure of the
 // search, such as two configuration files in one directory, is an error.
 func (o *options) projectDir() (string, error) {
-	if first(o.root, os.Getenv("DOCYARD_ROOT")) != "" {
+	if o.rootDir() != "" {
 		return o.explicitRoot()
 	}
 	wd, err := os.Getwd()
 	if err != nil {
 		return "", err
 	}
-	if path := first(o.config, os.Getenv("DOCYARD_CONFIG")); path != "" {
+	if path := o.configPath(); path != "" {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(wd, path)
 		}
