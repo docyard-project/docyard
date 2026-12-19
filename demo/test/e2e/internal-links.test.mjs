@@ -113,6 +113,13 @@ test("reports Markdown that is HTML, and a page that does not link its Markdown"
     put("api/w/2.0.md", "# 2.0\n");
     put("api/a&b.html", alternate("https://x.org/docs/api/a%26b.md"));
     put("api/a&b.md", "# a&b\n");
+    // An item named index below it, at an address of its own ending in a
+    // slash: api/w/2.0/index.html is the version's page, not the item's.
+    put(
+      "api/w/2.0/index/index.html",
+      alternate("https://x.org/docs/api/w/2.0/index.md"),
+    );
+    put("api/w/2.0/index.md", "# index\n");
     // No page has this file's address: a file of the project.
     put("notes.md", "# Notes\n");
     assert.deepEqual(

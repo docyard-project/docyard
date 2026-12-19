@@ -202,10 +202,19 @@ export function markdownPageProblems(
     if (readFileSync(file, "utf8").trimStart().startsWith("<")) {
       problems.push(`${rel}: starts with <, not Markdown`);
     }
+    // The page of `<stem>.md` is `<stem>.html` or `<stem>/index.html`, but
+    // `<folder>/index.html` is the page of `<folder>.md`, so the page of
+    // `<folder>/index.md` (an item named index) is only `<folder>/index/index.html`.
     const stem = rel.slice(0, -".md".length);
-    const page = (
-      stem === "index" ? ["index.html"] : [`${stem}.html`, `${stem}/index.html`]
-    ).find((candidate) => existsSync(join(dir, candidate)));
+    const candidates =
+      stem === "index"
+        ? ["index.html"]
+        : stem.endsWith("/index")
+          ? [`${stem}/index.html`]
+          : [`${stem}.html`, `${stem}/index.html`];
+    const page = candidates.find((candidate) =>
+      existsSync(join(dir, candidate)),
+    );
     if (!page) continue;
     const named = alternateLinks(readFileSync(join(dir, page), "utf8")).some(
       (href) => {
