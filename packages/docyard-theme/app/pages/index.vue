@@ -4,6 +4,7 @@ import type { DocyardHeroLink } from "~/components/DocyardHero.global.vue";
 import { resolvePageType } from "~/utils/pageType";
 import { isAutoDerivedDescription } from "~/utils/leadParagraph";
 import { unlistedHead } from "~/utils/unlisted";
+import { firstNavigationPath } from "~/utils/siteNavigation";
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
 
 const { data: page } = await useAsyncData("index", () =>
@@ -22,6 +23,7 @@ if (!page.value) {
 // during render rather than triggering a late async fetch that mismatches on
 // hydration (see the note in pages/[...slug].vue).
 await prefetchCrossrefs();
+providePageBibliography(() => page.value?.body?.value);
 
 const appConfig = useAppConfig();
 const navigation = inject<Ref<ContentNavigationItem[]>>("navigation");
@@ -82,17 +84,12 @@ const lead = computed(() => hero.value.lead || visibleDescription.value);
 const specs = computed(() => hero.value.specs ?? []);
 
 // Default CTAs: "Get started" → the first navigation section, "GitHub" → the
-// configured repo. The injected navigation already excludes the root; a
-// directory group without its own page (page === false) resolves to its first
-// child so the link always lands somewhere real.
+// configured repo. The injected navigation already excludes the root and the
+// past site versions (currentSiteNavigation); the landing page's Markdown
+// takes the same entry.
 const fallbackLinks = computed<DocyardHeroLink[]>(() => {
   const links: DocyardHeroLink[] = [];
-  const first = navigation?.value?.[0];
-  const firstPath = first
-    ? first.page === false
-      ? (first.children?.[0]?.path ?? first.path)
-      : first.path
-    : undefined;
+  const firstPath = firstNavigationPath(navigation?.value ?? []);
   if (firstPath) {
     links.push({
       label: "Get started",
@@ -147,6 +144,9 @@ useSeoMeta({
 });
 
 useDocyardOgImage(title, description);
+
+// The Markdown of the page and its page actions (after the 404 check above).
+const { markdownHref, showActions } = usePageMarkdown("/", frontmatter);
 </script>
 
 <template>
@@ -159,7 +159,11 @@ useDocyardOgImage(title, description);
       v-if="pageType === 'paper' && frontmatter.paper"
       :page="page"
       :paper="frontmatter.paper"
-    />
+    >
+      <template v-if="showActions" #actions>
+        <DocsPageActions :markdown-href="markdownHref" />
+      </template>
+    </DocyardTemplatePaper>
     <div v-else class="dy-landing" :class="{ 'dy-landing--column': inColumn }">
       <UContainer>
         <!-- Without a hero the title shows as on a docs page. -->
@@ -227,6 +231,8 @@ useDocyardOgImage(title, description);
               v-if="bottomPlacement === 'article'"
               :links="tocLinks"
             />
+
+            <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
           </UPageBody>
         </div>
 
@@ -254,6 +260,8 @@ useDocyardOgImage(title, description);
           <Suspense>
             <ContentRenderer v-if="page" :value="page" />
           </Suspense>
+
+          <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
         </UPageBody>
       </UContainer>
     </div>

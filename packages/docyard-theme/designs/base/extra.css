@@ -351,6 +351,7 @@ html {
   .dy-breadcrumbs-bar,
   .dy-surround,
   .dy-article-footer,
+  .dy-page-actions,
   footer,
   .docyard-code-block__copy {
     display: none !important;

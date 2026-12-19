@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBibTeX } from "./useBibliography";
+import { parseBibTeX } from "./bibtex";
 
 describe("parseBibTeX", () => {
   it("parses a single entry with the common fields", () => {

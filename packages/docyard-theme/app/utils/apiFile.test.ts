@@ -6,6 +6,7 @@ import {
   apiNavLinks,
   apiPageRoutes,
   inSearchIndex,
+  latestSitePath,
   siteApiPages,
   siteSwitchPath,
   parseApiFile,
@@ -148,12 +149,13 @@ describe("apiPageRoutes", () => {
   });
 });
 
-describe("apiPageRoutes and names the prerenderer cannot request", () => {
+describe("apiPageRoutes and names with reserved characters", () => {
   // The prerenderer decodes a route and encodes it again to request it, which
   // turns an escaped reserved character ("%3A") into "%253A" and an escaped
-  // dot into a separator, so such a request never finds its item. Those
-  // pages are left out of the list (they are still served on demand).
-  it("leaves out routes it would request wrongly, and keeps the rest", () => {
+  // dot into a separator. A route spells ":" as itself, which the request
+  // keeps; a dot, a "~", "#", "?", and "/" have no such spelling, so those
+  // pages are left out of the list; no build has them (see apiLinkHref).
+  it("spells a name for the prerenderer, and leaves out the names no route can carry", () => {
     const file = pythonLikeFile();
     const parent = file.items.find((it) => it.id === "pkg.Queue")!;
     const add = (segment: string) =>
@@ -170,12 +172,61 @@ describe("apiPageRoutes and names the prerenderer cannot request", () => {
     // A "~" followed by lowercase letters or digits starts an id's tag
     // suffix, so the decoded "a~b" names item "a" tagged "b".
     add("a%7Eb");
+    add("a%26b%40c");
     const routes = apiPageRoutes(file, plain);
     expect(routes).toContain("/api/pkg/Queue/%5Bx%5D");
+    expect(routes).toContain("/api/pkg/Queue/%5Bkey:%20string%5D");
+    expect(routes).toContain("/api/pkg/Queue/a&b@c");
     expect(routes).not.toContain("/api/pkg/Queue/%5Bkey%3A%20string%5D");
     expect(routes).not.toContain("/api/pkg/Queue/%5BSymbol%2Eiterator%5D");
     expect(routes).not.toContain("/api/pkg/Queue/a%7Eb");
     expect(routes).toContain("/api/pkg/Queue/put");
+    // No server reaches such a page either, so the sitemap of a site that
+    // renders on request does not list it.
+    const { pages } = planApis([{ mount: plain, file }], []);
+    expect(pages).toContain("/api/pkg/Queue/%5Bkey%3A%20string%5D");
+    expect(pages).not.toContain("/api/pkg/Queue/%5BSymbol%2Eiterator%5D");
+    expect(pages).not.toContain("/api/pkg/Queue/a%7Eb");
+  });
+});
+
+describe("apiPageRoutes and addresses", () => {
+  const withItems = (...segments: string[]) => {
+    const file = pythonLikeFile();
+    const root = file.items.find((it) => it.id === file.root)!;
+    for (const segment of segments) {
+      file.items.push({
+        ...root,
+        id: `${file.root}.${segment}`,
+        name: segment,
+        path: [segment],
+        parent: root.id,
+      });
+    }
+    return file;
+  };
+
+  // The route of a page named index ends in a slash, so the prerenderer
+  // writes index/index.html, not the file of the version's index.
+  it("gives a page named index its own file", () => {
+    const routes = apiPageRoutes(withItems("index"), {
+      name: "pkg",
+      version: "v2.0",
+      site: null,
+    });
+    expect(routes).toContain("/api/pkg/v2.0/");
+    expect(routes).toContain("/api/pkg/v2.0/index/");
+    expect(routes).not.toContain("/api/pkg/v2.0/index");
+  });
+
+  // The prerenderer requests a route as encodeURI spells its decodeURI, which
+  // keeps "%24" as it is and escapes its "%" again, so "$" goes as itself.
+  it("names a page the prerenderer can request as it requests it", () => {
+    const routes = apiPageRoutes(withItems("%28%29", "$", "a%7Cb"), plain);
+    expect(routes).toContain("/api/pkg/()");
+    expect(routes).toContain("/api/pkg/$");
+    expect(routes).toContain("/api/pkg/a%7Cb");
+    expect(routes).not.toContain("/api/pkg/%24");
   });
 });
 
@@ -272,6 +323,32 @@ describe("planApis", () => {
     expect(plain.directories).toEqual([]);
   });
 
+  it("lists the pages named index as directories too", () => {
+    const named = pythonLikeFile();
+    const root = named.items.find((it) => it.id === named.root)!;
+    named.items.push({
+      ...root,
+      id: `${named.root}.index`,
+      name: "index",
+      path: ["index"],
+      parent: root.id,
+    });
+    const one = { latest: "v2.0", versions: [versions.versions[0]!] };
+    const withIndex = planApis(
+      [
+        { mount: { name: "a", version: null, site: null }, file: named },
+        { mount: { name: "w", version: "v2.0", site: null }, file: named },
+      ],
+      [{ name: "w", versions: one }],
+    );
+    expect(withIndex.directories).toEqual([
+      "/api/a/index/",
+      "/api/w/v2.0/",
+      "/api/w/v2.0/index/",
+    ]);
+    expect(withIndex.pages).toContain("/api/w/v2.0/index/");
+  });
+
   it("offers only the versions that have a file, and drops an API with none", () => {
     const partial = planApis(
       [
@@ -326,7 +403,8 @@ describe("planApis", () => {
   });
 
   // A server renders every page on request, so its sitemap lists them all,
-  // a page the prerenderer cannot request included.
+  // each at the address its links use. No build has the page of an item
+  // that no route can reach, so it is not listed.
   it("lists every page of the current APIs", () => {
     const withColon = pythonLikeFile();
     const parent = withColon.items.find((it) => it.id === "pkg.Queue")!;
@@ -351,8 +429,8 @@ describe("planApis", () => {
     expect(listed.pages).toContain("/api/pkg");
     expect(listed.pages).toContain("/api/pkg/Queue/put");
     expect(listed.pages).toContain("/api/pkg/Queue/f%3Ag");
-    expect(listed.routes).not.toContain("/api/pkg/Queue/f%3Ag");
-    expect(listed.pages).toContain("/api/pkg/Queue/a%7Eb");
+    expect(listed.routes).toContain("/api/pkg/Queue/f:g");
+    expect(listed.pages).not.toContain("/api/pkg/Queue/a%7Eb");
     expect(listed.routes).not.toContain("/api/pkg/Queue/a%7Eb");
   });
 
@@ -544,6 +622,23 @@ describe("siteSwitchPath", () => {
   it("leaves paths outside the APIs to the caller", () => {
     expect(siteSwitchPath("/guide/install", "v1.0", SWITCH)).toBeNull();
     expect(siteSwitchPath("/api", "v1.0", SWITCH)).toBeNull();
+  });
+});
+
+describe("latestSitePath", () => {
+  // The archived banner's "View latest" link.
+  it("leads a past version's page to the same page of the current one", () => {
+    expect(latestSitePath("/v1.0/guide/install", "v1.0", SWITCH)).toBe(
+      "/guide/install",
+    );
+    expect(latestSitePath("/v1.0", "v1.0", SWITCH)).toBe("/");
+    expect(latestSitePath("/v1.0/", "v1.0", SWITCH)).toBe("/");
+  });
+
+  it("leads a past version's API page to the current API's index", () => {
+    expect(latestSitePath("/v1.0/api/pkg/Queue", "v1.0", SWITCH)).toBe(
+      "/api/pkg/v2.0/",
+    );
   });
 });
 

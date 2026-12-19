@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -35,6 +35,11 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		"DOCYARD_SKIP":            "1",
 		"NUXT_TELEMETRY_DISABLED": "1",
 	}
+	names, err := fileNames(getenv)
+	if err != nil {
+		return nil, err
+	}
+	env["DOCYARD_FILE_NAMES"] = names
 	// Nuxt's build peaks well above Node's default heap on a site of any size.
 	if getenv("NODE_OPTIONS") == "" {
 		env["NODE_OPTIONS"] = "--max-old-space-size=8192"
@@ -54,6 +59,11 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 	case c.Site.WantsSitemap() && c.Site.URL != "":
 		env["DOCYARD_SITEMAP"] = "1"
 	}
+	// The theme reads a missing variable as on; a preview keeps these values,
+	// and DOCYARD_UNLISTED is what turns its Markdown pages and LLM files off.
+	env["DOCYARD_MARKDOWN_PAGES"] = flag(c.Site.WantsMarkdownPages())
+	env["DOCYARD_LLMS"] = flag(c.Site.WantsLLMs())
+	env["DOCYARD_PAGE_ACTIONS"] = flag(c.Site.ShowsPageActions())
 	if len(slots) > 0 {
 		env["DOCYARD_VERSIONS"] = jsonValue(slots)
 	}
@@ -75,7 +85,7 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 			}
 			env["DOCYARD_SITE_CSS"] = jsonValue(files)
 		}
-		if exclude := contentExclude(c.Site); len(exclude) > 0 {
+		if exclude := c.Site.ContentExclude(); len(exclude) > 0 {
 			env["DOCYARD_CONTENT_EXCLUDE"] = jsonValue(exclude)
 		}
 	}
@@ -89,6 +99,36 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env[k] = v
 	}
 	return env, nil
+}
+
+// goos is the platform the build runs on; tests set another.
+var goos = runtime.GOOS
+
+// fileNames tells the theme which file names the build can write:
+// "windows" when it runs on Windows, whose file systems forbid characters
+// such as ":" and "|" that an API item's name can hold, and "posix"
+// otherwise. A DOCYARD_FILE_NAMES of the caller's chooses either on any
+// platform, such as to build the site a Windows host serves.
+func fileNames(getenv func(string) string) (string, error) {
+	switch names := getenv("DOCYARD_FILE_NAMES"); names {
+	case "posix", "windows":
+		return names, nil
+	case "":
+	default:
+		return "", fmt.Errorf("DOCYARD_FILE_NAMES: %q is neither \"posix\" nor \"windows\"", names)
+	}
+	if goos == "windows" {
+		return "windows", nil
+	}
+	return "posix", nil
+}
+
+// flag encodes a setting as the theme reads it.
+func flag(on bool) string {
+	if on {
+		return "1"
+	}
+	return "0"
 }
 
 // designEnv tells the theme which design to apply.
@@ -130,22 +170,6 @@ func designEnv(env map[string]string, p *config.Project) error {
 	}
 	usePath(file)
 	return nil
-}
-
-// contentExclude lists the generated and static directories that lie inside the
-// content directory, so they are not read back as pages.
-func contentExclude(s config.Site) []string {
-	var exclude []string
-	content := path.Clean(s.Content)
-	for _, dir := range []string{s.Output, s.Assets, s.Components} {
-		if dir == "" {
-			continue
-		}
-		if rel, ok := strings.CutPrefix(path.Clean(dir), content+"/"); ok {
-			exclude = append(exclude, rel+"/**")
-		}
-	}
-	return exclude
 }
 
 func orEmpty(rules map[string]map[string]any) map[string]map[string]any {

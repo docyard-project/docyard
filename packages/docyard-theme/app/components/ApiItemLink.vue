@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { idNames } from "../utils/apiId";
 import { qualifiedName } from "../utils/apiLabels";
-import { apiIdHref } from "../utils/apiRoute";
+import { apiLinkHref } from "../utils/apiRoute";
 
 // A link to a documented item of the same API, labeled with its qualified
 // name below the root unless a label is given.
@@ -22,7 +22,7 @@ const text = computed(() => {
 </script>
 
 <template>
-  <NuxtLink :to="apiIdHref(context.mount, id)" class="api-item-link">
+  <NuxtLink :to="apiLinkHref(context.mount, id)" class="api-item-link">
     <code>{{ text }}</code>
   </NuxtLink>
 </template>

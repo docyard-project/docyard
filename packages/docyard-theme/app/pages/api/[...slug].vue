@@ -15,13 +15,20 @@ import {
   apiFileUrl,
   apiRedirect,
   canonicalUrl,
+  middlewarePath,
   missingItemRedirect,
   parseApiRoute,
+  showsContentPage,
   versionCanonicalPath,
 } from "~/utils/apiRoute";
 import { nestedModules, pageBlocks, pageOutline } from "~/utils/apiSections";
 import { siblingSurround } from "~/utils/apiSurround";
 import { openApiProse } from "~/utils/openApiSummary";
+import {
+  apiPageMarkdown,
+  contentPathsOf,
+  storedPageAt,
+} from "~/utils/pageMarkdown";
 
 // The pages of every API: /api/<name>/… (an unversioned API),
 // /api/<name>/<version>/… (a versioned one), and /<site>/api/<name>/… (an
@@ -33,13 +40,23 @@ import { openApiProse } from "~/utils/openApiSummary";
 // leads to its latest version, and so does a version the API does not have
 // (see apiRedirect). The target is a router path: the router, and on the
 // server navigateTo, put the site's base path before it.
+// The server reads the path as the request spells it (see middlewarePath).
 definePageMeta({
   layout: "docs",
   middleware: (to) => {
-    const redirect = apiRedirect(to.path, useApiManifest().catalog);
+    const path = middlewarePath(
+      to,
+      import.meta.server ? useRequestEvent()?.node.req.url : undefined,
+      useRuntimeConfig().app.baseURL,
+    );
+    const redirect = apiRedirect(path, useApiManifest().catalog);
     if (redirect) {
       return navigateTo(
-        { path: redirect.path, query: to.query, hash: to.hash },
+        {
+          path: redirect.path,
+          query: to.query,
+          hash: redirect.hash ?? to.hash,
+        },
         { redirectCode: redirect.status, replace: true },
       );
     }
@@ -101,9 +118,27 @@ const { data: inLatest } = await useAsyncData(
 const { data: contentPage } = await useAsyncData(
   `api-content:${pageKey}`,
   () =>
-    slug.value.length === 0 || !view.value
+    showsContentPage(apiRoute.value, view.value)
       ? queryCollection("content").path(apiContentPath(route.path)).first()
       : Promise.resolve(null),
+);
+
+// A hand-written page at the address of an API page that does not show it
+// can still turn the page's Markdown off (`markdown: false`), as the
+// Markdown server reads it; only its front matter is read. The page is
+// found as the server finds it, by its path as written or decoded.
+const { data: hiddenPage } = await useAsyncData(
+  `api-markdown:${pageKey}`,
+  async () => {
+    if (!mount.value || showsContentPage(apiRoute.value, view.value))
+      return null;
+    const path = apiContentPath(pageKey);
+    const rows = await queryCollection("content")
+      .where("path", "IN", contentPathsOf(path))
+      .select("path", "meta")
+      .all();
+    return storedPageAt(path, rows);
+  },
 );
 
 // Nothing to show: no content page, and the API or the item does not exist.
@@ -280,6 +315,7 @@ const surround = computed<ContentSurroundLink[]>(() => {
 // The hand-authored page's cross-reference index must be loaded inside the
 // page's Suspense boundary (see pages/[...slug].vue).
 if (contentPage.value) await prefetchCrossrefs();
+providePageBibliography(() => contentPage.value?.body?.value);
 
 const headerTitle = computed(() => contentPage.value?.title || title.value);
 // The title of an item, or of an API named after its package, is a code
@@ -307,6 +343,24 @@ const selector = computed(() =>
     ? { mount: mount.value, versions: versions.value }
     : null,
 );
+// The Markdown of the page and its page actions. An API page has Markdown
+// at its canonical address, which the hand-written page there can turn off;
+// a hand-written page below /api that names no API is a content page.
+const markdownSource = computed(() =>
+  apiPageMarkdown({
+    pageKey,
+    mounted: !!mount.value,
+    generated: generated.value,
+    contentPage: contentPage.value && { ...contentPage.value },
+    hiddenPage: hiddenPage.value && { ...hiddenPage.value },
+  }),
+);
+const { markdownHref, showActions } = usePageMarkdown(
+  () => markdownSource.value.path,
+  () => markdownSource.value.frontmatter,
+  () => markdownSource.value.pages,
+);
+
 const webhook = computed(
   () =>
     !!view.value?.item &&
@@ -324,6 +378,9 @@ const webhook = computed(
   >
     <template v-if="selector" #links>
       <ApiVersionSelect v-bind="selector" :id="itemId" />
+    </template>
+    <template v-if="showActions" #actions>
+      <DocsPageActions :markdown-href="markdownHref" />
     </template>
   </DocsOpenApi>
 
@@ -375,6 +432,8 @@ const webhook = computed(
             <DocsApiIndex v-if="!view.item" :view="view" :blocks="blocks" />
             <DocsApiItem v-else :view="view" :blocks="blocks" />
           </template>
+
+          <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
 
           <USeparator v-if="surround[0] || surround[1]" />
           <DocsSurround :surround="surround" />

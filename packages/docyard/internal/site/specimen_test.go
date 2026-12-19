@@ -224,3 +224,18 @@ func TestMaterializeLeavesTheSampleOut(t *testing.T) {
 		t.Error("the sample specimen was written into a project's application")
 	}
 }
+
+// An API's index lives at /api/<name>, except where that address would end
+// in "/index": the theme gives such a page "<parent>/index/", so it is not
+// written as the file of another page.
+func TestAPIIndexRouteKeepsAPageNamedIndexApart(t *testing.T) {
+	for name, want := range map[string]string{
+		"widgets": "/api/widgets",
+		"index":   "/api/index/",
+		"indexes": "/api/indexes",
+	} {
+		if got := apiIndexRoute(name); got != want {
+			t.Errorf("apiIndexRoute(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

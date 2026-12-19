@@ -2,7 +2,7 @@
 import type { ItemSummary } from "../types/docyard-api";
 import { idNames } from "../utils/apiId";
 import { kindLabel, qualifiedName } from "../utils/apiLabels";
-import { apiSlugHref } from "../utils/apiRoute";
+import { apiSlugLinkHref } from "../utils/apiRoute";
 
 // A plain list of items with their one-line summaries: subclasses and
 // implementors, other paths to an item, and nested modules.
@@ -25,7 +25,10 @@ function nameOf(m: ItemSummary): string {
 <template>
   <ul class="api-links" :aria-label="label">
     <li v-for="m in items" :key="m.id">
-      <NuxtLink :to="apiSlugHref(context.mount, m.slug)" class="api-links-name">
+      <NuxtLink
+        :to="apiSlugLinkHref(context.mount, m.slug)"
+        class="api-links-name"
+      >
         {{ nameOf(m) }}
       </NuxtLink>
       <ApiBadge :label="kindLabel(m.kind, m.subkind, m.webhook)" tone="muted" />

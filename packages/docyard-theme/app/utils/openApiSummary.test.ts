@@ -20,7 +20,7 @@ import {
   schemeScopes,
   tagSlug,
 } from "./openApiSummary";
-import type { ApiMount } from "./apiRoute";
+import { apiLinkHref, type ApiMount } from "./apiRoute";
 
 const at = (name: string): ApiMount => ({ name, version: null, site: null });
 
@@ -353,5 +353,55 @@ describe("the overview's prose reaches the screen safely", () => {
       .map((n) => n.props?.href)
       .filter(Boolean);
     expect(hrefs).toEqual(["/api/widgets/schemas/Widget"]);
+  });
+});
+
+// A tag whose name holds a "." has no page (see apiSlugLinkHref), so links
+// to it and its operations lead to the index, which gives the tag's heading
+// and each operation's row an id of its own.
+describe("the overview of a tag without a page", () => {
+  const file = makeFile("openapi", "g", [
+    { id: "g", kind: "module", subkind: "api" },
+    { id: "g.pets", kind: "module", subkind: "tag" },
+    {
+      id: "g.pets.list",
+      kind: "operation",
+      subkind: "get",
+      http: { method: "GET", route: "/pets", tags: ["pets", "pets.v1"] },
+    },
+    { id: "g.pets%2Ev1", kind: "module", subkind: "tag" },
+    {
+      id: "g.pets%2Ev1.listV1",
+      kind: "operation",
+      subkind: "get",
+      http: { method: "GET", route: "/pets/v1", tags: ["pets.v1"] },
+    },
+    {
+      id: "g.pets%2Ev1.getV1",
+      kind: "operation",
+      subkind: "get",
+      http: { method: "GET", route: "/pets/v1/{id}", tags: ["pets.v1"] },
+    },
+  ]);
+  const overview = buildOpenApiOverview(file, at(file.name));
+  const group = (name: string) => overview.groups.find((g) => g.name === name)!;
+
+  it("gives each tag's heading the anchor links to the tag lead to", () => {
+    expect(group("pets.v1").anchor).toBe("m-pets_2Ev1");
+    expect(group("pets").anchor).toBe("m-pets");
+    expect(apiLinkHref(at("g"), "g.pets%2Ev1")).toBe(
+      `/api/g#${group("pets.v1").anchor}`,
+    );
+  });
+
+  it("gives each operation's row under its own tag the anchor links to it lead to", () => {
+    const rows = group("pets.v1").operations;
+    expect(rows.map((op) => [op.id, op.anchor, op.href])).toEqual([
+      ["g.pets.list", undefined, "/api/g/pets/list"],
+      ["g.pets%2Ev1.listV1", "m-pets_2Ev1/listV1", "/api/g#m-pets_2Ev1/listV1"],
+      ["g.pets%2Ev1.getV1", "m-pets_2Ev1/getV1", "/api/g#m-pets_2Ev1/getV1"],
+    ]);
+    // An operation listed under several tags has its id once, under its own.
+    expect(group("pets").operations[0]?.anchor).toBe("m-pets/list");
   });
 });

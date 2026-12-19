@@ -2,7 +2,7 @@
 import type { ItemSummary } from "../types/docyard-api";
 import { anchorId, idNames } from "../utils/apiId";
 import { qualifiedName } from "../utils/apiLabels";
-import { apiSlugHref } from "../utils/apiRoute";
+import { apiSlugLinkHref } from "../utils/apiRoute";
 
 // One member of a type or module: name (a link to the member's own page, the
 // deep link), badges, signature, and summary, with an anchor so the card can
@@ -12,7 +12,7 @@ const props = defineProps<{ member: ItemSummary }>();
 const context = useApiContext();
 const id = computed(() => anchorId(props.member.id));
 const href = computed(() =>
-  apiSlugHref(context.value.mount, props.member.slug),
+  apiSlugLinkHref(context.value.mount, props.member.slug),
 );
 // "Base.member": the member and the type it comes from.
 const origin = computed(() => {
@@ -25,6 +25,13 @@ const origin = computed(() => {
 
 <template>
   <article class="api-card" :data-deprecated="member.deprecated || undefined">
+    <!-- The places of the items below a member without a page of its own. -->
+    <span
+      v-for="anchor in member.anchors ?? []"
+      :id="anchor"
+      :key="anchor"
+      class="api-card-anchor"
+    />
     <header class="api-card-head">
       <ApiHeading :id="id" :level="3">
         <NuxtLink :to="href" class="api-card-name">{{ member.name }}</NuxtLink>
@@ -56,6 +63,11 @@ const origin = computed(() => {
   border-radius: var(--ui-radius, 0.375rem);
   background: var(--ui-bg);
   min-width: 0;
+}
+.api-card-anchor {
+  display: block;
+  height: 0;
+  scroll-margin-top: 5rem;
 }
 .api-card[data-deprecated] {
   border-color: color-mix(in oklab, var(--ui-warning) 45%, var(--ui-border));

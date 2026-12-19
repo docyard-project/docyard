@@ -40,19 +40,33 @@ export function resolveRender(
     prerenderCrawl: mode === "hybrid",
     // Hybrid mode uses a non-static Nitro preset, so Nuxt does NOT seed "/" for
     // the crawler (it guards the push on `nitro.options.static`). Without a seed
-    // the crawler only finds the txt/non-HTML routes emitted by nuxt-llms and
-    // @nuxt/content, never visits any content pages, and pagefind has no HTML to
+    // the crawler only finds the non-HTML routes emitted by @nuxt/content,
+    // never visits any content pages, and pagefind has no HTML to
     // index. Seeding "/" here gives the crawler the same entry point it gets in
     // static mode, letting it reach all prerender-tagged pages via crawlLinks.
     prerenderRoutes: mode === "hybrid" ? ["/"] : [],
   };
 }
 
-/** Base route rules: hybrid force-prerenders everything the crawler reaches. */
+/**
+ * The route rules of the site: the base rules of the render mode (hybrid
+ * force-prerenders everything the crawler reaches) and the project's own
+ * (`render.route_rules`). A pattern in both gets the options of both, the
+ * project's value winning on a shared option, so a rule for "/**" that sets
+ * headers keeps the base rule's prerendering.
+ */
 export function resolveRouteRules(
   mode: RenderMode,
-): Record<string, { prerender: true }> {
-  return mode === "hybrid" ? { "/**": { prerender: true } } : {};
+  extra: Record<string, Record<string, unknown>> = {},
+): Record<string, Record<string, unknown>> {
+  const base: Record<string, Record<string, unknown>> = mode === "hybrid"
+    ? { "/**": { prerender: true } }
+    : {};
+  const rules = { ...base };
+  for (const [pattern, rule] of Object.entries(extra)) {
+    rules[pattern] = { ...base[pattern], ...rule };
+  }
+  return rules;
 }
 
 export interface ResolvedOgImage {
@@ -123,8 +137,10 @@ export function resolveOgImage(
 }
 
 export interface ResolvedPageAliases {
-  /** Also register each address in the escaped form a request carries. */
+  /** Also register each address in the escaped forms a request carries. */
   encoded: boolean;
+  /** Register every file and page below the base path as well. */
+  withBase: boolean;
 }
 
 /**
@@ -141,14 +157,40 @@ export function resolvePageAliases(
 ): ResolvedPageAliases | null {
   // A static build has no server.
   if (mode === "static") return null;
-  // Nitro's static handler decodes the request's path before it looks it up.
-  if (target === "node") return { encoded: false };
+  // Nitro's static handler decodes the request's path, which h3 gives it
+  // without the base path, before it looks it up.
+  if (target === "node") return { encoded: false, withBase: false };
   // Pages sends a request to the function unless _routes.json excludes its
   // path, and that list holds at most 100 entries, so most pages of a larger
   // site reach the function, which looks up the path as the request spells
-  // it.
-  if (target === "cloudflare-pages") return { encoded: true };
+  // it, base path included (the files sit below it, while the manifest
+  // leaves it out).
+  if (target === "cloudflare-pages") return { encoded: true, withBase: true };
   // Workers answer a request from the static assets before the server runs,
   // so a request that reaches the server has no file.
   return null;
+}
+
+/**
+ * Whether the build prerenders every content page, linked or not, by handing
+ * the prerenderer each path of the content collection (see
+ * modules/prerender-content.ts). `contentRuntime` is render.content_runtime.
+ * The crawler reaches only the pages something links to, and a page outside
+ * the navigation may have no link at all.
+ */
+export function resolveContentPrerender(
+  mode: RenderMode,
+  target: RenderTarget,
+  contentRuntime: string,
+): boolean {
+  // A static build has no server, so the site holds only the pages it
+  // prerendered.
+  if (mode === "static") return true;
+  // On Cloudflare a server queries content only from D1: @nuxt/content
+  // switches its database to D1 there, and Workers run no native SQLite. A
+  // hybrid site without D1 therefore serves exactly the content pages it
+  // prerendered, so it prerenders all of them. A Node server reads the
+  // database it ships and renders the others on request, and ssr on
+  // Cloudflare requires D1.
+  return mode === "hybrid" && target !== "node" && contentRuntime !== "d1";
 }

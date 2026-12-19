@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatBibEntry } from "../utils/csl";
 import { toBibtex, toRis } from "../utils/citationExport";
-import { parseBibTeX, type BibEntry } from "../composables/useBibliography";
+import { parseBibTeX, type BibEntry } from "../utils/bibtex";
 
 // Mirrors BibEntry (the shape the real BibTeX parser and CSL formatters
 // already agree on) rather than redeclaring its fields, so the structured
@@ -20,7 +20,7 @@ const props = defineProps<{ citation: Citation }>();
 const appConfig = useAppConfig();
 
 // Reuses the same brace-aware, LaTeX-accent-aware parser as @key prose
-// citations (useBibliography.ts) rather than a partial reimplementation —
+// citations (utils/bibtex.ts) rather than a partial reimplementation:
 // a single pasted entry is just the one-entry case of that parser's input.
 const entry = computed<BibEntry | undefined>(() => {
   if (props.citation.bibtex) return parseBibTeX(props.citation.bibtex)[0];
@@ -30,7 +30,7 @@ const entry = computed<BibEntry | undefined>(() => {
 });
 
 const copyText = computed(() =>
-  entry.value ? formatBibEntry(entry.value, appConfig.docyard?.csl, 1) : "",
+  entry.value ? formatBibEntry(entry.value, appConfig.docyard?.csl) : "",
 );
 
 function download(filename: string, contents: string) {

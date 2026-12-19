@@ -69,3 +69,30 @@ export function loadPagefind(): Promise<PagefindApi | null> {
 
   return pagefindPromise;
 }
+
+/**
+ * The site's address of a Pagefind result. Pagefind names a result by its
+ * file: "<path>.html", a directory index as "<dir>/" (or "<dir>/index.html"),
+ * and a name as the file name spells it ("total$", "count(pets)"). The site
+ * serves a page without ".html" and spells each segment of its address as
+ * encodeURIComponent does (see addressSegment), the one spelling Cloudflare's
+ * static assets serve without a redirect. The pages whose names keep an
+ * escaped "." or "~" are never prerendered (see prerenderRoute), so Pagefind
+ * indexes none of them. An origin, a query, and an anchor are kept.
+ */
+export function pagefindAddress(url: string): string {
+  const [, origin = "", path = "", rest = ""] =
+    /^((?:[a-z][a-z0-9+.-]*:\/\/[^/?#]*)?)([^?#]*)(.*)$/i.exec(url) ?? [];
+  const page = path.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+  const spelled = page
+    .split("/")
+    .map((segment) => {
+      try {
+        return encodeURIComponent(decodeURIComponent(segment));
+      } catch {
+        return segment;
+      }
+    })
+    .join("/");
+  return origin + spelled + rest;
+}

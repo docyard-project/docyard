@@ -10,10 +10,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/contentfile"
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 )
 
@@ -109,9 +109,17 @@ func UnpackSpecimen(kind SpecimenKind, dir string) error {
 	})
 }
 
-// orderPrefix finds the numeric prefix that orders a file or directory in the
-// navigation ("1.guide"), which is no part of its address.
-var orderPrefix = regexp.MustCompile(`(^|/)\d+\.`)
+// apiIndexRoute is the address of an API's index page. The theme gives a page
+// whose address would end in "/index" the address "<parent>/index/", which
+// the prerenderer writes as <parent>/index/index.html, so it is not written as
+// the <parent>/index.html of another page (see apiSlugHref in the theme).
+func apiIndexRoute(name string) string {
+	route := "/api/" + name
+	if strings.HasSuffix(route, "/index") {
+		route += "/"
+	}
+	return route
+}
 
 // SpecimenRoutes lists the pages a specimen builds into, so a build that
 // silently dropped one (Nuxt exits with status 0 when a page fails to render)
@@ -129,10 +137,14 @@ func SpecimenRoutes(kind SpecimenKind) ([]string, error) {
 		}
 		if page, ok := strings.CutPrefix(rel, "content/"); ok {
 			ext := path.Ext(page)
-			if ext != ".md" && ext != ".qmd" && ext != ".ipynb" {
+			if !contentfile.IsPage(ext) {
 				return nil
 			}
-			route := "/" + orderPrefix.ReplaceAllString(strings.TrimSuffix(page, ext), "$1")
+			segments := strings.Split(strings.TrimSuffix(page, ext), "/")
+			for i, segment := range segments {
+				segments[i] = contentfile.WithoutOrder(segment)
+			}
+			route := "/" + strings.Join(segments, "/")
 			// A directory's index page is the directory's address.
 			if route = strings.TrimSuffix(route, "/index"); route == "" {
 				route = "/"
@@ -141,7 +153,7 @@ func SpecimenRoutes(kind SpecimenKind) ([]string, error) {
 		}
 		if file, ok := strings.CutPrefix(rel, "api/"); ok {
 			if api, ok := strings.CutSuffix(file, ".docs.json"); ok {
-				routes = append(routes, "/api/"+api)
+				routes = append(routes, apiIndexRoute(api))
 			}
 		}
 		return nil

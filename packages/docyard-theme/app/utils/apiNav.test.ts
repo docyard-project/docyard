@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   goSample,
+  makeFile,
   openApiLikeFile,
   pythonLikeFile,
 } from "../../test/fixtures/apiFiles";
@@ -13,6 +14,7 @@ import {
   restrictToApi,
 } from "./apiNav";
 import type { ApiMount } from "./apiRoute";
+import { markActiveLink, markOpenGroups } from "./sidebarSections";
 
 describe("buildApiTreeRows", () => {
   it("nests by module path and lists type members", () => {
@@ -110,6 +112,20 @@ describe("nestApiTree", () => {
     expect(versioned.children?.find((c) => c.title === "Base")?.path).toBe(
       "/api/pkg/v2.0/Base",
     );
+  });
+
+  it("links each page at its address", () => {
+    const named = nestApiTree(plainMount("pkg"), "Package", [
+      [0, "index", "index"],
+      [0, "()", "%28%29"],
+      [0, "$", "$"],
+    ]);
+    expect(named.children?.map((c) => c.path)).toEqual([
+      "/api/pkg",
+      "/api/pkg/index/",
+      "/api/pkg/()",
+      "/api/pkg/%24",
+    ]);
   });
 
   it("a file without items is one link", () => {
@@ -269,5 +285,116 @@ describe("restrictToApi", () => {
   });
   it("leaves other pages unchanged", () => {
     expect(restrictToApi(flat, null)).toBe(flat);
+  });
+});
+
+// The operations of a tag without a page each link to a place of their own
+// on the index (see apiSlugLinkHref), so each row is current only at its
+// own place: `exactHash` tells the sidebar's links to compare the fragment.
+describe("the sidebar rows below an item without a page", () => {
+  const file = makeFile("openapi", "g", [
+    { id: "g", kind: "module", subkind: "api" },
+    { id: "g.pets", kind: "module", subkind: "tag" },
+    {
+      id: "g.pets.list",
+      kind: "operation",
+      subkind: "get",
+      http: { method: "GET", route: "/pets", tags: ["pets", "pets.v1"] },
+    },
+    { id: "g.pets%2Ev1", kind: "module", subkind: "tag" },
+    {
+      id: "g.pets%2Ev1.listV1",
+      kind: "operation",
+      subkind: "get",
+      http: { method: "GET", route: "/pets/v1", tags: ["pets.v1"] },
+    },
+    {
+      id: "g.pets%2Ev1.getV1",
+      kind: "operation",
+      subkind: "get",
+      http: { method: "GET", route: "/pets/v1/{id}", tags: ["pets.v1"] },
+    },
+  ]);
+  const node = nestApiTree(plainMount("g"), "G", buildApiTreeRows(file));
+  const tag = node.children?.find((c) => c.title === "pets.v1");
+
+  it("links each row to its own place", () => {
+    expect(tag?.path).toBe("/api/g#m-pets_2Ev1");
+    expect(tag?.children?.map((c) => [c.title, c.path, c.exactHash])).toEqual([
+      ["Overview", "/api/g#m-pets_2Ev1", true],
+      ["listV1", "/api/g#m-pets_2Ev1/listV1", true],
+      ["getV1", "/api/g#m-pets_2Ev1/getV1", true],
+    ]);
+  });
+
+  const current = (items: ReturnType<typeof markActiveLink>): string[] =>
+    items.flatMap((item) => [
+      ...(item["aria-current"] ? [item.path as string] : []),
+      ...current((item.children ?? []) as ReturnType<typeof markActiveLink>),
+    ]);
+  const open = (items: ReturnType<typeof markOpenGroups>): string[] =>
+    items.flatMap((item) => [
+      ...(item.defaultOpen ? [item.path as string] : []),
+      ...open((item.children ?? []) as ReturnType<typeof markOpenGroups>),
+    ]);
+
+  it("marks none of them current on the page without a fragment", () => {
+    expect(current(markActiveLink(node.children ?? [], "/api/g"))).toEqual([
+      "/api/g",
+    ]);
+    expect(open(markOpenGroups(node.children ?? [], "/api/g"))).toEqual([]);
+    // The other rows of the page compare paths only.
+    const pets = node.children?.find((c) => c.title === "pets");
+    expect(pets?.exactHash).toBeUndefined();
+  });
+
+  it("marks the row at the route's place current, alone, and opens its group", () => {
+    const items = node.children ?? [];
+    expect(
+      current(markActiveLink(items, "/api/g", "#m-pets_2Ev1/getV1")),
+    ).toEqual(["/api/g#m-pets_2Ev1/getV1"]);
+    expect(current(markActiveLink(items, "/api/g", "#m-pets_2Ev1"))).toEqual([
+      "/api/g#m-pets_2Ev1",
+    ]);
+    expect(open(markOpenGroups(items, "/api/g", "#m-pets_2Ev1/getV1"))).toEqual(
+      ["/api/g#m-pets_2Ev1"],
+    );
+    // The page's own row compares fragments then, so the link does not
+    // light it from the router's match, which ignores the fragment.
+    const own = markActiveLink(items, "/api/g", "#m-pets_2Ev1").find(
+      (item) => item.path === "/api/g",
+    );
+    expect(own?.exactHash).toBe(true);
+    // A fragment no row names leaves the page's own row current.
+    expect(current(markActiveLink(items, "/api/g", "#operations"))).toEqual([
+      "/api/g",
+    ]);
+  });
+
+  // A version's index has an address ending in a slash, so the rows below
+  // it name places such as `/api/g/v2.0/#m-pets_2Ev1`; the route's path may
+  // carry the slash or not.
+  it("marks the row at the route's place below a versioned API's index", () => {
+    const mount: ApiMount = { name: "g", version: "v2.0", site: null };
+    const versioned = nestApiTree(mount, "G", buildApiTreeRows(file));
+    const items = versioned.children ?? [];
+    const getV1 = "/api/g/v2.0/#m-pets_2Ev1/getV1";
+    expect(
+      items.find((c) => c.title === "pets.v1")?.children?.map((c) => c.path),
+    ).toContain(getV1);
+    for (const route of ["/api/g/v2.0/", "/api/g/v2.0"]) {
+      expect(
+        current(markActiveLink(items, route, "#m-pets_2Ev1/getV1")),
+        route,
+      ).toEqual([getV1]);
+      expect(
+        open(markOpenGroups(items, route, "#m-pets_2Ev1/getV1")),
+        route,
+      ).toEqual(["/api/g/v2.0/#m-pets_2Ev1"]);
+      const own = markActiveLink(items, route, "#m-pets_2Ev1/getV1").find(
+        (item) => item.path === "/api/g/v2.0/",
+      );
+      expect(own?.exactHash, route).toBe(true);
+    }
   });
 });

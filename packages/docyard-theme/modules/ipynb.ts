@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  NotebookMetadataError,
   normalizeIpynbFile,
   notebookToMarkdown,
   stripIpynbMeta,
@@ -89,6 +90,17 @@ export default defineNuxtModule({
       }
     }
 
+    // Notebook metadata that cannot set the page keys fails the build,
+    // naming the notebook, as an invalid page key of a Markdown page does
+    // (see modules/markdown.ts). Nuxt Content leaves a file whose parse
+    // threw out of its cache, so the next build checks it again.
+    const invalid = new Set<string>();
+    nuxt.hook("build:before", () => {
+      if (invalid.size > 0) {
+        throw new Error(`[docyard-ipynb] ${[...invalid].join("\n")}`);
+      }
+    });
+
     nuxt.hook("content:file:beforeParse", (ctx: FileBeforeParseHook) => {
       if (!ctx.file.path?.endsWith(".ipynb")) return;
       normalizeIpynbFile(ctx.file);
@@ -97,6 +109,11 @@ export default defineNuxtModule({
         const md = notebookToMarkdown(JSON.parse(ctx.file.body), { emitAsset });
         ctx.file.body = transformProse(md);
       } catch (err) {
+        if (err instanceof NotebookMetadataError) {
+          const line = `${ctx.file.path}: ${err.message}`;
+          invalid.add(line);
+          throw new Error(line, { cause: err });
+        }
         // A malformed `.ipynb` shouldn't crash the build — render the error.
         const message = err instanceof Error ? err.message : String(err);
         console.error(`[docyard-ipynb] failed to parse ${ctx.file.path}:`, err);
@@ -119,8 +136,8 @@ export default defineNuxtModule({
       };
       content.meta ??= {};
       content.meta.notebook = true;
-      // ipynb has no YAML frontmatter, so a notebook can't set
-      // navigation.icon itself the way .md/.qmd pages do -- give it a
+      // A notebook sets only the page keys of `notebookFrontMatter`, not
+      // navigation.icon the way .md/.qmd pages do -- give it a
       // fitting default here instead of falling through to the generic one.
       // A false navigation.navigation (excluded from the nav tree) is left
       // alone rather than turned back into an object.

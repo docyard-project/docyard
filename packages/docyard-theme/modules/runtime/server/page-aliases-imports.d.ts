@@ -1,7 +1,7 @@
 // The server template that modules/page-aliases.ts registers: the options of
 // resolvePageAliases.
 declare module "#docyard/page-aliases.mjs" {
-  const options: { encoded: boolean };
+  const options: { encoded: boolean; withBase: boolean };
   export default options;
 }
 

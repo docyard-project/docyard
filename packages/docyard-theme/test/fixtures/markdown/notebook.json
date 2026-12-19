@@ -1,0 +1,137 @@
+[
+  ["h1", { "id": "jupyter-notebook-showcase" }, "Jupyter notebook showcase"],
+  [
+    "p",
+    {},
+    "Development showcase for Docyard's ",
+    ["code", {}, ".ipynb"],
+    " support. Notebooks are converted\nto Markdown before the remark pipeline runs, so citations, callouts, and\ncross-references all work inside markdown cells exactly as in ",
+    ["code", {}, ".md"],
+    "/",
+    ["code", {}, ".qmd"],
+    "."
+  ],
+  ["h2", { "id": "markdown-cells" }, "Markdown cells"],
+  [
+    "p",
+    {},
+    "This is a ",
+    ["code", {}, "markdown"],
+    " cell, rendered like any\nother prose. A callout works here too:"
+  ],
+  [
+    "docyard-callout",
+    { "type": "tip" },
+    [
+      "p",
+      {},
+      "Markdown cells go through the same remark pipeline as ",
+      ["code", {}, ".md"],
+      " files, so Quarto\nsyntax, MDC components, and citations all work unchanged."
+    ]
+  ],
+  [
+    "h2",
+    { "id": "code-cells-and-their-outputs" },
+    "Code cells and their outputs"
+  ],
+  [
+    "p",
+    {},
+    "The cells below show the four output kinds Docyard renders: stdout streams,\n",
+    ["code", {}, "execute_result"],
+    " values, ",
+    ["code", {}, "display_data"],
+    " (an image), and a hidden-source cell."
+  ],
+  [
+    "pre",
+    {
+      "className": "language-python shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "print('hello from a notebook')\n",
+      "language": "python",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "sUkAg" }, "print"],
+        ["span", { "class": "scmCz" }, "("],
+        ["span", { "class": "shU9J" }, "'hello from a notebook'"],
+        ["span", { "class": "scmCz" }, ")\n"]
+      ]
+    ]
+  ],
+  [
+    "docyard-notebook-output",
+    { "data": "aGVsbG8gZnJvbSBhIG5vdGVib29rCg==", "kind": "stream" }
+  ],
+  [
+    "pre",
+    {
+      "className": "language-python shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "2 + 2\n",
+      "language": "python",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "sUkAg" }, "2"],
+        ["span", { "class": "skH_V" }, " +"],
+        ["span", { "class": "sUkAg" }, " 2\n"]
+      ]
+    ]
+  ],
+  ["docyard-notebook-output", { "data": "NA==", "kind": "result" }],
+  [
+    "docyard-notebook-output",
+    {
+      "data": "PHRhYmxlPjx0cj48dGg+eDwvdGg+PHRoPnk8L3RoPjwvdHI+PHRyPjx0ZD4xPC90ZD48dGQ+MjwvdGQ+PC90cj48L3RhYmxlPg==",
+      "kind": "html",
+      "plain": "ICAgeCAgeQowICAxICAy"
+    }
+  ],
+  [
+    "pre",
+    {
+      "className": "language-python shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "plot()\n",
+      "language": "python",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "scmCz" }, "plot()\n"]
+      ]
+    ]
+  ],
+  ["p", {}, ["img", { "alt": "", "src": "/_nb/0fbc91e1bc582c5d.png" }]],
+  [
+    "p",
+    {},
+    "See the ",
+    ["a", { "href": "/markdoc" }, "Markdoc showcase"],
+    " and ",
+    ["a", { "href": "/quarto" }, "Quarto showcase"],
+    " for the\nother two content providers this demo shows."
+  ],
+  [
+    "style",
+    {},
+    "html pre.shiki code .sUkAg, html code.shiki .sUkAg{--shiki-light:var(--shiki-token-constant);--shiki-default:var(--shiki-token-constant);--shiki-dark:var(--shiki-token-constant)}html pre.shiki code .scmCz, html code.shiki .scmCz{--shiki-light:var(--shiki-foreground);--shiki-default:var(--shiki-foreground);--shiki-dark:var(--shiki-foreground)}html pre.shiki code .shU9J, html code.shiki .shU9J{--shiki-light:var(--shiki-token-string);--shiki-default:var(--shiki-token-string);--shiki-dark:var(--shiki-token-string)}html .light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html.light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html .default .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html.dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html pre.shiki code .skH_V, html code.shiki .skH_V{--shiki-light:var(--shiki-token-keyword);--shiki-default:var(--shiki-token-keyword);--shiki-dark:var(--shiki-token-keyword)}"
+  ]
+]

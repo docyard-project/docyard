@@ -63,6 +63,21 @@
           "default": true,
           "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url. A page with unlisted: true in its front matter is left out."
         },
+        "markdown_pages": {
+          "type": "boolean",
+          "default": true,
+          "description": "Publish each page as GitHub-flavored Markdown at its address plus .md, linked from the page. A page's markdown front matter overrides it; an unlisted page has none, and setting markdown: true on one fails the build."
+        },
+        "llms": {
+          "type": "boolean",
+          "default": true,
+          "description": "Publish llms.txt and llms-full.txt. A page's llms front matter overrides it; an unlisted page is left out unless it sets llms: true."
+        },
+        "page_actions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the row of page actions (Copy page, View as Markdown, Copy link) at the bottom of each page. A page's page_actions front matter overrides it."
+        },
         "favicon": {
           "type": "string",
           "description": "Public path of an SVG favicon."
@@ -380,7 +395,66 @@
         "prerender": { "type": "array", "items": { "type": "string" } },
         "route_rules": {
           "type": "object",
-          "additionalProperties": { "type": "object" }
+          "description": "Nitro route rules by route pattern, passed to Nitro unchanged.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "prerender": { "type": "boolean" },
+              "ssr": { "type": "boolean" },
+              "cors": { "type": "boolean" },
+              "headers": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              },
+              "redirect": {
+                "oneOf": [
+                  { "type": "string" },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["to"],
+                    "properties": {
+                      "to": { "type": "string" },
+                      "statusCode": {
+                        "type": "integer",
+                        "minimum": 300,
+                        "maximum": 399
+                      }
+                    }
+                  }
+                ]
+              },
+              "cache": {
+                "oneOf": [
+                  { "const": false },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxAge": { "type": "integer", "minimum": 0 },
+                      "staleMaxAge": { "type": "integer", "minimum": -1 },
+                      "swr": { "type": "boolean" },
+                      "headersOnly": { "type": "boolean" },
+                      "base": { "type": "string" },
+                      "name": { "type": "string" },
+                      "group": { "type": "string" },
+                      "varies": {
+                        "type": "array",
+                        "items": { "type": "string" }
+                      }
+                    }
+                  }
+                ]
+              },
+              "swr": {
+                "oneOf": [
+                  { "type": "boolean" },
+                  { "type": "integer", "minimum": 0 }
+                ]
+              }
+            }
+          }
         },
         "content_runtime": {
           "type": "string",

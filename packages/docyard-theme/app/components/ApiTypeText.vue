@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DocyardRef } from "../types/docyard-api";
 import { linkifyTypeText } from "../utils/apiRefs";
-import { apiIdHref } from "../utils/apiRoute";
+import { apiLinkHref } from "../utils/apiRoute";
 
 // A type or signature fragment as plain text, with every name that resolves
 // through `refs` linked. The text is never read as markup; angle brackets and
@@ -20,7 +20,7 @@ const parts = computed(() => linkifyTypeText(props.text, props.refs));
     ><template v-for="(part, i) in parts" :key="i"
       ><NuxtLink
         v-if="part.id"
-        :to="apiIdHref(context.mount, part.id)"
+        :to="apiLinkHref(context.mount, part.id)"
         class="api-type-link"
         >{{ part.text }}</NuxtLink
       ><a

@@ -1,0 +1,2737 @@
+[
+  [
+    "p",
+    {},
+    "This page gathers every content element and component that Docyard renders from Markdown,\nso a design can be judged in one pass:\nits type, spacing, colors, and surfaces."
+  ],
+  ["h2", { "id": "_1-text" }, "1. Text"],
+  [
+    "p",
+    {},
+    "A documentation page spends most of its length on plain running text,\nso the body paragraph deserves the closest look.\nA good measure keeps each line between roughly sixty and seventy-five characters,\nthe leading leaves enough room for ascenders and descenders to stay clear of each other,\nand the color of the text sits comfortably against the page without glare.\nWhen those three things are right, a reader can follow a long explanation\nwithout noticing the typography."
+  ],
+  [
+    "p",
+    {},
+    "This second paragraph shows the space between paragraphs\nand how the rhythm holds over a longer stretch of prose.\nTypographers call the overall gray value of a block of text its “color”;\nit depends on the typeface, the weight, the tracking, and the line spacing together.\nDetails matter here: curly quotes instead of straight ones, a proper apostrophe in “it’s”,\nan en dash in ranges such as 2024–2026, and\na real ellipsis when a thought trails off…"
+  ],
+  [
+    "p",
+    {},
+    "Inline styles appear inside ordinary sentences:\n",
+    ["strong", {}, "bold text"],
+    " for strong emphasis,\n",
+    ["em", {}, "italic text"],
+    " for titles and stress,\n",
+    ["del", {}, "struck-through text"],
+    " for retractions,\nand ",
+    ["code", {}, "inline code"],
+    " for identifiers such as ",
+    ["code", {}, "defineAppConfig()"],
+    ".\nA link can point to another page, like the ",
+    ["a", { "href": "/quarto" }, "Quarto showcase"],
+    ",\nor to an external site, like the ",
+    [
+      "a",
+      { "href": "https://content.nuxt.com", "rel": ["nofollow"] },
+      "Nuxt Content documentation"
+    ],
+    "."
+  ],
+  [
+    "p",
+    {},
+    "Small inline components sit on the same baseline as the text.\nPress ",
+    ["client-only", {}, ["u-kbd", { "value": "meta" }]],
+    " ",
+    ["u-kbd", { "value": "K" }],
+    " to open search,\nor ",
+    ["u-kbd", { "value": "Esc" }],
+    " to close it.\nBadges label the state of a feature:\n",
+    ["u-badge", { "color": "success" }, "Stable"],
+    ",\n",
+    ["u-badge", { "color": "warning" }, "Beta"],
+    ",\n",
+    ["u-badge", { "color": "error", "variant": "subtle" }, "Deprecated"],
+    ",\nand ",
+    ["u-badge", { "color": "neutral", "variant": "outline" }, "Internal"],
+    "."
+  ],
+  ["h2", { "id": "_2-headings" }, "2. Headings"],
+  [
+    "p",
+    {},
+    "The section titles on this page are second-level headings.\nThe level below them follows here, with a line of text\nto show the space above and below."
+  ],
+  ["h3", { "id": "a-third-level-heading" }, "A third-level heading"],
+  [
+    "p",
+    {},
+    "Third-level headings divide a section into topics\nand appear in the table of contents on the right."
+  ],
+  [
+    "p",
+    {},
+    "Docyard pages keep to three heading levels:\nthe page title, sections, and topics."
+  ],
+  ["h2", { "id": "_3-lists" }, "3. Lists"],
+  ["p", {}, "An unordered list:"],
+  [
+    "ul",
+    {},
+    ["li", {}, "A short item."],
+    [
+      "li",
+      {},
+      "A longer item that runs past the end of the line,\nso that the hanging indent of the second line is visible next to the marker."
+    ],
+    ["li", {}, "A final item."]
+  ],
+  ["p", {}, "An ordered list:"],
+  [
+    "ol",
+    {},
+    ["li", {}, "Install the dependencies."],
+    ["li", {}, "Start the development server."],
+    ["li", {}, "Open the site in a browser."]
+  ],
+  ["p", {}, "A nested list, mixing both kinds:"],
+  [
+    "ul",
+    {},
+    [
+      "li",
+      {},
+      "Authoring formats\n",
+      [
+        "ul",
+        {},
+        ["li", {}, "Markdown with MDC components"],
+        [
+          "li",
+          {},
+          "Quarto documents\n",
+          [
+            "ol",
+            {},
+            ["li", {}, "Frontmatter is normalized."],
+            ["li", {}, "Code cells render as plain listings."]
+          ]
+        ],
+        ["li", {}, "Jupyter notebooks"]
+      ]
+    ],
+    [
+      "li",
+      {},
+      "Page types\n",
+      ["ul", {}, ["li", {}, "Blog posts"], ["li", {}, "Papers"]]
+    ]
+  ],
+  ["p", {}, "A task list:"],
+  [
+    "ul",
+    { "className": ["contains-task-list"] },
+    [
+      "li",
+      { "className": ["task-list-item"] },
+      ["input", { "checked": true, "disabled": true, "type": "checkbox" }],
+      " Write the content."
+    ],
+    [
+      "li",
+      { "className": ["task-list-item"] },
+      ["input", { "checked": true, "disabled": true, "type": "checkbox" }],
+      " Pick a design preset."
+    ],
+    [
+      "li",
+      { "className": ["task-list-item"] },
+      ["input", { "disabled": true, "type": "checkbox" }],
+      " Publish the site."
+    ]
+  ],
+  ["h2", { "id": "_4-block-quote" }, "4. Block quote"],
+  [
+    "blockquote",
+    {},
+    ["p", {}, "The details are not the details.\nThey make the design."],
+    ["p", {}, "Charles Eames"]
+  ],
+  [
+    "p",
+    {},
+    "A longer quotation shows how the quote style holds over several lines:"
+  ],
+  [
+    "blockquote",
+    {},
+    [
+      "p",
+      {},
+      "A page of documentation is read by someone in the middle of a task.\nThey arrive with a question, scan for the answer, and leave.\nEvery choice on the page, from the size of the type\nto the space around a code block,\neither shortens that visit or lengthens it."
+    ]
+  ],
+  ["h2", { "id": "_5-callouts" }, "5. Callouts"],
+  [
+    "p",
+    {},
+    "Docyard offers five callout types.\nThe first three below use their default titles."
+  ],
+  [
+    "docyard-callout",
+    { "type": "note" },
+    [
+      "p",
+      {},
+      "A note adds context that is useful but not essential.\nThe reader can skip it and still follow the page."
+    ]
+  ],
+  [
+    "docyard-callout",
+    { "type": "tip" },
+    [
+      "p",
+      {},
+      "A tip suggests a shortcut or a better way to do something,\nsuch as running ",
+      ["code", {}, "bun run dev"],
+      " to preview changes with hot reload."
+    ]
+  ],
+  [
+    "docyard-callout",
+    { "type": "important" },
+    [
+      "p",
+      {},
+      "An important callout carries information the reader must not miss."
+    ]
+  ],
+  ["p", {}, "A callout can take a custom title:"],
+  [
+    "docyard-callout",
+    { "type": "warning", "title": "Rebuild after changing the syntax theme" },
+    [
+      "p",
+      {},
+      "A warning describes something that could cause problems if ignored.\nThis one also contains a list:"
+    ],
+    [
+      "ul",
+      {},
+      ["li", {}, "clear the content cache;"],
+      ["li", {}, "restart the build."]
+    ]
+  ],
+  ["p", {}, "A callout can start collapsed; select its title to open it:"],
+  [
+    "docyard-callout",
+    { "type": "caution", "collapse": "true" },
+    [
+      "p",
+      {},
+      "A caution marks a step with consequences that are hard to undo.\nThis one stays folded until the reader asks for it."
+    ]
+  ],
+  [
+    "p",
+    {},
+    "The alert blockquotes of GitHub and Obsidian\nrender as the same callouts,\nso a README's notes keep their look on the site:"
+  ],
+  [
+    "docyard-callout",
+    { "type": "note" },
+    ["p", {}, "A GitHub alert names one of the five types in capitals."]
+  ],
+  [
+    "docyard-callout",
+    {
+      "type": "caution",
+      "collapse": "true",
+      "title": "An Obsidian callout with a title"
+    },
+    [
+      "p",
+      {},
+      "Obsidian adds a title after the marker\nand ",
+      ["code", {}, "-"],
+      " or ",
+      ["code", {}, "+"],
+      " to fold the callout.\nIts other types, such as ",
+      ["code", {}, "danger"],
+      ",\ntake the style of the nearest of the five."
+    ]
+  ],
+  ["h2", { "id": "_6-code" }, "6. Code"],
+  ["p", {}, "A plain fence, with no language and so no highlighting:"],
+  [
+    "pre",
+    {
+      "className": ["language-text"],
+      "code": "docyard-demo/\n├── app/\n├── content/\n└── public/\n",
+      "language": "text"
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      "docyard-demo/\n├── app/\n├── content/\n└── public/\n"
+    ]
+  ],
+  ["p", {}, "A fence with a language:"],
+  [
+    "pre",
+    {
+      "className": "language-ts shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "interface Preset {\n  name: string;\n  radius: number;\n  dark?: boolean;\n}\n\nexport function describe(preset: Preset): string {\n  const mode = preset.dark ? \"dark\" : \"light\";\n  return `${preset.name} (${mode}, radius ${preset.radius}px)`;\n}\n",
+      "language": "ts",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "skH_V" }, "interface"],
+        ["span", { "class": "sK71F" }, " Preset"],
+        ["span", { "class": "scmCz" }, " {\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 2 },
+        ["span", { "class": "so2GI" }, "  name"],
+        ["span", { "class": "skH_V" }, ":"],
+        ["span", { "class": "sUkAg" }, " string"],
+        ["span", { "class": "scmCz" }, ";\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 3 },
+        ["span", { "class": "so2GI" }, "  radius"],
+        ["span", { "class": "skH_V" }, ":"],
+        ["span", { "class": "sUkAg" }, " number"],
+        ["span", { "class": "scmCz" }, ";\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 4 },
+        ["span", { "class": "so2GI" }, "  dark"],
+        ["span", { "class": "skH_V" }, "?:"],
+        ["span", { "class": "sUkAg" }, " boolean"],
+        ["span", { "class": "scmCz" }, ";\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 5 },
+        ["span", { "class": "scmCz" }, "}\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 6 },
+        ["span", { "emptyLinePlaceholder": true }, "\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 7 },
+        ["span", { "class": "skH_V" }, "export"],
+        ["span", { "class": "skH_V" }, " function"],
+        ["span", { "class": "sK71F" }, " describe"],
+        ["span", { "class": "scmCz" }, "("],
+        ["span", { "class": "so2GI" }, "preset"],
+        ["span", { "class": "skH_V" }, ":"],
+        ["span", { "class": "sK71F" }, " Preset"],
+        ["span", { "class": "scmCz" }, ")"],
+        ["span", { "class": "skH_V" }, ":"],
+        ["span", { "class": "sUkAg" }, " string"],
+        ["span", { "class": "scmCz" }, " {\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 8 },
+        ["span", { "class": "skH_V" }, "  const"],
+        ["span", { "class": "sUkAg" }, " mode"],
+        ["span", { "class": "skH_V" }, " ="],
+        ["span", { "class": "scmCz" }, " preset.dark "],
+        ["span", { "class": "skH_V" }, "?"],
+        ["span", { "class": "shU9J" }, " \"dark\""],
+        ["span", { "class": "skH_V" }, " :"],
+        ["span", { "class": "shU9J" }, " \"light\""],
+        ["span", { "class": "scmCz" }, ";\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 9 },
+        ["span", { "class": "skH_V" }, "  return"],
+        ["span", { "class": "shU9J" }, " `${"],
+        ["span", { "class": "scmCz" }, "preset"],
+        ["span", { "class": "shU9J" }, "."],
+        ["span", { "class": "scmCz" }, "name"],
+        ["span", { "class": "shU9J" }, "} (${"],
+        ["span", { "class": "scmCz" }, "mode"],
+        ["span", { "class": "shU9J" }, "}, radius ${"],
+        ["span", { "class": "scmCz" }, "preset"],
+        ["span", { "class": "shU9J" }, "."],
+        ["span", { "class": "scmCz" }, "radius"],
+        ["span", { "class": "shU9J" }, "}px)`"],
+        ["span", { "class": "scmCz" }, ";\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 10 },
+        ["span", { "class": "scmCz" }, "}\n"]
+      ]
+    ]
+  ],
+  [
+    "p",
+    {},
+    "A fence with a filename, which renders as a title bar above the listing:"
+  ],
+  [
+    "pre",
+    {
+      "className": "language-python shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "from pathlib import Path\n\n\ndef load_rows(path: Path) -> list[str]:\n    \"\"\"Read non-empty lines from a text file.\"\"\"\n    return [line for line in path.read_text().splitlines() if line.strip()]\n",
+      "filename": "prepare.py",
+      "language": "python",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "skH_V" }, "from"],
+        ["span", { "class": "scmCz" }, " pathlib "],
+        ["span", { "class": "skH_V" }, "import"],
+        ["span", { "class": "scmCz" }, " Path\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 2 },
+        ["span", { "emptyLinePlaceholder": true }, "\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 3 },
+        ["span", { "emptyLinePlaceholder": true }, "\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 4 },
+        ["span", { "class": "skH_V" }, "def"],
+        ["span", { "class": "sK71F" }, " load_rows"],
+        ["span", { "class": "scmCz" }, "(path: Path) -> list["],
+        ["span", { "class": "sUkAg" }, "str"],
+        ["span", { "class": "scmCz" }, "]:\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 5 },
+        [
+          "span",
+          { "class": "shU9J" },
+          "    \"\"\"Read non-empty lines from a text file.\"\"\"\n"
+        ]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 6 },
+        ["span", { "class": "skH_V" }, "    return"],
+        ["span", { "class": "scmCz" }, " [line "],
+        ["span", { "class": "skH_V" }, "for"],
+        ["span", { "class": "scmCz" }, " line "],
+        ["span", { "class": "skH_V" }, "in"],
+        ["span", { "class": "scmCz" }, " path.read_text().splitlines() "],
+        ["span", { "class": "skH_V" }, "if"],
+        ["span", { "class": "scmCz" }, " line.strip()]\n"]
+      ]
+    ]
+  ],
+  ["p", {}, "A block with a long line, to show how overflow is handled:"],
+  [
+    "pre",
+    {
+      "className": "language-bash shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "curl --silent --show-error --location --header \"Accept: application/json\" --header \"User-Agent: docyard-demo\" \"https://example.com/api/v1/search?query=typography&limit=100&offset=0&sort=relevance\" | jq '.results[] | {title, url}'\n",
+      "language": "bash",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "sK71F" }, "curl"],
+        ["span", { "class": "sUkAg" }, " --silent"],
+        ["span", { "class": "sUkAg" }, " --show-error"],
+        ["span", { "class": "sUkAg" }, " --location"],
+        ["span", { "class": "sUkAg" }, " --header"],
+        ["span", { "class": "shU9J" }, " \"Accept: application/json\""],
+        ["span", { "class": "sUkAg" }, " --header"],
+        ["span", { "class": "shU9J" }, " \"User-Agent: docyard-demo\""],
+        [
+          "span",
+          { "class": "shU9J" },
+          " \"https://example.com/api/v1/search?query=typography&limit=100&offset=0&sort=relevance\""
+        ],
+        ["span", { "class": "skH_V" }, " |"],
+        ["span", { "class": "sK71F" }, " jq"],
+        ["span", { "class": "shU9J" }, " '.results[] | {title, url}'\n"]
+      ]
+    ]
+  ],
+  ["p", {}, "Code tabs present two alternatives in the same place:"],
+  [
+    "code-tabs",
+    { "direct-label": "TypeScript", "match-label": "Python" },
+    [
+      "template",
+      { "v-slot:match": "" },
+      [
+        "pre",
+        {
+          "className": "language-python shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+          "code": "def greet(name: str) -> str:\n    return f\"Hello, {name}!\"\n",
+          "language": "python",
+          "meta": "",
+          "style": ""
+        },
+        [
+          "code",
+          { "__ignoreMap": "" },
+          [
+            "span",
+            { "class": "line", "line": 1 },
+            ["span", { "class": "skH_V" }, "def"],
+            ["span", { "class": "sK71F" }, " greet"],
+            ["span", { "class": "scmCz" }, "(name: "],
+            ["span", { "class": "sUkAg" }, "str"],
+            ["span", { "class": "scmCz" }, ") -> "],
+            ["span", { "class": "sUkAg" }, "str"],
+            ["span", { "class": "scmCz" }, ":\n"]
+          ],
+          [
+            "span",
+            { "class": "line", "line": 2 },
+            ["span", { "class": "skH_V" }, "    return"],
+            ["span", { "class": "skH_V" }, " f"],
+            ["span", { "class": "shU9J" }, "\"Hello, "],
+            ["span", { "class": "sUkAg" }, "{"],
+            ["span", { "class": "scmCz" }, "name"],
+            ["span", { "class": "sUkAg" }, "}"],
+            ["span", { "class": "shU9J" }, "!\"\n"]
+          ]
+        ]
+      ]
+    ],
+    [
+      "template",
+      { "v-slot:direct": "" },
+      [
+        "pre",
+        {
+          "className": "language-ts shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+          "code": "function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n",
+          "language": "ts",
+          "meta": "",
+          "style": ""
+        },
+        [
+          "code",
+          { "__ignoreMap": "" },
+          [
+            "span",
+            { "class": "line", "line": 1 },
+            ["span", { "class": "skH_V" }, "function"],
+            ["span", { "class": "sK71F" }, " greet"],
+            ["span", { "class": "scmCz" }, "("],
+            ["span", { "class": "so2GI" }, "name"],
+            ["span", { "class": "skH_V" }, ":"],
+            ["span", { "class": "sUkAg" }, " string"],
+            ["span", { "class": "scmCz" }, ")"],
+            ["span", { "class": "skH_V" }, ":"],
+            ["span", { "class": "sUkAg" }, " string"],
+            ["span", { "class": "scmCz" }, " {\n"]
+          ],
+          [
+            "span",
+            { "class": "line", "line": 2 },
+            ["span", { "class": "skH_V" }, "  return"],
+            ["span", { "class": "shU9J" }, " `Hello, ${"],
+            ["span", { "class": "scmCz" }, "name"],
+            ["span", { "class": "shU9J" }, "}!`"],
+            ["span", { "class": "scmCz" }, ";\n"]
+          ],
+          [
+            "span",
+            { "class": "line", "line": 3 },
+            ["span", { "class": "scmCz" }, "}\n"]
+          ]
+        ]
+      ]
+    ]
+  ],
+  [
+    "h3",
+    { "id": "inline-code-in-a-heading-useappconfig" },
+    "Inline code in a heading: ",
+    ["code", {}, "useAppConfig()"]
+  ],
+  [
+    "p",
+    {},
+    "Headings sometimes name a function or an option,\nso inline code has to work at heading size as well."
+  ],
+  ["h2", { "id": "_7-tables" }, "7. Tables"],
+  ["p", {}, "A plain Markdown table with a right-aligned numeric column:"],
+  [
+    "table",
+    {},
+    [
+      "thead",
+      {},
+      [
+        "tr",
+        {},
+        ["th", {}, "Item"],
+        ["th", {}, "Category"],
+        ["th", { "align": "right" }, "Weight (kg)"],
+        ["th", { "align": "right" }, "Count"]
+      ]
+    ],
+    [
+      "tbody",
+      {},
+      [
+        "tr",
+        {},
+        ["td", {}, "Alpha"],
+        ["td", {}, "Lorem"],
+        ["td", { "align": "right" }, "2.5"],
+        ["td", { "align": "right" }, "1,284"]
+      ],
+      [
+        "tr",
+        {},
+        ["td", {}, "Beta"],
+        ["td", {}, "Ipsum"],
+        ["td", { "align": "right" }, "0.75"],
+        ["td", { "align": "right" }, "312"]
+      ],
+      [
+        "tr",
+        {},
+        ["td", {}, "Gamma"],
+        ["td", {}, "Dolor"],
+        ["td", { "align": "right" }, "18.0"],
+        ["td", { "align": "right" }, "12,960"]
+      ],
+      [
+        "tr",
+        {},
+        ["td", {}, "Delta"],
+        ["td", {}, "Sit amet"],
+        ["td", { "align": "right" }, "4.2"],
+        ["td", { "align": "right" }, "47"]
+      ]
+    ]
+  ],
+  [
+    "p",
+    {},
+    "A table with a caption and a label is numbered and can be cross-referenced:"
+  ],
+  [
+    "docyard-table",
+    {
+      "caption": "Authoring formats that Docyard renders",
+      "id": "tbl-formats"
+    },
+    [
+      "table",
+      {},
+      [
+        "thead",
+        {},
+        [
+          "tr",
+          {},
+          ["th", {}, "Format"],
+          ["th", {}, "Extension"],
+          ["th", {}, "Executes code"]
+        ]
+      ],
+      [
+        "tbody",
+        {},
+        [
+          "tr",
+          {},
+          ["td", {}, "Markdown"],
+          ["td", {}, ["code", {}, ".md"]],
+          ["td", {}, "No"]
+        ],
+        [
+          "tr",
+          {},
+          ["td", {}, "Quarto"],
+          ["td", {}, ["code", {}, ".qmd"]],
+          ["td", {}, "No"]
+        ],
+        [
+          "tr",
+          {},
+          ["td", {}, "Notebook"],
+          ["td", {}, ["code", {}, ".ipynb"]],
+          ["td", {}, "Before build"]
+        ],
+        [
+          "tr",
+          {},
+          ["td", {}, "Markdoc"],
+          ["td", {}, ["code", {}, ".mdoc"]],
+          ["td", {}, "No"]
+        ]
+      ]
+    ]
+  ],
+  [
+    "p",
+    {},
+    ["docyard-cross-ref", { "target": "tbl-formats" }],
+    " lists the formats;\nthe reference in this sentence links back to the table and shows its number."
+  ],
+  ["h2", { "id": "_8-figures-and-images" }, "8. Figures and images"],
+  ["p", {}, "A labeled image becomes a numbered figure with a caption:"],
+  [
+    "docyard-figure",
+    {
+      "id": "fig-placeholder",
+      "src": "/image.svg",
+      "alt": "A placeholder illustration used throughout the demo"
+    }
+  ],
+  [
+    "p",
+    {},
+    ["docyard-cross-ref", { "target": "fig-placeholder" }],
+    " is referenced here by its label.\nAn image without a label renders inline, with no number and no caption:"
+  ],
+  [
+    "p",
+    {},
+    [
+      "img",
+      {
+        "alt": "The same placeholder illustration, without a label",
+        "src": "/image.svg"
+      }
+    ]
+  ],
+  ["h2", { "id": "_9-math" }, "9. Math"],
+  [
+    "p",
+    {},
+    "Inline math sits within a sentence:\nthe identity ",
+    [
+      "span",
+      { "className": ["katex"] },
+      [
+        "span",
+        { "className": ["katex-mathml"] },
+        [
+          "math",
+          { "xmlns": "http://www.w3.org/1998/Math/MathML" },
+          [
+            "semantics",
+            {},
+            [
+              "mrow",
+              {},
+              [
+                "msup",
+                {},
+                ["mi", {}, "e"],
+                ["mrow", {}, ["mi", {}, "i"], ["mi", {}, "π"]]
+              ],
+              ["mo", {}, "+"],
+              ["mn", {}, "1"],
+              ["mo", {}, "="],
+              ["mn", {}, "0"]
+            ],
+            [
+              "annotation",
+              { "encoding": "application/x-tex" },
+              "e^{i\\pi} + 1 = 0"
+            ]
+          ]
+        ]
+      ],
+      [
+        "span",
+        { "className": ["katex-html"], "ariaHidden": "true" },
+        [
+          "span",
+          { "className": ["base"] },
+          [
+            "span",
+            {
+              "className": ["strut"],
+              "style": "height:0.908em;vertical-align:-0.0833em;"
+            }
+          ],
+          [
+            "span",
+            { "className": ["mord"] },
+            ["span", { "className": ["mord", "mathnormal"] }, "e"],
+            [
+              "span",
+              { "className": ["msupsub"] },
+              [
+                "span",
+                { "className": ["vlist-t"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.8247em;" },
+                    [
+                      "span",
+                      { "style": "top:-3.063em;margin-right:0.05em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            {
+                              "className": ["mord", "mathnormal", "mtight"],
+                              "style": "margin-right:0.0359em;"
+                            },
+                            "iπ"
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2222em;" }
+          ],
+          ["span", { "className": ["mbin"] }, "+"],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2222em;" }
+          ]
+        ],
+        [
+          "span",
+          { "className": ["base"] },
+          ["span", { "className": ["strut"], "style": "height:0.6444em;" }],
+          ["span", { "className": ["mord"] }, "1"],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+          ],
+          ["span", { "className": ["mrel"] }, "="],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+          ]
+        ],
+        [
+          "span",
+          { "className": ["base"] },
+          ["span", { "className": ["strut"], "style": "height:0.6444em;" }],
+          ["span", { "className": ["mord"] }, "0"]
+        ]
+      ]
+    ],
+    " relates five constants,\nand a sample mean is written ",
+    [
+      "span",
+      { "className": ["katex"] },
+      [
+        "span",
+        { "className": ["katex-mathml"] },
+        [
+          "math",
+          { "xmlns": "http://www.w3.org/1998/Math/MathML" },
+          [
+            "semantics",
+            {},
+            [
+              "mrow",
+              {},
+              ["mover", { "accent": "true" }, ["mi", {}, "x"], ["mo", {}, "ˉ"]],
+              ["mo", {}, "="],
+              ["mfrac", {}, ["mn", {}, "1"], ["mi", {}, "n"]],
+              [
+                "msubsup",
+                {},
+                ["mo", {}, "∑"],
+                ["mrow", {}, ["mi", {}, "i"], ["mo", {}, "="], ["mn", {}, "1"]],
+                ["mi", {}, "n"]
+              ],
+              ["msub", {}, ["mi", {}, "x"], ["mi", {}, "i"]]
+            ],
+            [
+              "annotation",
+              { "encoding": "application/x-tex" },
+              "\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i"
+            ]
+          ]
+        ]
+      ],
+      [
+        "span",
+        { "className": ["katex-html"], "ariaHidden": "true" },
+        [
+          "span",
+          { "className": ["base"] },
+          ["span", { "className": ["strut"], "style": "height:0.5678em;" }],
+          [
+            "span",
+            { "className": ["mord", "accent"] },
+            [
+              "span",
+              { "className": ["vlist-t"] },
+              [
+                "span",
+                { "className": ["vlist-r"] },
+                [
+                  "span",
+                  { "className": ["vlist"], "style": "height:0.5678em;" },
+                  [
+                    "span",
+                    { "style": "top:-3em;" },
+                    [
+                      "span",
+                      { "className": ["pstrut"], "style": "height:3em;" }
+                    ],
+                    ["span", { "className": ["mord", "mathnormal"] }, "x"]
+                  ],
+                  [
+                    "span",
+                    { "style": "top:-3em;" },
+                    [
+                      "span",
+                      { "className": ["pstrut"], "style": "height:3em;" }
+                    ],
+                    [
+                      "span",
+                      {
+                        "className": ["accent-body"],
+                        "style": "left:-0.2222em;"
+                      },
+                      ["span", { "className": ["mord"] }, "ˉ"]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+          ],
+          ["span", { "className": ["mrel"] }, "="],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+          ]
+        ],
+        [
+          "span",
+          { "className": ["base"] },
+          [
+            "span",
+            {
+              "className": ["strut"],
+              "style": "height:1.1901em;vertical-align:-0.345em;"
+            }
+          ],
+          [
+            "span",
+            { "className": ["mord"] },
+            ["span", { "className": ["mopen", "nulldelimiter"] }],
+            [
+              "span",
+              { "className": ["mfrac"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.8451em;" },
+                    [
+                      "span",
+                      { "style": "top:-2.655em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            { "className": ["mord", "mathnormal", "mtight"] },
+                            "n"
+                          ]
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.23em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": ["frac-line"],
+                          "style": "border-bottom-width:0.04em;"
+                        }
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.394em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          ["span", { "className": ["mord", "mtight"] }, "1"]
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.345em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ],
+            ["span", { "className": ["mclose", "nulldelimiter"] }]
+          ],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+          ],
+          [
+            "span",
+            { "className": ["mop"] },
+            [
+              "span",
+              {
+                "className": ["mop", "op-symbol", "small-op"],
+                "style": "position:relative;top:0em;"
+              },
+              "∑"
+            ],
+            [
+              "span",
+              { "className": ["msupsub"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.8043em;" },
+                    [
+                      "span",
+                      {
+                        "style": "top:-2.4003em;margin-left:0em;margin-right:0.05em;"
+                      },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            { "className": ["mord", "mathnormal", "mtight"] },
+                            "i"
+                          ],
+                          ["span", { "className": ["mrel", "mtight"] }, "="],
+                          ["span", { "className": ["mord", "mtight"] }, "1"]
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.2029em;margin-right:0.05em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            { "className": ["mord", "mathnormal", "mtight"] },
+                            "n"
+                          ]
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.2997em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+          ],
+          [
+            "span",
+            { "className": ["mord"] },
+            ["span", { "className": ["mord", "mathnormal"] }, "x"],
+            [
+              "span",
+              { "className": ["msupsub"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.3117em;" },
+                    [
+                      "span",
+                      {
+                        "style": "top:-2.55em;margin-left:0em;margin-right:0.05em;"
+                      },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mathnormal", "mtight"] },
+                          "i"
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.15em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    ],
+    "."
+  ],
+  ["p", {}, "A labeled display equation is numbered:"],
+  [
+    "docyard-equation",
+    { "id": "eq-cross-entropy" },
+    [
+      "span",
+      { "className": ["katex-display"] },
+      [
+        "span",
+        { "className": ["katex"] },
+        [
+          "span",
+          { "className": ["katex-mathml"] },
+          [
+            "math",
+            {
+              "xmlns": "http://www.w3.org/1998/Math/MathML",
+              "display": "block"
+            },
+            [
+              "semantics",
+              {},
+              [
+                "mrow",
+                {},
+                ["mi", { "mathvariant": "script" }, "L"],
+                ["mo", { "stretchy": "false" }, "("],
+                ["mi", {}, "θ"],
+                ["mo", { "stretchy": "false" }, ")"],
+                ["mo", {}, "="],
+                ["mo", {}, "−"],
+                ["mfrac", {}, ["mn", {}, "1"], ["mi", {}, "N"]],
+                [
+                  "munderover",
+                  {},
+                  ["mo", {}, "∑"],
+                  [
+                    "mrow",
+                    {},
+                    ["mi", {}, "i"],
+                    ["mo", {}, "="],
+                    ["mn", {}, "1"]
+                  ],
+                  ["mi", {}, "N"]
+                ],
+                [
+                  "munderover",
+                  {},
+                  ["mo", {}, "∑"],
+                  [
+                    "mrow",
+                    {},
+                    ["mi", {}, "c"],
+                    ["mo", {}, "="],
+                    ["mn", {}, "1"]
+                  ],
+                  ["mi", {}, "C"]
+                ],
+                [
+                  "msub",
+                  {},
+                  ["mi", {}, "y"],
+                  [
+                    "mrow",
+                    {},
+                    ["mi", {}, "i"],
+                    ["mo", { "separator": "true" }, ","],
+                    ["mi", {}, "c"]
+                  ]
+                ],
+                ["mi", {}, "log"],
+                ["mo", {}, "⁡"],
+                [
+                  "msub",
+                  {},
+                  [
+                    "mover",
+                    { "accent": "true" },
+                    ["mi", {}, "y"],
+                    ["mo", {}, "^"]
+                  ],
+                  [
+                    "mrow",
+                    {},
+                    ["mi", {}, "i"],
+                    ["mo", { "separator": "true" }, ","],
+                    ["mi", {}, "c"]
+                  ]
+                ],
+                ["mo", { "stretchy": "false" }, "("],
+                ["mi", {}, "θ"],
+                ["mo", { "stretchy": "false" }, ")"]
+              ],
+              [
+                "annotation",
+                { "encoding": "application/x-tex" },
+                "\\mathcal{L}(\\theta) = -\\frac{1}{N} \\sum_{i=1}^{N} \\sum_{c=1}^{C} y_{i,c} \\log \\hat{y}_{i,c}(\\theta)"
+              ]
+            ]
+          ]
+        ],
+        [
+          "span",
+          { "className": ["katex-html"], "ariaHidden": "true" },
+          [
+            "span",
+            { "className": ["base"] },
+            [
+              "span",
+              {
+                "className": ["strut"],
+                "style": "height:1em;vertical-align:-0.25em;"
+              }
+            ],
+            ["span", { "className": ["mord", "mathcal"] }, "L"],
+            ["span", { "className": ["mopen"] }, "("],
+            [
+              "span",
+              {
+                "className": ["mord", "mathnormal"],
+                "style": "margin-right:0.0278em;"
+              },
+              "θ"
+            ],
+            ["span", { "className": ["mclose"] }, ")"],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+            ],
+            ["span", { "className": ["mrel"] }, "="],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+            ]
+          ],
+          [
+            "span",
+            { "className": ["base"] },
+            [
+              "span",
+              {
+                "className": ["strut"],
+                "style": "height:3.106em;vertical-align:-1.2777em;"
+              }
+            ],
+            ["span", { "className": ["mord"] }, "−"],
+            [
+              "span",
+              { "className": ["mord"] },
+              ["span", { "className": ["mopen", "nulldelimiter"] }],
+              [
+                "span",
+                { "className": ["mfrac"] },
+                [
+                  "span",
+                  { "className": ["vlist-t", "vlist-t2"] },
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:1.3214em;" },
+                      [
+                        "span",
+                        { "style": "top:-2.314em;" },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:3em;" }
+                        ],
+                        [
+                          "span",
+                          { "className": ["mord"] },
+                          [
+                            "span",
+                            {
+                              "className": ["mord", "mathnormal"],
+                              "style": "margin-right:0.109em;"
+                            },
+                            "N"
+                          ]
+                        ]
+                      ],
+                      [
+                        "span",
+                        { "style": "top:-3.23em;" },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:3em;" }
+                        ],
+                        [
+                          "span",
+                          {
+                            "className": ["frac-line"],
+                            "style": "border-bottom-width:0.04em;"
+                          }
+                        ]
+                      ],
+                      [
+                        "span",
+                        { "style": "top:-3.677em;" },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:3em;" }
+                        ],
+                        [
+                          "span",
+                          { "className": ["mord"] },
+                          ["span", { "className": ["mord"] }, "1"]
+                        ]
+                      ]
+                    ],
+                    ["span", { "className": ["vlist-s"] }, "​"]
+                  ],
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.686em;" },
+                      ["span", {}]
+                    ]
+                  ]
+                ]
+              ],
+              ["span", { "className": ["mclose", "nulldelimiter"] }]
+            ],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+            ],
+            [
+              "span",
+              { "className": ["mop", "op-limits"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.8283em;" },
+                    [
+                      "span",
+                      { "style": "top:-1.8723em;margin-left:0em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3.05em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            { "className": ["mord", "mathnormal", "mtight"] },
+                            "i"
+                          ],
+                          ["span", { "className": ["mrel", "mtight"] }, "="],
+                          ["span", { "className": ["mord", "mtight"] }, "1"]
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.05em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3.05em;" }
+                      ],
+                      [
+                        "span",
+                        {},
+                        [
+                          "span",
+                          { "className": ["mop", "op-symbol", "large-op"] },
+                          "∑"
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-4.3em;margin-left:0em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3.05em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            {
+                              "className": ["mord", "mathnormal", "mtight"],
+                              "style": "margin-right:0.109em;"
+                            },
+                            "N"
+                          ]
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.2777em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+            ],
+            [
+              "span",
+              { "className": ["mop", "op-limits"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.8283em;" },
+                    [
+                      "span",
+                      { "style": "top:-1.8829em;margin-left:0em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3.05em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            { "className": ["mord", "mathnormal", "mtight"] },
+                            "c"
+                          ],
+                          ["span", { "className": ["mrel", "mtight"] }, "="],
+                          ["span", { "className": ["mord", "mtight"] }, "1"]
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.05em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3.05em;" }
+                      ],
+                      [
+                        "span",
+                        {},
+                        [
+                          "span",
+                          { "className": ["mop", "op-symbol", "large-op"] },
+                          "∑"
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-4.3em;margin-left:0em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3.05em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          [
+                            "span",
+                            {
+                              "className": ["mord", "mathnormal", "mtight"],
+                              "style": "margin-right:0.0715em;"
+                            },
+                            "C"
+                          ]
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.2671em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+            ],
+            [
+              "span",
+              { "className": ["mord"] },
+              [
+                "span",
+                {
+                  "className": ["mord", "mathnormal"],
+                  "style": "margin-right:0.0359em;"
+                },
+                "y"
+              ],
+              [
+                "span",
+                { "className": ["msupsub"] },
+                [
+                  "span",
+                  { "className": ["vlist-t", "vlist-t2"] },
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.3117em;" },
+                      [
+                        "span",
+                        {
+                          "style": "top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"
+                        },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:2.7em;" }
+                        ],
+                        [
+                          "span",
+                          {
+                            "className": [
+                              "sizing",
+                              "reset-size6",
+                              "size3",
+                              "mtight"
+                            ]
+                          },
+                          [
+                            "span",
+                            { "className": ["mord", "mtight"] },
+                            [
+                              "span",
+                              { "className": ["mord", "mathnormal", "mtight"] },
+                              "i"
+                            ],
+                            [
+                              "span",
+                              { "className": ["mpunct", "mtight"] },
+                              ","
+                            ],
+                            [
+                              "span",
+                              { "className": ["mord", "mathnormal", "mtight"] },
+                              "c"
+                            ]
+                          ]
+                        ]
+                      ]
+                    ],
+                    ["span", { "className": ["vlist-s"] }, "​"]
+                  ],
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.2861em;" },
+                      ["span", {}]
+                    ]
+                  ]
+                ]
+              ]
+            ],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+            ],
+            [
+              "span",
+              { "className": ["mop"] },
+              "lo",
+              ["span", { "style": "margin-right:0.0139em;" }, "g"]
+            ],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+            ],
+            [
+              "span",
+              { "className": ["mord"] },
+              [
+                "span",
+                { "className": ["mord", "accent"] },
+                [
+                  "span",
+                  { "className": ["vlist-t", "vlist-t2"] },
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.6944em;" },
+                      [
+                        "span",
+                        { "style": "top:-3em;" },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:3em;" }
+                        ],
+                        [
+                          "span",
+                          {
+                            "className": ["mord", "mathnormal"],
+                            "style": "margin-right:0.0359em;"
+                          },
+                          "y"
+                        ]
+                      ],
+                      [
+                        "span",
+                        { "style": "top:-3em;" },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:3em;" }
+                        ],
+                        [
+                          "span",
+                          {
+                            "className": ["accent-body"],
+                            "style": "left:-0.1944em;"
+                          },
+                          ["span", { "className": ["mord"] }, "^"]
+                        ]
+                      ]
+                    ],
+                    ["span", { "className": ["vlist-s"] }, "​"]
+                  ],
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.1944em;" },
+                      ["span", {}]
+                    ]
+                  ]
+                ]
+              ],
+              [
+                "span",
+                { "className": ["msupsub"] },
+                [
+                  "span",
+                  { "className": ["vlist-t", "vlist-t2"] },
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.3117em;" },
+                      [
+                        "span",
+                        {
+                          "style": "top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"
+                        },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:2.7em;" }
+                        ],
+                        [
+                          "span",
+                          {
+                            "className": [
+                              "sizing",
+                              "reset-size6",
+                              "size3",
+                              "mtight"
+                            ]
+                          },
+                          [
+                            "span",
+                            { "className": ["mord", "mtight"] },
+                            [
+                              "span",
+                              { "className": ["mord", "mathnormal", "mtight"] },
+                              "i"
+                            ],
+                            [
+                              "span",
+                              { "className": ["mpunct", "mtight"] },
+                              ","
+                            ],
+                            [
+                              "span",
+                              { "className": ["mord", "mathnormal", "mtight"] },
+                              "c"
+                            ]
+                          ]
+                        ]
+                      ]
+                    ],
+                    ["span", { "className": ["vlist-s"] }, "​"]
+                  ],
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.2861em;" },
+                      ["span", {}]
+                    ]
+                  ]
+                ]
+              ]
+            ],
+            ["span", { "className": ["mopen"] }, "("],
+            [
+              "span",
+              {
+                "className": ["mord", "mathnormal"],
+                "style": "margin-right:0.0278em;"
+              },
+              "θ"
+            ],
+            ["span", { "className": ["mclose"] }, ")"]
+          ]
+        ]
+      ]
+    ]
+  ],
+  [
+    "p",
+    {},
+    "The objective in ",
+    ["docyard-cross-ref", { "target": "eq-cross-entropy" }],
+    " is the cross-entropy loss.\nAn unlabeled display equation carries no number:"
+  ],
+  [
+    "span",
+    { "className": ["katex-display"] },
+    [
+      "span",
+      { "className": ["katex"] },
+      [
+        "span",
+        { "className": ["katex-mathml"] },
+        [
+          "math",
+          { "xmlns": "http://www.w3.org/1998/Math/MathML", "display": "block" },
+          [
+            "semantics",
+            {},
+            [
+              "mrow",
+              {},
+              [
+                "msubsup",
+                {},
+                ["mo", {}, "∫"],
+                ["mn", {}, "0"],
+                ["mi", { "mathvariant": "normal" }, "∞"]
+              ],
+              [
+                "msup",
+                {},
+                ["mi", {}, "e"],
+                [
+                  "mrow",
+                  {},
+                  ["mo", {}, "−"],
+                  ["msup", {}, ["mi", {}, "x"], ["mn", {}, "2"]]
+                ]
+              ],
+              ["mtext", {}, " "],
+              ["mi", {}, "d"],
+              ["mi", {}, "x"],
+              ["mo", {}, "="],
+              ["mfrac", {}, ["msqrt", {}, ["mi", {}, "π"]], ["mn", {}, "2"]]
+            ],
+            [
+              "annotation",
+              { "encoding": "application/x-tex" },
+              "\\int_{0}^{\\infty} e^{-x^2} \\, dx = \\frac{\\sqrt{\\pi}}{2}"
+            ]
+          ]
+        ]
+      ],
+      [
+        "span",
+        { "className": ["katex-html"], "ariaHidden": "true" },
+        [
+          "span",
+          { "className": ["base"] },
+          [
+            "span",
+            {
+              "className": ["strut"],
+              "style": "height:2.3262em;vertical-align:-0.9119em;"
+            }
+          ],
+          [
+            "span",
+            { "className": ["mop"] },
+            [
+              "span",
+              {
+                "className": ["mop", "op-symbol", "large-op"],
+                "style": "margin-right:0.4445em;position:relative;top:-0.0011em;"
+              },
+              "∫"
+            ],
+            [
+              "span",
+              { "className": ["msupsub"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.4143em;" },
+                    [
+                      "span",
+                      {
+                        "style": "top:-1.7881em;margin-left:-0.4445em;margin-right:0.05em;"
+                      },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          ["span", { "className": ["mord", "mtight"] }, "0"]
+                        ]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.8129em;margin-right:0.05em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          ["span", { "className": ["mord", "mtight"] }, "∞"]
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.9119em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+          ],
+          [
+            "span",
+            { "className": ["mord"] },
+            ["span", { "className": ["mord", "mathnormal"] }, "e"],
+            [
+              "span",
+              { "className": ["msupsub"] },
+              [
+                "span",
+                { "className": ["vlist-t"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.0369em;" },
+                    [
+                      "span",
+                      { "style": "top:-3.113em;margin-right:0.05em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:2.7em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": [
+                            "sizing",
+                            "reset-size6",
+                            "size3",
+                            "mtight"
+                          ]
+                        },
+                        [
+                          "span",
+                          { "className": ["mord", "mtight"] },
+                          ["span", { "className": ["mord", "mtight"] }, "−"],
+                          [
+                            "span",
+                            { "className": ["mord", "mtight"] },
+                            [
+                              "span",
+                              { "className": ["mord", "mathnormal", "mtight"] },
+                              "x"
+                            ],
+                            [
+                              "span",
+                              { "className": ["msupsub"] },
+                              [
+                                "span",
+                                { "className": ["vlist-t"] },
+                                [
+                                  "span",
+                                  { "className": ["vlist-r"] },
+                                  [
+                                    "span",
+                                    {
+                                      "className": ["vlist"],
+                                      "style": "height:0.8913em;"
+                                    },
+                                    [
+                                      "span",
+                                      {
+                                        "style": "top:-2.931em;margin-right:0.0714em;"
+                                      },
+                                      [
+                                        "span",
+                                        {
+                                          "className": ["pstrut"],
+                                          "style": "height:2.5em;"
+                                        }
+                                      ],
+                                      [
+                                        "span",
+                                        {
+                                          "className": [
+                                            "sizing",
+                                            "reset-size3",
+                                            "size1",
+                                            "mtight"
+                                          ]
+                                        },
+                                        [
+                                          "span",
+                                          { "className": ["mord", "mtight"] },
+                                          "2"
+                                        ]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.1667em;" }
+          ],
+          ["span", { "className": ["mord", "mathnormal"] }, "d"],
+          ["span", { "className": ["mord", "mathnormal"] }, "x"],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+          ],
+          ["span", { "className": ["mrel"] }, "="],
+          [
+            "span",
+            { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+          ]
+        ],
+        [
+          "span",
+          { "className": ["base"] },
+          [
+            "span",
+            {
+              "className": ["strut"],
+              "style": "height:2.1633em;vertical-align:-0.686em;"
+            }
+          ],
+          [
+            "span",
+            { "className": ["mord"] },
+            ["span", { "className": ["mopen", "nulldelimiter"] }],
+            [
+              "span",
+              { "className": ["mfrac"] },
+              [
+                "span",
+                { "className": ["vlist-t", "vlist-t2"] },
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:1.4773em;" },
+                    [
+                      "span",
+                      { "style": "top:-2.314em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3em;" }
+                      ],
+                      [
+                        "span",
+                        { "className": ["mord"] },
+                        ["span", { "className": ["mord"] }, "2"]
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.23em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3em;" }
+                      ],
+                      [
+                        "span",
+                        {
+                          "className": ["frac-line"],
+                          "style": "border-bottom-width:0.04em;"
+                        }
+                      ]
+                    ],
+                    [
+                      "span",
+                      { "style": "top:-3.677em;" },
+                      [
+                        "span",
+                        { "className": ["pstrut"], "style": "height:3em;" }
+                      ],
+                      [
+                        "span",
+                        { "className": ["mord"] },
+                        [
+                          "span",
+                          { "className": ["mord", "sqrt"] },
+                          [
+                            "span",
+                            { "className": ["vlist-t", "vlist-t2"] },
+                            [
+                              "span",
+                              { "className": ["vlist-r"] },
+                              [
+                                "span",
+                                {
+                                  "className": ["vlist"],
+                                  "style": "height:0.8003em;"
+                                },
+                                [
+                                  "span",
+                                  {
+                                    "className": ["svg-align"],
+                                    "style": "top:-3em;"
+                                  },
+                                  [
+                                    "span",
+                                    {
+                                      "className": ["pstrut"],
+                                      "style": "height:3em;"
+                                    }
+                                  ],
+                                  [
+                                    "span",
+                                    {
+                                      "className": ["mord"],
+                                      "style": "padding-left:0.833em;"
+                                    },
+                                    [
+                                      "span",
+                                      {
+                                        "className": ["mord", "mathnormal"],
+                                        "style": "margin-right:0.0359em;"
+                                      },
+                                      "π"
+                                    ]
+                                  ]
+                                ],
+                                [
+                                  "span",
+                                  { "style": "top:-2.7603em;" },
+                                  [
+                                    "span",
+                                    {
+                                      "className": ["pstrut"],
+                                      "style": "height:3em;"
+                                    }
+                                  ],
+                                  [
+                                    "span",
+                                    {
+                                      "className": ["hide-tail"],
+                                      "style": "min-width:0.853em;height:1.08em;"
+                                    },
+                                    [
+                                      "svg",
+                                      {
+                                        "xmlns": "http://www.w3.org/2000/svg",
+                                        "width": "400em",
+                                        "height": "1.08em",
+                                        "viewBox": "0 0 400000 1080",
+                                        "preserveAspectRatio": "xMinYMin slice"
+                                      },
+                                      [
+                                        "path",
+                                        {
+                                          "d": "M95,702\nc-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14\nc0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54\nc44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10\ns173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429\nc69,-144,104.5,-217.7,106.5,-221\nl0 -0\nc5.3,-9.3,12,-14,20,-14\nH400000v40H845.2724\ns-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7\nc-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z\nM834 80h400000v40h-400000z"
+                                        }
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ],
+                              ["span", { "className": ["vlist-s"] }, "​"]
+                            ],
+                            [
+                              "span",
+                              { "className": ["vlist-r"] },
+                              [
+                                "span",
+                                {
+                                  "className": ["vlist"],
+                                  "style": "height:0.2397em;"
+                                },
+                                ["span", {}]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ],
+                  ["span", { "className": ["vlist-s"] }, "​"]
+                ],
+                [
+                  "span",
+                  { "className": ["vlist-r"] },
+                  [
+                    "span",
+                    { "className": ["vlist"], "style": "height:0.686em;" },
+                    ["span", {}]
+                  ]
+                ]
+              ]
+            ],
+            ["span", { "className": ["mclose", "nulldelimiter"] }]
+          ]
+        ]
+      ]
+    ]
+  ],
+  [
+    "h2",
+    { "id": "_10-citations-and-footnotes" },
+    "10. Citations and footnotes"
+  ],
+  [
+    "p",
+    {},
+    "A narrative citation names the source in the sentence, as in ",
+    ["docyard-cite", { "bib": "smith2023" }],
+    ".\nA parenthetical citation follows the claim ",
+    ["span", {}, ["docyard-cite", { "bib": "docyard2026" }]],
+    ",\nand several sources can share one pair of brackets ",
+    [
+      "span",
+      {},
+      ["docyard-cite", { "bib": "docyard2026" }],
+      "; ",
+      ["docyard-cite", { "bib": "smith2023" }]
+    ],
+    "."
+  ],
+  [
+    "p",
+    {},
+    "Footnotes hold remarks that would interrupt the sentence.",
+    [
+      "sup",
+      {},
+      [
+        "a",
+        {
+          "href": "#user-content-fn-aside",
+          "ariaDescribedBy": ["footnote-label"],
+          "dataFootnoteRef": "",
+          "id": "user-content-fnref-aside"
+        },
+        "1"
+      ]
+    ],
+    "\nA second footnote shows the numbering.",
+    [
+      "sup",
+      {},
+      [
+        "a",
+        {
+          "href": "#user-content-fn-second",
+          "ariaDescribedBy": ["footnote-label"],
+          "dataFootnoteRef": "",
+          "id": "user-content-fnref-second"
+        },
+        "2"
+      ]
+    ]
+  ],
+  ["p", {}, "The bibliography lists the sources cited on this page:"],
+  ["bibliography", {}],
+  ["h2", { "id": "_11-steps" }, "11. Steps"],
+  [
+    "docyard-steps",
+    {},
+    [
+      "docyard-step",
+      { "title": "Create the page" },
+      [
+        "p",
+        {},
+        "Add a Markdown file to the ",
+        ["code", {}, "content/"],
+        " directory:"
+      ],
+      [
+        "pre",
+        {
+          "className": "language-bash shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+          "code": "touch content/guide.md\n",
+          "language": "bash",
+          "meta": "",
+          "style": ""
+        },
+        [
+          "code",
+          { "__ignoreMap": "" },
+          [
+            "span",
+            { "class": "line", "line": 1 },
+            ["span", { "class": "sK71F" }, "touch"],
+            ["span", { "class": "shU9J" }, " content/guide.md\n"]
+          ]
+        ]
+      ]
+    ],
+    [
+      "docyard-step",
+      { "title": "Write the frontmatter" },
+      [
+        "p",
+        {},
+        "Give the page a ",
+        ["code", {}, "title"],
+        ", a ",
+        ["code", {}, "description"],
+        ", and a ",
+        ["code", {}, "navigation.icon"],
+        "."
+      ]
+    ],
+    [
+      "docyard-step",
+      { "title": "Preview the result" },
+      [
+        "p",
+        {},
+        "Open the page in the browser; the development server reloads it on every save."
+      ]
+    ]
+  ],
+  ["h2", { "id": "_12-diagram" }, "12. Diagram"],
+  [
+    "p",
+    {},
+    "A fence with the language ",
+    ["code", {}, "mermaid"],
+    " renders as a diagram:"
+  ],
+  [
+    "pre",
+    {
+      "className": "language-mermaid shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "graph LR\n    A[Markdown source] --> B[Remark transforms]\n    B --> C{Has components?}\n    C -- Yes --> D[MDC nodes]\n    C -- No --> E[Plain HTML]\n    D --> F[Rendered page]\n    E --> F\n",
+      "language": "mermaid",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      ["span", { "class": "line", "line": 1 }, ["span", {}, "graph LR\n"]],
+      [
+        "span",
+        { "class": "line", "line": 2 },
+        ["span", {}, "    A[Markdown source] --> B[Remark transforms]\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 3 },
+        ["span", {}, "    B --> C{Has components?}\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 4 },
+        ["span", {}, "    C -- Yes --> D[MDC nodes]\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 5 },
+        ["span", {}, "    C -- No --> E[Plain HTML]\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 6 },
+        ["span", {}, "    D --> F[Rendered page]\n"]
+      ],
+      ["span", { "class": "line", "line": 7 }, ["span", {}, "    E --> F\n"]]
+    ]
+  ],
+  ["h2", { "id": "_13-nuxt-ui-components" }, "13. Nuxt UI components"],
+  [
+    "p",
+    {},
+    "Any globally registered Nuxt UI component can be used through MDC syntax."
+  ],
+  ["p", {}, "An alert:"],
+  [
+    "u-alert",
+    {
+      "color": "primary",
+      "description": "Version 2.0 adds design presets, a theme picker, and recolorable syntax highlighting.",
+      "icon": "i-lucide-megaphone",
+      "title": "A new release is available",
+      "variant": "subtle"
+    }
+  ],
+  ["p", {}, "A card with nested content:"],
+  [
+    "u-card",
+    {},
+    [
+      "p",
+      {},
+      "A card groups related content on a raised surface.\nIt can hold ",
+      ["strong", {}, "formatted text"],
+      ", a badge (",
+      ["u-badge", { "color": "neutral" }, "nested"],
+      "),\nand a citation ",
+      ["span", {}, ["docyard-cite", { "bib": "docyard2026" }]],
+      "."
+    ]
+  ],
+  ["p", {}, "Buttons in several variants:"],
+  ["u-button", { "to": "/components" }, "Primary"],
+  [
+    "u-button",
+    { "to": "/components", "variant": "outline", "color": "neutral" },
+    "Outline"
+  ],
+  [
+    "u-button",
+    {
+      "to": "/components",
+      "variant": "soft",
+      "trailing-icon": "i-lucide-arrow-right"
+    },
+    "Soft"
+  ],
+  ["p", {}, "Tabs:"],
+  [
+    "u-tabs",
+    {
+      ":items": "[{\"label\":\"Overview\",\"icon\":\"i-lucide-book-open\",\"content\":\"Tabs switch between panels that share one place on the page.\"},{\"label\":\"Install\",\"icon\":\"i-lucide-download\",\"content\":\"Run the installer, then start the development server.\"},{\"label\":\"Deploy\",\"icon\":\"i-lucide-rocket\",\"content\":\"Build the static site and upload the output directory.\"}]"
+    }
+  ],
+  ["p", {}, "An accordion:"],
+  [
+    "u-accordion",
+    {
+      ":items": "[{\"label\":\"What is a design preset?\",\"content\":\"A preset is a named set of colors, typefaces, and radii that restyles the whole site.\"},{\"label\":\"Can a preset change code colors?\",\"content\":\"Yes. Syntax tokens read their colors from variables that each preset can set.\"},{\"label\":\"Does switching presets need a rebuild?\",\"content\":\"No. The picker applies a preset at runtime.\"}]"
+    }
+  ],
+  ["p", {}, "A separator with a label:"],
+  ["u-separator", { "label": "End of Nuxt UI components" }],
+  [
+    "h2",
+    { "id": "_14-further-docyard-components" },
+    "14. Further Docyard components"
+  ],
+  ["p", {}, "A hero can be embedded in a page as well as on the landing page:"],
+  [
+    "docyard-hero",
+    {
+      ":links": "[{\"label\":\"See all variants\",\"to\":\"/heroes\",\"trailingIcon\":\"i-lucide-arrow-right\"}]",
+      "eyebrow": "acme-lib",
+      "lead": "The minimal variant is a compact header for reference manuals and internal tools.",
+      "title": "A hero inside a page",
+      "variant": "minimal"
+    }
+  ],
+  ["p", {}, "A timeline:"],
+  [
+    "docyard-timeline",
+    {
+      ":milestones": "[{\"date\":\"2024\",\"title\":\"Project started\",\"description\":\"The first commit, with a README and a plan.\"},{\"date\":\"2025\",\"title\":\"Version 1.0 released\"},{\"date\":\"2026\",\"title\":\"Design presets added\",\"description\":\"Eleven presets restyle the same content.\"}]"
+    }
+  ],
+  ["p", {}, "A team grid:"],
+  [
+    "docyard-team-grid",
+    {
+      ":members": "[{\"name\":\"Jane Doe\",\"role\":\"Lead maintainer\",\"links\":[{\"icon\":\"i-simple-icons-github\",\"href\":\"https://github.com\"}]},{\"name\":\"John Smith\",\"role\":\"Documentation\"}]"
+    }
+  ],
+  ["p", {}, "A contact card:"],
+  [
+    "docyard-contact-card",
+    {
+      ":contact": "{\"email\":\"hello@example.com\",\"address\":\"123 Fixture Street, Devshell City\",\"hours\":\"Mon–Fri, 9 am–5 pm\"}"
+    }
+  ],
+  ["p", {}, "A citation box:"],
+  [
+    "docyard-cite-us",
+    {
+      ":citation": "{\"structured\":{\"key\":\"docyard2026\",\"type\":\"article\",\"title\":\"Lorem Ipsum: A Fixture Article\",\"author\":\"Doe, Jane and Smith, John\",\"journal\":\"Example Journal\",\"year\":\"2026\"}}"
+    }
+  ],
+  ["p", {}, "A blog card:"],
+  [
+    "docyard-blog-card",
+    {
+      ":tags": "[\"writing\"]",
+      "date": "2026-03-01",
+      "description": "A short guide to documentation that people finish reading.",
+      "path": "/blog/writing-good-docs",
+      "title": "Writing good docs"
+    }
+  ],
+  ["p", {}, "An eyebrow label:"],
+  ["eyebrow", { "label": "Section label" }],
+  [
+    "p",
+    {},
+    "Notebook elements, which normally come from a rendered ",
+    ["code", {}, ".ipynb"],
+    " file:"
+  ],
+  ["docyard-notebook-badge", {}],
+  ["docyard-notebook-meta", { "last-run": "2026-12-01 09:30" }],
+  [
+    "docyard-notebook-output",
+    { "data": "SGVsbG8sIHdvcmxkIQo=", "kind": "stream" }
+  ],
+  ["h2", { "id": "_15-horizontal-rule" }, "15. Horizontal rule"],
+  ["p", {}, "A horizontal rule marks a change of subject within a section."],
+  ["hr", {}],
+  ["p", {}, "The text continues below the rule."],
+  [
+    "section",
+    { "className": ["footnotes"], "dataFootnotes": "" },
+    ["h2", { "className": ["sr-only"], "id": "footnote-label" }, "Footnotes"],
+    [
+      "ol",
+      {},
+      [
+        "li",
+        { "id": "user-content-fn-aside" },
+        "This is the text of the first footnote, with a link back to its reference. ",
+        [
+          "a",
+          {
+            "href": "#user-content-fnref-aside",
+            "ariaLabel": "Back to reference 1",
+            "className": ["data-footnote-backref"],
+            "dataFootnoteBackref": ""
+          },
+          "↩"
+        ]
+      ],
+      [
+        "li",
+        { "id": "user-content-fn-second" },
+        "Footnotes are collected at the end of the page. ",
+        [
+          "a",
+          {
+            "href": "#user-content-fnref-second",
+            "ariaLabel": "Back to reference 2",
+            "className": ["data-footnote-backref"],
+            "dataFootnoteBackref": ""
+          },
+          "↩"
+        ]
+      ]
+    ]
+  ],
+  [
+    "style",
+    {},
+    "html .light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html.light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html .default .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html.dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html pre.shiki code .skH_V, html code.shiki .skH_V{--shiki-light:var(--shiki-token-keyword);--shiki-default:var(--shiki-token-keyword);--shiki-dark:var(--shiki-token-keyword)}html pre.shiki code .sK71F, html code.shiki .sK71F{--shiki-light:var(--shiki-token-function);--shiki-default:var(--shiki-token-function);--shiki-dark:var(--shiki-token-function)}html pre.shiki code .scmCz, html code.shiki .scmCz{--shiki-light:var(--shiki-foreground);--shiki-default:var(--shiki-foreground);--shiki-dark:var(--shiki-foreground)}html pre.shiki code .so2GI, html code.shiki .so2GI{--shiki-light:var(--shiki-token-variable);--shiki-default:var(--shiki-token-variable);--shiki-dark:var(--shiki-token-variable)}html pre.shiki code .sUkAg, html code.shiki .sUkAg{--shiki-light:var(--shiki-token-constant);--shiki-default:var(--shiki-token-constant);--shiki-dark:var(--shiki-token-constant)}html pre.shiki code .shU9J, html code.shiki .shU9J{--shiki-light:var(--shiki-token-string);--shiki-default:var(--shiki-token-string);--shiki-dark:var(--shiki-token-string)}"
+  ]
+]

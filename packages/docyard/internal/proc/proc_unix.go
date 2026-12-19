@@ -20,6 +20,7 @@ const grace = 5 * time.Second
 var sup struct {
 	sync.Mutex
 	on      bool
+	users   int // calls of Supervise not yet undone by Unsupervise
 	watched []os.Signal
 	active  int // programs starting or running
 	running map[*os.Process]bool
@@ -46,15 +47,33 @@ var sup struct {
 func Supervise() {
 	sup.Lock()
 	defer sup.Unlock()
+	sup.users++
 	if sup.on {
 		return
 	}
 	sup.on = true
 	sup.running = map[*os.Process]bool{}
+	sup.watched = nil
 	for _, s := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		if !signal.Ignored(s) {
 			sup.watched = append(sup.watched, s)
 		}
+	}
+}
+
+// Unsupervise undoes one Supervise, for a program that loads docyard as a
+// library and runs the command line in it: once each call is undone, the
+// programs Run starts later leave signals to that program again. A program
+// running now stays supervised until it ends.
+func Unsupervise() {
+	sup.Lock()
+	defer sup.Unlock()
+	if sup.users == 0 {
+		return
+	}
+	sup.users--
+	if sup.users == 0 {
+		sup.on = false
 	}
 }
 

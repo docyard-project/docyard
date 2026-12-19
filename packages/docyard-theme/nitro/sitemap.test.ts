@@ -1,12 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  CONTENT_ROBOTS_ROUTES,
   pageEntries,
   pageRoutes,
   robotsTxt,
   servesOnRequest,
   sitemapOptions,
+  withAssetSpelling,
   withBaseFreeHome,
   withDirectorySlashes,
 } from "./sitemap";
@@ -82,6 +84,65 @@ describe("withDirectorySlashes", () => {
   });
 });
 
+// Cloudflare's static assets redirect a request for a file to the spelling
+// encodeURIComponent gives each decoded segment of its path, which the
+// sitemap module's "$" and "|" are not.
+describe("withAssetSpelling", () => {
+  const loc = (address: string) => `<loc>${address}</loc>`;
+
+  it("escapes a dollar sign and a vertical bar in an address", () => {
+    expect(
+      withAssetSpelling(
+        [
+          loc("https://example.org/api/pkg/$"),
+          loc("https://example.org/api/pkg/a|b/c$d"),
+        ].join("\n"),
+      ),
+    ).toBe(
+      [
+        loc("https://example.org/api/pkg/%24"),
+        loc("https://example.org/api/pkg/a%7Cb/c%24d"),
+      ].join("\n"),
+    );
+  });
+
+  it("changes the path only, not the origin", () => {
+    expect(withAssetSpelling(loc("https://user$x@example.org/$"))).toBe(
+      loc("https://user$x@example.org/%24"),
+    );
+  });
+
+  // The route of a page with an index signature spells its ":" as itself
+  // (see prerenderRoute), and so does the module's address of that page.
+  it("escapes the other reserved characters encodePath keeps", () => {
+    expect(
+      withAssetSpelling(
+        loc("https://example.org:8080/api/pkg/J/%5Bkey:%20string%5D"),
+      ),
+    ).toBe(loc("https://example.org:8080/api/pkg/J/%5Bkey%3A%20string%5D"));
+    expect(
+      withAssetSpelling(loc("https://example.org/api/pkg/a,b;c=d@e")),
+    ).toBe(loc("https://example.org/api/pkg/a%2Cb%3Bc%3Dd%40e"));
+  });
+
+  it("keeps an XML character reference", () => {
+    const xml = loc("https://example.org/api/pkg/a&amp;b&#38;c&#x26;d");
+    expect(withAssetSpelling(xml)).toBe(xml);
+  });
+
+  it("leaves the characters encodeURIComponent keeps, and the rest of the file", () => {
+    const xml = [
+      "<urlset>",
+      loc("https://example.org/api/pkg/C/()"),
+      loc("https://example.org/api/pkg/n!/q'/s*"),
+      loc("https://example.org/api/pkg/%3Cb%3E"),
+      "<lastmod>$|</lastmod>",
+      "</urlset>",
+    ].join("\n");
+    expect(withAssetSpelling(xml)).toBe(xml);
+  });
+});
+
 describe("sitemapOptions", () => {
   it("is off unless the command turns it on", () => {
     expect(sitemapOptions({}).enabled).toBe(false);
@@ -129,28 +190,63 @@ describe("sitemapOptions", () => {
     expect(sitemapOptions({ DOCYARD_RENDER_MODE: "ssr" }).zeroRuntime).toBe(
       false,
     );
+    // A hybrid site on Cloudflare renders content pages on request only
+    // with D1; without it every content page is prerendered, and the
+    // sitemap with them.
     expect(
       sitemapOptions({
         DOCYARD_RENDER_MODE: "hybrid",
         DOCYARD_RENDER_TARGET: "cloudflare-pages",
+        DOCYARD_CONTENT_RUNTIME: "d1",
       }).zeroRuntime,
     ).toBe(false);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-workers",
+        DOCYARD_CONTENT_RUNTIME: "d1",
+      }).zeroRuntime,
+    ).toBe(false);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-pages",
+        DOCYARD_CONTENT_RUNTIME: "build",
+      }).zeroRuntime,
+    ).toBe(true);
+    expect(
+      sitemapOptions({
+        DOCYARD_RENDER_MODE: "hybrid",
+        DOCYARD_RENDER_TARGET: "cloudflare-workers",
+      }).zeroRuntime,
+    ).toBe(true);
   });
 
   it("leaves out past site versions", () => {
+    const md = expect.any(RegExp);
     expect(
       sitemapOptions({
         DOCYARD_VERSIONS:
           '[{"slug":"v1.2","tag":"v1.2.0"},{"slug":"v1.1","tag":"v1.1.3"}]',
       }).exclude,
-    ).toEqual(["/v1.2", "/v1.2/**", "/v1.1", "/v1.1/**"]);
-    expect(sitemapOptions({}).exclude).toEqual([]);
-    expect(sitemapOptions({ DOCYARD_VERSIONS: "not json" }).exclude).toEqual(
-      [],
-    );
+    ).toEqual(["/v1.2", "/v1.2/**", "/v1.1", "/v1.1/**", md]);
+    expect(sitemapOptions({}).exclude).toEqual([md]);
+    expect(sitemapOptions({ DOCYARD_VERSIONS: "not json" }).exclude).toEqual([
+      md,
+    ]);
     expect(
       sitemapOptions({ DOCYARD_VERSIONS: '[{"tag":"v1"}]' }).exclude,
-    ).toEqual([]);
+    ).toEqual([md]);
+  });
+
+  it("leaves out Markdown addresses", () => {
+    const rule = sitemapOptions({ DOCYARD_SITEMAP: "1" }).exclude.at(-1);
+    expect(rule).toBeInstanceOf(RegExp);
+    const pattern = rule as RegExp;
+    expect(pattern.test("/docs.md")).toBe(true);
+    expect(pattern.test("/index.md")).toBe(true);
+    expect(pattern.test("/docs")).toBe(false);
+    expect(pattern.test("/md")).toBe(false);
   });
 
   it("renders on request in hybrid and ssr", () => {
@@ -235,40 +331,109 @@ describe("pageEntries", () => {
     expect(entries).toEqual([{ loc: "/blog" }]);
   });
 
-  // An API path keeps the escapes of its id ("%3A" is part of the name), so
+  // The home page route renders the content page at "/" and takes its robots
+  // tag, so an unlisted home page is left out, as a static build leaves it out.
+  it("leaves out an app route whose content page is unlisted", () => {
+    const entries = pageEntries(
+      [
+        { path: "/", meta: { unlisted: true } },
+        { path: "/guide", meta: {} },
+      ],
+      [],
+      ["/", "/blog", "/papers"],
+    );
+    expect(entries).toEqual([
+      { loc: "/guide" },
+      { loc: "/blog" },
+      { loc: "/papers" },
+    ]);
+  });
+
+  // The blog and papers listings are pages of their own, without the robots
+  // tag of a content page at their address, which they shadow; a static build
+  // lists them too.
+  it("keeps a listing at the address of an unlisted content page", () => {
+    const entries = pageEntries(
+      [
+        { path: "/blog", meta: { unlisted: true } },
+        { path: "/papers", meta: { unlisted: true } },
+        { path: "/guide", meta: {} },
+      ],
+      [],
+      ["/", "/blog", "/papers"],
+    );
+    expect(entries).toEqual([
+      { loc: "/guide" },
+      { loc: "/" },
+      { loc: "/blog" },
+      { loc: "/papers" },
+    ]);
+  });
+
+  // The pages of the app without a parameter that apply a content page's
+  // robots tag are the ones CONTENT_ROBOTS_ROUTES names.
+  it("names each app route that applies a content page's robots tag", () => {
+    // The route of a page file below app/pages; a page named index is its
+    // folder's.
+    const routeOf = (file: string) =>
+      `/${file.replace(/\\/g, "/").replace(/\.vue$/, "")}`.replace(
+        /(^|\/)index$/,
+        "",
+      ) || "/";
+    expect(["index.vue", "blog/index.vue", "reindex.vue"].map(routeOf)).toEqual(
+      ["/", "/blog", "/reindex"],
+    );
+
+    const pagesDir = join(__dirname, "../app/pages");
+    const routes = readdirSync(pagesDir, { recursive: true })
+      .map(String)
+      .filter((file) => file.endsWith(".vue") && !file.includes("["))
+      .filter((file) =>
+        readFileSync(join(pagesDir, file), "utf8").includes("unlistedHead("),
+      )
+      .map(routeOf);
+    expect(routes.sort()).toEqual([...CONTENT_ROBOTS_ROUTES].sort());
+  });
+
+  // An API path keeps the escapes of its id ("%26" is part of the name), so
   // the sitemap module must not encode it again; a non-ASCII character is
   // still encoded here.
   it("keeps API paths as escaped and encodes the rest", () => {
-    expect(pageEntries([], ["/api/pkg/f%3Ag", "/api/pkg/über"], [])).toEqual([
-      { loc: "/api/pkg/f%3Ag", _encoded: true },
+    expect(pageEntries([], ["/api/pkg/f%26g", "/api/pkg/über"], [])).toEqual([
+      { loc: "/api/pkg/f%26g", _encoded: true },
       { loc: "/api/pkg/%C3%BCber", _encoded: true },
     ]);
   });
 
   // A hybrid build prerenders most API pages, and the sitemap module lists
   // such a page at the address it builds from the prerendered route
-  // (encodePath of the decoded route). That address spells these six escapes
-  // as their characters, so the entry here does the same and the module
-  // merges the two into one.
+  // (encodePath of the decoded route). That address spells "$" and "|" as
+  // themselves, so the entry here does the same and the module merges the
+  // two into one; withAssetSpelling escapes them again in the sitemap.
   it("spells the escapes the module decodes in a prerendered route as characters", () => {
     const cases: [string, string][] = [
-      ["/api/pkg/n%21", "/api/pkg/n!"],
-      ["/api/pkg/q%27", "/api/pkg/q'"],
-      ["/api/pkg/C/%28%29", "/api/pkg/C/()"],
-      ["/api/pkg/C/new%28%29", "/api/pkg/C/new()"],
-      ["/api/pkg/s%2A", "/api/pkg/s*"],
+      ["/api/pkg/n!", "/api/pkg/n!"],
+      ["/api/pkg/C/()", "/api/pkg/C/()"],
+      ["/api/pkg/%24", "/api/pkg/$"],
+      ["/api/pkg/a%24b~2", "/api/pkg/a$b~2"],
       ["/api/pkg/a%7Cb", "/api/pkg/a|b"],
+      [
+        "/api/pkg/Queue/%5Bkey%3A%20string%5D",
+        "/api/pkg/Queue/%5Bkey:%20string%5D",
+      ],
+      ["/api/pkg/a%2Cb%3Bc%3Dd%40e", "/api/pkg/a,b;c=d@e"],
+      ["/api/pkg/index/", "/api/pkg/index/"],
     ];
     for (const [path, loc] of cases) {
       expect(pageEntries([], [path], [])).toEqual([{ loc, _encoded: true }]);
     }
   });
 
-  // These escapes come out of a prerendered route unchanged, or belong to a
-  // page that is never prerendered ("%3A", "%2E", "%7E").
+  // These escapes come out of a prerendered route unchanged ("%26", "%2B"),
+  // or belong to a page that is never prerendered ("%2E", "%7E").
   it("keeps every other escape", () => {
     for (const path of [
-      "/api/pkg/Queue/%5Bkey%3A%20string%5D",
+      "/api/pkg/a%26b%2Bc",
       "/api/pkg/a%3Cb%3E",
       "/api/pkg/%7Edrop",
       "/api/pkg/Queue/a%7Eb",

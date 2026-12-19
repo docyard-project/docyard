@@ -4,6 +4,36 @@ import (
 	"testing"
 )
 
+// A target that starts at a root or names a drive is rooted on every system:
+// Windows does not count "/etc/passwd" as absolute, yet a link to it reaches
+// C:\etc\passwd, and a drive or share is rooted whatever system extracts it.
+func TestRootedLink(t *testing.T) {
+	cases := map[string]bool{
+		"/etc/passwd":    true,
+		`\etc\passwd`:    true,
+		"/":              true,
+		`C:\Windows`:     true,
+		`c:\Windows`:     true,
+		`C:Windows`:      true,
+		"C:/Windows":     true,
+		"z:":             true,
+		`\\host\share\x`: true,
+		"//host/share/x": true,
+		"../a.md":        false,
+		"a/b.md":         false,
+		"./a.md":         false,
+		"a\\b.md":        false,
+		"1:a.md":         false,
+		"ab:c.md":        false,
+		"C":              false,
+	}
+	for target, want := range cases {
+		if got := rootedLink(target); got != want {
+			t.Errorf("rootedLink(%q) = %v, want %v", target, got, want)
+		}
+	}
+}
+
 func TestParseSemver(t *testing.T) {
 	cases := []struct {
 		tag        string

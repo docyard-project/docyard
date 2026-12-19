@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
 // fakeNuxt records how it was run, then writes the tree Nitro would for the
@@ -298,6 +299,10 @@ func systemTools(t *testing.T, names ...string) string {
 // A machine with Node and npm but no Bun still installs from the shipped
 // lockfile: npm fetches the pinned Bun and runs the same install with it.
 func TestBuildInstallsThroughNpmWhenBunIsMissing(t *testing.T) {
+	// A Bun given for the run (--bun, or DOCYARD_BUN, which the command line
+	// reads into the same place) would be found without PATH.
+	tools.Reset()
+	t.Cleanup(tools.Reset)
 	f := newFixture(t, "")
 	tools := filepath.Dir(f.log)
 	if err := os.Remove(filepath.Join(tools, "bun")); err != nil {
@@ -348,5 +353,58 @@ func TestInstallerNeedsBunOrNpm(t *testing.T) {
 	}
 	if name, _, err := Installer(only("npm")); err != nil || name != "npm" {
 		t.Errorf("npm: %q %v", name, err)
+	}
+}
+
+// docyard dev copies a static file added while it runs with the check the
+// build gives it: a name with "%" is reported and not copied, and the
+// server goes on.
+func TestDevMirrorLeavesOutAPercentInAnAssetName(t *testing.T) {
+	f := newFixture(t, "[site]\nassets = \"assets\"\n",
+		"assets/ok.txt", "ok",
+		"assets/100%.txt", "x",
+	)
+	dir := t.TempDir()
+	var warn strings.Builder
+	stop := mirror(f.p, dir, &warn)
+	stop()
+	if _, err := os.Stat(filepath.Join(dir, "public", "ok.txt")); err != nil {
+		t.Errorf("the accepted file was not copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "public", "100%.txt")); err == nil {
+		t.Error("the file with a percent sign was copied")
+	}
+	want := `site.assets: the file assets/100%.txt has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`
+	if !strings.Contains(warn.String(), want) {
+		t.Errorf("output lacks %q:\n%s", want, warn.String())
+	}
+}
+
+// An application of the project's own serves its public folder as it is, so
+// its names get the check site.assets gets, before Nuxt runs, in a build and
+// when the development server starts.
+func TestOwnNuxtProjectRejectsAPercentInAPublicName(t *testing.T) {
+	want := `site.nuxt_project: the file web/public/api/total%24.md has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`
+	for _, c := range []struct {
+		name string
+		run  func(f *fixture) error
+	}{
+		{"build", func(f *fixture) error { return Build(f.p, f.options()) }},
+		{"dev", func(f *fixture) error { return Dev(f.p, f.options(), nil) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, "[site]\nnuxt_project = \"web\"",
+				"web/nuxt.config.ts", "export default {}",
+				"web/public/logo.svg", "<svg/>",
+				"web/public/api/total%24.md", "x",
+			)
+			err := c.run(f)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("error = %v, want %q", err, want)
+			}
+			if calls := f.calls(t); calls != "" {
+				t.Errorf("ran tools before the check:\n%s", calls)
+			}
+		})
 	}
 }

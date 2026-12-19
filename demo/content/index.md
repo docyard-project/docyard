@@ -56,6 +56,8 @@ Each reference is extracted from a small fixture library:
 [pasted BibTeX](/papers/bibtex-citation))
 each use their own template.
 [Roadmap](/roadmap) gets the About template from the site config instead of its frontmatter.
+[A page without Markdown](/no-markdown) and [an unlisted page in llms.txt](/unlisted-in-llms)
+set the Markdown and LLM file keys in their frontmatter.
 
 ## Landing and benchmark components
 

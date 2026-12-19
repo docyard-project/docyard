@@ -102,10 +102,10 @@ const specVersion = computed(() => props.fileMeta.generator.toolVersion);
           :key="group.webhooks ? '#webhooks' : group.name"
           class="dy-openapi-group"
         >
-          <h3 v-if="group.name">{{ group.name }}</h3>
+          <h3 v-if="group.name" :id="group.anchor">{{ group.name }}</h3>
           <ApiMarkdown v-if="group.description" :text="group.description" />
           <ul class="dy-openapi-ops">
-            <li v-for="op in group.operations" :key="op.id">
+            <li v-for="op in group.operations" :id="op.anchor" :key="op.id">
               <component
                 :is="op.webhook ? NuxtLink : 'a'"
                 v-bind="op.webhook ? { to: op.href } : { href: `#${op.hash}` }"
@@ -130,6 +130,9 @@ const specVersion = computed(() => props.fileMeta.generator.toolVersion);
           </ul>
         </section>
       </template>
+
+      <!-- The API page's page actions. -->
+      <slot name="actions" />
     </div>
 
     <section class="dy-openapi-viewer" aria-label="Interactive API reference">
@@ -201,6 +204,7 @@ const specVersion = computed(() => props.fileMeta.generator.toolVersion);
   gap: 0.25rem 0.75rem;
   padding-block: 0.375rem;
   border-bottom: 1px solid var(--ui-border-muted);
+  scroll-margin-top: 5rem;
 }
 .dy-openapi-op {
   display: inline-flex;

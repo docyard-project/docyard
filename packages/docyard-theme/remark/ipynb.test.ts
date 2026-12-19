@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import {
+  NotebookMetadataError,
   normalizeIpynbFile,
+  notebookFrontMatter,
   notebookToMarkdown,
   stripIpynbMeta,
   type Notebook,
@@ -208,6 +210,105 @@ describe("notebookToMarkdown", () => {
   it("omits the meta block when no timestamp is present", () => {
     const md = notebookToMarkdown({ cells: [] }, { emitAsset: noop });
     expect(md).not.toContain("docyard-notebook-meta");
+  });
+
+  it("copies the page keys from notebook metadata", () => {
+    const off = notebookToMarkdown(
+      { metadata: { docyard: { markdown: false, llms: false } }, cells: [] },
+      { emitAsset: noop },
+    );
+    expect(off.startsWith("---\nmarkdown: false\nllms: false\n---\n\n")).toBe(
+      true,
+    );
+    const on = notebookToMarkdown(
+      { metadata: { docyard: { llms: true, unlisted: true } }, cells: [] },
+      { emitAsset: noop },
+    );
+    expect(on.startsWith("---\nunlisted: true\nllms: true\n---\n\n")).toBe(
+      true,
+    );
+    const all = notebookFrontMatter({
+      metadata: {
+        docyard: {
+          page_actions: false,
+          llms: true,
+          markdown: true,
+          unlisted: false,
+        },
+      },
+    });
+    expect(all).toBe(
+      "---\nunlisted: false\nmarkdown: true\nllms: true\npage_actions: false\n---\n\n",
+    );
+  });
+
+  it("keeps a key that is not a boolean, so the check can name it", () => {
+    const md = notebookToMarkdown(
+      { metadata: { docyard: { markdown: "no" } }, cells: [] },
+      { emitAsset: noop },
+    );
+    expect(md).toContain('markdown: "no"');
+  });
+
+  // A Markdown page that sets a key to null fails the build; so does a
+  // notebook, through the same check of the front matter.
+  it("omits a key the notebook does not set, and keeps one set to null", () => {
+    const md = notebookFrontMatter({
+      metadata: { docyard: { llms: false, markdown: null } },
+    });
+    expect(md).toBe("---\nmarkdown: null\nllms: false\n---\n\n");
+  });
+
+  it("rejects docyard metadata that is not an object", () => {
+    for (const docyard of ["no", [], null, 5, true]) {
+      expect(
+        () => notebookFrontMatter({ metadata: { docyard } }),
+        String(docyard),
+      ).toThrow(NotebookMetadataError);
+      expect(() => notebookFrontMatter({ metadata: { docyard } })).toThrow(
+        'metadata.docyard must be an object of page keys, such as {"markdown": false}',
+      );
+    }
+  });
+
+  it("writes no front matter without docyard metadata", () => {
+    const md = notebookToMarkdown({ cells: [] }, { emitAsset: noop });
+    expect(md.startsWith("---")).toBe(false);
+    expect(notebookFrontMatter({})).toBe("");
+  });
+
+  it("ignores other docyard keys", () => {
+    const md = notebookToMarkdown(
+      { metadata: { docyard: { title: "x" } }, cells: [] },
+      { emitAsset: noop },
+    );
+    expect(md.startsWith("---")).toBe(false);
+  });
+
+  it("keeps the plain text of an HTML output", () => {
+    const md = notebookToMarkdown(
+      codeCell("1", [
+        {
+          output_type: "execute_result",
+          data: { "text/html": "<b>1</b>", "text/plain": "1" },
+        },
+      ]),
+      { emitAsset: noop },
+    );
+    expect(md).toContain('kind="html"');
+    expect(decode(dataAttr(md))).toBe("<b>1</b>");
+    const plain = /plain="([^"]*)"/.exec(md)?.[1] ?? "";
+    expect(decode(plain)).toBe("1");
+  });
+
+  it("adds no plain attribute to an HTML output without text/plain", () => {
+    const md = notebookToMarkdown(
+      codeCell("1", [
+        { output_type: "display_data", data: { "text/html": "<b>1</b>" } },
+      ]),
+      { emitAsset: noop },
+    );
+    expect(md).not.toContain("plain=");
   });
 });
 

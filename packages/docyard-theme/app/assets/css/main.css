@@ -1531,6 +1531,37 @@ header nav [data-slot="linkTitle"] {
   font-size: 0.875rem;
 }
 
+/* Page actions: small muted text links after the body (DocsPageActions),
+ * kept to the text column's width. */
+.dy-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  max-width: var(--dy-column-max);
+  margin-top: 2rem;
+  font-size: 0.8125rem;
+}
+.dy-page-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ui-text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.dy-page-action:hover {
+  color: var(--ui-text-highlighted);
+}
+.dy-page-action:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
 /* Keyboard hints are set in capitals, so they take the letter-spacing that
  * capitals need (5 to 12 percent of the type size). */
 html kbd,

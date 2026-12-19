@@ -10,7 +10,7 @@ export interface SitemapOptions {
     | "nuxt:route-rules"
     | "@nuxt/content@v3:urls"
   )[];
-  exclude: string[];
+  exclude: (string | RegExp)[];
   discoverImages: false;
   discoverVideos: false;
   xsl: false;
@@ -64,9 +64,15 @@ export function sitemapOptions(env: Env): SitemapOptions {
   return {
     // A `docyard design preview` build (DOCYARD_UNLISTED) has no sitemap.
     enabled: env.DOCYARD_SITEMAP === "1" && env.DOCYARD_UNLISTED !== "1",
-    // Static sites prerender the sitemap. A hybrid site on Cloudflare, and any
-    // ssr site, builds it on request.
-    zeroRuntime: !(mode === "ssr" || (mode === "hybrid" && cloudflare)),
+    // Static and hybrid sites prerender the sitemap. An ssr site, and a
+    // hybrid one on Cloudflare with D1, which renders content pages on
+    // request, builds it on request. Without D1 a hybrid site on Cloudflare
+    // prerenders every content page (see resolveContentPrerender) and cannot
+    // query content on request.
+    zeroRuntime: !(
+      mode === "ssr" ||
+      (mode === "hybrid" && cloudflare && env.DOCYARD_CONTENT_RUNTIME === "d1")
+    ),
     // Only the prerender source is used, so the sitemap lists the pages the build
     // actually renders.
     excludeAppSources: [
@@ -75,11 +81,17 @@ export function sitemapOptions(env: Env): SitemapOptions {
       "@nuxt/content@v3:urls",
     ],
     // The module keeps its own default `/_**`: Nuxt merges module options over
-    // the defaults with defu, which concatenates arrays.
-    exclude: versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
-      `/${slug}`,
-      `/${slug}/**`,
-    ]),
+    // the defaults with defu, which concatenates arrays. The last rule keeps
+    // the Markdown version of a page (`<page>.md`) out of the sitemap. The
+    // prerender source already drops `.md` routes; the rule keeps the
+    // exclusion independent of which sources are enabled.
+    exclude: [
+      ...versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
+        `/${slug}`,
+        `/${slug}/**`,
+      ]),
+      /\.md$/,
+    ],
     discoverImages: false,
     discoverVideos: false,
     xsl: false,
@@ -134,8 +146,10 @@ export function withDirectorySlashes(
 // slash, so "/docs/" came out as https://example.org/docs/docs. This lists
 // that entry at "/", which the module merges with the home page's own. Every
 // other base-prefixed route keeps the base's slash, so the module strips the
-// base itself; a page's own path never ends in "/", so one that equals the
-// base without its slash stays a page of its own.
+// base itself. Only a page whose own path ends in "/", an API version's index
+// or an API item named index (such as /api/shop/v1.0/), could equal the base
+// too, and only on a site whose base path is that address; it would be listed
+// as the home page.
 export function withBaseFreeHome(
   urls: readonly unknown[],
   baseURL: string,
@@ -146,6 +160,26 @@ export function withBaseFreeHome(
     const loc = (entry as { loc?: unknown } | null)?.loc;
     return loc === baseURL ? { ...(entry as object), loc: "/" } : entry;
   });
+}
+
+// The characters of a page's name that encodePath keeps and
+// encodeURIComponent escapes, and an XML character reference, whose ";" is
+// no part of a name.
+const KEPT_BY_ENCODE_PATH = /(&(?:[a-z]+|#\d+|#x[\da-f]+);)|[$,:;=@|]/gi;
+
+// Cloudflare's static assets answer a request for a file at any spelling
+// but the one encodeURIComponent gives each decoded segment of its path with
+// a redirect to that spelling, which GitHub Pages, Cloudflare Pages, and Node
+// serve as well. The sitemap module writes an address as encodePath does,
+// which differs from that in keeping "$ , : ; = @ |" as characters. This
+// escapes those in the path of each <loc>, so the sitemap names every page
+// at the address its links use (see addressSegment).
+export function withAssetSpelling(xml: string): string {
+  return xml.replace(
+    /<loc>((?:[a-z][a-z0-9+.-]*:\/\/[^/<]*)?)([^<]*)<\/loc>/gi,
+    (_, origin: string, path: string) =>
+      `<loc>${origin}${path.replace(KEPT_BY_ENCODE_PATH, (match, entity?: string) => entity ?? encodeURIComponent(match))}</loc>`,
+  );
 }
 
 function escapeRegExp(text: string): string {
@@ -197,18 +231,17 @@ function joinPath(parent: string, path: string): string {
   return joined === "" ? "/" : joined;
 }
 
-// The escapes of an id that the sitemap module spells as characters when it
-// lists a prerendered page. Nitro decodes a route with decodeURI before
-// prerendering it, and the module lists it at encodePath of that route.
-// Applied to the escape of each ASCII character an id escapes, that turns
-// exactly these into their characters: ! ' ( ) * | here, and "~" (%7E), "."
-// (%2E), and the reserved characters that decodeURI keeps escaped (: ; = ?
-// @ & + , #), which then gain a second escape. Those others are in
-// PRERENDER_UNSAFE, so their pages are never prerendered and keep their
-// escapes. Writing these six as characters gives the entry for a prerendered
-// page the same address as the module's own, and the module merges the two;
-// the page reads them as the same name.
-const DECODED_WHEN_PRERENDERED = /%(?:21|27|28|29|2A|7C)/gi;
+// The escapes of a page's address that the sitemap module spells as
+// characters when it lists a prerendered page. The page's route spells some
+// escapes as characters (see prerenderRoute), Nitro decodes the route with
+// decodeURI before prerendering it, and the module lists it at encodePath of
+// that route, which keeps "$ , : ; = @ |" as themselves where the address
+// (see addressSegment) escapes them. Writing these as characters gives the
+// entry for a prerendered page the same address as the module's own, and
+// the module merges the two; withAssetSpelling escapes them again. Other
+// escapes come out of a prerendered route as they went in ("&" and "+" as
+// "%26" and "%2B"), or belong to pages no route can reach ("%2E", "%7E").
+const DECODED_WHEN_PRERENDERED = /%(?:24|2C|3A|3B|3D|40|7C)/gi;
 
 // A content page as the on-request sitemap reads it: its path and the front
 // matter the content collection keeps outside its schema.
@@ -217,24 +250,36 @@ export interface ContentPage {
   meta?: { unlisted?: unknown } | null;
 }
 
+// The app routes whose page renders the content page at its address and
+// applies that page's robots tag (with unlistedHead): the home page,
+// app/pages/index.vue. Every other app route, such as the blog and papers
+// listings, is a page of its own without that tag.
+export const CONTENT_ROBOTS_ROUTES: ReadonlySet<string> = new Set(["/"]);
+
 // The pages a site that renders on request serves beyond its prerendered
 // routes: each content page but those with `unlisted: true` in their front
 // matter, which carry a robots noindex tag, each API page, and each of
 // `appRoutes` (see pageRoutes), which a static build of the same project
-// prerenders and lists. A listing such as the blog's is a page of its own
-// without that tag, so it is listed even when its entries are unlisted.
+// prerenders and lists. An app route at the address of an unlisted content
+// page is left out only if it takes that page's robots tag
+// (CONTENT_ROBOTS_ROUTES). A listing such as the blog's is listed even when a
+// content page at its address, or each of its entries, is unlisted.
 export function pageEntries(
   contentPages: readonly ContentPage[],
   apiPages: readonly string[],
   appRoutes: readonly string[],
 ): PageEntry[] {
-  const content = new Set(
-    contentPages
-      .filter((page) => page.meta?.unlisted !== true)
-      .map((page) => page.path),
-  );
-  for (const route of appRoutes) content.add(route);
-  // An API path keeps the escapes of its item's id ("%3A" belongs to the
+  const unlisted = new Set<string>();
+  const content = new Set<string>();
+  for (const page of contentPages) {
+    (page.meta?.unlisted === true ? unlisted : content).add(page.path);
+  }
+  for (const route of appRoutes) {
+    if (!(unlisted.has(route) && CONTENT_ROBOTS_ROUTES.has(route))) {
+      content.add(route);
+    }
+  }
+  // An API path keeps the escapes of its item's id ("%26" belongs to the
   // name), so it is marked as encoded once its non-ASCII characters are.
   const api = apiPages.map(
     (path): PageEntry => ({

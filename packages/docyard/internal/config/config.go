@@ -119,10 +119,16 @@ type Site struct {
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
 	Navigation string `toml:"navigation"`
 	// Sitemap, unset or true, publishes sitemap.xml for a site with a URL.
-	Sitemap *bool   `toml:"sitemap"`
-	Favicon string  `toml:"favicon"`
-	Logo    Logo    `toml:"logo"`
-	OGImage OGImage `toml:"og_image"`
+	Sitemap *bool `toml:"sitemap"`
+	// MarkdownPages, unset or true, publishes each page as Markdown.
+	MarkdownPages *bool `toml:"markdown_pages"`
+	// LLMs, unset or true, publishes llms.txt and llms-full.txt.
+	LLMs *bool `toml:"llms"`
+	// PageActions, unset or true, shows the row of page actions.
+	PageActions *bool   `toml:"page_actions"`
+	Favicon     string  `toml:"favicon"`
+	Logo        Logo    `toml:"logo"`
+	OGImage     OGImage `toml:"og_image"`
 
 	// NuxtProject is the directory of a Nuxt application the project maintains
 	// itself. Empty means the command line manages the application.
@@ -133,6 +139,24 @@ type Site struct {
 // the sitemap off. It does not look at the URL; callers do.
 func (s Site) WantsSitemap() bool {
 	return s.Sitemap == nil || *s.Sitemap
+}
+
+// WantsMarkdownPages reports whether the site publishes its pages as Markdown:
+// it does not turn them off. A page's front matter overrides it.
+func (s Site) WantsMarkdownPages() bool {
+	return s.MarkdownPages == nil || *s.MarkdownPages
+}
+
+// WantsLLMs reports whether the site publishes llms.txt and llms-full.txt:
+// it does not turn them off. A page's front matter overrides it.
+func (s Site) WantsLLMs() bool {
+	return s.LLMs == nil || *s.LLMs
+}
+
+// ShowsPageActions reports whether pages show the row of page actions: the
+// site does not turn it off. A page's front matter overrides it.
+func (s Site) ShowsPageActions() bool {
+	return s.PageActions == nil || *s.PageActions
 }
 
 // Origin is the scheme and host of the site URL, without its path.
@@ -350,6 +374,16 @@ func (r Render) IsCloudflare() bool {
 	return r.Target == "cloudflare-pages" || r.Target == "cloudflare-workers"
 }
 
+// PrerendersEveryContentPage reports whether the build prerenders every
+// content page, linked or not, because nothing renders one on request: a
+// static build has no server, and the server of a hybrid site on Cloudflare
+// reads content only from D1. The theme decides the same in
+// resolveContentPrerender (testdata/content-prerender.json holds the cases
+// both are tested with).
+func (r Render) PrerendersEveryContentPage() bool {
+	return r.Mode == "static" || r.Mode == "hybrid" && r.IsCloudflare() && r.ContentRuntime != "d1"
+}
+
 // RendersSocialImagesOnRequest reports whether the site's server renders the
 // social image of a page on request, at an address signed with a secret: a
 // Node server always does, and a Cloudflare one with render.og_images. A
@@ -388,11 +422,17 @@ type Hooks struct {
 // that control them are used instead.
 var ReservedEnv = []string{
 	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_FILE_NAMES",
+	"DOCYARD_LLMS",
+	"DOCYARD_MARKDOWN_PAGES",
 	"DOCYARD_OG_IMAGES",
+	"DOCYARD_PAGE_ACTIONS",
 	"DOCYARD_RENDER_MODE",
 	"DOCYARD_RENDER_TARGET",
+	"DOCYARD_SITEMAP",
 	"DOCYARD_SKIP",
 	"DOCYARD_THEME_PATH",
+	"DOCYARD_UNLISTED",
 	"DOCYARD_VERSIONS",
 	"NUXT_APP_BASE_URL",
 }
@@ -451,6 +491,9 @@ func Load(path string) (*Config, error) {
 			// An unlisted site became unlisted pages.
 			case len(k) == 2 && k[0] == "site" && k[1] == "unlisted":
 				replaced = append(replaced, "site.unlisted: replaced by unlisted: true in a page's front matter")
+			// The decoder reports the nested values of a route rule, which
+			// Config.Validate checks key by key.
+			case len(k) > 3 && k[0] == "render" && k[1] == "route_rules":
 			default:
 				keys = append(keys, k.String())
 			}
@@ -466,6 +509,12 @@ func Load(path string) (*Config, error) {
 		problems = append(problems, replaced...)
 		if len(problems) > 0 {
 			return nil, fmt.Errorf("%s: %s", path, strings.Join(problems, "\n"))
+		}
+	}
+	// The decoder leaves a rule that is not a table empty.
+	for _, pattern := range sortedKeys(cfg.Render.RouteRules) {
+		if meta.Type("render", "route_rules", pattern) != "Hash" {
+			return nil, fmt.Errorf("%s: render.route_rules.%q: must be a table of route rule options", path, pattern)
 		}
 	}
 	if v := cfg.Versions; v != nil {
@@ -502,7 +551,9 @@ type Project struct {
 	Preview bool
 }
 
-// Resolve locates and loads a project's configuration.
+// Resolve locates and loads a project's configuration. When only the route
+// rules do not fit the project's files, the project is returned with the
+// error.
 func Resolve(src Source) (*Project, error) {
 	abs := func(p string) string {
 		if filepath.IsAbs(p) {
@@ -542,7 +593,14 @@ func Resolve(src Source) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Project{Config: cfg, ConfigPath: path, Root: root}, nil
+	project := &Project{Config: cfg, ConfigPath: path, Root: root}
+	// The route rules are checked against the project's files. The project
+	// goes with the error, which wraps a *RouteRulesError, so `docyard check`
+	// can report it among its other problems.
+	if err := project.ValidateRoutes(); err != nil {
+		return project, fmt.Errorf("%s:\n%w", path, err)
+	}
+	return project, nil
 }
 
 // Find returns the configuration file in dir or its closest parent that has one.

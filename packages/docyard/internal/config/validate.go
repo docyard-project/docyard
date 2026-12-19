@@ -64,7 +64,7 @@ func (c *Config) Validate() error {
 	}
 	for _, key := range ReservedEnv {
 		if _, ok := c.Env[key]; ok {
-			fail("env.%s: set by the command line from [site], [render] and [versions]; remove it", key)
+			fail("env.%s: set by the command line from [site], [render], [versions], and the platform it runs on; remove it", key)
 		}
 	}
 	return errors.Join(problems...)
@@ -307,7 +307,7 @@ func checkProjectFile(name string) error {
 	return nil
 }
 
-func sortedKeys(m map[string]string) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -409,6 +409,19 @@ func (c *Config) validateRender(fail failer) {
 	if r.Mode == "ssr" && r.IsCloudflare() && r.ContentRuntime != "d1" {
 		fail("render.content_runtime: must be \"d1\" for server rendering on Cloudflare, which cannot run native SQLite")
 	}
+	validateRouteRules(r.RouteRules, fail)
+	// The server of a hybrid site on Cloudflare without D1 reads content only
+	// from D1, so it serves just the pages it prerendered, and a page a rule
+	// keeps from being prerendered answers 404. (A static build has no server;
+	// Project.ValidateRoutes checks it, with the project's pages, and checks
+	// the rules this leaves alone against the content pages.)
+	if r.Mode != "static" && r.PrerendersEveryContentPage() {
+		for _, pattern := range sortedKeys(r.RouteRules) {
+			if r.RouteRules[pattern]["prerender"] == false && mayMatchContentPage(pattern) {
+				fail("render.route_rules: %q sets prerender = false, but a hybrid site on Cloudflare renders the pages it does not prerender only with render.content_runtime = \"d1\"", pattern)
+			}
+		}
+	}
 	if r.OGImages {
 		if r.Mode == "static" || !r.IsCloudflare() {
 			fail("render.og_images: only for a hybrid or ssr site on a Cloudflare target; a Node server and a static build always render social images")
@@ -420,6 +433,24 @@ func (c *Config) validateRender(fail failer) {
 	if r.Mode == "ssr" && c.Search.Backend == "pagefind" {
 		fail("search.backend: pagefind indexes prerendered pages, which render.mode = \"ssr\" does not produce")
 	}
+}
+
+// mayMatchContentPage reports whether a route rule pattern can match a page,
+// one that reads the content collection included: every page the theme
+// renders does, because each one queries the site navigation
+// (useSiteNavigation() in the theme's app/app.vue, which queries the content
+// collection), so only the routes below a segment starting with "_" are left
+// out, which belong to Nuxt and its modules (/_nuxt/, /_og/, /__nuxt_content/).
+// A content file can have such an address too (docs/_foo.md is /_foo), so
+// Project.ValidateRoutes checks those routes against the content pages.
+// The payload of a page, _payload.json, is not left out: a static build writes
+// it beside the page (the home page's is /_payload.json), so a rule that keeps
+// it from being prerendered drops the file.
+func mayMatchContentPage(pattern string) bool {
+	if path.Base(pattern) == "_payload.json" {
+		return true
+	}
+	return !strings.HasPrefix(strings.TrimLeft(pattern, "/"), "_")
 }
 
 func (c *Config) validateDeploy(fail failer) {

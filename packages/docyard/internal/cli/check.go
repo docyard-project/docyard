@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/site"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
@@ -32,7 +32,14 @@ func newCheckCmd(opts *options) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			project, err := opts.project()
-			if err != nil {
+			var problems []error
+			// A route rule that does not fit the project's files is one
+			// problem among the others.
+			var routes *config.RouteRulesError
+			switch {
+			case errors.As(err, &routes) && project != nil:
+				problems = append(problems, routes)
+			case err != nil:
 				return err
 			}
 			do, err := opts.depsOptions(cmd, opts.buildMode())
@@ -40,7 +47,6 @@ func newCheckCmd(opts *options) *cobra.Command {
 				return err
 			}
 			// A lock problem is one of the problems, so the report lists the others too.
-			var problems []error
 			res, resolveErr := deps.Resolve(project, do)
 			if resolveErr != nil {
 				problems = append(problems, resolveErr)
@@ -130,7 +136,7 @@ func checkTools(c *config.Config) []error {
 		problems = append(problems, errors.New("bun or npm: neither found on PATH (one of them installs the site's dependencies; npm comes with Node, Bun is at https://bun.sh)"))
 	}
 	if !missing("node", fmt.Sprintf("builds the site; version %d or newer", minimumNode)) {
-		out, err := exec.Command(tools.Path("node"), "--version").Output()
+		out, err := proc.Command(tools.Path("node"), "--version").Output("node --version")
 		version := strings.TrimSpace(string(out))
 		major, _ := strconv.Atoi(strings.Split(strings.TrimPrefix(version, "v"), ".")[0])
 		if err != nil || major < minimumNode {
@@ -165,7 +171,7 @@ func pythonImports(module string) bool {
 	if err != nil {
 		return false
 	}
-	return exec.Command(path, "-c", "import "+module).Run() == nil
+	return proc.Command(path, "-c", "import "+module).Run("python") == nil
 }
 
 // printOrigins writes where each remote source that supplied settings came

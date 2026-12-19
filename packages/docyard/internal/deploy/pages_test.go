@@ -7,8 +7,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
+	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
 func gitEnv(t *testing.T) {
@@ -191,5 +195,75 @@ func TestRemoteURL(t *testing.T) {
 		if got := remoteURL(in); got != want {
 			t.Errorf("remoteURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// slowGitScript stands in for git. Each command named in
+// DOCYARD_TEST_GIT_SLOW waits DOCYARD_TEST_GIT_DELAY seconds before git
+// runs it, or hangs until it is stopped when the delay is 0; then the git
+// in DOCYARD_TEST_GIT runs.
+const slowGitScript = `#!/bin/sh
+for command in $DOCYARD_TEST_GIT_SLOW; do
+	if [ "$1" = "$command" ]; then
+		if [ "$DOCYARD_TEST_GIT_DELAY" = 0 ]; then exec sleep 600; fi
+		sleep "$DOCYARD_TEST_GIT_DELAY"
+	fi
+done
+exec "$DOCYARD_TEST_GIT" "$@"
+`
+
+// slowGit makes git, as Pages runs it, run the slow commands late (see
+// slowGitScript), under proc's deadline of limit seconds.
+func slowGit(t *testing.T, limit, delay int, slow ...string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the git wrapper is a shell script")
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not in PATH")
+	}
+	wrapper := filepath.Join(t.TempDir(), "git")
+	write(t, wrapper, slowGitScript)
+	if err := os.Chmod(wrapper, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DOCYARD_TEST_GIT", real)
+	t.Setenv("DOCYARD_TEST_GIT_SLOW", strings.Join(slow, " "))
+	t.Setenv("DOCYARD_TEST_GIT_DELAY", strconv.Itoa(delay))
+	t.Setenv("PATH", os.Getenv("PATH"))
+	if err := tools.Use("git", wrapper); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tools.Reset)
+	t.Setenv(proc.TimeoutEnv, strconv.Itoa(limit))
+}
+
+// Fetching and pushing the site take as long as the site is large, so they
+// run without a deadline, as the upload to Cloudflare does. Each takes a
+// second longer than the deadline; the other git commands have the whole
+// deadline.
+func TestPublishTransfersWithoutADeadline(t *testing.T) {
+	gitEnv(t)
+	repo := remote(t)
+	if out, err := publish(t, Pages{Repository: repo, Branch: "main", Source: site(t, "index.html")}); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	slowGit(t, 3, 4, "fetch", "push")
+	if out, err := publish(t, Pages{Repository: repo, Branch: "main", Source: site(t, "index.html", "guide.html")}); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := published(t, repo, "main"); !slices.Contains(got, "guide.html") {
+		t.Errorf("not published: %v", got)
+	}
+}
+
+// The other git commands are quick whatever the site, and keep the deadline.
+func TestPublishStopsAStuckLocalCommand(t *testing.T) {
+	gitEnv(t)
+	slowGit(t, 2, 0, "add")
+	_, err := publish(t, Pages{Repository: remote(t), Branch: "main", Source: site(t, "index.html")})
+	if err == nil || !strings.Contains(err.Error(), "git add: timed out after 2s") {
+		t.Errorf("Publish: got %v, want git add timed out", err)
 	}
 }

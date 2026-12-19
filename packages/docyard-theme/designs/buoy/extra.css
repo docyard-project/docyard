@@ -994,7 +994,11 @@ html:root .docs-prose .step-title {
 /* Buttons in page content, on the paper page, and in the hero are keys:
  * rounded ink frame, ink offset shadow, lift on hover, press on click. */
 :where(.docs-prose, .dy-paper)
-  :where(button, a[data-slot="base"]):not(.docyard-code-block__copy, .ct-tab),
+  :where(button, a[data-slot="base"]):not(
+    .docyard-code-block__copy,
+    .ct-tab,
+    .dy-page-action
+  ),
 .dy-hero-actions a {
   border: var(--dy-block-border);
   border-radius: var(--dy-radius-sm);
@@ -1014,7 +1018,8 @@ html:root .docs-prose .step-title {
 :where(.docs-prose, .dy-paper)
   :where(button, a[data-slot="base"]):not(
     .docyard-code-block__copy,
-    .ct-tab
+    .ct-tab,
+    .dy-page-action
   ):hover,
 .dy-hero-actions a:hover {
   transform: translate(-1px, -1px);
@@ -1023,7 +1028,8 @@ html:root .docs-prose .step-title {
 :where(.docs-prose, .dy-paper)
   :where(button, a[data-slot="base"]):not(
     .docyard-code-block__copy,
-    .ct-tab
+    .ct-tab,
+    .dy-page-action
   ):active,
 .dy-hero-actions a:active {
   transform: translate(0.1875rem, 0.1875rem);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SigToken } from "../utils/apiSignature";
-import { apiIdHref } from "../utils/apiRoute";
+import { apiLinkHref } from "../utils/apiRoute";
 
 // The colored, linked pieces of one line of a signature. Every piece is
 // shown as text.
@@ -13,7 +13,7 @@ const context = useApiContext();
   <template v-for="(token, i) in tokens" :key="i"
     ><NuxtLink
       v-if="token.id"
-      :to="apiIdHref(context.mount, token.id)"
+      :to="apiLinkHref(context.mount, token.id)"
       class="api-sig-link"
       >{{ token.text }}</NuxtLink
     ><a

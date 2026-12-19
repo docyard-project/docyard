@@ -161,6 +161,28 @@ src = "src/mypkg"
 	}
 }
 
+func TestCheckReportsRouteRulesAmongTheOtherProblems(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "docyard.toml", `[site]
+assets = "public"
+[render.route_rules."/guide/**"]
+prerender = false
+`)
+	put(t, root, "docs/guide.md", "# Guide\n")
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools")
+	if code == 0 {
+		t.Fatal("check passed")
+	}
+	for _, want := range []string{`render.route_rules: "/guide/**"`, `matches the page "/guide"`, "site.assets"} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("report does not mention %s:\n%s", want, errOut)
+		}
+	}
+	if n := strings.Count(errOut, "docyard.toml"); n != 1 {
+		t.Errorf("the file is named %d times:\n%s", n, errOut)
+	}
+}
+
 func TestCheckRejectsTheRemovedCenteredHero(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "docyard.toml", "")

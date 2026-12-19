@@ -4,15 +4,19 @@ import {
   apaInline,
   chicagoEntry,
   chicagoInline,
+  bibliographyBlockPaths,
   citationHref,
+  listedCitationKeys,
+  DEFAULT_BIBLIOGRAPHY_PATH,
   formatBibEntry,
   formatInlineCite,
   ieeeEntry,
+  isNumberedCslStyle,
   mlaEntry,
   mlaInline,
   vancouverEntry,
 } from "./csl";
-import type { BibEntry } from "../composables/useBibliography";
+import type { BibEntry } from "./bibtex";
 
 const article: BibEntry = {
   key: "smith2023",
@@ -118,9 +122,10 @@ describe("Chicago author-date", () => {
 });
 
 describe("IEEE", () => {
-  it("formats article with number prefix", () => {
-    const result = ieeeEntry(article, 1);
-    expect(result).toMatch(/^\[1\]/);
+  it("formats article", () => {
+    const result = ieeeEntry(article);
+    // The bibliography's label shows the number, so the entry does not.
+    expect(result).toMatch(/^J\. Smith/);
     expect(result).toContain("J. Smith");
     expect(result).toContain("J. Doe");
     expect(result).toContain('"A Study of Things,"');
@@ -131,7 +136,7 @@ describe("IEEE", () => {
   });
 
   it("uses et al. for 4+ authors", () => {
-    const result = ieeeEntry(manyAuthors, 2);
+    const result = ieeeEntry(manyAuthors);
     expect(result).toContain("et al.");
   });
 
@@ -142,8 +147,8 @@ describe("IEEE", () => {
 
 describe("Vancouver", () => {
   it("formats article", () => {
-    const result = vancouverEntry(article, 1);
-    expect(result).toMatch(/^1\./);
+    const result = vancouverEntry(article);
+    expect(result).toMatch(/^Smith J/);
     expect(result).toContain("Smith J");
     expect(result).toContain("Doe J");
     expect(result).toContain("A Study of Things");
@@ -154,7 +159,7 @@ describe("Vancouver", () => {
   });
 
   it("truncates after 6 authors with et al", () => {
-    const result = vancouverEntry(manyAuthors, 1);
+    const result = vancouverEntry(manyAuthors);
     expect(result).toContain("et al");
   });
 
@@ -190,17 +195,32 @@ describe("MLA", () => {
 
 describe("formatBibEntry dispatch", () => {
   it("null style returns the default format", () => {
-    const result = formatBibEntry(article, null, 1);
+    const result = formatBibEntry(article, null);
     expect(result).toContain("Smith, John and Doe, Jane");
     expect(result).toContain('"A Study of Things."');
   });
 
   it("apa style dispatches correctly", () => {
-    expect(formatBibEntry(article, "apa", 1)).toContain("Smith, J.");
+    expect(formatBibEntry(article, "apa")).toContain("Smith, J.");
   });
 
-  it("ieee style dispatches with number", () => {
-    expect(formatBibEntry(article, "ieee", 7)).toMatch(/^\[7\]/);
+  it("ieee style dispatches without a number", () => {
+    expect(formatBibEntry(article, "ieee")).toBe(ieeeEntry(article));
+    expect(formatBibEntry(article, "vancouver")).toBe(vancouverEntry(article));
+  });
+});
+
+describe("numbered styles", () => {
+  it("numbers IEEE and Vancouver only", () => {
+    expect(isNumberedCslStyle("ieee")).toBe(true);
+    expect(isNumberedCslStyle("vancouver")).toBe(true);
+    for (const style of ["apa", "chicago", "mla", null, undefined] as const) {
+      expect(isNumberedCslStyle(style)).toBe(false);
+    }
+  });
+
+  it("reads citations from /references.bib by default", () => {
+    expect(DEFAULT_BIBLIOGRAPHY_PATH).toBe("/references.bib");
   });
 });
 
@@ -244,14 +264,9 @@ describe("missing-field fallbacks", () => {
     expect(mlaInline(minimal)).toBe("(?)");
   });
 
-  it("IEEE entry with no fields returns numbered string", () => {
-    const result = ieeeEntry(minimal, 4);
-    expect(result).toMatch(/^\[4\]/);
-  });
-
-  it("Vancouver entry with no fields starts with number", () => {
-    const result = vancouverEntry(minimal, 2);
-    expect(result).toMatch(/^2\./);
+  it("IEEE and Vancouver entries with no fields are empty", () => {
+    expect(ieeeEntry(minimal)).toBe("");
+    expect(vancouverEntry(minimal)).toBe("");
   });
 
   it("institution-only Chicago entry includes institution", () => {
@@ -268,34 +283,75 @@ describe("missing-field fallbacks", () => {
 });
 
 describe("citationHref", () => {
-  // The default. A same-page anchor is correct whenever the citing page
-  // renders its own ::bibliography, and it can never lead to a missing page.
-  it("links to a same-page anchor when no bibliography page is configured", () => {
-    expect(citationHref("", "vaswani2017")).toBe("#ref-vaswani2017");
+  // A page that lists its own entries (a bibliography or full bibliography
+  // block) links each citation to a same-page anchor.
+  it("links to a same-page anchor when the page lists its entries", () => {
+    expect(citationHref("", "vaswani2017", true)).toBe("#ref-vaswani2017");
+  });
+
+  // Without a block and without a references page, `#ref-<key>` would have
+  // no target, so the citation is a plain label.
+  it("gives no link when nothing lists the entry", () => {
+    expect(citationHref("", "vaswani2017", false)).toBeNull();
   });
 
   it("prefixes a configured bibliography page", () => {
-    expect(citationHref("/references", "vaswani2017")).toBe(
+    expect(citationHref("/references", "vaswani2017", false)).toBe(
+      "/references#ref-vaswani2017",
+    );
+    expect(citationHref("/references", "vaswani2017", true)).toBe(
       "/references#ref-vaswani2017",
     );
   });
 
   it("supports a nested bibliography route", () => {
-    expect(citationHref("/docs/authoring/citations", "knuth1984")).toBe(
+    expect(citationHref("/docs/authoring/citations", "knuth1984", false)).toBe(
       "/docs/authoring/citations#ref-knuth1984",
     );
   });
 
   it("does not double the separator on a trailing slash", () => {
-    expect(citationHref("/references/", "a")).toBe("/references#ref-a");
+    expect(citationHref("/references/", "a", false)).toBe("/references#ref-a");
   });
 
   // Keys may contain hyphens and underscores (documented in the authoring
   // guide); they must survive into the anchor untouched so they match the
   // id="ref-<key>" the bibliography components render.
   it("preserves hyphens and underscores in keys", () => {
-    expect(citationHref("", "van-der-waals_2020")).toBe(
+    expect(citationHref("", "van-der-waals_2020", true)).toBe(
       "#ref-van-der-waals_2020",
     );
+  });
+});
+
+describe("listedCitationKeys", () => {
+  it("collects the keys of every loaded bibliography", () => {
+    expect([
+      ...listedCitationKeys([
+        [{ key: "a", type: "misc" }],
+        undefined,
+        null,
+        [
+          { key: "b", type: "misc" },
+          { key: "a", type: "misc" },
+        ],
+      ]),
+    ]).toEqual(["a", "b"]);
+    expect(listedCitationKeys([]).size).toBe(0);
+  });
+});
+
+describe("bibliographyBlockPaths", () => {
+  it("lists the file of each bibliography block in a body", () => {
+    expect(
+      bibliographyBlockPaths([
+        ["p", {}, ["docyard-cite", { bib: "a" }]],
+        ["div", {}, ["bibliography", { path: "/other.bib" }]],
+        ["full-bibliography", {}],
+      ]),
+    ).toEqual(["/other.bib", DEFAULT_BIBLIOGRAPHY_PATH]);
+    expect(
+      bibliographyBlockPaths([["p", {}, ["docyard-cite", { bib: "a" }]]]),
+    ).toEqual([]);
   });
 });

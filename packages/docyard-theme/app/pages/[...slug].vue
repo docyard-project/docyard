@@ -38,6 +38,7 @@ const surround = useDocsSurround(
 // such component triggers a late async `useAsyncData` fetch while hydrating,
 // which suspends the subtree and produces a hydration mismatch.
 await prefetchCrossrefs();
+providePageBibliography(() => page.value?.body?.value);
 
 const title = page.value.seo?.title || page.value.title;
 const description = page.value.seo?.description || page.value.description;
@@ -127,6 +128,12 @@ publishPageToc(
 );
 
 useDocyardOgImage(title, description, section.value || undefined);
+
+// The Markdown of the page and its page actions (after the 404 check above).
+const { markdownHref, showActions } = usePageMarkdown(
+  page.value.path,
+  frontmatter,
+);
 </script>
 
 <template>
@@ -145,13 +152,21 @@ useDocyardOgImage(title, description, section.value || undefined);
         :date="frontmatter.date"
         :author="frontmatter.author"
         :tags="frontmatter.tags"
-      />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateBlogPost>
     </div>
     <div
       v-else-if="page && pageType === 'paper' && frontmatter.paper"
       :data-badge="frontmatter.badge"
     >
-      <DocyardTemplatePaper :page="page" :paper="frontmatter.paper" />
+      <DocyardTemplatePaper :page="page" :paper="frontmatter.paper">
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplatePaper>
     </div>
     <div
       v-else-if="page && pageType === 'legal'"
@@ -161,7 +176,11 @@ useDocyardOgImage(title, description, section.value || undefined);
         :page="page"
         :title="page.title!"
         :last-updated="frontmatter.lastUpdated"
-      />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateLegal>
     </div>
     <div
       v-else-if="page && pageType === 'contact'"
@@ -171,7 +190,11 @@ useDocyardOgImage(title, description, section.value || undefined);
         :page="page"
         :title="page.title!"
         :contact="frontmatter.contact"
-      />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateContact>
     </div>
     <div
       v-else-if="page && pageType === 'about'"
@@ -184,7 +207,11 @@ useDocyardOgImage(title, description, section.value || undefined);
         :hero="frontmatter.hero"
         :team="frontmatter.team"
         :timeline="frontmatter.timeline"
-      />
+      >
+        <template v-if="showActions" #actions>
+          <DocsPageActions :markdown-href="markdownHref" />
+        </template>
+      </DocyardTemplateAbout>
     </div>
     <div
       v-else-if="page"
@@ -237,6 +264,8 @@ useDocyardOgImage(title, description, section.value || undefined);
               v-if="bottomPlacement === 'article'"
               :links="links"
             />
+
+            <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
 
             <USeparator v-if="surround[0] || surround[1]" />
 

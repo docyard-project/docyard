@@ -12,7 +12,8 @@
  *  - A segment may end in "~tag" (tag in [a-z0-9]+) that separates items of
  *    one parent with the same name ("point~macro", "from~2").
  *  - The URL of an item is /api/<file name>/<slug>, the slug being the id's
- *    segments after the root, joined by "/". The root is the API's index.
+ *    segments after the root, each spelled as `addressSegment` spells it,
+ *    joined by "/". The root is the API's index (see apiRoute.ts).
  */
 
 const SAFE = /[\p{L}\p{N}_$-]/u;
@@ -112,10 +113,22 @@ export function canonicalSlug(raw: string[]): {
   return { slug, canonical: slug.length === raw.length };
 }
 
-/** Path of an item's page below `base` (the API's URL: "/api/<name>"). */
-export function apiItemPath(base: string, id: string): string {
-  const slug = idSlug(id);
-  return slug.length === 0 ? base : `${base}/${slug.join("/")}`;
+/**
+ * An id segment as a page's address spells it: each name as
+ * encodeURIComponent spells it, which is the one spelling Cloudflare's static
+ * assets serve a file at without a redirect (GitHub Pages, Cloudflare Pages,
+ * and Node decode the path first, so they serve any spelling). It differs
+ * from the id only in "! ' ( ) *", which encodeURIComponent keeps, and "$",
+ * which it escapes. A "." or "~" of a name stays escaped, since unescaped it
+ * would read as a separator or a tag; no file answers such a page (see
+ * prerenderRoute), so its spelling costs no redirect.
+ */
+export function addressSegment(segment: string): string {
+  return segment
+    .replace(/%(?:21|27|28|29|2A)/g, (escape) =>
+      String.fromCharCode(parseInt(escape.slice(1), 16)),
+    )
+    .replace(/\$/g, "%24");
 }
 
 /** Id of the heading or row that shows a member on its parent's page. */

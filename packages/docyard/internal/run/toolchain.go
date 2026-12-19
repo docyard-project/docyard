@@ -1,7 +1,6 @@
 package run
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -84,13 +84,11 @@ func runProbe(dir, program string, args ...string) string {
 	if err != nil {
 		return "not found"
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, path, args...)
+	cmd := proc.CommandTimeout(probeTimeout, path, args...)
 	if info, err := os.Stat(dir); err == nil && info.IsDir() {
 		cmd.Dir = dir
 	}
-	out, err := cmd.Output()
+	out, err := cmd.Output(program)
 	if err != nil {
 		return "failed: " + err.Error()
 	}
