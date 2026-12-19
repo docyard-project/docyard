@@ -30,6 +30,30 @@ and uses its section as the GitHub release notes.
   and on `nuxt-og-image` ~6.8.0 instead of ^6.6.0.
   An application of its own (`site.nuxt_project`) that lists `nuxt-og-image` itself
   should list the same range.
+- Every page is also published as GitHub-flavored Markdown at its address plus `.md`,
+  with callouts as GitHub alerts, math as `$…$` and `$$…$$`,
+  numbered figures, tables, and equations, and formatted citations,
+  including the typed templates, the landing page, the blog and papers listings,
+  archived versions, and every API reference page.
+  Each page links it with `<link rel="alternate" type="text/markdown">`.
+  Links between pages point to the linked page's `.md` address when it has one.
+- A row of page actions ("Copy page", "View as Markdown", "Copy link")
+  at the bottom of each page.
+- `site.markdown_pages`, `site.llms`, and `site.page_actions` (all on by default)
+  and the front matter keys `markdown`, `llms`, and `page_actions`
+  turn these on or off for a site or a page;
+  a notebook sets them in its `docyard` metadata.
+  A value other than `true` or `false` fails the build.
+- `llms.txt` links the `.md` pages with the base path and lists the API references;
+  `llms-full.txt` is GitHub-flavored Markdown;
+  both leave out archived versions.
+  A project that ships its own `llms.txt` or `llms-full.txt` in `site.assets` keeps it.
+- Removed: the `/raw/<path>.md` files; use `<path>.md`.
+- An application with its own Nuxt configuration that sets `llms` fails with an error;
+  remove the block.
+- A file in `site.assets` at a page's Markdown address
+  is served in place of the generated Markdown, in every render mode,
+  and the build log names the file and the page.
 - `docyard versions` reads the git tags of the project given by `--root`
   (or `DOCYARD_ROOT`, or the directory of the configuration file),
   not of the current directory's repository.
@@ -50,9 +74,12 @@ and uses its section as the GitHub release notes.
   and the link written pointed into the root of the current drive.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
+  It has no `.md` file and no entry in `llms.txt` or `llms-full.txt`,
+  unless it sets `markdown: true` or `llms: true`.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
-  Previews built by `docyard design preview` are unlisted without a setting.
+  Previews built by `docyard design preview` are unlisted without a setting,
+  and publish neither Markdown pages nor the LLM files.
 - `env.DOCYARD_UNLISTED` and `env.DOCYARD_SITEMAP` in `docyard.toml` are rejected,
   as the other variables the command sets are.
   The first gave every page a robots `noindex` tag and turned the sitemap off;
