@@ -122,6 +122,8 @@ test("reports Markdown that is HTML, and a page that does not link its Markdown"
     put("api/w/2.0/index.md", "# index\n");
     // No page has this file's address: a file of the project.
     put("notes.md", "# Notes\n");
+    // A page that links Markdown the build did not write.
+    put("lost.html", alternate("https://x.org/docs/lost.md"));
     assert.deepEqual(
       markdownPageProblems(dir, {
         base: "/docs/",
@@ -129,6 +131,7 @@ test("reports Markdown that is HTML, and a page that does not link its Markdown"
       }).sort(),
       [
         "guide.md: starts with <, not Markdown",
+        "lost.html: alternate link to https://x.org/docs/lost.md, which is no file",
         "other.html: no alternate link to other.md",
       ],
     );

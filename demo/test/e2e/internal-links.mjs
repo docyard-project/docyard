@@ -183,7 +183,8 @@ function alternateLinks(html) {
  * The problems of the Markdown pages of the build at `dir`, as "<file>: <why>"
  * lines: a `.md` file that starts with "<" (an HTML page where Markdown
  * belongs), and an HTML page whose Markdown file the build wrote but which
- * does not link it with `<link rel="alternate" type="text/markdown">`. The
+ * does not link it with `<link rel="alternate" type="text/markdown">`, and an
+ * HTML page whose alternate link names a file the build did not write. The
  * page of `<path>.md` is `<path>.html` or `<path>/index.html` (`index.html`
  * for `index.md`); a `.md` file without one is a file of the project. The
  * link names the file at the site's `base` path, after `origin` when the
@@ -233,6 +234,27 @@ export function markdownPageProblems(
       },
     );
     if (!named) problems.push(`${page}: no alternate link to ${rel}`);
+  }
+  for (const file of filesBelow(dir, ".html")) {
+    const rel = relative(dir, file).replace(/\\/g, "/");
+    if (skip.some((folder) => rel.startsWith(folder))) continue;
+    for (const href of alternateLinks(readFileSync(file, "utf8"))) {
+      let target = null;
+      if (href.startsWith(`${prefix}/`)) {
+        try {
+          target = href
+            .slice(prefix.length + 1)
+            .split("/")
+            .map(decodeURIComponent)
+            .join("/");
+        } catch {
+          // An escape that does not decode names no file.
+        }
+      }
+      if (target === null || !existsSync(join(dir, target))) {
+        problems.push(`${rel}: alternate link to ${href}, which is no file`);
+      }
+    }
   }
   return problems;
 }
