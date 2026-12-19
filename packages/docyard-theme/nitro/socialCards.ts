@@ -218,14 +218,14 @@ export function throttleCards(hooks: CardHooks, slots = createSlots(1)): void {
 
 /**
  * How long the prerenderer lets nuxt-og-image render one card, in
- * milliseconds: 15 minutes, the limit Docyard sets on an extractor, where
- * nuxt-og-image's own limit is 15 seconds. A card renders in about a second,
- * but a busy or swapping machine has stalled one render for half a minute,
- * and a card cut off then fails the build (see missingCards). The limit
- * only stops a render that hangs. It stays below 2^31 - 1 ms, past which a
- * timer fires after 1 ms.
+ * milliseconds: 5 minutes, where nuxt-og-image's own limit is 15 seconds.
+ * A card renders in about a second, but a busy machine has stalled one
+ * render for half a minute, and a card cut off then fails the build (see
+ * missingCards). The limit only stops a render that hangs, and soon enough:
+ * the cards after it wait for its slot (see throttleCards). It stays below
+ * 2^31 - 1 ms, past which a timer fires after 1 ms.
  */
-export const PRERENDER_CARD_TIMEOUT = 15 * 60 * 1000;
+export const PRERENDER_CARD_TIMEOUT = 5 * 60 * 1000;
 
 /** Nitro's build hooks, as raiseCardTimeoutWhilePrerendering uses them. */
 export interface PrerenderHooks {

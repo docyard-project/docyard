@@ -20,7 +20,7 @@ interface PrerenderRoute {
 
 // Makes sure no prerendered page names a social card (its `og:image`) that
 // the build did not write. The prerenderer renders cards one at a time (see
-// runtime/server/social-cards.ts) and gives each 15 minutes rather than
+// runtime/server/social-cards.ts) and gives each 5 minutes rather than
 // nuxt-og-image's 15 seconds (see PRERENDER_CARD_TIMEOUT), and a build in
 // which a card still fails stops with an error that names each page and why
 // its card is missing, rather than publishing pages whose shared links show

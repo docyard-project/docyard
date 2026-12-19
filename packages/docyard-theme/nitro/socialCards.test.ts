@@ -419,4 +419,12 @@ describe("raiseCardTimeoutWhilePrerendering", () => {
     expect(PRERENDER_CARD_TIMEOUT).toBeGreaterThan(15_000);
     expect(PRERENDER_CARD_TIMEOUT).toBeLessThanOrEqual(2 ** 31 - 1);
   });
+
+  // A card that hangs holds the one slot, so every card after it waits; the
+  // build fails on it well before the 15 minutes the render-modes e2e gives
+  // a build, so the error names the card.
+  it("stops a hung card within minutes", () => {
+    expect(PRERENDER_CARD_TIMEOUT).toBeGreaterThanOrEqual(60_000);
+    expect(PRERENDER_CARD_TIMEOUT).toBeLessThanOrEqual(5 * 60_000);
+  });
 });
