@@ -450,6 +450,18 @@ async function check(
         `lists unlisted ${listed.join(", ")}`,
       );
     }
+    // The Markdown of a page and the LLM files are served, but are no pages.
+    const notPages = ["/guide.md", "/hidden.md", "/llms.txt", "/llms-full.txt"];
+    const filesListed = notPages.filter((path) =>
+      locs(path).some((loc) => sitemap.body.includes(loc)),
+    );
+    if (filesListed.length) {
+      return failure(
+        "/sitemap.xml",
+        sitemap,
+        `lists files that are no pages: ${filesListed.join(", ")}`,
+      );
+    }
     // A crawler reads robots.txt only at the root of a host, so a site below
     // a path has none.
     const robots = below ? null : await fetchPage(`${base}/robots.txt`);

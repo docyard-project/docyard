@@ -57,6 +57,8 @@ and uses its section as the GitHub release notes.
   as the other variables the command sets are.
   The first gave every page a robots `noindex` tag and turned the sitemap off;
   the second turned the sitemap on against `site.sitemap`, or without `site.url`.
+  `env.DOCYARD_MARKDOWN_PAGES`, `env.DOCYARD_LLMS`, and `env.DOCYARD_PAGE_ACTIONS` are rejected too;
+  each overrode the value of `site.markdown_pages`, `site.llms`, or `site.page_actions`.
 - On Linux and macOS, `kill` (SIGTERM) or SIGHUP sent to `docyard` alone
   no longer leaves the program it runs behind,
   such as the server of `docyard preview` or `docyard dev`, which kept the port.
