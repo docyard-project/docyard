@@ -89,6 +89,22 @@
         }
       ];
     };
+    # docyard.lock pins a Git API source at a commit, as it pins a registry
+    # release; the sandbox fetches neither.
+    remote-git-source = {
+      root = bare;
+      settings.api = [
+        {
+          language = "python";
+          src = "git+https://example.invalid/lib@${lib.fixedWidthString 40 "2" ""}";
+        }
+      ];
+    };
+    # A replacement for a source the lock does not pin.
+    source-not-in-lock = {
+      root = example;
+      sources.design = ./fixture-root;
+    };
     versioned-api = {
       root = bare;
       settings.api = [
@@ -114,6 +130,45 @@ in {
     grep -q docyard-fixture-marker "$site"/_docyard/*.css
     touch $out
   '';
+
+  # The Git sources the member's lock pins, as builtins.fetchGit takes them.
+  lock-fetch-args = let
+    project = import ./project.nix {
+      inherit lib pkgs;
+      cfg = {
+        root = ./fixture-member;
+        settings = null;
+        sources = {};
+      };
+      toml = pkgs.formats.toml {};
+    };
+    want = {
+      family = {
+        url = "https://example.invalid/fixture-root";
+        rev = "1111111111111111111111111111111111111111";
+        ref = "refs/heads/main";
+        shallow = true;
+      };
+    };
+  in
+    lib.throwIf (project.fetchArgs != want)
+    "docyard: fetchArgs of nix/fixture-member is ${builtins.toJSON project.fetchArgs}, not ${builtins.toJSON want}"
+    (pkgs.runCommand "docyard-lock-fetch-args" {} "touch $out");
+
+  # A member built from its lock, with its root passed as docyard.sources
+  # instead of fetched: the root's bar, design, and favicon reach the site.
+  site-member =
+    pkgs.runCommand "docyard-site-member" {
+      site = docs {
+        root = ./fixture-member;
+        sources.family = ./fixture-root;
+      };
+    } ''
+      grep -q 'FIXTURE-BAR' "$site/index.html"
+      grep -q docyard-fixture-root-marker "$site"/_docyard/*.css
+      cmp "$site/favicon.svg" ${./fixture-root/public/favicon.svg}
+      touch $out
+    '';
 
   site-settings = docs {
     root = bare;

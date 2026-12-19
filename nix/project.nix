@@ -39,10 +39,14 @@
 
   clean = path: lib.removeSuffix "/" (lib.removePrefix "./" path);
   design = site.design or "";
-  # A design given as a file brings the extra.css beside it. Anything else is
-  # a preset inside the command line, or the project's own DESIGN.md.
+  # A design given as a file brings the extra.css beside it. A design in a
+  # Git repository comes from its fetched source, not from the project.
+  # Anything else is a preset inside the command line, or the project's own
+  # DESIGN.md.
   designFiles =
-    if lib.hasSuffix ".md" design
+    if lib.hasPrefix "git+" design
+    then []
+    else if lib.hasSuffix ".md" design
     then let
       dir = dirOf (clean design);
       beside = name:
@@ -102,6 +106,36 @@
     then lockPath
     else throw "docyard: no docyard.lock in docyard.root; run docyard lock and commit it";
   lock = builtins.fromJSON (builtins.readFile lockFile);
+
+  # The Git sources the lock pins (a family root, a Git design), as
+  # builtins.fetchGit takes them: the locked commit, from the ref the lock
+  # resolved, or from every ref when the lock names a commit alone. Fetched
+  # API sources are refused below instead.
+  fetchArgs = lib.mapAttrs (_: e:
+    {
+      url = e.url;
+      rev = e.commit;
+      shallow = true;
+    }
+    // (
+      if (e.ref or "") != ""
+      then {ref = e.ref;}
+      else {allRefs = true;}
+    ))
+  (lib.filterAttrs (name: _: lib.elem name ["family" "design"]) (lock.sources or {}));
+  unpinned = lib.attrNames (removeAttrs cfg.sources (lib.attrNames fetchArgs));
+  # Each locked source, fetched, or the directory docyard.sources gives
+  # in its place.
+  sources =
+    lib.throwIf (unpinned != []) ''
+      docyard: docyard.sources.${lib.head unpinned} replaces a source docyard.lock does not pin.
+      docyard.lock pins ${
+        if fetchArgs == {}
+        then "no Git source"
+        else lib.concatStringsSep " and " (lib.attrNames fetchArgs)
+      }; run docyard lock if the project names that source.
+    ''
+    (lib.mapAttrs (name: args: cfg.sources.${name} or (builtins.fetchGit args)) fetchArgs);
   lockStore = builtins.path {
     path = lockFile;
     name = "docyard.lock";
@@ -148,7 +182,9 @@
                   ''
                   true)))))));
 in {
-  inherit settings configFile siteSource apiSource apiTools lockFile lock lockStore hermetic;
+  inherit settings configFile siteSource apiSource apiTools lockFile lock lockStore hermetic fetchArgs sources;
+  # For site export and build; extract all reads no source's tree.
+  sourceFlags = lib.concatStringsSep " " (lib.mapAttrsToList (name: dir: "--source ${lib.escapeShellArg "${name}=${dir}"}") sources);
   hasApis = apis != [];
   output = site.output or "dist";
 

@@ -43,6 +43,17 @@
         '';
       };
 
+      sources = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = {};
+        example = lib.literalExpression "{family = inputs.docs-root;}";
+        description = ''
+          Directories that replace the sources docyard.lock pins, by name
+          (family, design), as `--source` does; for trying a member against
+          a working copy of its root.
+        '';
+      };
+
       package = lib.mkOption {
         type = lib.types.package;
         default = withSystem system ({config, ...}: config.packages.docyard);

@@ -25,7 +25,7 @@ Run the same checks as CI before opening a pull request:
 ```bash
 bun run --filter '*' typecheck && bun run --filter '*' lint && bun run --filter '*' test
 (cd packages/docyard && go generate ./internal/site && go test ./... && go vet ./...)
-nix build .#checks.x86_64-linux.{treefmt,site-example,site-api,site-settings,site-refusals}
+nix build .#checks.x86_64-linux.{treefmt,site-example,site-api,site-settings,site-refusals,lock-fetch-args,site-member}
 ```
 
 Run a single theme test with `bun run --filter @docyard/theme test -- -t '<name>'`.

@@ -261,6 +261,14 @@ and uses its section as the GitHub release notes.
   `docyard deploy --no-build` on a member checks only the member's own lock in CI,
   and outside CI fetches the root only to complete a missing or out-of-date `family` entry
   or a missing `docyardFollows` marker.
+- The Nix module fetches a family root or a Git design
+  at the commit `docyard.lock` pins, with `builtins.fetchGit`,
+  so a member and a site with a Git design build in the sandbox.
+  `docyard.sources` replaces a locked source with a directory, as `--source` does,
+  for example to build a member against a working copy of its root;
+  naming a source the lock does not pin is an error.
+  A fetched `[[api]]` source stays refused, also when the lock pins it;
+  pass the code as a flake input.
 - The site export and the build show the family:
   the bar above the header, with the members as links when `sites` is set,
   and the menu of sites in the header when the root sets `switcher`.

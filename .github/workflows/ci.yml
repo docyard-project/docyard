@@ -243,7 +243,7 @@ jobs:
       # and the runner then reports a shutdown signal.
       - name: The module builds sites
         run: |
-          for check in site-example site-api site-settings site-refusals; do
+          for check in site-example site-api site-settings site-refusals lock-fetch-args site-member; do
             nix build --option sandbox true --no-link --print-build-logs \
               ".#checks.x86_64-linux.$check"
           done

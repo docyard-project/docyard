@@ -14,6 +14,8 @@ import (
 var committedLocks = []string{
 	"demo/docyard.lock",
 	"nix/fixture-locks/other-version/docyard.lock",
+	"nix/fixture-member/docyard.lock",
+	"nix/fixture-root/docyard.lock",
 	"nix/fixture/docyard.lock",
 	"templates/combined/docyard.lock",
 	"templates/nix/docyard.lock",

@@ -34,6 +34,8 @@ const NPM_PACKAGES = [
 const DOCYARD_LOCKS = [
   "demo/docyard.lock",
   "nix/fixture/docyard.lock",
+  "nix/fixture-member/docyard.lock",
+  "nix/fixture-root/docyard.lock",
   "templates/combined/docyard.lock",
   "templates/nix/docyard.lock",
   "templates/node/docyard.lock",
