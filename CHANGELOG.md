@@ -131,6 +131,12 @@ and uses its section as the GitHub release notes.
   `DOCYARD_SUBPROCESS_TIMEOUT` sets another limit, in seconds.
   The version queries that `docyard check` and the extraction cache run,
   such as `node --version`, end with Docyard too.
+- Fetching the tree of a Git source, of an `[[api]]` table or of `site.design`,
+  has no time limit,
+  since it takes as long as the repository is large,
+  as fetching the published branch of a Pages deploy has none.
+  The other git commands such a source needs, such as `git ls-remote` and `git archive`,
+  keep the limit that `DOCYARD_SUBPROCESS_TIMEOUT` sets.
 - A `hybrid` or `ssr` site on the `node` target gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.

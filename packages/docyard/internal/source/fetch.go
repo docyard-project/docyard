@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
@@ -474,9 +475,43 @@ func isChecksum(s string) bool {
 }
 
 // staleAge is how old a temporary file or directory in the source cache must
-// be before it counts as left behind by a run that was killed. A running
-// fetch ends within proc's deadline, so it is never that old.
+// be before it counts as left behind by a run that was killed. A step under
+// proc's deadline ends before its directories are that old; a step without
+// one, such as a git fetch, keeps them fresh (see keepFresh).
 func staleAge() time.Duration { return max(time.Hour, 2*proc.Timeout()) }
+
+// freshEvery is how often keepFresh touches its directories, far below
+// staleAge.
+var freshEvery = time.Minute
+
+// keepFresh sets the modification time of each of dirs to now every
+// freshEvery until stop is called, so that removeStale in another run does
+// not take the temporary directories of a step without a deadline for ones
+// a killed run left behind.
+func keepFresh(dirs ...string) (stop func()) {
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		tick := time.NewTicker(freshEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case now := <-tick.C:
+				for _, dir := range dirs {
+					_ = os.Chtimes(dir, now, now)
+				}
+			}
+		}
+	}()
+	return func() {
+		close(done)
+		wg.Wait()
+	}
+}
 
 // removeStale removes the temporary files and directories in dir that a
 // killed run left behind.

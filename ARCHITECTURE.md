@@ -45,6 +45,8 @@ Every extraction backend runs an external program,
 always through `internal/proc`,
 which stops each run after a deadline
 (`DOCYARD_SUBPROCESS_TIMEOUT`, in seconds).
+A step whose length depends on the size of the site or of a repository,
+such as the site's build or the fetch of a Git source, has none.
 `internal/tools` resolves those programs,
 from a command-line flag, a `DOCYARD_<NAME>` environment variable, or `PATH`.
 Rust extraction also needs `bash` and a nightly toolchain;

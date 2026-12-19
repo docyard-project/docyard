@@ -22,14 +22,23 @@ var (
 // git wrote to stderr. Git never asks for credentials on the terminal, and
 // ssh runs in batch mode unless the user chose how git runs ssh (in the
 // environment or with core.sshCommand), so a private repository fails instead
-// of waiting for input.
+// of waiting for input. The command is quick whatever the size of the
+// repository, so it has proc's deadline.
 func git(dir string, args ...string) (string, error) {
-	return gitWith(dir, nil, args...)
+	return gitWith(proc.Command, dir, nil, args...)
 }
 
-// gitWith runs git as git does, with env added to its environment.
-func gitWith(dir string, env []string, args ...string) (string, error) {
-	cmd := proc.Command(tools.Path("git"), args...)
+// gitTransfer runs git as git does, for a command that downloads a tree.
+// It takes as long as the tree is large, so it has no deadline,
+// as the fetch and push of a Pages deploy have none.
+func gitTransfer(dir string, args ...string) (string, error) {
+	return gitWith(proc.Untimed, dir, nil, args...)
+}
+
+// gitWith runs git as git does, built by command, with env added to its
+// environment.
+func gitWith(command func(string, ...string) *proc.Cmd, dir string, env []string, args ...string) (string, error) {
+	cmd := command(tools.Path("git"), args...)
 	cmd.Dir = dir
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	if !userChoosesSSH(dir) {
@@ -264,7 +273,12 @@ func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
 			if _, err := git(work, "init", "-q", "--bare", "--template="); err != nil {
 				return err
 			}
-			if _, err := git(work, "fetch", "-q", "--depth", "1", "--no-tags", "--end-of-options", s.URL, commit); err != nil {
+			// The fetch has no deadline, so it can outlast staleAge;
+			// fresh directories are not another run's leftovers.
+			stop := keepFresh(work, tmp)
+			_, err := gitTransfer(work, "fetch", "-q", "--depth", "1", "--no-tags", "--end-of-options", s.URL, commit)
+			stop()
+			if err != nil {
 				return fmt.Errorf("%s: fetch %s: %w", label(s, version), commit, err)
 			}
 			if err := archiveTree(work, commit, work, tmp); err != nil {
@@ -370,7 +384,7 @@ func archiveTree(repo, commit, scratch, dir string) error {
 	// The user's and the system's attributes files, and their line-ending
 	// settings, could drop or rewrite files in the archive; the tree's own
 	// .gitattributes still apply, with LF line endings.
-	if _, err := gitWith(repo, []string{"GIT_ATTR_NOSYSTEM=1"},
+	if _, err := gitWith(proc.Command, repo, []string{"GIT_ATTR_NOSYSTEM=1"},
 		"-c", "core.attributesFile=/dev/null", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
 		"archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
 		return err

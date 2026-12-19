@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // refs reads `git ls-remote` of url into a map from ref name to object.
@@ -116,6 +117,36 @@ func TestRecorderLogsAndRunsGit(t *testing.T) {
 	}
 	if calls := Calls(t, log); !slices.Equal(calls, []string{"ls-remote --heads " + r.URL()}) {
 		t.Errorf("calls %q", calls)
+	}
+}
+
+// Slow waits before the commands it names, also after -c options, runs
+// git for every command, and logs each call.
+func TestSlowWaitsBeforeTheNamedCommands(t *testing.T) {
+	r := New(t, nil)
+	log := Slow(t, 1, "ls-remote")
+	path, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	timed := func(args ...string) (string, time.Duration) {
+		t.Helper()
+		start := time.Now()
+		out, err := exec.Command(path, args...).Output()
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return string(out), time.Since(start)
+	}
+	if out, took := timed("-c", "a.b=c", "ls-remote", "--heads", r.URL()); took < time.Second || !strings.Contains(out, r.Head()) {
+		t.Errorf("ls-remote took %s and wrote %q; want at least 1s and the head", took, out)
+	}
+	if _, took := timed("--version"); took >= time.Second {
+		t.Errorf("--version took %s; want no wait", took)
+	}
+	want := []string{"-c a.b=c ls-remote --heads " + r.URL(), "--version"}
+	if calls := Calls(t, log); !slices.Equal(calls, want) {
+		t.Errorf("calls %q, want %q", calls, want)
 	}
 }
 

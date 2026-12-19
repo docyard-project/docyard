@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -548,5 +550,72 @@ func TestArchiveSkipsTheSystemAttributes(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("no git archive call:\n%s", read(t, log))
+	}
+}
+
+// Fetching a tree takes as long as the repository is large, so the fetch has
+// no deadline, as the fetch of a Pages deploy has none. Here it takes a
+// second longer than the deadline.
+func TestFetchGitFetchesWithoutADeadline(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	gittest.Slow(t, 3, "fetch")
+	t.Setenv(proc.TimeoutEnv, "2")
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "a.txt")); got != "a\n" {
+		t.Errorf("a.txt holds %q", got)
+	}
+}
+
+// The other git commands of a fetch are quick whatever the repository, and
+// keep the deadline.
+func TestFetchGitStopsAStuckLocalCommand(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	for _, command := range []string{"init", "archive"} {
+		t.Run(command, func(t *testing.T) {
+			gittest.Slow(t, 0, command)
+			t.Setenv(proc.TimeoutEnv, "1")
+			_, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+			wantErr(t, err, "git "+command+": timed out after 1s")
+		})
+	}
+}
+
+// A fetch without a deadline can outlast staleAge, so it keeps its temporary
+// directories fresh: another run that cleans the cache meanwhile does not
+// take them for a killed run's leftovers.
+func TestFetchGitKeepsItsDirectoriesFresh(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	cache := t.TempDir()
+	base := gitBase(cache, r.URL())
+	gittest.Slow(t, 3, "fetch")
+	every := freshEvery
+	freshEvery = 50 * time.Millisecond
+	t.Cleanup(func() { freshEvery = every })
+	cleaned := make(chan int, 1)
+	go func() {
+		// While the fetch waits: age the directories past staleAge, give
+		// keepFresh time to touch them, and clean as another run would.
+		time.Sleep(time.Second)
+		old := time.Now().Add(-2 * staleAge())
+		entries, _ := os.ReadDir(base)
+		for _, e := range entries {
+			_ = os.Chtimes(filepath.Join(base, e.Name()), old, old)
+		}
+		time.Sleep(500 * time.Millisecond)
+		removeStale(base)
+		cleaned <- len(entries)
+	}()
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", cache)
+	if n := <-cleaned; n < 2 {
+		t.Fatalf("%d temporary directories while the fetch ran, want the work and tree directories", n)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "a.txt")); got != "a\n" {
+		t.Errorf("a.txt holds %q", got)
 	}
 }

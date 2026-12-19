@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -145,6 +146,37 @@ func Recorder(t testing.TB) string {
 func Failing(t testing.TB) string {
 	t.Helper()
 	return install(t, "echo 'git is unavailable in this test' >&2\nexit 1\n")
+}
+
+// Slow makes git, for the rest of the test, a program that waits delay
+// seconds before it runs a command named in commands (the first argument
+// after any -c options), or hangs until it is stopped when delay is 0, and
+// then runs the real git. It returns the log, as Recorder does.
+func Slow(t testing.TB, delay int, commands ...string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the git wrapper is a shell script")
+	}
+	if errGit != nil {
+		t.Skip("git not in PATH")
+	}
+	wait := fmt.Sprintf("sleep %d", delay)
+	if delay == 0 {
+		wait = "exec sleep 600"
+	}
+	return install(t, fmt.Sprintf(`command=
+skip=
+for arg in "$@"; do
+	if [ -n "$skip" ]; then skip=; continue; fi
+	if [ "$arg" = -c ]; then skip=1; continue; fi
+	command=$arg
+	break
+done
+case ' %s ' in
+*" $command "*) %s ;;
+esac
+exec %s "$@"
+`, strings.Join(commands, " "), wait, quote(realGit)))
 }
 
 // Calls reads the log of Recorder or Failing: one entry per call, none when
