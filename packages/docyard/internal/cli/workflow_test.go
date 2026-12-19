@@ -163,6 +163,14 @@ func stepIndex(steps []map[string]any, match func(map[string]any) bool) int {
 	return -1
 }
 
+// isRun matches the step whose whole command is want.
+func isRun(want string) func(map[string]any) bool {
+	return func(step map[string]any) bool {
+		run, _ := step["run"].(string)
+		return strings.TrimSuffix(run, "\n") == want
+	}
+}
+
 func runs(want string) func(map[string]any) bool {
 	return func(step map[string]any) bool {
 		run, _ := step["run"].(string)
@@ -243,8 +251,9 @@ func TestWorkflowGivesGitATokenWhenOneExists(t *testing.T) {
 			if build1 < 0 || give > build1 {
 				t.Errorf("the credential step (%d) does not come before the build or deploy step (%d)", give, build1)
 			}
-			// The comment names the secret and says public sites need nothing.
-			for _, want := range []string{"DOCYARD_GIT_TOKEN", "fine-grained", "family root", "Public sites need nothing"} {
+			// The comment names the secret, says public sites need nothing,
+			// and says where the token stays after the step.
+			for _, want := range []string{"DOCYARD_GIT_TOKEN", "fine-grained", "family root", "Public sites need nothing", tokenStays} {
 				if !strings.Contains(s, want) {
 					t.Errorf("the workflow does not explain %q:\n%s", want, s)
 				}
@@ -375,6 +384,7 @@ func TestUpdateWorkflowOfARootInstallsTheLatest(t *testing.T) {
 				`cron: "17 5 * * 1"`,
 				"pull-requests: write",
 				`"Allow GitHub Actions to create and approve pull requests"`,
+				"# The workflow replaces the branch docyard-update on every run; do not commit to it.\n",
 				"(Settings, Actions, General, Workflow permissions)",
 				"A pull request opened with GITHUB_TOKEN starts no other workflow",
 			} {
@@ -392,7 +402,7 @@ func TestUpdateWorkflowOfARootInstallsTheLatest(t *testing.T) {
 			}
 			steps := updateSteps(t, s)
 			latest := stepIndex(steps, runs("docyard@latest"))
-			update := stepIndex(steps, runs("docyard update"))
+			update := stepIndex(steps, isRun("docyard update"))
 			if latest < 0 || update < 0 || latest > update {
 				t.Errorf("the latest release (%d) is not installed before docyard update (%d)", latest, update)
 			}
@@ -410,7 +420,7 @@ func TestUpdateWorkflowOfAMemberFollowsItsLock(t *testing.T) {
 	}
 	steps := updateSteps(t, s)
 	read := stepIndex(steps, runs(`jq -r '.docyard // empty' docyard.lock`))
-	update := stepIndex(steps, runs("docyard update"))
+	update := stepIndex(steps, isRun("docyard update"))
 	if read < 0 || update < 0 || read > update {
 		t.Errorf("the member does not install its locked version (%d) before docyard update (%d):\n%s", read, update, s)
 	}
@@ -424,7 +434,7 @@ func TestUpdateWorkflowBuildsBeforeItOpensThePullRequest(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := updateWorkflowFor(configOf(t, toml), "github-pages")
 			steps := updateSteps(t, s)
-			update := stepIndex(steps, runs("docyard update"))
+			update := stepIndex(steps, isRun("docyard update"))
 			check := stepIndex(steps, runs("git diff --quiet docyard.lock"))
 			reinstall := stepIndex(steps, named("Install the Docyard version the moved docyard.lock names"))
 			build := stepIndex(steps, runs("docyard build"))
@@ -487,11 +497,11 @@ func TestUpdateWorkflowPushesWithoutTheReadToken(t *testing.T) {
 	noTokenInJobEnv(t, s)
 	steps := updateSteps(t, s)
 	give := stepIndex(steps, named("Give Git read access to private sources"))
-	update := stepIndex(steps, runs("docyard update"))
+	update := stepIndex(steps, isRun("docyard update"))
 	build := stepIndex(steps, runs("docyard build"))
 	take := stepIndex(steps, runs("--remove-section"))
-	push := stepIndex(steps, runs("git push"))
-	if !(give >= 0 && give < update && build < take && take < push) {
+	push := stepIndex(steps, runs("push --force origin HEAD:refs/heads/docyard-update"))
+	if !(give >= 0 && give < update && build >= 0 && build < take && take < push) {
 		t.Fatalf("steps out of order: token %d, update %d, build %d, remove %d, push %d:\n%s", give, update, build, take, push, s)
 	}
 	env, _ := steps[take]["env"].(map[string]any)
@@ -510,7 +520,7 @@ func TestUpdateWorkflowPushesWithoutTheReadToken(t *testing.T) {
 		`git config user.name "github-actions[bot]"`,
 		`git config user.email "41898282+github-actions[bot]@users.noreply.github.com"`,
 		"git add docyard.lock\n",
-		"git push --force origin HEAD:refs/heads/docyard-update",
+		" push --force origin HEAD:refs/heads/docyard-update\n",
 	} {
 		if !strings.Contains(commit, want) {
 			t.Errorf("the commit step lacks %q:\n%s", want, commit)
@@ -648,5 +658,103 @@ func TestInitTakesBackBothWhenTheUpdateWorkflowFails(t *testing.T) {
 		if exists(t, path) {
 			t.Errorf("init left %s behind", path)
 		}
+	}
+}
+
+// tokenStays is what the credential step's comment says of the token after the step.
+const tokenStays = `      # Only this step, and a later step that removes the setting where there is
+      # one, have the secret in their environment. This step writes it into
+      # Git's global configuration, where every later step can read it until a
+      # step removes it or the job ends and its runner is discarded.
+`
+
+func TestUpdateWorkflowSaysWhereTheTokenStays(t *testing.T) {
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	if !strings.Contains(s, tokenStays) {
+		t.Errorf("the update workflow does not say where the token stays:\n%s", s)
+	}
+	if strings.Contains(s, "install scripts do not") {
+		t.Errorf("the update workflow claims install scripts cannot see the token:\n%s", s)
+	}
+}
+
+// A manual run from another branch would put that branch's commits into the
+// pull request against the default branch.
+func TestUpdateWorkflowRunsOnTheDefaultBranchOnly(t *testing.T) {
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	jobs, _ := parsed(t, s)["jobs"].(map[string]any)
+	update, _ := jobs["update"].(map[string]any)
+	// A scheduled run is on the default branch, and its event carries no repository.
+	want := "github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch"
+	if update["if"] != want {
+		t.Errorf("the update job's condition is %v, want %q", update["if"], want)
+	}
+}
+
+// The token that can write to the repository reaches only the steps that push
+// and open the pull request; the install and the build never have it.
+func TestUpdateWorkflowGivesTheWriteTokenOnlyToThePushAndThePullRequest(t *testing.T) {
+	for name, toml := range map[string]string{"standalone": standalone, "member": member} {
+		t.Run(name, func(t *testing.T) {
+			s := updateWorkflowFor(configOf(t, toml), "github-pages")
+			steps := updateSteps(t, s)
+			with, _ := steps[0]["with"].(map[string]any)
+			if steps[0]["uses"] != "actions/checkout@v7" || with["persist-credentials"] != false {
+				t.Errorf("the checkout keeps its credential: %v", steps[0])
+			}
+			push := stepIndex(steps, runs("push --force origin HEAD:refs/heads/docyard-update"))
+			pr := stepIndex(steps, runs("gh pr"))
+			if push < 0 || pr < 0 {
+				t.Fatalf("no push (%d) or pull request (%d) step:\n%s", push, pr, s)
+			}
+			for i, step := range steps {
+				text, err := yaml.Marshal(step)
+				if err != nil {
+					t.Fatal(err)
+				}
+				has := strings.Contains(string(text), "github.token") || strings.Contains(string(text), "secrets.GITHUB_TOKEN")
+				if has != (i == push || i == pr) {
+					t.Errorf("step %d has the write token: %v; want %v:\n%s", i, has, i == push || i == pr, text)
+				}
+			}
+			penv, _ := steps[push]["env"].(map[string]any)
+			if penv["GITHUB_TOKEN"] != "${{ github.token }}" {
+				t.Errorf("the push step's env is %v", penv)
+			}
+			run, _ := steps[push]["run"].(string)
+			for _, want := range []string{
+				`auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"`,
+				`git -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" push --force origin HEAD:refs/heads/docyard-update`,
+			} {
+				if !strings.Contains(run, want) {
+					t.Errorf("the push step lacks %q:\n%s", want, run)
+				}
+			}
+			for _, bad := range []string{"echo", "set -x", "git remote set-url", "git config http", "--global"} {
+				if strings.Contains(run, bad) {
+					t.Errorf("the push step runs %q, which could show or keep the token:\n%s", bad, run)
+				}
+			}
+		})
+	}
+}
+
+// The log's tail in the pull request holds no credential from an address,
+// and no line longer than 1000 characters, so the body stays under GitHub's
+// limit.
+func TestUpdateWorkflowScrubsAndCutsTheLog(t *testing.T) {
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	steps := updateSteps(t, s)
+	run, _ := steps[stepIndex(steps, runs("gh pr"))]["run"].(string)
+	want := `tail -n 50 "$RUNNER_TEMP/build.log" | LC_ALL=C.UTF-8 sed` +
+		` -e 's/x-access-token:[^@[:space:]]*/x-access-token:***/g'` +
+		` -e 's#https://[^/@[:space:]]*:[^/@[:space:]]*@#https://***@#g'` +
+		` -e 's/\x1b\[[0-9;]*[A-Za-z]//g'` +
+		` -e 's/^\(.\{1000\}\).*/\1/' > "$RUNNER_TEMP/tail.log"`
+	if !strings.Contains(run, want) {
+		t.Errorf("the pull request step does not scrub and cut the log as %q:\n%s", want, run)
+	}
+	if strings.Index(run, want) > strings.Index(run, "fence=") {
+		t.Errorf("the fence is built before the log is cut:\n%s", run)
 	}
 }

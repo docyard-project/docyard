@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 30
     steps:
 `)
-	b.WriteString(setupSteps(c))
+	b.WriteString(setupSteps(c, true))
 	b.WriteString(installStep(c, "Install the Docyard version docyard.lock names", ""))
 	b.WriteString(credentialStep)
 
@@ -107,7 +107,9 @@ func updateWorkflowFor(c *config.Config, ci string) string {
 #
 # Every Monday, runs docyard update, builds the site with the moved
 # docyard.lock, and opens a pull request with it from the branch
-# docyard-update. It needs the repository setting
+# docyard-update.
+# The workflow replaces the branch docyard-update on every run; do not commit to it.
+# It needs the repository setting
 # "Allow GitHub Actions to create and approve pull requests"
 # (Settings, Actions, General, Workflow permissions).
 # A pull request opened with GITHUB_TOKEN starts no other workflow, so this
@@ -126,6 +128,9 @@ permissions:
 
 jobs:
   update:
+    # A run from another branch would put that branch's commits into the pull
+    # request. A scheduled run is on the default branch.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # A manual run waits for a scheduled one, so they do not both push the
@@ -135,7 +140,7 @@ jobs:
       cancel-in-progress: false
     steps:
 `)
-	b.WriteString(setupSteps(c))
+	b.WriteString(setupSteps(c, false))
 	if c.Family.IsMember() {
 		// The root's commit carries the Docyard version.
 		b.WriteString(installStep(c, "Install the Docyard version docyard.lock names", ""))
@@ -172,8 +177,8 @@ jobs:
 	fmt.Fprintf(&b, `        run: |
           set -o pipefail
           docyard build 2>&1 | tee "$RUNNER_TEMP/build.log"
-      # The push uses the checkout's own credential, which the read token's
-      # rewrite of the address would replace.
+      # The push sends its own credential, which the read token's rewrite of
+      # the address would replace.
       - name: Take the read token from Git
         if: %[1]s
         env:
@@ -182,15 +187,20 @@ jobs:
           if [ -n "$DOCYARD_GIT_TOKEN" ]; then
             git config --global --remove-section url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/"
           fi
+      # The checkout keeps no credential, so the install and the build cannot
+      # write to the repository; only the push gets the token.
       - name: Commit docyard.lock to the branch docyard-update
         if: %[1]s
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B docyard-update
           git add docyard.lock
           git commit -m "Update docyard.lock"
-          git push --force origin HEAD:refs/heads/docyard-update
+          auth="$(printf 'x-access-token:%%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" push --force origin HEAD:refs/heads/docyard-update
       - name: Open or update the pull request
         if: %[1]s
         env:
@@ -203,8 +213,13 @@ jobs:
             echo "docyard update moved docyard.lock, and the build passed." > "$body"
           else
             touch "$RUNNER_TEMP/build.log"
-            # Without color codes, which a pull request shows as text.
-            tail -n 50 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' > "$RUNNER_TEMP/tail.log"
+            # Without credentials in addresses, in case a tool printed one;
+            # without color codes, which a pull request shows as text; and with
+            # each line cut to 1000 characters (not bytes, in a UTF-8 locale),
+            # so the body stays below GitHub's limit of 65536. The cut comes
+            # last, so it cannot leave part of a credential that the scrub
+            # would no longer match.
+            tail -n 50 "$RUNNER_TEMP/build.log" | LC_ALL=C.UTF-8 sed -e 's/x-access-token:[^@[:space:]]*/x-access-token:***/g' -e 's#https://[^/@[:space:]]*:[^/@[:space:]]*@#https://***@#g' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/^\(.\{1000\}\).*/\1/' > "$RUNNER_TEMP/tail.log"
             # A fence longer than any run of backticks in the log.
             tick="$(printf '\140')"
             fence="$tick$tick$tick"
@@ -237,14 +252,20 @@ jobs:
 
 // setupSteps check out the repository and set up the tools the
 // configuration's API sources and Python packages need.
-func setupSteps(c *config.Config) string {
+// Without keepCredential, the checkout leaves no credential in .git/config.
+func setupSteps(c *config.Config, keepCredential bool) string {
 	var b strings.Builder
 	b.WriteString("      - uses: actions/checkout@v7\n")
+	if c.Versions != nil || !keepCredential {
+		b.WriteString("        with:\n")
+	}
 	if c.Versions != nil {
-		b.WriteString(`        with:
-          # Past versions are built from tags.
+		b.WriteString(`          # Past versions are built from tags.
           fetch-depth: 0
 `)
+	}
+	if !keepCredential {
+		b.WriteString("          persist-credentials: false\n")
 	}
 	b.WriteString(`      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
@@ -308,8 +329,11 @@ func installStep(c *config.Config, name, cond string) string {
 const credentialStep = `      # Private sources (the family root, a Git design, Git API sources) need
       # the secret DOCYARD_GIT_TOKEN: a fine-grained token with read access to
       # the contents of those repositories. Public sites need nothing.
-      # Only this step sees the secret, so other actions and install scripts
-      # do not; it does nothing when the secret is not set.
+      # It does nothing when the secret is not set.
+      # Only this step, and a later step that removes the setting where there is
+      # one, have the secret in their environment. This step writes it into
+      # Git's global configuration, where every later step can read it until a
+      # step removes it or the job ends and its runner is discarded.
       - name: Give Git read access to private sources
         env:
           DOCYARD_GIT_TOKEN: ${{ secrets.DOCYARD_GIT_TOKEN }}

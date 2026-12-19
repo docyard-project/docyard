@@ -395,7 +395,7 @@ and uses its section as the GitHub release notes.
   fail until one of them sets `name`.
 - The workflow `docyard init --ci` writes installs the Docyard version
   that `docyard.lock` names, read with `jq` when the workflow runs,
-  where it installed the version of the Docyard that wrote it.
+  instead of the version of the Docyard that wrote it.
   A missing lock, or one that is not JSON, fails the step with an error that names `docyard.lock`
   and says to run `docyard lock`.
   A lock that names no version fails the step and says what to run:
@@ -405,20 +405,29 @@ and uses its section as the GitHub release notes.
 - The workflow `docyard init --ci` writes gives Git a read-only token
   from the repository secret `DOCYARD_GIT_TOKEN` when the secret exists,
   for a private family root, Git design, or Git API source on GitHub.
-  Only the step that configures Git receives the secret,
-  so other actions and install scripts in the job do not see it.
+  Only the step that configures Git, and the update workflow's step that removes the token again,
+  have the secret in their environment.
+  That step writes the token into Git's global configuration on the runner,
+  where the later steps of the job can read it
+  until the update workflow below removes it before its push,
+  or until the job ends and the runner is discarded.
   A fine-grained token with read access to the contents of those repositories will do;
   a site whose sources are public needs no secret.
 - `docyard init --ci <provider> --update-schedule` also writes `.github/workflows/docyard-update.yml`,
   a weekly workflow that runs `docyard update`, builds the site,
   and opens a pull request from the branch `docyard-update` when the lock moved.
+  The workflow replaces the branch `docyard-update` on every run; do not commit to it.
+  It runs on the default branch only.
   On a family root or a site without a family it runs the latest Docyard release,
   so the pull request also moves the Docyard version;
   on a member it runs the version the lock names,
   and the update moves the root's commit and the version together.
   The pull request says whether the build passed.
   When it failed, the pull request shows the last 50 lines of the build log,
+  each cut to 1000 characters and with the credentials in addresses replaced by `***`,
   and the workflow run fails.
+  The checkout keeps no credential,
+  and only the push and the pull request steps get the token that can write to the repository.
   The workflow needs the repository setting
   "Allow GitHub Actions to create and approve pull requests",
   which its comments name.
