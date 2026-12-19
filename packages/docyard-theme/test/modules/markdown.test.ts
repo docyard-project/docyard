@@ -342,6 +342,37 @@ describe("the Markdown module", () => {
       expect(() => run("build:before")).not.toThrow();
     });
 
+    it("rejects markdown: true on an unlisted page, of a notebook too", () => {
+      const { run } = setup();
+      const line = "an unlisted page has no Markdown; remove markdown: true";
+      expect(() =>
+        run(
+          "content:file:afterParse",
+          parsed({ unlisted: true, markdown: true }),
+        ),
+      ).toThrow(`docs/a.md: ${line}`);
+      expect(() =>
+        run("content:file:afterParse", {
+          file: { path: "docs/n.ipynb" },
+          content: { unlisted: true, meta: { markdown: true } },
+        }),
+      ).toThrow(`docs/n.ipynb: ${line}`);
+      expect(() => run("build:before")).toThrow(
+        `[docyard:theme] docs/a.md: ${line}\ndocs/n.ipynb: ${line}`,
+      );
+    });
+
+    it("accepts llms: true and markdown: false on an unlisted page", () => {
+      const { run } = setup();
+      expect(() =>
+        run(
+          "content:file:afterParse",
+          parsed({ unlisted: true, llms: true, markdown: false }),
+        ),
+      ).not.toThrow();
+      expect(() => run("build:before")).not.toThrow();
+    });
+
     it("reads a key at the top level of the parsed page", () => {
       const { run } = setup();
       expect(() =>

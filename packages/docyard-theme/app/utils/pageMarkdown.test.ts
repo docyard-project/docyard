@@ -46,7 +46,7 @@ describe("pageMarkdownAddress", () => {
     expect(address({})).toBe("/guide.md");
     expect(address({ markdown: false })).toBeNull();
     expect(address({ unlisted: true })).toBeNull();
-    expect(address({ unlisted: true, markdown: true })).toBe("/guide.md");
+    expect(address({ unlisted: true, markdown: true })).toBeNull();
     expect(pageMarkdownAddress(site, catalog, "/", [page("/")])).toBe(
       "/index.md",
     );

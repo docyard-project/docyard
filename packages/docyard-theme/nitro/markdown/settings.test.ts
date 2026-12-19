@@ -62,12 +62,13 @@ describe("pageFlag", () => {
     expect(pageFlag(on, { page_actions: false }, "page_actions")).toBe(false);
   });
 
-  it("leaves an unlisted page out unless it opts back in", () => {
+  it("leaves an unlisted page out, of the LLM files unless it opts in", () => {
     expect(pageFlag(on, { unlisted: true }, "markdown")).toBe(false);
     expect(pageFlag(on, { unlisted: true }, "llms")).toBe(false);
     expect(pageFlag(on, { unlisted: true, llms: true }, "llms")).toBe(true);
+    // The build rejects this page (unlistedWithMarkdown); it has no Markdown.
     expect(pageFlag(on, { unlisted: true, markdown: true }, "markdown")).toBe(
-      true,
+      false,
     );
     expect(pageFlag(on, { unlisted: true }, "page_actions")).toBe(true);
     expect(pageFlag(on, { unlisted: "yes" }, "markdown")).toBe(true);

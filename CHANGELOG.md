@@ -90,8 +90,11 @@ and uses its section as the GitHub release notes.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
   It has no `.md` file and no entry in `llms.txt` or `llms-full.txt`;
-  `markdown: true` gives it its `.md` file,
-  and `llms: true` its entries in the LLM files.
+  `llms: true` gives it its entries in the LLM files,
+  where `llms.txt` links its HTML address.
+  An unlisted page that sets `markdown: true` fails the build,
+  as does a notebook whose `docyard` metadata sets both;
+  the error names the page.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
   Previews built by `docyard design preview` are unlisted without a setting,

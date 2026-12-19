@@ -33,10 +33,11 @@ export type PageKey = "markdown" | "llms" | "page_actions";
 const PAGE_KEYS: readonly PageKey[] = ["markdown", "llms", "page_actions"];
 
 // Whether a page has Markdown, appears in the LLM files, or shows its page
-// actions. A preview publishes no Markdown and no LLM files. Otherwise a
-// page's own boolean wins, an unlisted page (`unlisted: true`, nothing else)
-// is left out, and any other page follows the site. Page actions follow only
-// the page and the site.
+// actions. A preview publishes no Markdown and no LLM files, and an unlisted
+// page (`unlisted: true`, nothing else) has no Markdown. Otherwise a page's
+// own boolean wins, an unlisted page is left out of the LLM files, and any
+// other page follows the site. Page actions follow only the page and the
+// site.
 export function pageFlag(
   settings: MarkdownSettings,
   frontmatter: Record<string, unknown> | null | undefined,
@@ -46,6 +47,7 @@ export function pageFlag(
   if (key === "page_actions")
     return typeof own === "boolean" ? own : settings.pageActions;
   if (settings.preview) return false;
+  if (key === "markdown" && frontmatter?.unlisted === true) return false;
   if (typeof own === "boolean") return own;
   if (frontmatter?.unlisted === true) return false;
   return key === "markdown" ? settings.pages : settings.llms;
@@ -59,6 +61,14 @@ export function invalidPageKeys(
   return PAGE_KEYS.filter(
     (key) => key in frontmatter && typeof frontmatter[key] !== "boolean",
   );
+}
+
+// Whether an unlisted page sets `markdown: true`, which the build rejects:
+// an unlisted page has no Markdown, since search engines would find it.
+export function unlistedWithMarkdown(
+  frontmatter: Record<string, unknown>,
+): boolean {
+  return frontmatter.unlisted === true && frontmatter.markdown === true;
 }
 
 // A page's front matter as one record. @nuxt/content keeps the fields of its

@@ -194,7 +194,7 @@ describe("markdownPages", () => {
     expect(pages.hasMarkdown("/guide")).toBe(true);
     expect(pages.hasMarkdown("/off")).toBe(false);
     expect(pages.hasMarkdown("/hidden")).toBe(false);
-    expect(pages.hasMarkdown("/hidden-on")).toBe(true);
+    expect(pages.hasMarkdown("/hidden-on")).toBe(false);
     expect(pages.hasMarkdown("/missing")).toBe(false);
   });
 

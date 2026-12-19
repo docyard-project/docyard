@@ -17,6 +17,7 @@ import { llmsApis, llmsFiles, llmsPages } from "../nitro/markdown/llms";
 import {
   flatFrontmatter,
   invalidPageKeys,
+  unlistedWithMarkdown,
   markdownSettings,
   pageFlag,
 } from "../nitro/markdown/settings";
@@ -91,17 +92,23 @@ export default defineNuxtModule({
       });
     });
 
-    // A page key that is not a boolean fails the build. Nuxt Content leaves a
-    // file whose parse threw out of its cache, so the next build checks it
-    // again.
+    // A page key that is not a boolean fails the build, as does
+    // `markdown: true` on an unlisted page, a notebook's included (its
+    // `docyard` metadata is its front matter). Nuxt Content leaves a file
+    // whose parse threw out of its cache, so the next build checks it again.
     const invalid = new Set<string>();
     nuxt.hook(
       "content:file:afterParse",
       (ctx: { file: { path?: string }; content: Record<string, unknown> }) => {
-        const keys = invalidPageKeys(flatFrontmatter(ctx.content));
-        const lines = keys.map(
+        const frontmatter = flatFrontmatter(ctx.content);
+        const lines = invalidPageKeys(frontmatter).map(
           (key) => `${ctx.file.path}: ${key} must be true or false`,
         );
+        if (unlistedWithMarkdown(frontmatter)) {
+          lines.push(
+            `${ctx.file.path}: an unlisted page has no Markdown; remove markdown: true`,
+          );
+        }
         for (const line of lines) invalid.add(line);
         if (lines.length > 0) throw new Error(lines.join("\n"));
       },
