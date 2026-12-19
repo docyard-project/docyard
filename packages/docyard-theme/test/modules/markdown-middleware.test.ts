@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // What the middleware reads, set per test: the page a Markdown address
-// serves, and the error the content query throws (or none).
+// serves, the error the content query or the page's context throws, and the
+// error converting the page throws (or none).
 const state = vi.hoisted(() => ({
   target: null as { kind: "content"; path: string } | null,
   queryError: null as Error | null,
   contextError: null as Error | null,
+  convertError: null as Error | null,
+}));
+
+vi.mock("../../nitro/markdown/page", () => ({
+  pageToMarkdown: (page: { title: string }) => {
+    if (state.convertError) throw state.convertError;
+    return `# ${page.title}\n`;
+  },
 }));
 
 vi.mock("../../modules/runtime/server/markdown/data", () => ({
@@ -24,7 +33,7 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
   },
   buildPageContext: async () => {
     if (state.contextError) throw state.contextError;
-    throw new Error("not reached in these tests");
+    return {};
   },
   loadApiIndex: async () => null,
 }));
@@ -61,6 +70,7 @@ beforeEach(() => {
   state.target = null;
   state.queryError = null;
   state.contextError = null;
+  state.convertError = null;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -94,6 +104,24 @@ describe("Markdown middleware", () => {
     expect(res.statusCode).toBe(404);
     expect(headers["content-type"]).toMatch(/^text\/plain/);
     expect(body).toBe("Not found: /guide.md\n");
+  });
+
+  it("answers a page's Markdown", async () => {
+    state.target = { kind: "content", path: "/guide" };
+    const { event, res, headers } = request("/guide.md");
+    const body = await handle(event);
+    expect(res.statusCode).toBe(200);
+    expect(headers["content-type"]).toMatch(/^text\/markdown/);
+    expect(body).toBe("# Guide\n");
+  });
+
+  // Only reading the site's data is caught: a page that cannot be converted
+  // is a server error, not a missing page.
+  it("lets a failing conversion through", async () => {
+    state.target = { kind: "content", path: "/guide" };
+    state.convertError = new Error("unexpected node");
+    const { event } = request("/guide.md");
+    await expect(handle(event)).rejects.toThrow("unexpected node");
   });
 
   it("passes a request that is no Markdown address through", async () => {

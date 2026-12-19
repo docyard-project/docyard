@@ -51,7 +51,7 @@ export default defineEventHandler(async (event) => {
   const site = await loadMarkdownSite(event);
   const pagePath = pagePathOf(path);
   const target = pagePath === null ? null : site.pages.markdownOf(pagePath);
-  const page = target ? await renderOrNull(event, site, target) : null;
+  const page = target ? await render(event, site, target) : null;
   if (!page) {
     setResponseStatus(event, 404);
     setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
@@ -66,27 +66,24 @@ export default defineEventHandler(async (event) => {
   return page.markdown;
 });
 
-let warned = false;
+// What `read` returns when reading the site's data fails, such as the
+// content query of a server whose content cannot be read: the page then has
+// no Markdown, as when loadMarkdownSite finds no content pages. Only reading
+// is caught; a failing conversion is a server error.
+const UNREADABLE = Symbol("unreadable");
 
-// The page as Markdown, or null when a query it needs fails, such as the
-// content query of a server whose content cannot be read: the address then
-// has no Markdown, as when loadMarkdownSite finds no content pages.
-async function renderOrNull(
-  event: H3Event,
-  site: MarkdownSite,
-  target: MarkdownTarget,
-): Promise<Rendered | null> {
+async function read<T>(
+  load: Promise<T>,
+  path: string,
+): Promise<T | typeof UNREADABLE> {
   try {
-    return await render(event, site, target);
+    return await load;
   } catch (err) {
-    if (!warned) {
-      warned = true;
-      console.warn(
-        "[docyard] a page's Markdown could not be built, so its address answers 404:",
-        err,
-      );
-    }
-    return null;
+    console.warn(
+      `[docyard] the page ${path} could not be read, so its Markdown address answers 404:`,
+      err,
+    );
+    return UNREADABLE;
   }
 }
 
@@ -104,9 +101,11 @@ async function render(
   switch (target.kind) {
     case "content": {
       const entry = site.pages.page(target.path);
-      const stored = entry ? await loadPage(event, entry.path) : null;
-      if (!stored) return null;
-      const ctx = await buildPageContext(event, site, stored);
+      if (!entry) return null;
+      const stored = await read(loadPage(event, entry.path), entry.path);
+      if (!stored || stored === UNREADABLE) return null;
+      const ctx = await read(buildPageContext(event, site, stored), entry.path);
+      if (ctx === UNREADABLE) return null;
       return { markdown: pageToMarkdown(stored, ctx), htmlPath: target.path };
     }
     case "blog":
@@ -154,22 +153,26 @@ async function renderApi(
   const listed = showsContentPage(route, view)
     ? site.pages.page(apiContentPath(route.path))
     : undefined;
-  const written = listed ? await loadPage(event, listed.path) : null;
+  const written = listed
+    ? await read(loadPage(event, listed.path), listed.path)
+    : null;
+  if (written === UNREADABLE) return null;
 
   // The page index already turned the address off for a hand-written page
   // with `markdown: false` (markdownPages).
   if (!index) {
     if (!written) return null;
-    const ctx = await buildPageContext(event, site, written);
+    const ctx = await read(buildPageContext(event, site, written), route.path);
+    if (ctx === UNREADABLE) return null;
     return { markdown: pageToMarkdown(written, ctx), htmlPath: route.path };
   }
 
-  const content = written?.body
-    ? bodyToMarkdown(
-        written.body.value,
-        await buildPageContext(event, site, written),
-      )
+  const ctx = written?.body
+    ? await read(buildPageContext(event, site, written), route.path)
     : null;
+  if (ctx === UNREADABLE) return null;
+  const content =
+    written?.body && ctx ? bodyToMarkdown(written.body.value, ctx) : null;
   const spec = view?.file.spec;
   const markdown = apiPageToMarkdown({
     index,
