@@ -54,7 +54,10 @@ vi.mock("#docyard/api-manifest.mjs", () => ({
   default: { apis: [], sites: {} },
 }));
 
-const data = await import("../../modules/runtime/server/markdown/data");
+// The module keeps what it reads for the life of the process, so each test
+// reads it afresh.
+type Data = typeof import("../../modules/runtime/server/markdown/data");
+let data: Data;
 
 const BIB =
   "@book{knuth1984, author = {Donald E. Knuth}, title = {The TeXbook}, year = {1984}}\n";
@@ -75,7 +78,9 @@ function forgedRequest() {
 let cwd: string;
 let fetched: string[];
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  data = await import("../../modules/runtime/server/markdown/data");
   state.rows = [];
   state.queries = [];
   fetched = [];
@@ -144,5 +149,75 @@ describe("the Markdown server's public files", () => {
     files["/docs/flaky.bib"] = BIB;
     const entries = await data.loadBibliography(forgedRequest(), "/flaky.bib");
     expect(entries?.map((e) => e.title)).toEqual(["The TeXbook"]);
+  });
+});
+
+describe("the LLM files' pages", () => {
+  const event = () => forgedRequest();
+  const rows = () => [
+    {
+      path: "/b",
+      stem: "2.b",
+      title: "B",
+      description: "Bee",
+      meta: {},
+      body: { value: [["p", {}, "B body"]] },
+    },
+    {
+      path: "/a",
+      stem: "1.a",
+      title: "A",
+      description: "Ay",
+      seo: { description: "Ay for search" },
+      meta: {},
+      body: { value: [["p", {}, "A body"]] },
+    },
+    {
+      path: "/off",
+      stem: "0.off",
+      title: "Off",
+      meta: { llms: false },
+      body: { value: [] },
+    },
+  ];
+
+  // llms.txt and an LLM file that lists nothing read no page's body.
+  it("lists the pages from the page index, without their bodies", async () => {
+    state.rows = rows();
+    const listing = await data.loadLlmsListing(event());
+    expect(listing.pages.map((page) => page.path)).toEqual(["/a", "/b"]);
+    expect(listing.pages[0]).toMatchObject({
+      title: "A",
+      description: "Ay",
+      seo: { description: "Ay for search" },
+    });
+    expect(state.queries.every((columns) => columns !== "*")).toBe(true);
+  });
+
+  it("reads no body when no page is listed", async () => {
+    state.rows = [rows()[2]!];
+    const listing = await data.loadLlmsListing(event());
+    expect(listing.pages).toEqual([]);
+    expect(state.queries.every((columns) => columns !== "*")).toBe(true);
+  });
+
+  it("reads the bodies of the listed pages for llms-full.txt, in their order", async () => {
+    state.rows = rows();
+    const listing = await data.loadLlmsListing(event());
+    const pages = await data.loadListedPages(event(), listing);
+    expect(pages.map((page) => page.path)).toEqual(["/a", "/b"]);
+    expect(pages[0]!.body?.value).toEqual([["p", {}, "A body"]]);
+  });
+});
+
+describe("the Markdown site", () => {
+  // Every page's Markdown shares it, and it depends only on the page index,
+  // which does not change while the process runs.
+  it("is built once for the page index", async () => {
+    state.rows = [{ path: "/blog/post", title: "Post", meta: {} }];
+    const first = await data.loadMarkdownSite(forgedRequest());
+    const second = await data.loadMarkdownSite(forgedRequest());
+    expect(second).toBe(first);
+    expect(first.pages.listings.blog).toBe(true);
   });
 });

@@ -77,7 +77,7 @@ function once<T>(load: (event: H3Event) => Promise<T>) {
 // Every content page's path, title, description, and front matter.
 export const loadPageIndex = once(async (event): Promise<PageIndex> => {
   const rows = await queryCollection(event, "content")
-    .select("path", "title", "description", "meta")
+    .select("path", "title", "description", "meta", "stem", "seo")
     .all();
   return new Map(
     rows.map((row): [string, PageIndexEntry] => [
@@ -86,6 +86,8 @@ export const loadPageIndex = once(async (event): Promise<PageIndex> => {
         path: row.path,
         title: row.title ?? "",
         description: row.description || undefined,
+        stem: row.stem ?? undefined,
+        seo: (row.seo as { description?: string } | undefined) ?? undefined,
         frontmatter: flatFrontmatter(row as Record<string, unknown>),
       },
     ]),
@@ -199,6 +201,10 @@ export interface MarkdownSite {
 
 let warned = false;
 
+// The site last built, with the page index it was built from. Outside
+// development the index is read once, so the site is built once.
+let built: { index: PageIndex; site: MarkdownSite } | null = null;
+
 // The Markdown settings and pages of the site. Where the content cannot be
 // read (a Cloudflare server without D1), no content page has Markdown, and
 // the API pages keep theirs.
@@ -219,9 +225,10 @@ export async function loadMarkdownSite(event: H3Event): Promise<MarkdownSite> {
     }
     index = new Map();
   }
+  if (!import.meta.dev && built?.index === index) return built.site;
   const pages = markdownPages(settings, catalog, index);
   const versions = useAppConfig().docyard?.versions ?? [];
-  return {
+  const site: MarkdownSite = {
     settings,
     base,
     catalog,
@@ -236,6 +243,8 @@ export async function loadMarkdownSite(event: H3Event): Promise<MarkdownSite> {
       isPage: pages.isPage,
     }),
   };
+  if (!import.meta.dev) built = { index, site };
+  return site;
 }
 
 // The context pageToMarkdown converts `page` in: the cross-references and
@@ -279,29 +288,50 @@ export async function buildPageContext(
   };
 }
 
-// What the LLM files list: the content pages in them, bodies included, in
-// their order, and the API indexes (see nitro/markdown/llms.ts). Where the
-// content cannot be read, no page is listed.
+// What the LLM files list: the content pages in them, in their order, and
+// the API indexes (see nitro/markdown/llms.ts), from the page index, without
+// the pages' bodies. Where the content cannot be read, no page is listed.
 export interface LlmsListing {
   site: MarkdownSite;
-  pages: StoredPage[];
+  pages: PageIndexEntry[];
   apis: { title: string; path: string }[];
 }
 
 export async function loadLlmsListing(event: H3Event): Promise<LlmsListing> {
   const site = await loadMarkdownSite(event);
+  const listed = llmsPages(
+    site.settings,
+    [...site.index.values()].map((entry) => ({
+      path: entry.path,
+      stem: entry.stem,
+      meta: entry.frontmatter,
+      entry,
+    })),
+    site.versionSlugs,
+  );
+  return {
+    site,
+    pages: listed.map(({ entry }) => entry),
+    apis: llmsApis(site.settings, site.manifest),
+  };
+}
+
+// The pages `listing` lists, bodies included, in its order (for
+// llms-full.txt). Where the content cannot be read, none.
+export async function loadListedPages(
+  event: H3Event,
+  listing: LlmsListing,
+): Promise<StoredPage[]> {
+  if (listing.pages.length === 0) return [];
   let stored: StoredPage[] = [];
   try {
     stored = await loadPages(event);
   } catch (err) {
     console.warn(
-      "[docyard] the content pages could not be read, so the LLM files list none:",
+      "[docyard] the content pages could not be read, so llms-full.txt lists none:",
       err,
     );
   }
-  return {
-    site,
-    pages: llmsPages(site.settings, stored, site.versionSlugs),
-    apis: llmsApis(site.settings, site.manifest),
-  };
+  const byPath = new Map(stored.map((page) => [page.path, page]));
+  return listing.pages.flatMap((entry) => byPath.get(entry.path) ?? []);
 }

@@ -35,9 +35,10 @@ function input(
   slug: string[],
   overrides: Partial<ApiPageInput> = {},
 ): ApiPageInput {
+  const index = indexApiFile(file);
   return {
-    index: indexApiFile(file),
-    slug,
+    index,
+    view: buildApiView(index, slug),
     mount: mountOf(file),
     versions: null,
     contentPage: null,

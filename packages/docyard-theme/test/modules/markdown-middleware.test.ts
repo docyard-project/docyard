@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { idSlug } from "../../app/utils/apiId";
+import { indexApiFile } from "../../app/utils/apiView";
+import { pythonLikeFile } from "../fixtures/apiFiles";
 
 // What the middleware reads, set per test: the page a Markdown address
 // serves, the error the content query or the page's context throws, and the
 // error converting the page throws (or none).
 const state = vi.hoisted(() => ({
-  target: null as { kind: "content"; path: string } | null,
+  target: null as
+    | { kind: "content"; path: string }
+    | { kind: "api"; route: Record<string, unknown> }
+    | null,
+  // The API file an API page reads.
+  apiIndex: null as unknown,
+  // How many times an API page's view was built.
+  views: 0,
   queryError: null as Error | null,
   contextError: null as Error | null,
   convertError: null as Error | null,
@@ -15,6 +25,17 @@ const state = vi.hoisted(() => ({
 vi.mock("../../modules/runtime/server/markdown/prerendering", () => ({
   prerendering: () => state.prerendering,
 }));
+
+vi.mock("../../app/utils/apiView", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../app/utils/apiView")>();
+  return {
+    ...real,
+    buildApiView: (...args: Parameters<typeof real.buildApiView>) => {
+      state.views++;
+      return real.buildApiView(...args);
+    },
+  };
+});
 
 vi.mock("../../nitro/markdown/page", () => ({
   pageToMarkdown: (page: { title: string }) => {
@@ -29,8 +50,14 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
     base: "/",
     pages: {
       markdownOf: () => state.target,
-      page: (path: string) => ({ path, title: "Guide", frontmatter: {} }),
+      page: (path: string) =>
+        state.target?.kind === "content"
+          ? { path, title: "Guide", frontmatter: {} }
+          : undefined,
     },
+    catalog: { apis: ["pkg"], versions: {}, sites: {} },
+    manifest: { apis: [], sites: {} },
+    versionSlugs: [],
     link: (href: string) => href,
   }),
   loadPage: async (_event: unknown, path: string) => {
@@ -41,7 +68,9 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
     if (state.contextError) throw state.contextError;
     return {};
   },
-  loadApiIndex: async () => null,
+  loadApiIndex: async () => state.apiIndex,
+  loadListedPages: async (_event: unknown, listing: { pages: unknown[] }) =>
+    listing.pages,
   loadLlmsListing: async () => ({
     site: { settings: { origin: "" }, base: "/", link: (href: string) => href },
     pages: [
@@ -88,6 +117,8 @@ beforeEach(() => {
   state.contextError = null;
   state.convertError = null;
   state.prerendering = false;
+  state.apiIndex = null;
+  state.views = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -200,6 +231,26 @@ describe("Markdown middleware", () => {
     await expect(
       (llmsFull as unknown as (e: unknown) => Promise<unknown>)(event),
     ).rejects.toThrow("unexpected node");
+  });
+
+  // The view the page is written from is built once per request.
+  it("builds an API page's view once", async () => {
+    state.apiIndex = indexApiFile(pythonLikeFile());
+    const slug = idSlug("pkg.Queue");
+    state.target = {
+      kind: "api",
+      route: {
+        mount: { name: "pkg", version: null, site: null },
+        slug,
+        canonical: true,
+        path: `/api/pkg/${slug.join("/")}`,
+      },
+    };
+    const { event, res } = request(`/api/pkg/${slug.join("/")}.md`);
+    const body = await handle(event);
+    expect(res.statusCode).toBe(200);
+    expect(String(body)).toMatch(/^# .*Queue/);
+    expect(state.views).toBe(1);
   });
 
   it("passes a request that is no Markdown address through", async () => {

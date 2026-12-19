@@ -217,16 +217,18 @@ async function renderApi(
     return { markdown: pageToMarkdown(written, ctx), htmlPath: route.path };
   }
 
+  // The view is built whenever the file is read.
+  if (!view) return null;
   const ctx = written?.body
     ? await read(buildPageContext(event, site, written), "context", route.path)
     : null;
   if (ctx === UNREADABLE) return null;
   const content =
     written?.body && ctx ? bodyToMarkdown(written.body.value, ctx) : null;
-  const spec = view?.file.spec;
+  const spec = view.file.spec;
   const markdown = apiPageToMarkdown({
     index,
-    slug: route.slug,
+    view,
     mount,
     versions: mount.version
       ? (site.catalog.versions[mount.name] ?? null)

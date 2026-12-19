@@ -87,6 +87,10 @@ export interface PageIndexEntry {
   path: string;
   title: string;
   description?: string;
+  // The file path the navigation is ordered by (see llmsPages).
+  stem?: string;
+  // The description for search engines, which llms.txt prefers.
+  seo?: { description?: string };
   // flatFrontmatter of the stored page.
   frontmatter: Record<string, unknown>;
 }

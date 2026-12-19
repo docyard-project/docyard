@@ -46,7 +46,6 @@ import {
   type PageBlock,
 } from "../../app/utils/apiSections";
 import {
-  buildApiView,
   isWebhook,
   summarizeItem,
   type ApiIndex,
@@ -60,7 +59,8 @@ import {
 
 export interface ApiPageInput {
   index: ApiIndex;
-  slug: string[];
+  // buildApiView of the page's slug.
+  view: ApiView;
   mount: ApiMount;
   versions: ApiVersions | null;
   // bodyToMarkdown of a hand-written page at this address.
@@ -90,7 +90,7 @@ interface Writer {
 
 // The page of the item that `slug` names, or null when it names none.
 export function apiPageToMarkdown(input: ApiPageInput): string | null {
-  const view = buildApiView(input.index, input.slug);
+  const view = input.view;
   if (view.notFound) return null;
   const w: Writer = {
     file: view.file,
