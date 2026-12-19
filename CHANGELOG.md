@@ -242,16 +242,20 @@ and uses its section as the GitHub release notes.
   run `docyard update docyard` in the root, push it, and run `docyard update family`.
   `docyard lock` and `docyard update` read only the root's `docyard.lock`,
   so a member can move to a root commit whose `[family]` only a newer Docyard reads.
-  A root without a `docyard.lock` is an error.
+  A root without a `docyard.lock` is an error,
+  and so is a root lock from a newer Docyard,
+  which the error says to upgrade Docyard to read.
   In locked mode a member also fails when its copy differs from the root's lock
   or the running Docyard is another version.
   A site that is no longer a member loses the marker when it writes its lock.
   `--source family=<dir>` takes the settings from a working copy of the root instead;
   the lock still copies the version at the locked commit,
-  and a locked build fails when the working copy's lock names another version.
+  and a locked build fails when the working copy's lock names another version,
+  which `docyard lock` repairs when the directory is the locked commit.
   `docyard check` prints the root's commit and the settings it supplies.
   `docyard deploy --no-build` on a member checks only the member's own lock in CI,
-  and outside CI fetches the root only to complete a missing or out-of-date `family` entry.
+  and outside CI fetches the root only to complete a missing or out-of-date `family` entry
+  or a missing `docyardFollows` marker.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.

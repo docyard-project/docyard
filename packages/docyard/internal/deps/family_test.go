@@ -387,7 +387,7 @@ func TestMemberOfflineWithASourceDirectory(t *testing.T) {
 	writeFile(t, filepath.Join(work, "docyard.lock"), rootLock("1.2.0"))
 	_, err = Resolve(load(), o)
 	wantError(t, err, "docyard.lock names Docyard 1.1.0, and the lock in --source family="+work+" names 1.2.0; "+
-		"push it and run docyard update family, or leave out --source family")
+		"run docyard lock, or push it and run docyard update family, or leave out --source family")
 }
 
 // A lock written with --source family= is the one written without it: the
@@ -550,6 +550,98 @@ func TestMemberWithAGitDesign(t *testing.T) {
 	if keys := res.Origins[0].Keys; keys[0] == "site.design" {
 		t.Errorf("the family supplied the design: %q", keys)
 	}
+}
+
+// A root lock in a newer format, or with a field this Docyard does not
+// know, says to upgrade Docyard, and names no path in the source cache.
+func TestRootLockFromANewerDocyardNamesTheUpgrade(t *testing.T) {
+	for _, c := range []struct{ name, lock, want string }{
+		{"newer format", "{\n  \"lockVersion\": 2,\n  \"sources\": {}\n}\n",
+			"docyard.lock: lockVersion 2 is not supported; this Docyard reads 1; upgrade Docyard to read it"},
+		{"unknown field", "{\n  \"future\": 1,\n  \"lockVersion\": 1,\n  \"sources\": {}\n}\n",
+			"docyard.lock: json: unknown field \"future\"; upgrade Docyard to read it, or repair the file in the root and push it"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := rootFiles("", "1.1.0")
+			files["docyard.lock"] = c.lock
+			r := gittest.New(t, files)
+			load, path := memberProject(t, r.Src())
+			cache := t.TempDir()
+			want := "family.root: " + r.Src() + " at " + r.Head()[:12] + ": " + c.want
+			for _, mode := range []Mode{Write, Locked} {
+				o := versionOptions(path, mode, "1.1.0", cache)
+				if mode == Locked {
+					seed(t, path, "1.1.0", map[string]lock.Entry{"family": {Src: r.Src(), URL: r.URL(), Ref: "refs/heads/main", Commit: r.Head()}})
+					editLock(t, path, func(f *lock.File) { f.DocyardFollows = "family" })
+				}
+				_, err := Resolve(load(), o)
+				wantError(t, err, want)
+			}
+			_, err := Lock(load(), versionOptions(path, Write, "1.1.0", cache))
+			wantError(t, err, want)
+		})
+	}
+}
+
+// A marker that holds another value is reported as found, not as missing.
+func TestLockedMemberNamesAMarkerWithAnotherValue(t *testing.T) {
+	r := rootRepo(t, "1.1.0")
+	load, path := memberProject(t, r.Src())
+	cache := lockMember(t, load, path)
+	editLock(t, path, func(f *lock.File) { f.DocyardFollows = "root" })
+	_, err := Resolve(load(), versionOptions(path, Locked, "1.1.0", cache))
+	wantError(t, err, `docyard.lock: docyardFollows is out of date (found "root", want "family"); run docyard lock`)
+}
+
+// The error of a root that does not fit the member names the root's source
+// and commit, as an error of reading the root does.
+func TestInheritErrorsNameTheRootAndItsCommit(t *testing.T) {
+	r := rootRepo(t, "1.1.0")
+	load, path := memberProject(t, r.Src())
+	cache := lockMember(t, load, path)
+	cfg := load().ConfigPath
+	writeFile(t, cfg, strings.Replace(string(read(t, cfg)), memberURL, "https://tue-p8n.github.io/elsewhere", 1))
+	_, err := Resolve(load(), versionOptions(path, Write, "1.1.0", cache))
+	wantContains(t, err, "family.root: "+r.Src()+" at "+r.Head()[:12]+": site.url: https://tue-p8n.github.io/elsewhere is not among the [[family.sites]]")
+}
+
+// The error of reading the root's file names the file within the root, and
+// no path in the source cache.
+func TestReadRootErrorsNameTheFileWithinTheRoot(t *testing.T) {
+	files := rootFiles("", "1.1.0")
+	files["docyard.toml"] = rootToml("future = 1\n")
+	r := gittest.New(t, files)
+	load, path := memberProject(t, r.Src())
+	cache := t.TempDir()
+	seed(t, path, "1.1.0", map[string]lock.Entry{"family": {Src: r.Src(), URL: r.URL(), Ref: "refs/heads/main", Commit: r.Head()}})
+	editLock(t, path, func(f *lock.File) { f.DocyardFollows = "family" })
+	_, err := Resolve(load(), versionOptions(path, Write, "1.1.0", cache))
+	wantError(t, err, "family.root: "+r.Src()+" at "+r.Head()[:12]+": docyard.toml: unknown keys: family.future")
+}
+
+// update design reads the design again and repairs the copy of the version
+// from the commit the entry pins, and leaves the family entry where it is.
+func TestUpdateDesignLeavesTheFamilyEntry(t *testing.T) {
+	r := rootRepo(t, "1.1.0")
+	d := designRepo(t)
+	design := d.Src() + "@design-v1#brand/DESIGN.md"
+	load, path := memberProject(t, r.Src())
+	cfg := load().ConfigPath
+	writeFile(t, cfg, strings.Replace(string(read(t, cfg)), "\n\n[family]", "\ndesign = \""+design+"\"\n\n[family]", 1))
+	cache := t.TempDir()
+	if _, err := Lock(load(), versionOptions(path, Write, "1.1.0", cache)); err != nil {
+		t.Fatal(err)
+	}
+	pinned := r.Head()
+	wantFollows(t, path, "1.1.0", pinned)
+
+	// The root moves on and the copy is edited, but only design is updated.
+	r.Commit(t, map[string]string{"docyard.lock": rootLock("1.2.0")})
+	editLock(t, path, func(f *lock.File) { f.Docyard = "0.9.0" })
+	if _, err := Update(load(), []string{"design"}, versionOptions(path, Write, "1.1.0", cache)); err != nil {
+		t.Fatal(err)
+	}
+	wantFollows(t, path, "1.1.0", pinned)
 }
 
 func writeFile(t *testing.T, path, body string) {

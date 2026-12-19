@@ -245,7 +245,9 @@ func (r *resolver) checkCopy(t target, f *lock.File, w lock.Want) error {
 	fix := "run docyard lock"
 	if dir, ok := r.o.Sources["family"]; ok {
 		theirs = "the lock in --source family=" + dir
-		fix = "push it and run docyard update family, or leave out --source family"
+		// In the Nix build the directory is the pinned commit, so a copy that
+		// differs from it is the member's: docyard lock repairs that.
+		fix = "run docyard lock, or push it and run docyard update family, or leave out --source family"
 	}
 	ours, names := "Docyard "+f.Docyard, root.Docyard
 	if ours == "Docyard " {
@@ -304,7 +306,7 @@ func (r *resolver) apply(p *config.Project, f *lock.File, want map[string]lock.W
 				return nil, fmt.Errorf("%s: %s: %w", key, where(role, e, dir), err)
 			}
 			if keys, err = family.Inherit(p, root); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("%s: %s: %w", key, where(role, e, dir), err)
 			}
 			keys = append(keys, takenFromFamily...)
 		case "design":

@@ -329,11 +329,14 @@ func locked(r target, o Options, want map[string]lock.Want, trees *resolver) (*R
 }
 
 // markerProblem describes a docyardFollows that does not fit the project:
-// "missing" on a member, "no longer used" on any other site, else "".
+// "missing" on a member without one, the value found when it is another
+// than "family", "no longer used" on any other site, else "".
 func markerProblem(f *lock.File, member bool) string {
 	switch {
-	case member && f.DocyardFollows != "family":
+	case member && f.DocyardFollows == "":
 		return "missing"
+	case member && f.DocyardFollows != "family":
+		return fmt.Sprintf("found %q, want %q", f.DocyardFollows, "family")
 	case !member && f.DocyardFollows != "":
 		return lock.NoLongerUsed
 	}

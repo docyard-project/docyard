@@ -831,3 +831,54 @@ func TestReadRootChecksTheExtraCSSTheThemeReads(t *testing.T) {
 		})
 	}
 }
+
+// An error names the file within the root's repository, and no path on
+// this machine, since the tree is in a cache.
+func TestReadRootErrorsNameTheFileWithinTheRoot(t *testing.T) {
+	for _, sub := range []string{"", "site"} {
+		name := "docyard.toml"
+		if sub != "" {
+			name = sub + "/docyard.toml"
+		}
+		t.Run("#"+sub, func(t *testing.T) {
+			body := strings.Replace(rootSite+rootFamily, "mark = \"P8N\"", "mark = \"P8N\"\ncolour = \"red\"", 1)
+			top := tree(t, map[string]string{name: body})
+			_, err := family.ReadRoot(top, sub)
+			wantError(t, err, name+": unknown keys: family.bar.colour")
+			if strings.Contains(err.Error(), top) {
+				t.Errorf("error %q names the tree %s", err, top)
+			}
+
+			top = tree(t, map[string]string{"README.md": "x"})
+			_, err = family.ReadRoot(top, "")
+			wantError(t, err, "no docyard.toml in the root's directory")
+			if strings.Contains(err.Error(), top) {
+				t.Errorf("error %q names the tree %s", err, top)
+			}
+		})
+	}
+
+	both := tree(t, map[string]string{"docyard.toml": rootSite + rootFamily, ".docyard.toml": rootSite + rootFamily})
+	_, err := family.ReadRoot(both, "")
+	wantError(t, err, "the root's directory has both docyard.toml and .docyard.toml; keep one")
+}
+
+// The root's lock is named, with the fix that fits, and not placed in a
+// path of the cache: a newer format needs a newer Docyard, and so may a
+// field this one does not know.
+func TestReadLockErrorsNameTheFixAndNoPath(t *testing.T) {
+	for _, c := range []struct{ name, body, want string }{
+		{"newer format", `{"lockVersion": 2, "sources": {}}`,
+			"docyard.lock: lockVersion 2 is not supported; this Docyard reads 1; upgrade Docyard to read it"},
+		{"unknown field", `{"lockVersion": 1, "sources": {}, "future": 1}`,
+			`docyard.lock: json: unknown field "future"; upgrade Docyard to read it, or repair the file in the root and push it`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			top := tree(t, map[string]string{"docyard.lock": c.body})
+			_, err := family.ReadLock(top, "")
+			if err == nil || err.Error() != c.want {
+				t.Errorf("error %v, want %q", err, c.want)
+			}
+		})
+	}
+}

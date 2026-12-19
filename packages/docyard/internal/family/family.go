@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -79,11 +80,14 @@ func ReadRoot(top, sub string) (*Root, error) {
 	}
 	file, err := config.FileIn(dir)
 	if err != nil {
-		return nil, err
+		// The message names the directory, which is in a cache.
+		return nil, errors.New(strings.ReplaceAll(err.Error(), dir, "the root's directory"))
 	}
 	if file == "" {
-		return nil, fmt.Errorf("no %s in %s", config.Filenames[0], dir)
+		return nil, fmt.Errorf("no %s in the root's directory", config.Filenames[0])
 	}
+	// Errors name the file within the root, not its place on this machine.
+	name := path.Join(sub, filepath.Base(file))
 	// A linked file would read another tree's configuration.
 	if err := keepInside(top, sub, file); err != nil {
 		return nil, err
@@ -93,7 +97,7 @@ func ReadRoot(top, sub string) (*Root, error) {
 	raw.Site.Title = config.DefaultTitle
 	meta, err := toml.DecodeFile(file, &raw)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	var unknown []string
 	for _, k := range meta.Undecoded() {
@@ -103,19 +107,19 @@ func ReadRoot(top, sub string) (*Root, error) {
 	}
 	if len(unknown) > 0 {
 		sort.Strings(unknown)
-		return nil, fmt.Errorf("%s: unknown keys: %s", file, strings.Join(unknown, ", "))
+		return nil, fmt.Errorf("%s: unknown keys: %s", name, strings.Join(unknown, ", "))
 	}
 
 	f := raw.Family
 	switch {
 	case f.IsMember():
-		return nil, fmt.Errorf("%s: the root names a root of its own (family.root); families do not nest", file)
+		return nil, fmt.Errorf("%s: the root names a root of its own (family.root); families do not nest", name)
 	case f == nil || len(f.Sites) == 0:
-		return nil, fmt.Errorf("%s: the root lists no [[family.sites]], so it has no members", file)
+		return nil, fmt.Errorf("%s: the root lists no [[family.sites]], so it has no members", name)
 	}
 	c := &config.Config{Site: config.Site{URL: raw.Site.URL, Design: raw.Site.Design}, Family: f}
 	if err := c.ValidateFamily(); err != nil {
-		return nil, fmt.Errorf("%s:\n%w", file, err)
+		return nil, fmt.Errorf("%s:\n%w", name, err)
 	}
 
 	r := &Root{
@@ -134,11 +138,11 @@ func ReadRoot(top, sub string) (*Root, error) {
 		Family:        *f,
 	}
 	if err := r.checkFiles(top); err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if r.Cookies != nil {
 		if err := r.Cookies.Validate(); err != nil {
-			return nil, fmt.Errorf("%s:\n%w", file, err)
+			return nil, fmt.Errorf("%s:\n%w", name, err)
 		}
 	}
 
@@ -207,10 +211,28 @@ func readLock(top, sub, dir string) (*lock.File, error) {
 		return nil, err
 	}
 	f, err := lock.Read(path)
-	if errors.Is(err, fs.ErrNotExist) {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil
+	case err != nil:
+		return nil, lockError(path, err)
 	}
-	return f, err
+	return f, nil
+}
+
+// lockError describes a root's lock that exists but cannot be read, with
+// its name and no path, since the path is in a cache, and with the fix
+// that fits: the root's lock may come from a newer Docyard than this one.
+func lockError(path string, err error) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return fmt.Errorf("%s cannot be read: %s", lock.FileName, pathErr.Err)
+	}
+	msg := lock.FileName + ": " + strings.TrimPrefix(err.Error(), path+": ")
+	if errors.Is(err, lock.ErrNewerFormat) {
+		return fmt.Errorf("%s; upgrade Docyard to read it", msg)
+	}
+	return fmt.Errorf("%s; upgrade Docyard to read it, or repair the file in the root and push it", msg)
 }
 
 // checkFiles fails when the root's design, the extra.css beside it, or the
