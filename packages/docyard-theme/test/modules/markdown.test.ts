@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createHooks } from "hookable";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pythonLikeFile } from "../fixtures/apiFiles";
 
@@ -227,6 +228,69 @@ describe("the Markdown module", () => {
     expect(() => setup({ llms: { domain: "x" } })).toThrow(
       "[docyard:theme] the llms option is not used: the theme writes llms.txt from site.title and site.description; remove the llms block from nuxt.config",
     );
+  });
+
+  describe("Markdown that fails to prerender", () => {
+    // Nitro as the module sees it in `nitro:init`, with real hooks, and the
+    // routes the prerenderer reports.
+    function prerender(baseURL = "/") {
+      const { run } = setup();
+      const nitro = { hooks: createHooks(), options: { baseURL } };
+      run("nitro:init", nitro);
+      const route = (fields: Record<string, unknown>) =>
+        nitro.hooks.callHook("prerender:route", fields as never);
+      const done = () => nitro.hooks.callHook("prerender:done", {} as never);
+      return { route, done };
+    }
+
+    const failed = (route: string, contents: string, type = "text/plain") => ({
+      route,
+      fileName: route,
+      contentType: `${type}; charset=utf-8`,
+      contents,
+      error: { statusCode: 500, message: "[500] Server Error" },
+    });
+
+    it("fails the build, naming each page and the cause", async () => {
+      const { route, done } = prerender("/docs/");
+      await route(
+        failed(
+          "/docs/guide.md",
+          "the Markdown of /guide cannot be written: unexpected node\n",
+        ),
+      );
+      await route(
+        failed("/docs/llms-full.txt", "<html>error</html>", "text/html"),
+      );
+      await route({
+        route: "/docs/ok.md",
+        fileName: "ok.md",
+        contents: "# Ok",
+      });
+      const error = await done().then(
+        () => null,
+        (err: Error) => err,
+      );
+      expect(error?.message).toBe(
+        [
+          "[docyard:theme] the Markdown of 2 pages could not be written:",
+          "  /guide.md: the Markdown of /guide cannot be written: unexpected node",
+          "  /llms-full.txt: [500] Server Error",
+        ].join("\n"),
+      );
+    });
+
+    // A link to a Markdown file the site does not have is a dead link, not
+    // a page whose Markdown failed.
+    it("passes a missing Markdown address and a failing HTML page", async () => {
+      const { route, done } = prerender();
+      await route({
+        route: "/notes.md",
+        error: { statusCode: 404, message: "[404] Not Found" },
+      });
+      await route(failed("/guide", "<html>error</html>", "text/html"));
+      await expect(done()).resolves.toBeUndefined();
+    });
   });
 
   describe("page keys", () => {

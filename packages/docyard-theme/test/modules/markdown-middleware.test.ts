@@ -8,6 +8,12 @@ const state = vi.hoisted(() => ({
   queryError: null as Error | null,
   contextError: null as Error | null,
   convertError: null as Error | null,
+  // Whether the request comes from the prerenderer.
+  prerendering: false,
+}));
+
+vi.mock("../../modules/runtime/server/markdown/prerendering", () => ({
+  prerendering: () => state.prerendering,
 }));
 
 vi.mock("../../nitro/markdown/page", () => ({
@@ -36,10 +42,20 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
     return {};
   },
   loadApiIndex: async () => null,
+  loadLlmsListing: async () => ({
+    site: { settings: { origin: "" }, base: "/", link: (href: string) => href },
+    pages: [
+      { path: "/a", title: "A", body: { type: "minimark", value: [] } },
+      { path: "/guide", title: "Guide", body: { type: "minimark", value: [] } },
+    ],
+    apis: [],
+  }),
 }));
 
 const { default: middleware } =
   await import("../../modules/runtime/server/markdown/middleware");
+const { default: llmsFull } =
+  await import("../../modules/runtime/server/markdown/llms-full-txt");
 
 // A stand-in for the h3 event of a GET request, recording the response's
 // status and headers.
@@ -71,6 +87,7 @@ beforeEach(() => {
   state.queryError = null;
   state.contextError = null;
   state.convertError = null;
+  state.prerendering = false;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -142,12 +159,47 @@ describe("Markdown middleware", () => {
   });
 
   // Only reading the site's data is caught: a page that cannot be converted
-  // is a server error, not a missing page.
-  it("lets a failing conversion through", async () => {
+  // is a server error, not a missing page, which a server answers as it
+  // answers any other.
+  it("lets a failing conversion through on a server", async () => {
     state.target = { kind: "content", path: "/guide" };
     state.convertError = new Error("unexpected node");
     const { event } = request("/guide.md");
     await expect(handle(event)).rejects.toThrow("unexpected node");
+  });
+
+  // The prerenderer reads the cause from the answer, and the build fails
+  // naming the page and the cause (see modules/markdown.ts).
+  it("answers a failing conversion with its cause while prerendering", async () => {
+    state.prerendering = true;
+    state.target = { kind: "content", path: "/guide" };
+    state.convertError = new Error("unexpected node");
+    const { event, res, headers } = request("/guide.md");
+    const body = await handle(event);
+    expect(res.statusCode).toBe(500);
+    expect(headers["content-type"]).toMatch(/^text\/plain/);
+    expect(body).toBe(
+      "the Markdown of /guide cannot be written: unexpected node\n",
+    );
+  });
+
+  it("answers a failing page of llms-full.txt with its cause while prerendering", async () => {
+    state.prerendering = true;
+    state.convertError = new Error("unexpected node");
+    const { event, res } = request("/llms-full.txt");
+    const body = await (llmsFull as unknown as (e: unknown) => unknown)(event);
+    expect(res.statusCode).toBe(500);
+    expect(body).toBe(
+      "the Markdown of /a cannot be written: unexpected node\n",
+    );
+  });
+
+  it("lets a failing page of llms-full.txt through on a server", async () => {
+    state.convertError = new Error("unexpected node");
+    const { event } = request("/llms-full.txt");
+    await expect(
+      (llmsFull as unknown as (e: unknown) => Promise<unknown>)(event),
+    ).rejects.toThrow("unexpected node");
   });
 
   it("passes a request that is no Markdown address through", async () => {

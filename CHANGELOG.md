@@ -37,6 +37,11 @@ and uses its section as the GitHub release notes.
   archived versions, and every API reference page.
   Each page links it with `<link rel="alternate" type="text/markdown">`.
   Links between pages point to the linked page's `.md` address when it has one.
+  A build in which a page's Markdown cannot be written fails,
+  naming the page and the cause.
+  Template data of another shape than the template reads,
+  such as a `team` that is not a list,
+  is left out of the Markdown, as the HTML page leaves it out.
 - A row of page actions ("Copy page", "View as Markdown", "Copy link")
   at the bottom of each page.
 - `site.markdown_pages`, `site.llms`, and `site.page_actions` (all on by default)

@@ -230,6 +230,77 @@ describe("pageToMarkdown", () => {
     ]);
   });
 
+  // The templates show nothing, or what they can, for template data of
+  // another shape; the Markdown leaves such data out rather than failing.
+  it("writes pages whose template data has another shape", () => {
+    const shapes: [string, Record<string, unknown>][] = [
+      [
+        "/about",
+        {
+          hero: { lead: "Lead", links: "x", specs: "x" },
+          team: "x",
+          timeline: "x",
+        },
+      ],
+      ["/about", { hero: "x", team: { name: "Ada" }, timeline: [null, 3] }],
+      [
+        "/about",
+        {
+          team: [null, "Ada", { name: "Grace", links: "x" }, { links: [1] }],
+          timeline: [{ title: 5 }, { date: "2024" }],
+        },
+      ],
+      ["/contact", { contact: "x" }],
+      ["/contact", { contact: { links: "x", email: 5 } }],
+      ["/contact", { contact: { links: [null, "x", { to: 5 }] } }],
+      [
+        "/",
+        {
+          hero: { links: "x", specs: "x", terminal: 5, badge: { to: "/b" } },
+          features: "x",
+        },
+      ],
+      ["/", { hero: "x", features: [null, "x", { name: 5 }] }],
+      ["/", { hero: { image: "x", badge: 5, eyebrow: 5, lead: [] } }],
+      ["/papers/p", { type: "paper", paper: { authors: "x", links: "x" } }],
+      [
+        "/papers/p",
+        {
+          type: "paper",
+          paper: {
+            title: 5,
+            authors: [null, "Ada", { name: 5 }],
+            links: [null],
+            citation: { bibtex: 5 },
+            abstract: ["x"],
+          },
+        },
+      ],
+      ["/papers/p", { type: "paper", paper: { citation: "x" } }],
+      ["/blog/p", { type: "blog-post", author: 5, date: 5, tags: "x" }],
+    ];
+    for (const [path, meta] of shapes) {
+      const out = pageToMarkdown(stored(path, OTHER, { meta }), context());
+      expect(out, JSON.stringify(meta)).toContain("Other");
+      expect(out, JSON.stringify(meta)).not.toContain("undefined");
+      expect(out, JSON.stringify(meta)).not.toContain("[object Object]");
+    }
+  });
+
+  it("keeps the template data of the expected shape beside data of another", () => {
+    const out = pageToMarkdown(
+      stored("/about", OTHER, {
+        meta: {
+          team: [null, { name: "Ada", role: "Lead" }],
+          timeline: ["x", { date: "2024", title: "Start" }],
+        },
+      }),
+      context(),
+    );
+    expect(out).toContain("- Ada, Lead");
+    expect(out).toContain("- 2024: Start.");
+  });
+
   it("follows the page type set in front matter and in the app config", () => {
     const legal = { meta: { lastUpdated: "2026-03-01" } };
     expect(

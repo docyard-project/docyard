@@ -8,7 +8,10 @@ import {
   lineList,
   link,
   paragraph,
+  record,
+  records,
   text,
+  textOf,
   type FlowContent,
   type LinkFn,
 } from "./handlers";
@@ -18,13 +21,6 @@ export interface ListingEntry {
   title: string;
   description?: string;
   meta?: Record<string, unknown>;
-}
-
-interface PaperData {
-  title?: string;
-  authors?: { name: string }[];
-  venue?: string;
-  date?: string;
 }
 
 // "- [title](link): date. description" for each post, newest first.
@@ -51,22 +47,26 @@ export function papersListing(
   papers: readonly ListingEntry[],
   linkFn: LinkFn,
 ): string {
-  const lines = newestFirst(papers, (entry) => paperOf(entry)?.date).map(
-    (entry): PhrasingContent[] => {
-      const paper = paperOf(entry);
-      const line: PhrasingContent[] = [
-        link(linkFn(entry.path), paper?.title ?? entry.title),
-      ];
-      const authors = (paper?.authors ?? []).map((a) => a.name).join(", ");
-      const where = [paper?.venue, paper?.date].filter(Boolean).join(", ");
-      const rest = [authors, where]
-        .filter(Boolean)
-        .map((part) => `${part}.`)
-        .join(" ");
-      if (rest) line.push(text(`: ${rest}`));
-      return line;
-    },
-  );
+  const lines = newestFirst(papers, (entry) =>
+    textOf(paperOf(entry)?.date),
+  ).map((entry): PhrasingContent[] => {
+    const paper = paperOf(entry);
+    const line: PhrasingContent[] = [
+      link(linkFn(entry.path), textOf(paper?.title) ?? entry.title),
+    ];
+    const authors = records(paper?.authors)
+      .flatMap((a) => textOf(a.name) || [])
+      .join(", ");
+    const where = [textOf(paper?.venue), textOf(paper?.date)]
+      .filter(Boolean)
+      .join(", ");
+    const rest = [authors, where]
+      .filter(Boolean)
+      .map((part) => `${part}.`)
+      .join(" ");
+    if (rest) line.push(text(`: ${rest}`));
+    return line;
+  });
   return listing("Papers", lines, "No papers yet.");
 }
 
@@ -75,9 +75,10 @@ function dateOf(entry: ListingEntry): string | undefined {
   return typeof date === "string" ? date : undefined;
 }
 
-function paperOf(entry: ListingEntry): PaperData | undefined {
-  const paper = entry.meta?.paper;
-  return paper && typeof paper === "object" ? (paper as PaperData) : undefined;
+// The paper data of an entry, read where it has the shape the HTML reads
+// (see the template data in handlers.ts).
+function paperOf(entry: ListingEntry) {
+  return record(entry.meta?.paper);
 }
 
 function listing(

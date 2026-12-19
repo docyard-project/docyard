@@ -211,49 +211,50 @@ export function alert(
 
 // --- Template data, shared with the page templates ---------------------------
 
-export interface HeroLink {
-  label?: string;
-  to?: string;
-  href?: string;
+// Template data is what a page wrote, in its front matter or in a block's
+// props, so any part of it can have another shape than the template reads.
+// The template then shows what it can; the Markdown keeps the parts of the
+// expected shape and leaves out the rest.
+export type Fields = Record<string, unknown>;
+
+// `value` when it is an object (not an array).
+export function record(value: unknown): Fields | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Fields)
+    : undefined;
 }
 
-export interface HeroData {
-  title?: string;
-  eyebrow?: string;
-  lead?: string;
-  badge?: string | { label: string; to?: string };
-  specs?: string[];
-  links?: HeroLink[];
-  terminal?: string;
-  image?: { src: string; alt?: string };
+// The objects among the items of `value`; none when it is not an array.
+export function records(value: unknown): Fields[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => {
+        const fields = record(item);
+        return fields ? [fields] : [];
+      })
+    : [];
 }
 
-export interface TeamMember {
-  name: string;
-  role?: string;
-  links?: { icon?: string; href: string }[];
+// `value` as text: a string, or a number as a template shows it.
+export function textOf(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return undefined;
 }
 
-export interface Milestone {
-  date: string;
-  title: string;
-  description?: string;
-}
-
-export interface Contact {
-  email?: string;
-  address?: string;
-  hours?: string;
-  links?: HeroLink[];
+// The text items of `value`; none when it is not an array.
+function textItems(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => textOf(item) ?? [])
+    : [];
 }
 
 // "- [label](address)" for each link with an address.
-export function linkList(links: readonly HeroLink[], linkFn: LinkFn): List[] {
+export function linkList(links: unknown, linkFn: LinkFn): List[] {
   return lineList(
-    links.flatMap((item) => {
-      const url = item.to ?? item.href;
+    records(links).flatMap((item) => {
+      const url = textOf(item.to) ?? textOf(item.href);
       if (!url) return [];
-      return [[link(linkFn(url), item.label ?? url)]];
+      return [[link(linkFn(url), textOf(item.label) ?? url)]];
     }),
   );
 }
@@ -261,71 +262,72 @@ export function linkList(links: readonly HeroLink[], linkFn: LinkFn): List[] {
 // A hero: its title as a heading (when given), eyebrow, badge, lead,
 // links as a list, specs, the terminal text in a fence, and the image.
 export function heroNodes(
-  hero: HeroData,
+  hero: Fields,
   linkFn: LinkFn,
   depth: Heading["depth"] = 2,
 ): FlowContent[] {
   const out: FlowContent[] = [];
-  if (hero.title)
-    out.push({ type: "heading", depth, children: [text(hero.title)] });
-  if (hero.eyebrow) out.push(paragraph(hero.eyebrow));
-  if (hero.badge) {
-    const badge =
-      typeof hero.badge === "string" ? { label: hero.badge } : hero.badge;
-    out.push(
-      paragraph(badge.to ? [link(linkFn(badge.to), badge.label)] : badge.label),
-    );
+  const title = textOf(hero.title);
+  if (title) out.push({ type: "heading", depth, children: [text(title)] });
+  const eyebrow = textOf(hero.eyebrow);
+  if (eyebrow) out.push(paragraph(eyebrow));
+  const badge =
+    typeof hero.badge === "string" ? { label: hero.badge } : record(hero.badge);
+  const label = textOf(badge?.label);
+  if (label) {
+    const to = textOf(badge?.to);
+    out.push(paragraph(to ? [link(linkFn(to), label)] : label));
   }
-  if (hero.lead) out.push(paragraph(hero.lead));
-  out.push(...linkList(hero.links ?? [], linkFn));
-  if (hero.specs?.length) out.push(paragraph(hero.specs.join(" · ")));
-  if (hero.terminal?.trim()) out.push(fence(hero.terminal, "text"));
-  if (hero.image?.src) {
+  const lead = textOf(hero.lead);
+  if (lead) out.push(paragraph(lead));
+  out.push(...linkList(hero.links, linkFn));
+  const specs = textItems(hero.specs);
+  if (specs.length) out.push(paragraph(specs.join(" · ")));
+  const terminal = textOf(hero.terminal);
+  if (terminal?.trim()) out.push(fence(terminal, "text"));
+  const image = record(hero.image);
+  const src = textOf(image?.src);
+  if (src) {
     out.push(
       paragraph([
-        {
-          type: "image",
-          url: linkFn(hero.image.src),
-          alt: hero.image.alt ?? "",
-        },
+        { type: "image", url: linkFn(src), alt: textOf(image?.alt) ?? "" },
       ]),
     );
   }
   return out;
 }
 
-// "- Name, Role (<link>, <link>)" for each member.
-export function teamList(
-  members: readonly TeamMember[],
-  linkFn: LinkFn,
-): List[] {
+// "- Name, Role (<link>, <link>)" for each member with a name.
+export function teamList(members: unknown, linkFn: LinkFn): List[] {
   return lineList(
-    members.map((member) => {
-      const line: PhrasingContent[] = [
-        text(member.role ? `${member.name}, ${member.role}` : member.name),
-      ];
-      const links = (member.links ?? []).filter((l) => l.href);
-      if (links.length > 0) {
+    records(members).flatMap((member) => {
+      const name = textOf(member.name);
+      if (!name) return [];
+      const role = textOf(member.role);
+      const line: PhrasingContent[] = [text(role ? `${name}, ${role}` : name)];
+      const hrefs = records(member.links).flatMap((l) => textOf(l.href) || []);
+      if (hrefs.length > 0) {
         line.push(text(" ("));
-        links.forEach((l, i) => {
+        hrefs.forEach((href, i) => {
           if (i > 0) line.push(text(", "));
-          line.push(link(linkFn(l.href), l.href));
+          line.push(link(linkFn(href), href));
         });
         line.push(text(")"));
       }
-      return line;
+      return [line];
     }),
   );
 }
 
 // "- Date: Title. Description" for each milestone.
-export function timelineList(milestones: readonly Milestone[]): List[] {
+export function timelineList(milestones: unknown): List[] {
   return lineList(
-    milestones.map((m) => {
-      const title = /[.!?]$/.test(m.title) ? m.title : `${m.title}.`;
-      return [
-        text([`${m.date}: ${title}`, m.description].filter(Boolean).join(" ")),
-      ];
+    records(milestones).flatMap((m) => {
+      const name = textOf(m.title);
+      const title = name && !/[.!?]$/.test(name) ? `${name}.` : name;
+      const head = [textOf(m.date), title].filter(Boolean).join(": ");
+      const line = [head, textOf(m.description)].filter(Boolean).join(" ");
+      return line ? [[text(line)]] : [];
     }),
   );
 }
@@ -351,39 +353,37 @@ export function blogCardLine(
   return line;
 }
 
-// A "Cite us" citation: BibTeX as written, or built from its fields.
-export interface CitationData {
-  bibtex?: string;
-  structured?: Omit<BibEntry, "type"> & { type?: string };
-}
-
-// The citation of a "Cite us" block in a `bibtex` fence.
-export function citationFence(citation: CitationData): Code | undefined {
-  if (citation.bibtex) return fence(citation.bibtex.trim(), "bibtex");
-  if (citation.structured) {
+// The citation of a "Cite us" block in a `bibtex` fence: its BibTeX as
+// written, or built from its `structured` fields.
+export function citationFence(citation: unknown): Code | undefined {
+  const fields = record(citation);
+  if (typeof fields?.bibtex === "string" && fields.bibtex.trim()) {
+    return fence(fields.bibtex.trim(), "bibtex");
+  }
+  const structured = record(fields?.structured);
+  if (structured) {
     const entry = {
-      ...citation.structured,
-      type: citation.structured.type ?? "misc",
-    };
+      ...structured,
+      type: textOf(structured.type) ?? "misc",
+    } as unknown as BibEntry;
     return fence(toBibtex(entry), "bibtex");
   }
   return undefined;
 }
 
 // "- Email: <address>", "- Address: …", "- Hours: …", then one item per link.
-export function contactList(contact: Contact, linkFn: LinkFn): List[] {
+export function contactList(contact: unknown, linkFn: LinkFn): List[] {
+  const fields = record(contact) ?? {};
   const lines: PhrasingContent[][] = [];
-  if (contact.email) {
-    lines.push([
-      text("Email: "),
-      link(`mailto:${contact.email}`, contact.email),
-    ]);
-  }
-  if (contact.address) lines.push([text(`Address: ${contact.address}`)]);
-  if (contact.hours) lines.push([text(`Hours: ${contact.hours}`)]);
-  for (const item of contact.links ?? []) {
-    const url = item.to ?? item.href;
-    if (url) lines.push([link(linkFn(url), item.label ?? url)]);
+  const email = textOf(fields.email);
+  if (email) lines.push([text("Email: "), link(`mailto:${email}`, email)]);
+  const address = textOf(fields.address);
+  if (address) lines.push([text(`Address: ${address}`)]);
+  const hours = textOf(fields.hours);
+  if (hours) lines.push([text(`Hours: ${hours}`)]);
+  for (const item of records(fields.links)) {
+    const url = textOf(item.to) ?? textOf(item.href);
+    if (url) lines.push([link(linkFn(url), textOf(item.label) ?? url)]);
   }
   return lineList(lines);
 }
@@ -882,18 +882,15 @@ export function markdownHandlers(
     },
 
     "docyard-team-grid"(_state, node) {
-      return teamList(
-        objectProp<TeamMember[]>(node, "members") ?? [],
-        ctx.link,
-      );
+      return teamList(objectProp(node, "members"), ctx.link);
     },
 
     "docyard-timeline"(_state, node) {
-      return timelineList(objectProp<Milestone[]>(node, "milestones") ?? []);
+      return timelineList(objectProp(node, "milestones"));
     },
 
     "docyard-contact-card"(_state, node) {
-      return contactList(objectProp<Contact>(node, "contact") ?? {}, ctx.link);
+      return contactList(objectProp(node, "contact"), ctx.link);
     },
 
     "docyard-blog-card"(_state, node) {
@@ -1032,7 +1029,7 @@ export function markdownHandlers(
     },
 
     "docyard-cite-us"(_state, node) {
-      return citationFence(objectProp<CitationData>(node, "citation") ?? {});
+      return citationFence(objectProp(node, "citation"));
     },
   };
 

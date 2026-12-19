@@ -17,6 +17,7 @@ import {
 } from "../../../../nitro/markdown/address";
 import { apiPageToMarkdown } from "../../../../nitro/markdown/api";
 import { bodyToMarkdown } from "../../../../nitro/markdown/content";
+import { markdownFailureText } from "../../../../nitro/markdown/failures";
 import {
   blogListing,
   papersListing,
@@ -35,6 +36,7 @@ import {
   loadPage,
   type MarkdownSite,
 } from "./data";
+import { prerendering } from "./prerendering";
 
 // Answers a request for a page's address plus ".md" with the page as
 // Markdown (see nitro/markdown/route.ts for which pages have it). A file of
@@ -61,7 +63,22 @@ export default defineEventHandler(async (event) => {
     return "";
   }
   const target = pagePath === null ? null : site.pages.markdownOf(pagePath);
-  const page = target ? await render(event, site, target) : null;
+  let page: Rendered | null;
+  try {
+    page = target ? await render(event, site, target) : null;
+  } catch (err) {
+    // A server answers it as any other error. The prerenderer gets the page
+    // and the cause in plain text, and the build fails naming them
+    // (modules/markdown.ts).
+    if (!prerendering()) throw err;
+    console.error(
+      `[docyard] the Markdown of ${pagePath} cannot be written:`,
+      err,
+    );
+    setResponseStatus(event, 500);
+    setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
+    return markdownFailureText(pagePath ?? path, err);
+  }
   if (!page) {
     setResponseStatus(event, 404);
     setResponseHeader(event, "content-type", "text/plain; charset=utf-8");

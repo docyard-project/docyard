@@ -8,6 +8,11 @@ import {
 } from "@nuxt/kit";
 import { planApis } from "../app/utils/apiFile";
 import { markdownClashes } from "../nitro/markdown/clashes";
+import {
+  failedMarkdown,
+  markdownFailuresMessage,
+  type PrerenderedRoute,
+} from "../nitro/markdown/failures";
 import { llmsApis, llmsFiles, llmsPages } from "../nitro/markdown/llms";
 import {
   flatFrontmatter,
@@ -65,6 +70,24 @@ export default defineNuxtModule({
     addServerHandler({
       middleware: true,
       handler: resolve("./runtime/server/markdown/middleware"),
+    });
+
+    // Markdown that fails to prerender fails the build, naming each page and
+    // the cause, rather than publishing pages whose alternate link and page
+    // actions lead nowhere. nitro:init and the prerender hooks are Nitro
+    // hooks Nuxt forwards; their types are omitted from NuxtHooks.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (nuxt.hook as (...args: any[]) => any)("nitro:init", (nitro: any) => {
+      const failures = new Map<string, string>();
+      nitro.hooks.hook("prerender:route", (route: PrerenderedRoute) => {
+        const failed = failedMarkdown(route, nitro.options.baseURL);
+        if (failed) failures.set(failed.path, failed.cause);
+      });
+      nitro.hooks.hook("prerender:done", () => {
+        if (failures.size > 0) {
+          throw new Error(markdownFailuresMessage(failures));
+        }
+      });
     });
 
     // A page key that is not a boolean fails the build. Nuxt Content leaves a

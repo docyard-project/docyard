@@ -585,6 +585,28 @@ describe("bodyToMarkdown", () => {
     expect(md(INPUTS.citeUsStructured)).toContain("```bibtex\n@misc{doe2026,");
   });
 
+  // A block's props as a page writes them, of another shape than the
+  // component reads: the Markdown leaves them out rather than failing.
+  it("writes template blocks whose props have another shape", () => {
+    const blocks: MinimarkChild[] = [
+      ["docyard-team-grid", { ":members": '{"name":"Ada"}' }],
+      ["docyard-team-grid", { ":members": '[null,"Ada",{"links":"x"}]' }],
+      ["docyard-timeline", { ":milestones": '{"title":"Start"}' }],
+      ["docyard-timeline", { ":milestones": "[null,3]" }],
+      ["docyard-contact-card", { ":contact": '{"links":"x"}' }],
+      ["docyard-contact-card", { ":contact": '{"links":{"to":"/x"}}' }],
+      ["docyard-hero", { ":links": '{"to":"/x"}', ":specs": '{"a":1}' }],
+      ["docyard-hero", { ":image": "[1]", ":badge": '{"to":"/b"}' }],
+      ["docyard-cite-us", { ":citation": '{"bibtex":5}' }],
+    ];
+    for (const block of blocks) {
+      const out = md([block, ["p", {}, "After"]]);
+      expect(out, JSON.stringify(block)).toContain("After");
+      expect(out, JSON.stringify(block)).not.toContain("undefined");
+      expect(out, JSON.stringify(block)).not.toContain("[object Object]");
+    }
+  });
+
   it("keeps the children of unknown elements", () => {
     expect(md(INPUTS.eyebrow)).toBe("Label\n");
     expect(md(INPUTS.eyebrowLabel)).toBe("Label\n");

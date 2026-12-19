@@ -16,17 +16,15 @@ import {
   link,
   linkList,
   paragraph,
+  record,
+  records,
   strong,
   teamList,
   text,
+  textOf,
   timelineList,
-  type CitationData,
-  type Contact,
+  type Fields,
   type FlowContent,
-  type HeroData,
-  type HeroLink,
-  type Milestone,
-  type TeamMember,
 } from "./handlers";
 import { flatFrontmatter } from "./settings";
 
@@ -57,20 +55,6 @@ export interface PageContext extends ConvertContext {
   archived: { slug: string; latestPath: string } | null;
 }
 
-interface Paper {
-  title?: string;
-  authors?: { name: string }[];
-  venue?: string;
-  date?: string;
-  abstract?: string;
-  links?: HeroLink[];
-  citation?: CitationData;
-}
-
-interface LandingHero extends HeroData {
-  variant?: string;
-}
-
 // What a template writes: the title, the quote under it, and the nodes
 // between the archived line and the body. Every template shows its data
 // before the body.
@@ -96,7 +80,9 @@ export function pageToMarkdown(page: StoredPage, ctx: PageContext): string {
   );
   const body = bodyToMdast(page.body?.value ?? [], ctx)
     .children as FlowContent[];
-  const paper = fm.paper as Paper | undefined;
+  // A paper template shows for any `paper`, as on the HTML page; its fields
+  // are read where they have the shape the template reads.
+  const paper = fm.paper ? (record(fm.paper) ?? {}) : undefined;
 
   // A notebook's first cell holds its title, as on the HTML page.
   if (page.path !== "/" && !isTemplated(type, paper) && fm.notebook === true) {
@@ -120,7 +106,7 @@ export function pageToMarkdown(page: StoredPage, ctx: PageContext): string {
 
 // The page types with a template of their own; any other page is a docs
 // page, as is a paper without `paper` data.
-function isTemplated(type: PageType, paper: Paper | undefined): boolean {
+function isTemplated(type: PageType, paper: Fields | undefined): boolean {
   if (type === "paper") return Boolean(paper);
   return ["blog-post", "legal", "contact", "about"].includes(type);
 }
@@ -129,7 +115,7 @@ function typed(
   type: PageType,
   title: string,
   fm: Record<string, unknown>,
-  paper: Paper | undefined,
+  paper: Fields | undefined,
   description: string | undefined,
   ctx: PageContext,
 ): Template {
@@ -150,20 +136,16 @@ function typed(
       };
     case "about": {
       // The header (lead and links), the team, and the history.
-      const hero = (fm.hero ?? {}) as HeroData;
-      const team = (fm.team ?? []) as TeamMember[];
-      const timeline = (fm.timeline ?? []) as Milestone[];
+      const hero = record(fm.hero) ?? {};
+      const team = teamList(fm.team, ctx.link);
+      const timeline = timelineList(fm.timeline);
       return {
         title,
-        quote: hero.lead ?? description,
+        quote: textOf(hero.lead) ?? description,
         before: [
-          ...linkList(hero.links ?? [], ctx.link),
-          ...(team.length > 0
-            ? [heading2("Team"), ...teamList(team, ctx.link)]
-            : []),
-          ...(timeline.length > 0
-            ? [heading2("History"), ...timelineList(timeline)]
-            : []),
+          ...linkList(hero.links, ctx.link),
+          ...(team.length > 0 ? [heading2("Team"), ...team] : []),
+          ...(timeline.length > 0 ? [heading2("History"), ...timeline] : []),
         ],
       };
     }
@@ -172,7 +154,7 @@ function typed(
       return {
         title,
         quote: description,
-        before: fm.contact ? contactList(fm.contact as Contact, ctx.link) : [],
+        before: contactList(fm.contact, ctx.link),
       };
     default:
       return { title, quote: description, before: [] };
@@ -187,7 +169,7 @@ function blogPostLine(
   const author =
     typeof fm.author === "string"
       ? ctx.authors[fm.author]?.name
-      : (fm.author as { name?: string } | undefined)?.name;
+      : textOf(record(fm.author)?.name);
   const tags = Array.isArray(fm.tags)
     ? fm.tags.map((tag) => `#${String(tag)}`).join(" ")
     : "";
@@ -201,22 +183,29 @@ function blogPostLine(
 // the authors and links), then the abstract and the citation.
 function paperTemplate(
   pageTitle: string,
-  paper: Paper,
+  paper: Fields,
   description: string | undefined,
   ctx: PageContext,
 ): Template {
   const before: FlowContent[] = [];
-  const where = [paper.venue, paper.date].filter(Boolean).join(" · ");
+  const where = [textOf(paper.venue), textOf(paper.date)]
+    .filter(Boolean)
+    .join(" · ");
   if (where) before.push(paragraph(where));
-  const authors = (paper.authors ?? []).map((a) => a.name).join(", ");
+  const authors = records(paper.authors)
+    .flatMap((a) => textOf(a.name) || [])
+    .join(", ");
   if (authors) before.push(paragraph(authors));
-  before.push(...linkList(paper.links ?? [], ctx.link));
-  if (paper.abstract) {
-    before.push(heading2("Abstract"), paragraph(paper.abstract));
-  }
-  const citation = paper.citation ? citationFence(paper.citation) : undefined;
+  before.push(...linkList(paper.links, ctx.link));
+  const abstract = textOf(paper.abstract);
+  if (abstract) before.push(heading2("Abstract"), paragraph(abstract));
+  const citation = citationFence(paper.citation);
   if (citation) before.push(citation);
-  return { title: paper.title || pageTitle, quote: description, before };
+  return {
+    title: textOf(paper.title) || pageTitle,
+    quote: description,
+    before,
+  };
 }
 
 // The hero (eyebrow, lead, links, terminal, and the rest of what it shows)
@@ -227,21 +216,20 @@ function landing(
   description: string | undefined,
   ctx: PageContext,
 ): Template {
-  const hero = (fm.hero ?? {}) as LandingHero;
-  const features = (fm.features ?? []) as {
-    name?: string;
-    description?: string;
-  }[];
+  const hero = record(fm.hero) ?? {};
   const before: FlowContent[] = [];
   if (hero.variant !== "none") {
     before.push(
       ...heroNodes(
         {
-          eyebrow: hero.eyebrow || ctx.siteName,
-          lead: hero.lead || description,
+          eyebrow: textOf(hero.eyebrow) || ctx.siteName,
+          lead: textOf(hero.lead) || description,
           badge: hero.badge,
           specs: hero.specs,
-          links: hero.links?.length ? hero.links : landingLinks(ctx),
+          links:
+            Array.isArray(hero.links) && hero.links.length > 0
+              ? hero.links
+              : landingLinks(ctx),
           terminal: hero.terminal,
           image: hero.image,
         },
@@ -251,10 +239,13 @@ function landing(
   }
   before.push(
     ...lineList(
-      features.map((feature): PhrasingContent[] => [
-        strong(feature.name ?? ""),
-        ...(feature.description ? [text(`: ${feature.description}`)] : []),
-      ]),
+      records(fm.features).map((feature): PhrasingContent[] => {
+        const about = textOf(feature.description);
+        return [
+          strong(textOf(feature.name) ?? ""),
+          ...(about ? [text(`: ${about}`)] : []),
+        ];
+      }),
     ),
   );
   return { title, before };
@@ -262,8 +253,8 @@ function landing(
 
 // The landing page's links when its hero names none: "Get started" to the
 // first page, and the repository.
-function landingLinks(ctx: PageContext): HeroLink[] {
-  const links: HeroLink[] = [];
+function landingLinks(ctx: PageContext): Fields[] {
+  const links: Fields[] = [];
   if (ctx.firstPagePath) {
     links.push({ label: "Get started", to: ctx.firstPagePath });
   }

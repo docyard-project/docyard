@@ -69,6 +69,34 @@ describe("papersListing", () => {
     );
   });
 
+  // The HTML listing shows what it can of paper data of another shape.
+  it("lists papers whose data has another shape", () => {
+    const out = papersListing(
+      [
+        {
+          path: "/papers/a",
+          title: "A",
+          meta: { paper: { authors: "x", date: 2024 } },
+        },
+        {
+          path: "/papers/b",
+          title: "B",
+          meta: {
+            paper: {
+              authors: [null, "x", { name: "Ada" }],
+              title: 5,
+              venue: [],
+            },
+          },
+        },
+      ],
+      link,
+    );
+    expect(out).toContain("[5](/papers/b.md): Ada.");
+    expect(out).toContain("[A](/papers/a.md): 2024.");
+    expect(out).not.toContain("undefined");
+  });
+
   it("says when there are no papers, as the HTML does", () => {
     expect(papersListing([], link)).toBe("# Papers\n\nNo papers yet.\n");
   });
