@@ -42,7 +42,7 @@ and uses its section as the GitHub release notes.
   naming the page and the cause.
   Template data of another shape than the template reads,
   such as a `team` that is not a list,
-  is left out of the Markdown, as the HTML page leaves it out.
+  is left out of the Markdown.
 - A row of page actions ("Copy page", "View as Markdown", "Copy link")
   at the bottom of each page.
 - `site.markdown_pages`, `site.llms`, and `site.page_actions` (all on by default)
@@ -51,7 +51,9 @@ and uses its section as the GitHub release notes.
   a notebook sets them in its `docyard` metadata.
   A value other than `true` or `false`, `null` included, fails the build,
   as does `docyard` metadata in a notebook that is not an object.
-- `llms.txt` links the `.md` pages with the base path and lists the API references;
+- `llms.txt` links each page at its `.md` address with the base path,
+  or at its own address when it has no Markdown,
+  and lists the API references;
   `llms-full.txt` is GitHub-flavored Markdown;
   both leave out archived versions.
   A project that ships its own `llms.txt` or `llms-full.txt` in `site.assets` keeps it.
@@ -87,8 +89,9 @@ and uses its section as the GitHub release notes.
   and the link written pointed into the root of the current drive.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
-  It has no `.md` file and no entry in `llms.txt` or `llms-full.txt`,
-  unless it sets `markdown: true` or `llms: true`.
+  It has no `.md` file and no entry in `llms.txt` or `llms-full.txt`;
+  `markdown: true` gives it its `.md` file,
+  and `llms: true` its entries in the LLM files.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
   Previews built by `docyard design preview` are unlisted without a setting,
