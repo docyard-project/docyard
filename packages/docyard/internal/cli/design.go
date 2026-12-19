@@ -31,13 +31,15 @@ directory --root or --config names), or a built-in preset.
 Editing the DESIGN.md or the extra.css beside it, or the presets it extends,
 restarts the server with the change. No docyard.toml is needed.
 
-Inside a project with a [family] table, the specimen shows the family's bar
-and site menu: a root's own, or a member's from its root at the commit in
-docyard.lock (--lock), taken from --source family=<dir>, the source cache,
-or a fetch of that commit. The lock is read for that commit only and never
-written, also in CI. A family that cannot be shown is a warning; a --source
-with no tree to replace, or a --root or --config without a configuration,
-is an error.
+The specimen shows a family's bar and site menu. Inside a project with a
+[family] table it shows that family's: a root's own, or a member's from its
+root at the commit in docyard.lock (--lock), taken from --source
+family=<dir>, the source cache, or a fetch of that commit. The lock is read
+for that commit only and never written, also in CI. Elsewhere it shows a
+sample family, whose sites are the specimen and its pages. A family that
+cannot be shown is a warning, and the sample family is shown instead; a
+--source with no tree to replace, or a --root or --config without a
+configuration, is an error.
 
 With --check the specimen is built instead of served, and the command fails
 when the design is rejected or a page is missing from the result. --output
@@ -87,13 +89,14 @@ builds either specimen for the address it is served at.`,
 }
 
 // previewFamily is the family of the project the command runs in, for the
-// specimen: nil outside a project and in a project without [family].
+// specimen: nil, which shows the sample family, outside a project and in a
+// project without [family].
 // It reads the project's lock only for a member's root commit (deps.FamilyView).
 //
 // What the command line names and cannot be had is an error: a --root or
 // --config without a configuration that loads, and a --source with no tree
 // to replace. What it cannot show of a configuration found from the working
-// directory is a warning to stderr, and the specimen shows no family.
+// directory is a warning to stderr, and the specimen shows the sample family.
 func previewFamily(opts *options, do deps.Options, stderr io.Writer) (*config.FamilyView, error) {
 	p, err := opts.project()
 	if p == nil {
@@ -106,7 +109,7 @@ func previewFamily(opts *options, do deps.Options, stderr io.Writer) (*config.Fa
 			return nil, err
 		}
 		// Nothing shows whether this project has a family.
-		fmt.Fprintf(stderr, "docyard: warning: %s could not be read (%v), so no family is shown\n", foundName(), err)
+		fmt.Fprintf(stderr, "docyard: warning: %s could not be read (%v); showing the sample family\n", foundName(), err)
 		return nil, nil
 	}
 	// The project's route rules do not matter to its family.
@@ -115,7 +118,7 @@ func previewFamily(opts *options, do deps.Options, stderr io.Writer) (*config.Fa
 	}
 	view, err := deps.FamilyView(p, do)
 	if err != nil {
-		fmt.Fprintf(stderr, "docyard: warning: the family's bar is not shown (%v)\n", err)
+		fmt.Fprintf(stderr, "docyard: warning: the family's bar is not shown (%v); showing the sample family\n", err)
 		return nil, nil
 	}
 	return view, nil

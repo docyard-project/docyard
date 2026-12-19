@@ -279,7 +279,7 @@ and uses its section as the GitHub release notes.
   so it takes `--lock` and `--source` but not `--locked`.
   A family it cannot show, such as that of a member without a lock, is a warning,
   and so is a `docyard.toml` found from the working directory that cannot be read;
-  the specimen is then shown without a family.
+  the specimen then shows the sample family.
   A `--source` with no tree to replace, such as `--source design=<dir>`,
   and a `--root` or `--config` that names no configuration,
   or one that cannot be read, are errors.
@@ -291,6 +291,15 @@ and uses its section as the GitHub release notes.
   that names the replacement:
   `[family.bar]` and `[[family.sites]]` in the family root's `docyard.toml`.
   A menu entry's `icon` shows in the menu of sites.
+- Every built-in design styles the family bar and the site menu,
+  and `docyard design preview` shows both on its specimens,
+  with a sample family of the specimen's own pages,
+  unless it runs inside a project with a `[family]`,
+  whose bar and menu it shows instead.
+  The sample family links only to the specimen,
+  and a preview publishes nothing of a family.
+  `--check` also fails when the specimen's home page lacks the family bar,
+  or the site menu when the family has one.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.

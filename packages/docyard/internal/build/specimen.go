@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
@@ -37,7 +38,8 @@ type Specimen struct {
 	// https://example.org/themes/chart/specimen/; its path is the base path.
 	// Empty builds it for the root of a host.
 	URL string
-	// Family is the family whose bar and menu the specimen shows; nil shows none.
+	// Family is the family whose bar and menu the specimen shows: that of
+	// the project the command runs in. Nil shows SampleFamily.
 	Family *config.FamilyView
 }
 
@@ -108,7 +110,7 @@ func PreviewDesign(s Specimen, o Options) error {
 		return err
 	}
 	built := filepath.Join(root, p.Config.Site.Output)
-	if err := checkRoutes(kind, built); err != nil {
+	if err := checkRoutes(kind, built, p.Family); err != nil {
 		return err
 	}
 	if s.Output != "" {
@@ -128,16 +130,20 @@ func PreviewDesign(s Specimen, o Options) error {
 
 // configure applies the design and the command's options to the specimen's
 // project, which is built as a preview: unlisted and without a sitemap.
-// The specimen shows s.Family, the family of the project the command runs in.
+// The specimen shows s.Family, the family of the project the command runs
+// in, or else the sample family at the specimen's own address.
 func (s Specimen) configure(p *config.Project, design string) error {
 	p.Preview = true
-	p.Family = s.Family
 	if s.URL != "" {
 		u, err := url.Parse(s.URL)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
 			return fmt.Errorf("--url %q: give the address the site is served at, such as https://example.org/themes/chart/specimen/", s.URL)
 		}
 		p.Config.Site.URL = s.URL
+	}
+	p.Family = s.Family
+	if p.Family == nil {
+		p.Family = SampleFamily(p.Config)
 	}
 	p.Config.Site.Design = design
 	p.Config.Site.Output = "dist"
@@ -148,9 +154,10 @@ func (s Specimen) configure(p *config.Project, design string) error {
 }
 
 // checkRoutes fails when a page of the specimen is missing from the built
-// site. Nuxt leaves out a page that fails to render and still exits with
-// status 0, which would let a broken design pass.
-func checkRoutes(kind site.SpecimenKind, dir string) error {
+// site, or its home page lacks the bar or the menu of sites that family,
+// the family it shows, has. Nuxt leaves out a page that fails to render and
+// still exits with status 0, which would let a broken design pass.
+func checkRoutes(kind site.SpecimenKind, dir string, family *config.FamilyView) error {
 	routes, err := site.SpecimenRoutes(kind)
 	if err != nil {
 		return err
@@ -164,7 +171,36 @@ func checkRoutes(kind site.SpecimenKind, dir string) error {
 	if len(missing) > 0 {
 		return errors.New("the design left these specimen pages out of the build: " + strings.Join(missing, ", "))
 	}
+	if family == nil {
+		return nil
+	}
+	home, err := os.ReadFile(filepath.Join(dir, routeFile("/")))
+	if err != nil {
+		return err
+	}
+	classes := classNames(string(home))
+	switch {
+	case family.Bar != nil && !classes["dy-network"]:
+		return fmt.Errorf("the %s has no family bar; the design hides it", kind)
+	case family.Switcher && !classes["dy-switcher"]:
+		return fmt.Errorf("the %s has no site menu; the design hides it", kind)
+	}
 	return nil
+}
+
+// classAttribute is an element's class attribute as the prerenderer writes it.
+var classAttribute = regexp.MustCompile(`\sclass="([^"]*)"`)
+
+// classNames are the class names of the elements of a page, so a name that
+// only a style sheet holds does not count.
+func classNames(page string) map[string]bool {
+	names := map[string]bool{}
+	for _, m := range classAttribute.FindAllStringSubmatch(page, -1) {
+		for _, name := range strings.Fields(m[1]) {
+			names[name] = true
+		}
+	}
+	return names
 }
 
 // routeFile is the file a static build writes a route as: route.html, or

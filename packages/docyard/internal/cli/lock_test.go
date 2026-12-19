@@ -994,33 +994,47 @@ func TestPreviewDesignReadsTheLockTheFlagNames(t *testing.T) {
 	}
 }
 
-// A member whose family cannot be shown still gets its specimen, with a
-// warning that says why, and its lock is not written.
+// A member whose family cannot be shown still gets its specimen, with the
+// sample family and a warning that says why, and its lock is not written.
 func TestPreviewDesignWarnsWhenTheFamilyCannotBeShown(t *testing.T) {
 	privateCache(t)
 	root, _, _ := familyProject(t)
 	errOut, cfg := previewIn(t, root)
-	want := "docyard: warning: the family's bar is not shown (docyard.lock is missing; run docyard lock)\n"
+	want := "docyard: warning: the family's bar is not shown (docyard.lock is missing; run docyard lock); showing the sample family\n"
 	if !strings.Contains(errOut, want) {
 		t.Errorf("stderr lacks %q:\n%s", want, errOut)
 	}
-	if strings.Contains(cfg, `"mark"`) {
-		t.Errorf("app.config.ts has a bar:\n%s", cfg)
+	if !strings.Contains(cfg, `"mark": "Docyard"`) || strings.Contains(cfg, `"mark": "P8N"`) {
+		t.Errorf("app.config.ts lacks the sample family's bar:\n%s", cfg)
 	}
 	if exists(t, filepath.Join(root, lock.FileName)) {
 		t.Error("it wrote docyard.lock")
 	}
 }
 
-// Outside any project, design preview shows no family and says nothing of one.
+// Outside any project, design preview shows the sample family and warns of
+// nothing.
 func TestPreviewDesignOutsideAProject(t *testing.T) {
 	dir := t.TempDir()
 	errOut, cfg := previewIn(t, dir)
 	if strings.Contains(errOut, "warning") {
 		t.Errorf("it warned:\n%s", errOut)
 	}
-	if strings.Contains(cfg, `"mark"`) {
-		t.Errorf("app.config.ts has a bar:\n%s", cfg)
+	if !strings.Contains(cfg, `"mark": "Docyard"`) {
+		t.Errorf("app.config.ts lacks the sample family's bar:\n%s", cfg)
+	}
+}
+
+// In a project without [family], design preview shows the sample family.
+func TestPreviewDesignOfAProjectWithoutAFamily(t *testing.T) {
+	root := checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\ntitle = \"Alone\"\n")
+	errOut, cfg := previewIn(t, root)
+	if strings.Contains(errOut, "warning") {
+		t.Errorf("it warned:\n%s", errOut)
+	}
+	if !strings.Contains(cfg, `"mark": "Docyard"`) {
+		t.Errorf("app.config.ts lacks the sample family's bar:\n%s", cfg)
 	}
 }
 
@@ -1071,20 +1085,21 @@ func TestPreviewDesignNeedsTheProjectItIsGiven(t *testing.T) {
 }
 
 // A docyard.toml found from the working directory that cannot be read is a
-// warning that says nothing of a family, which nothing shows it has.
+// warning that says nothing of the project's family, which nothing shows it
+// has; the specimen shows the sample family.
 func TestPreviewDesignWarnsWhenItCannotReadTheProject(t *testing.T) {
 	root := checkedProject(t)
 	put(t, root, "docyard.toml", "[site]\nnot_a_key = 1\n")
 	errOut, cfg := previewIn(t, root)
 	if !strings.Contains(errOut, "docyard: warning: docyard.toml could not be read (") ||
-		!strings.Contains(errOut, "not_a_key") || !strings.Contains(errOut, "), so no family is shown\n") {
+		!strings.Contains(errOut, "not_a_key") || !strings.Contains(errOut, "); showing the sample family\n") {
 		t.Errorf("stderr lacks the warning:\n%s", errOut)
 	}
 	if strings.Contains(errOut, "family's bar") {
 		t.Errorf("the warning speaks of the family's bar:\n%s", errOut)
 	}
-	if strings.Contains(cfg, `"mark"`) {
-		t.Errorf("app.config.ts has a bar:\n%s", cfg)
+	if !strings.Contains(cfg, `"mark": "Docyard"`) {
+		t.Errorf("app.config.ts lacks the sample family's bar:\n%s", cfg)
 	}
 }
 
