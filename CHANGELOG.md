@@ -285,8 +285,10 @@ and uses its section as the GitHub release notes.
   and a `[[family.sites]]` entry with `sitemap = false` leaves its member out.
   A root at the root of its host without a `robots.txt` in `site.assets`
   gets one that names the index instead of `sitemap.xml`.
-  A `site.url` with a query, a fragment, or an encoded slash (`%2F`) is an error for any site,
-  and so is a `[[family.sites]]` `url` with an encoded slash.
+  A `site.url` with a query, a fragment, a backslash (written or `%5C`),
+  an encoded slash (`%2F`), or a `.` or `..` segment written with encoded dots is an error for any site,
+  and a member refuses a root whose `site.url` is one of these;
+  a `[[family.sites]]` `url` with a backslash, an encoded slash, or an encoded dot segment is an error too.
   `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
   a root's own, without reading its lock,
   and a member's from the root at the commit in the member's `docyard.lock`,
@@ -307,7 +309,9 @@ and uses its section as the GitHub release notes.
   links the `llms.txt` of each member under the heading "Family sites".
   A `[[family.sites]]` entry with `llms = false` leaves its member out,
   for a site that publishes no `llms.txt`.
-  A space, a parenthesis, or an angle bracket in a member's address is percent-encoded in that link.
+  A character in a member's address that a Markdown link cannot hold
+  (a space, a parenthesis, an angle bracket, a backslash, a backtick, a quote, or a non-ASCII character)
+  is percent-encoded in that link, and an escape already there is kept.
   The root's `llms-full.txt` holds its own pages only.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error

@@ -207,6 +207,21 @@ describe("the Markdown module", () => {
     expect(setup().prerendered()).toEqual([]);
   });
 
+  // The links to the members are a section of llms.txt, not a reason for
+  // the file: a root that lists no page does not prerender it.
+  it("writes no LLM files for a family root that lists no page", () => {
+    vi.stubEnv(
+      "DOCYARD_FAMILY_LLMS",
+      JSON.stringify([
+        { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+      ]),
+    );
+    content.rows = [];
+    expect(setup().prerendered()).toEqual([]);
+    content.rows = [{ path: "/a", meta: {} }];
+    expect(setup().prerendered()).toEqual(["/llms-full.txt", "/llms.txt"]);
+  });
+
   it("leaves out the pages of past site versions", () => {
     content.rows = [{ path: "/v1/a", meta: { llms: true } }];
     const { prerendered } = setup({

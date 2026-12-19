@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiManifest } from "../../app/utils/apiFile";
 import {
+  linkTarget,
   llmsApis,
   llmsFiles,
   llmsFullTxt,
@@ -343,21 +344,45 @@ describe("llmsFiles", () => {
     expect(llmsFiles(false, true)).toEqual(["llms.txt"]);
     expect(llmsFiles(false, false)).toEqual([]);
   });
+});
 
-  // The handler of /llms.txt answers 404 when llmsFiles writes no llms.txt,
-  // which a family root's links to its members do not change: they are a
-  // section of the file, not a reason for one.
-  it("writes no llms.txt for a site that lists nothing, family links or not", () => {
-    expect(llmsFiles(false, false)).not.toContain("llms.txt");
-    const text = llmsTxt({
-      title: "Root",
-      description: "",
-      pages: [],
-      apis: [],
-      fullHref: "/llms-full.txt",
-      family: [{ title: "A", href: "https://example.org/a/llms.txt" }],
-    });
-    // The text exists, but nothing calls llmsTxt for it.
-    expect(text).toContain("## Family sites");
+describe("linkTarget", () => {
+  it("leaves an address as written when it needs no escape", () => {
+    for (const address of [
+      "https://docs.khws.io/laco/llms.txt",
+      "https://example.org/a?b=1&c=2#d",
+      "/repo/guide.md",
+      "https://example.org/a~b_c-d.e/",
+    ]) {
+      expect(linkTarget(address)).toBe(address);
+    }
+  });
+
+  it("encodes what would end the target or is no part of a URL", () => {
+    expect(linkTarget('https://x.org/a b/(c)/<d>/e\\f/g`h/i"j/k{l}|m^n')).toBe(
+      "https://x.org/a%20b/%28c%29/%3Cd%3E/e%5Cf/g%60h/i%22j/k%7Bl%7D%7Cm%5En",
+    );
+    expect(linkTarget("https://x.org/a\tb\nc")).toBe("https://x.org/a%09b%0Ac");
+    expect(linkTarget("https://x.org/é/😀")).toBe(
+      "https://x.org/%C3%A9/%F0%9F%98%80",
+    );
+  });
+
+  it("does not encode an escape twice", () => {
+    expect(linkTarget("https://x.org/a%20b/%C3%A9/c d")).toBe(
+      "https://x.org/a%20b/%C3%A9/c%20d",
+    );
+  });
+
+  it("keeps the brackets of an IPv6 host", () => {
+    expect(linkTarget("http://[::1]:8000/a b/")).toBe(
+      "http://[::1]:8000/a%20b/",
+    );
+  });
+
+  it("replaces a lone surrogate instead of throwing", () => {
+    expect(linkTarget("https://x.org/a\ud800b")).toBe(
+      "https://x.org/a%EF%BF%BDb",
+    );
   });
 });

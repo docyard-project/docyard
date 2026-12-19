@@ -165,10 +165,14 @@ describe("a family root's sitemap index", () => {
     );
   });
 
-  it("writes none for a design preview, or a site without a sitemap", async () => {
+  it("writes no index for a design preview", async () => {
     vi.stubEnv("DOCYARD_UNLISTED", "1");
     setup("/");
-    vi.stubEnv("DOCYARD_UNLISTED", undefined);
+    await buildPublicAssets();
+    expect(existsSync(index())).toBe(false);
+  });
+
+  it("writes no index for a site without a sitemap", async () => {
     vi.stubEnv("DOCYARD_SITEMAP", undefined);
     setup("/");
     await buildPublicAssets();

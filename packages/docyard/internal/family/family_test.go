@@ -226,6 +226,26 @@ func TestReadRootValidatesTheFamily(t *testing.T) {
 	wantError(t, err, "family.sites[1].url: \"https://khws.io/ptwm\" is not on the origin of site.url")
 }
 
+// A pinned root's site.url reaches every member (the root's menu entry), so
+// ReadRoot holds it to the rules the root's own build applies.
+func TestReadRootValidatesItsSiteURL(t *testing.T) {
+	for name, address := range map[string]string{
+		"an encoded slash":       "https://tue-p8n.github.io/a%2Fb/",
+		"a query":                "https://tue-p8n.github.io/?q=1",
+		"a fragment":             "https://tue-p8n.github.io/#top",
+		"an encoded backslash":   "https://tue-p8n.github.io/a%5Cb/",
+		"an encoded dot segment": "https://tue-p8n.github.io/%2e%2e/b/",
+	} {
+		body := strings.Replace(rootSite+rootFamily, "url = \"https://tue-p8n.github.io\"", "url = \""+address+"\"", 1)
+		_, err := readRootFile(t, body, nil)
+		if err == nil {
+			t.Errorf("a root with site.url %q (%s) is accepted", address, name)
+			continue
+		}
+		wantError(t, err, "site.url: \""+address+"\"")
+	}
+}
+
 func TestReadRootRefusesANestedFamily(t *testing.T) {
 	_, err := readRootFile(t, rootSite+"[family]\nroot = \"git+https://github.com/o/other\"\n", nil)
 	wantError(t, err, "docyard.toml: the root names a root of its own (family.root); families do not nest")

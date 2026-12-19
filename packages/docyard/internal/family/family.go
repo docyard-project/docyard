@@ -118,7 +118,10 @@ func ReadRoot(top, sub string) (*Root, error) {
 		return nil, fmt.Errorf("%s: the root lists no [[family.sites]], so it has no members", name)
 	}
 	c := &config.Config{Site: config.Site{URL: raw.Site.URL, Design: raw.Site.Design}, Family: f}
-	if err := c.ValidateFamily(); err != nil {
+	// The root's address reaches every member (the root's menu entry and the
+	// check of the members' addresses), so a pinned root is held to the rules
+	// its own build applies.
+	if err := errors.Join(c.ValidateSiteURL(), c.ValidateFamily()); err != nil {
 		return nil, fmt.Errorf("%s:\n%w", name, err)
 	}
 

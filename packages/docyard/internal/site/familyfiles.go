@@ -156,8 +156,12 @@ func SitesJSON(f *config.FamilyView) []byte {
 
 // SitemapIndex lists the sitemaps the root's sitemap index names: the
 // root's own sitemap.xml, then that of each member that publishes one
-// (FamilySite.PublishesSitemap). The root's address is in the form the
-// robots.txt check compares in: its origin, then its base path.
+// (FamilySite.PublishesSitemap).
+// The forms differ on purpose. A member's address is the one its entry in
+// [[family.sites]] holds, as written (the same address its link in the bar
+// and the menu has, and the one config validates: no query, no backslash, no
+// encoded slash). The root's is rebuilt from site.url in the form the
+// robots.txt check compares in, with its origin and its base path.
 func SitemapIndex(f *config.FamilyView) []string {
 	out := []string{rootSitemap(f.RootURL)}
 	for _, s := range f.Sites {
@@ -173,11 +177,11 @@ func SitemapIndex(f *config.FamilyView) []string {
 // (BasePath trims them, and decodes escapes, which a <loc> must keep), then
 // the file name.
 func rootSitemap(rootURL string) string {
-	site := config.Site{URL: rootURL}
 	u, err := url.Parse(rootURL)
 	if err != nil {
 		return withSlash(rootURL) + "sitemap.xml"
 	}
+	site := config.Site{URL: rootURL}
 	dir := "/"
 	if trimmed := strings.Trim(u.EscapedPath(), "/"); trimmed != "" {
 		dir = "/" + trimmed + "/"

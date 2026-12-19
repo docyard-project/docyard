@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   prerendering: false,
   // The links to the family's LLM files the settings hold.
   familyLlms: [] as { label: string; url: string }[],
+  // Whether the site lists its pages (llms.txt) or lists none.
+  listsPages: true,
 }));
 
 vi.mock("#imports", () => ({
@@ -91,14 +93,16 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
         base: "/",
         link: (href: string) => href,
       },
-      pages: [
-        { path: "/a", title: "A", body: { type: "minimark", value: [] } },
-        {
-          path: "/guide",
-          title: "Guide",
-          body: { type: "minimark", value: [] },
-        },
-      ],
+      pages: state.listsPages
+        ? [
+            { path: "/a", title: "A", body: { type: "minimark", value: [] } },
+            {
+              path: "/guide",
+              title: "Guide",
+              body: { type: "minimark", value: [] },
+            },
+          ]
+        : [],
       apis: [],
     };
   },
@@ -146,6 +150,7 @@ beforeEach(() => {
   state.apiIndex = null;
   state.views = 0;
   state.familyLlms = [];
+  state.listsPages = true;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -316,6 +321,19 @@ describe("Markdown middleware", () => {
     expect(await answer()).toContain(
       "## Family sites\n\n- [Laco](https://docs.khws.io/laco/llms.txt)\n",
     );
+  });
+
+  // The links to the members are a section of llms.txt, not a reason for
+  // the file: a root that lists no page and no API answers 404 for it.
+  it("answers 404 for the llms.txt of a family root that lists nothing", async () => {
+    state.listsPages = false;
+    state.familyLlms = [
+      { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+    ];
+    const { event, res } = request("/llms.txt");
+    const body = await (llmsTxt as unknown as (e: unknown) => unknown)(event);
+    expect(res.statusCode).toBe(404);
+    expect(body).toBe("Not found: /llms.txt\n");
   });
 
   it("lets a failing page of llms-full.txt through on a server", async () => {

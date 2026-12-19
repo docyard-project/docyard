@@ -331,22 +331,42 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+// ValidateSiteURL reports the problems of site.url alone. It serves a
+// member, which reads only some keys of its root's file.
+func (c *Config) ValidateSiteURL() error {
+	var problems []error
+	c.validateSiteURL(func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(format, args...))
+	})
+	return errors.Join(problems...)
+}
+
+// validateSiteURL checks the address of the site, which is also the address
+// of a family member in its root's [[family.sites]].
+func (c *Config) validateSiteURL(fail failer) {
+	address := c.Site.URL
+	if address == "" {
+		return
+	}
+	u, err := url.Parse(address)
+	switch {
+	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+		fail("site.url: %q is not an http or https address", address)
+	case strings.ContainsAny(address, "?#"):
+		// The address is joined with file names (sitemap.xml, robots.txt),
+		// and an empty query or fragment leaves no other trace.
+		fail("site.url: %q holds a query or a fragment; write the site's address alone", address)
+	case hasHiddenSegment(address):
+		// The base path is the decoded path, so "%2F" would read as a
+		// separator there and as part of a segment in the address; a
+		// browser reads "\" as "/"; and an encoded dot segment climbs.
+		fail("site.url: %q holds a backslash, an encoded slash, or an encoded dot segment; write the path with \"/\" and plain segments", address)
+	}
+}
+
 func (c *Config) validateSite(fail failer) {
 	s := c.Site
-	if s.URL != "" {
-		u, err := url.Parse(s.URL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			fail("site.url: %q is not an http or https address", s.URL)
-		} else if strings.ContainsAny(s.URL, "?#") {
-			// The address is joined with file names (sitemap.xml, robots.txt),
-			// and an empty query or fragment leaves no other trace.
-			fail("site.url: %q holds a query or a fragment; write the site's address alone", s.URL)
-		} else if hasEncodedSlash(s.URL) {
-			// The base path is the decoded path, so "%2F" would read as a
-			// separator there and as part of a segment in the address.
-			fail("site.url: %q holds an encoded slash; write the path with \"/\"", s.URL)
-		}
-	}
+	c.validateSiteURL(fail)
 
 	for _, file := range s.CSS {
 		switch {
