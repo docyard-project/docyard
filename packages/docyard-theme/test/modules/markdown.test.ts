@@ -251,19 +251,20 @@ describe("the Markdown module", () => {
       error: { statusCode: 500, message: "[500] Server Error" },
     });
 
+    // Nitro reports each route without the base path, which it adds only
+    // to the request; a page in a content folder named like the base path
+    // keeps that folder in its address.
     it("fails the build, naming each page and the cause", async () => {
       const { route, done } = prerender("/docs/");
       await route(
         failed(
           "/docs/guide.md",
-          "the Markdown of /guide cannot be written: unexpected node\n",
+          "the Markdown of /docs/guide cannot be written: unexpected node\n",
         ),
       );
-      await route(
-        failed("/docs/llms-full.txt", "<html>error</html>", "text/html"),
-      );
+      await route(failed("/llms-full.txt", "<html>error</html>", "text/html"));
       await route({
-        route: "/docs/ok.md",
+        route: "/ok.md",
         fileName: "ok.md",
         contents: "# Ok",
       });
@@ -274,7 +275,7 @@ describe("the Markdown module", () => {
       expect(error?.message).toBe(
         [
           "[docyard:theme] the Markdown of 2 pages could not be written:",
-          "  /guide.md: the Markdown of /guide cannot be written: unexpected node",
+          "  /docs/guide.md: the Markdown of /docs/guide cannot be written: unexpected node",
           "  /llms-full.txt: [500] Server Error",
         ].join("\n"),
       );

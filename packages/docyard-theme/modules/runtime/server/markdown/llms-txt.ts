@@ -7,13 +7,21 @@ import {
   llmsTxt,
 } from "../../../../nitro/markdown/llms";
 import { loadLlmsListing } from "./data";
+import { failure } from "./failure";
 
 // The site's llms.txt: its title and description, the content pages and API
 // indexes in the LLM files at their Markdown addresses (their own addresses
 // when they have no Markdown), and the link to llms-full.txt when a page is
 // listed. 404 when it would list nothing.
 export default defineEventHandler(async (event) => {
-  const { site, pages, apis } = await loadLlmsListing(event);
+  // Only while prerendering does reading the content throw.
+  let listing: Awaited<ReturnType<typeof loadLlmsListing>>;
+  try {
+    listing = await loadLlmsListing(event);
+  } catch (err) {
+    return failure(event, "/llms.txt", err);
+  }
+  const { site, pages, apis } = listing;
   const written = llmsFiles(pages.length > 0, apis.length > 0);
   setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
   if (!written.includes("llms.txt")) {

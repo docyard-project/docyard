@@ -12,6 +12,8 @@ import { apiFileUrl, type ApiMount } from "../../../../app/utils/apiRoute";
 import { indexApiFile, type ApiIndex } from "../../../../app/utils/apiView";
 import { parseBibTeX, type BibEntry } from "../../../../app/utils/bibtex";
 import { readPublicFile as readSiteFile } from "../../../../app/utils/publicFile";
+import { readPublicDir } from "../publicDir";
+import { prerendering } from "./prerendering";
 import {
   collectCrossrefs,
   type CrossrefEntry,
@@ -51,10 +53,21 @@ export async function readPublicFile(
   path: string,
 ): Promise<string | null> {
   try {
-    return await readSiteFile(event, path, useRuntimeConfig(event).app.baseURL);
+    return await siteFile(event, path);
   } catch {
     return null;
   }
+}
+
+// A public file as readSiteFile reads it, from the public directory on disk
+// first in development and while prerendering.
+function siteFile(event: H3Event, path: string): Promise<string> {
+  return readSiteFile(
+    event,
+    path,
+    useRuntimeConfig(event).app.baseURL,
+    import.meta.dev || prerendering() ? readPublicDir : undefined,
+  );
 }
 
 // A value read once per process outside development, and again on every
@@ -133,14 +146,16 @@ const bibliographies = new Map<string, Promise<BibEntry[] | null>>();
 
 // The entries of the bibliography file at the public path `path`, or null
 // when it cannot be read or parsed, as useBibliography gives the HTML page.
-// A file that could not be read or parsed is read again on the next call.
+// A file that could not be read is read again on the next call; one that was
+// read but cannot be parsed is kept, so it is reported once.
 export function loadBibliography(
   event: H3Event,
   path: string,
 ): Promise<BibEntry[] | null> {
-  const read = async () => {
+  // undefined: the file could not be read.
+  const read = async (): Promise<BibEntry[] | null | undefined> => {
     const text = await readPublicFile(event, path);
-    if (text === null) return null;
+    if (text === null) return undefined;
     try {
       return parseBibTeX(text);
     } catch (err) {
@@ -151,14 +166,15 @@ export function loadBibliography(
       return null;
     }
   };
-  if (import.meta.dev) return read();
+  if (import.meta.dev) return read().then((entries) => entries ?? null);
   let kept = bibliographies.get(path);
   if (!kept) {
     const reading = read();
-    kept = reading;
-    bibliographies.set(path, reading);
+    kept = reading.then((entries) => entries ?? null);
+    bibliographies.set(path, kept);
+    const own = kept;
     void reading.then((entries) => {
-      if (entries === null && bibliographies.get(path) === reading) {
+      if (entries === undefined && bibliographies.get(path) === own) {
         bibliographies.delete(path);
       }
     });
@@ -178,9 +194,7 @@ export function loadApiIndex(
   event: H3Event,
   mount: ApiMount,
 ): Promise<ApiIndex | null> {
-  return apiIndexes.load(apiFileUrl(mount), (path) =>
-    readSiteFile(event, path, useRuntimeConfig(event).app.baseURL),
-  );
+  return apiIndexes.load(apiFileUrl(mount), (path) => siteFile(event, path));
 }
 
 // What every page's Markdown of the site shares.
@@ -216,6 +230,9 @@ export async function loadMarkdownSite(event: H3Event): Promise<MarkdownSite> {
   try {
     index = await loadPageIndex(event);
   } catch (err) {
+    // The prerenderer fails the page instead, so the build fails rather
+    // than write pages that announce Markdown it did not write.
+    if (prerendering()) throw err;
     if (!warned) {
       warned = true;
       console.warn(
@@ -327,6 +344,7 @@ export async function loadListedPages(
   try {
     stored = await loadPages(event);
   } catch (err) {
+    if (prerendering()) throw err;
     console.warn(
       "[docyard] the content pages could not be read, so llms-full.txt lists none:",
       err,

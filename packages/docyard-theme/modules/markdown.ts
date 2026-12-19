@@ -82,7 +82,7 @@ export default defineNuxtModule({
     (nuxt.hook as (...args: any[]) => any)("nitro:init", (nitro: any) => {
       const failures = new Map<string, string>();
       nitro.hooks.hook("prerender:route", (route: PrerenderedRoute) => {
-        const failed = failedMarkdown(route, nitro.options.baseURL);
+        const failed = failedMarkdown(route);
         if (failed) failures.set(failed.path, failed.cause);
       });
       nitro.hooks.hook("prerender:done", () => {

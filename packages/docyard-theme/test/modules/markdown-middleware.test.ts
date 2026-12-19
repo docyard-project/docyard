@@ -18,8 +18,15 @@ const state = vi.hoisted(() => ({
   queryError: null as Error | null,
   contextError: null as Error | null,
   convertError: null as Error | null,
+  // The error reading the site's page index throws, as loadMarkdownSite
+  // rethrows it while prerendering.
+  siteError: null as Error | null,
   // Whether the request comes from the prerenderer.
   prerendering: false,
+}));
+
+vi.mock("#imports", () => ({
+  useAppConfig: () => ({ docyard: { name: "Site", description: "" } }),
 }));
 
 vi.mock("../../modules/runtime/server/markdown/prerendering", () => ({
@@ -45,21 +52,24 @@ vi.mock("../../nitro/markdown/page", () => ({
 }));
 
 vi.mock("../../modules/runtime/server/markdown/data", () => ({
-  loadMarkdownSite: async () => ({
-    settings: { origin: "", preview: false },
-    base: "/",
-    pages: {
-      markdownOf: () => state.target,
-      page: (path: string) =>
-        state.target?.kind === "content"
-          ? { path, title: "Guide", frontmatter: {} }
-          : undefined,
-    },
-    catalog: { apis: ["pkg"], versions: {}, sites: {} },
-    manifest: { apis: [], sites: {} },
-    versionSlugs: [],
-    link: (href: string) => href,
-  }),
+  loadMarkdownSite: async () => {
+    if (state.siteError) throw state.siteError;
+    return {
+      settings: { origin: "", preview: false },
+      base: "/",
+      pages: {
+        markdownOf: () => state.target,
+        page: (path: string) =>
+          state.target?.kind === "content"
+            ? { path, title: "Guide", frontmatter: {} }
+            : undefined,
+      },
+      catalog: { apis: ["pkg"], versions: {}, sites: {} },
+      manifest: { apis: [], sites: {} },
+      versionSlugs: [],
+      link: (href: string) => href,
+    };
+  },
   loadPage: async (_event: unknown, path: string) => {
     if (state.queryError) throw state.queryError;
     return { path, title: "Guide", body: { type: "minimark", value: [] } };
@@ -71,20 +81,33 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
   loadApiIndex: async () => state.apiIndex,
   loadListedPages: async (_event: unknown, listing: { pages: unknown[] }) =>
     listing.pages,
-  loadLlmsListing: async () => ({
-    site: { settings: { origin: "" }, base: "/", link: (href: string) => href },
-    pages: [
-      { path: "/a", title: "A", body: { type: "minimark", value: [] } },
-      { path: "/guide", title: "Guide", body: { type: "minimark", value: [] } },
-    ],
-    apis: [],
-  }),
+  loadLlmsListing: async () => {
+    if (state.siteError) throw state.siteError;
+    return {
+      site: {
+        settings: { origin: "" },
+        base: "/",
+        link: (href: string) => href,
+      },
+      pages: [
+        { path: "/a", title: "A", body: { type: "minimark", value: [] } },
+        {
+          path: "/guide",
+          title: "Guide",
+          body: { type: "minimark", value: [] },
+        },
+      ],
+      apis: [],
+    };
+  },
 }));
 
 const { default: middleware } =
   await import("../../modules/runtime/server/markdown/middleware");
 const { default: llmsFull } =
   await import("../../modules/runtime/server/markdown/llms-full-txt");
+const { default: llmsTxt } =
+  await import("../../modules/runtime/server/markdown/llms-txt");
 
 // A stand-in for the h3 event of a GET request, recording the response's
 // status and headers.
@@ -116,6 +139,7 @@ beforeEach(() => {
   state.queryError = null;
   state.contextError = null;
   state.convertError = null;
+  state.siteError = null;
   state.prerendering = false;
   state.apiIndex = null;
   state.views = 0;
@@ -223,6 +247,56 @@ describe("Markdown middleware", () => {
     expect(body).toBe(
       "the Markdown of /a cannot be written: unexpected node\n",
     );
+  });
+
+  // While prerendering, a page whose Markdown the site announces must not
+  // answer 404 because its data could not be read: the build would pass with
+  // alternate links that lead nowhere.
+  it("answers a failing content query with its cause while prerendering", async () => {
+    state.prerendering = true;
+    state.target = { kind: "content", path: "/guide" };
+    state.queryError = new Error("no such table: _content_content");
+    const { event, res, headers } = request("/guide.md");
+    const body = await handle(event);
+    expect(res.statusCode).toBe(500);
+    expect(headers["content-type"]).toMatch(/^text\/plain/);
+    expect(body).toBe(
+      "the Markdown of /guide cannot be written: no such table: _content_content\n",
+    );
+  });
+
+  it("answers a failing context, such as its cross-references, with its cause while prerendering", async () => {
+    state.prerendering = true;
+    state.target = { kind: "content", path: "/guide" };
+    state.contextError = new Error("cross-references cannot be collected");
+    const { event, res } = request("/guide.md");
+    const body = await handle(event);
+    expect(res.statusCode).toBe(500);
+    expect(body).toBe(
+      "the Markdown of /guide cannot be written: cross-references cannot be collected\n",
+    );
+  });
+
+  it("answers a failing page index with its cause while prerendering", async () => {
+    state.prerendering = true;
+    state.siteError = new Error("no such table: _content_content");
+    const { event, res } = request("/guide.md");
+    const body = await handle(event);
+    expect(res.statusCode).toBe(500);
+    expect(body).toBe(
+      "the Markdown of /guide cannot be written: no such table: _content_content\n",
+    );
+    for (const [name, handler] of [
+      ["/llms.txt", llmsTxt],
+      ["/llms-full.txt", llmsFull],
+    ] as const) {
+      const { event, res } = request(name);
+      const body = await (handler as unknown as (e: unknown) => unknown)(event);
+      expect(res.statusCode, name).toBe(500);
+      expect(body, name).toBe(
+        `the Markdown of ${name} cannot be written: no such table: _content_content\n`,
+      );
+    }
   });
 
   it("lets a failing page of llms-full.txt through on a server", async () => {

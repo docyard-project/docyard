@@ -24,19 +24,15 @@ function holdsMarkdown(path: string): boolean {
   );
 }
 
-// The address (without the base path) and the cause of a Markdown file the
-// prerenderer failed to write, or null for any other route. Only a server
-// error counts: a 404 is a link to a file the site does not have. The cause
-// is the plain-text answer (markdownFailureText), or the status.
+// The address and the cause of a Markdown file the prerenderer failed to
+// write, or null for any other route. Nitro reports the route without the
+// base path. Only a server error counts: a 404 is a link to a file the site
+// does not have. The cause is the plain-text answer (markdownFailureText),
+// or the status.
 export function failedMarkdown(
   route: PrerenderedRoute,
-  baseURL: string,
 ): { path: string; cause: string } | null {
-  const base = baseURL.replace(/\/+$/, "");
-  const path =
-    base && route.route.startsWith(`${base}/`)
-      ? route.route.slice(base.length)
-      : route.route;
+  const path = route.route;
   if (!holdsMarkdown(path)) return null;
   if (!route.error || (route.error.statusCode ?? 500) < 500) return null;
   const text = route.contentType?.startsWith("text/plain")

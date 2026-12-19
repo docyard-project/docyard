@@ -17,7 +17,6 @@ import {
 } from "../../../../nitro/markdown/address";
 import { apiPageToMarkdown } from "../../../../nitro/markdown/api";
 import { bodyToMarkdown } from "../../../../nitro/markdown/content";
-import { markdownFailureText } from "../../../../nitro/markdown/failures";
 import {
   blogListing,
   papersListing,
@@ -36,6 +35,7 @@ import {
   loadPage,
   type MarkdownSite,
 } from "./data";
+import { failure } from "./failure";
 import { prerendering } from "./prerendering";
 
 // Answers a request for a page's address plus ".md" with the page as
@@ -51,8 +51,14 @@ export default defineEventHandler(async (event) => {
   const path = (event.node.req.url ?? event.path).replace(/[?#].*$/, "");
   if (!path.endsWith(".md")) return;
 
-  const site = await loadMarkdownSite(event);
   const pagePath = pagePathOf(path);
+  let site: MarkdownSite;
+  try {
+    site = await loadMarkdownSite(event);
+  } catch (err) {
+    // Only while prerendering does reading the page index throw.
+    return failure(event, pagePath ?? path, err);
+  }
   // An API item no build has a page for: its Markdown address leads to the
   // Markdown of the page that links to the item lead to.
   const moved =
@@ -67,17 +73,9 @@ export default defineEventHandler(async (event) => {
   try {
     page = target ? await render(event, site, target) : null;
   } catch (err) {
-    // A server answers it as any other error. The prerenderer gets the page
-    // and the cause in plain text, and the build fails naming them
-    // (modules/markdown.ts).
+    // A server answers it as any other error.
     if (!prerendering()) throw err;
-    console.error(
-      `[docyard] the Markdown of ${pagePath} cannot be written:`,
-      err,
-    );
-    setResponseStatus(event, 500);
-    setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
-    return markdownFailureText(pagePath ?? path, err);
+    return failure(event, pagePath ?? path, err);
   }
   if (!page) {
     setResponseStatus(event, 404);
@@ -93,10 +91,12 @@ export default defineEventHandler(async (event) => {
   return page.markdown;
 });
 
-// What `read` returns when reading the site's data fails, such as the
-// content query of a server whose content cannot be read: the page then has
-// no Markdown, as when loadMarkdownSite finds no content pages. Only reading
-// is caught; a failing conversion is a server error.
+// What `read` returns when reading the site's data fails on a server, such
+// as the content query of a server whose content cannot be read: the page
+// then has no Markdown, as when loadMarkdownSite finds no content pages.
+// Only reading is caught; a failing conversion is a server error. While
+// prerendering, a failed read is thrown, so the build fails naming the page
+// rather than write a page that announces Markdown it did not write.
 const UNREADABLE = Symbol("unreadable");
 
 // The kinds of read that have failed. Each is warned about once per process,
@@ -112,6 +112,7 @@ async function read<T>(
   try {
     return await load;
   } catch (err) {
+    if (prerendering()) throw err;
     if (!warned.has(kind)) {
       warned.add(kind);
       console.warn(

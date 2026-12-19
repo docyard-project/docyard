@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   queries: [] as string[],
+  // The error the content query throws, or none.
+  queryError: null as Error | null,
+  // Whether the request comes from the prerenderer.
+  prerendering: false,
+  // BibTeX text the parser rejects.
+  malformed: "@book{unterminated",
 }));
+
+vi.mock("../../modules/runtime/server/markdown/prerendering", () => ({
+  prerendering: () => state.prerendering,
+}));
+vi.mock("../../app/utils/bibtex", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../app/utils/bibtex")>();
+  return {
+    ...real,
+    parseBibTeX: (text: string) => {
+      if (text === state.malformed) throw new Error("unterminated entry");
+      return real.parseBibTeX(text);
+    },
+  };
+});
 
 vi.mock("#imports", () => ({
   useAppConfig: () => ({ docyard: { name: "Site", versions: [] } }),
@@ -39,6 +59,7 @@ vi.mock("@nuxt/content/nitro", () => ({
         return query;
       },
       async all() {
+        if (state.queryError) throw state.queryError;
         state.queries.push(query.columns.join(",") || "*");
         return state.rows;
       },
@@ -97,6 +118,8 @@ beforeEach(async () => {
   data = await import("../../modules/runtime/server/markdown/data");
   state.rows = [];
   state.queries = [];
+  state.queryError = null;
+  state.prerendering = false;
   fetched = [];
   // A working directory without public/, as `docyard preview` runs a server.
   cwd = mkdtempSync(join(tmpdir(), "docyard-data-"));
@@ -164,6 +187,47 @@ describe("the Markdown server's public files", () => {
     const entries = await data.loadBibliography(forgedRequest(), "/flaky.bib");
     expect(entries?.map((e) => e.title)).toEqual(["The TeXbook"]);
   });
+
+  // A file that was read but cannot be parsed stays so: it is read, parsed,
+  // and reported once, not on every request.
+  it("keeps a bibliography that cannot be parsed", async () => {
+    serveFiles({ "/docs/broken.bib": state.malformed });
+    const error = vi.mocked(console.error);
+    expect(await data.loadBibliography(forgedRequest(), "/broken.bib")).toBe(
+      null,
+    );
+    expect(await data.loadBibliography(forgedRequest(), "/broken.bib")).toBe(
+      null,
+    );
+    expect(fetched.filter((url) => url === "/docs/broken.bib")).toHaveLength(1);
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  // A server outside development and prerendering has its public files in
+  // its own output; a public folder in its working directory is not read.
+  it("reads no public folder in the working directory on a server", async () => {
+    mkdirSync(join(cwd, "public"));
+    writeFileSync(join(cwd, "public", "references.bib"), "@misc{stale}\n");
+    serveFiles({ "/docs/references.bib": BIB });
+    const entries = await data.loadBibliography(
+      forgedRequest(),
+      "/references.bib",
+    );
+    expect(entries?.map((e) => e.title)).toEqual(["The TeXbook"]);
+  });
+
+  it("reads the public folder in the working directory while prerendering", async () => {
+    state.prerendering = true;
+    mkdirSync(join(cwd, "public"));
+    writeFileSync(join(cwd, "public", "references.bib"), BIB);
+    serveFiles({});
+    const entries = await data.loadBibliography(
+      forgedRequest(),
+      "/references.bib",
+    );
+    expect(entries?.map((e) => e.title)).toEqual(["The TeXbook"]);
+    expect(fetched).toEqual([]);
+  });
 });
 
 describe("the LLM files' pages", () => {
@@ -221,6 +285,38 @@ describe("the LLM files' pages", () => {
     const pages = await data.loadListedPages(event(), listing);
     expect(pages.map((page) => page.path)).toEqual(["/a", "/b"]);
     expect(pages[0]!.body?.value).toEqual([["p", {}, "A body"]]);
+  });
+});
+
+describe("a failing content query", () => {
+  // A server without its content (a Cloudflare server without D1) serves
+  // the API pages' Markdown and none of the content pages'.
+  it("leaves the content pages without Markdown on a server", async () => {
+    state.queryError = new Error("no such table: _content_content");
+    const site = await data.loadMarkdownSite(forgedRequest());
+    expect(site.index.size).toBe(0);
+    const listing = await data.loadLlmsListing(forgedRequest());
+    expect(
+      await data.loadListedPages(forgedRequest(), {
+        ...listing,
+        pages: [{ path: "/a", title: "A" }],
+      } as never),
+    ).toEqual([]);
+  });
+
+  // While prerendering, the build must fail rather than write a site whose
+  // pages announce Markdown that answers 404.
+  it("rejects while prerendering", async () => {
+    state.prerendering = true;
+    state.queryError = new Error("no such table: _content_content");
+    await expect(data.loadMarkdownSite(forgedRequest())).rejects.toThrow(
+      "no such table",
+    );
+    await expect(
+      data.loadListedPages(forgedRequest(), {
+        pages: [{ path: "/a", title: "A" }],
+      } as never),
+    ).rejects.toThrow("no such table");
   });
 });
 

@@ -39,7 +39,8 @@ and uses its section as the GitHub release notes.
   Links between pages point to the linked page's `.md` address when it has one,
   and a link to a versioned API's own path to its latest version's `.md` address.
   A build in which a page's Markdown cannot be written fails,
-  naming the page and the cause.
+  naming the page and the cause,
+  as does one in which the content the Markdown is written from cannot be read.
   Template data of another shape than the template reads,
   such as a `team` that is not a list,
   is left out of the Markdown.
@@ -63,7 +64,8 @@ and uses its section as the GitHub release notes.
 - A `hybrid` or `ssr` server reads the site's public files,
   such as the extracted API files and bibliographies,
   from its own build output,
-  never from the host a request's `Host` header names.
+  never from the host a request's `Host` header names
+  or a `public` folder in the directory it was started from.
   Before, a request with another `Host` header made a Node server
   fetch these files from that host while rendering the page.
 - A file in `site.assets` at a page's Markdown address

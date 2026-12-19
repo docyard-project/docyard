@@ -14,7 +14,17 @@ export function usePublicFile(): (path: string) => Promise<string> {
   const baseURL = useRuntimeConfig().app.baseURL;
   const event = import.meta.server ? useRequestEvent() : undefined;
   return async (path) => {
-    if (import.meta.server) return readPublicFile(event, path, baseURL);
+    if (import.meta.server) {
+      // The public directory on disk where the server's own fetch does not
+      // reach the files. The import stays in this branch, which the
+      // browser's build leaves out, with the Node modules it reads.
+      const readDisk =
+        import.meta.dev || import.meta.prerender
+          ? (await import("../../modules/runtime/server/publicDir"))
+              .readPublicDir
+          : undefined;
+      return readPublicFile(event, path, baseURL, readDisk);
+    }
     return (await $fetch(path, { baseURL, responseType: "text" })) as string;
   };
 }

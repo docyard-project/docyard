@@ -20,17 +20,22 @@ const ASSETS_ORIGIN = "https://assets.invalid";
  * or a bibliography, as the server reads it for the HTML and the Markdown of
  * a page. `path` is below the site's base path `baseURL`.
  *
- * The sources, in order: Cloudflare's static assets; the public directory
- * on disk (`process.cwd()/public`, the site root while prerendering); and
- * Nitro's fetch of the path within the process, which reaches the static
- * files a Node server serves wherever it was started. None takes an address
- * from the request, so a request whose Host header names another site
- * cannot choose where a file comes from. Throws when no source has it.
+ * The sources, in order: Cloudflare's static assets; `readDisk`, which the
+ * caller passes in development and while prerendering, where the next source
+ * does not reach the public files (readPublicDir); and Nitro's fetch of the
+ * path within the process, which reaches the static files a Node server
+ * serves wherever it was started. None takes an address from the request, so
+ * a request whose Host header names another site cannot choose where a file
+ * comes from. Throws when no source has it.
+ *
+ * It imports nothing of Node, so the browser's build of the application,
+ * which also holds it, has no Node module to leave out.
  */
 export async function readPublicFile(
   event: PublicFileEvent | null | undefined,
   path: string,
   baseURL: string,
+  readDisk?: (path: string) => Promise<string>,
 ): Promise<string> {
   const assets = (
     event?.context as { cloudflare?: { env?: { ASSETS?: AssetBinding } } }
@@ -43,12 +48,12 @@ export async function readPublicFile(
       // Not among the static assets: read it below.
     }
   }
-  try {
-    const { readFile } = await import("node:fs/promises");
-    const { join } = await import("node:path");
-    return await readFile(join(process.cwd(), "public", path), "utf8");
-  } catch {
-    // Not on disk: ask the server's own static files.
+  if (readDisk) {
+    try {
+      return await readDisk(path);
+    } catch {
+      // Not on disk: ask the server's own static files.
+    }
   }
   // A path starting with "/" never leaves the process (Nitro's localFetch).
   const local = joinURL(baseURL, path);
