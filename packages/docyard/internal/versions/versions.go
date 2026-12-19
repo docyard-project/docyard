@@ -369,10 +369,15 @@ func gitArchiveExtract(dir, tag, contentPath, destDir string) error {
 
 // rootedLink reports whether a symlink target starts at the root of a drive
 // or file system rather than at the link's directory: it starts with a slash
-// or backslash, or names a volume (C:, \\host\share). Windows counts
-// neither "/etc/passwd" nor "C:etc" as absolute, yet a link to either leaves
-// the directory it is extracted to.
+// or backslash, which a share (\\host\share or //host/share) does too, or
+// with a drive letter and a colon (C:\, C:). The test is the same on every
+// system, though only Windows reads a backslash or a drive this way: Windows
+// counts neither "/etc/passwd" nor "C:etc" as absolute, yet a link to either
+// leaves the directory it is extracted to.
 func rootedLink(target string) bool {
-	return strings.HasPrefix(target, "/") || strings.HasPrefix(target, `\`) ||
-		filepath.VolumeName(target) != ""
+	if strings.HasPrefix(target, "/") || strings.HasPrefix(target, `\`) {
+		return true
+	}
+	return len(target) >= 2 && target[1] == ':' &&
+		('a' <= target[0] && target[0] <= 'z' || 'A' <= target[0] && target[0] <= 'Z')
 }

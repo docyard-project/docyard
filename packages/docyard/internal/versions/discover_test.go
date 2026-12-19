@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -137,16 +136,20 @@ func TestExtractStopsGitAtABadEntry(t *testing.T) {
 	}
 }
 
-// A link whose target starts at the root of a drive or file system is
-// refused on every system, whatever that system counts as absolute: on
-// Windows "/etc/passwd" is not absolute, and a link to it reaches C:\etc.
+// A link whose target starts at the root of a drive or file system, or names
+// a drive or share, is refused on every system, whatever that system counts
+// as absolute: on Windows "/etc/passwd" is not absolute, and a link to it
+// reaches C:\etc.
 func TestExtractRefusesRootedSymlinks(t *testing.T) {
-	targets := []string{"/etc/passwd", `\etc\passwd`}
-	if runtime.GOOS == "windows" {
-		targets = append(targets, `C:\Windows`, `C:Windows`, `\\host\share\x`)
+	targets := map[string]string{
+		"slash-rooted":     "/etc/passwd",
+		"backslash-rooted": `\etc\passwd`,
+		"drive-rooted":     `C:\Windows`,
+		"drive-relative":   `C:Windows`,
+		"share":            `\\host\share\x`,
 	}
-	for _, target := range targets {
-		t.Run(target, func(t *testing.T) {
+	for name, target := range targets {
+		t.Run(name, func(t *testing.T) {
 			dir := repo(t)
 			commitWithLink(t, dir, target)
 			out := t.TempDir()
