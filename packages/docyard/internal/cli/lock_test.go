@@ -1023,3 +1023,67 @@ func TestPreviewDesignOutsideAProject(t *testing.T) {
 		t.Errorf("app.config.ts has a bar:\n%s", cfg)
 	}
 }
+
+// previewFails runs design preview --check of a preset in dir, with a bun
+// that fails, and wants it to fail with want before the install step.
+func previewFails(t *testing.T, dir, want string, args ...string) {
+	t.Helper()
+	failingBun(t)
+	chdir(t, dir)
+	code, _, errOut := docyard(t, append([]string{"design", "preview", "chart", "--check"}, args...)...)
+	if code != 1 || !strings.Contains(errOut, want) || strings.Contains(errOut, "install dependencies") {
+		t.Fatalf("exit %d, want 1 and %q before the install step:\n%s", code, want, errOut)
+	}
+}
+
+// A --source with no tree to replace is an error, as in build and dev,
+// not a warning over a specimen built without it.
+func TestPreviewDesignRefusesASourceWithoutATree(t *testing.T) {
+	privateCache(t)
+	dir := t.TempDir()
+	t.Run("design", func(t *testing.T) {
+		root, _, _ := familyProject(t)
+		if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+			t.Fatalf("lock: exit %d: %s", code, errOut)
+		}
+		previewFails(t, root, "--source design: design preview shows the design it is given, not site.design, so there is no tree to replace",
+			"--source", "design="+dir)
+	})
+	t.Run("family of a root", func(t *testing.T) {
+		root := checkedProject(t)
+		put(t, root, "docyard.toml", "[site]\ntitle = \"P8N\"\nurl = \"https://tue-p8n.github.io\"\n\n"+
+			"[family.bar]\nmark = \"P8N\"\n\n[[family.sites]]\nlabel = \"DeformOps\"\nurl = \""+familyMember+"/\"\n")
+		previewFails(t, root, "--source family: the site names no family.root, so there is no tree to replace",
+			"--source", "family="+dir)
+	})
+	t.Run("family outside a project", func(t *testing.T) {
+		previewFails(t, t.TempDir(), "--source family: no docyard.toml was found, so there is no tree to replace",
+			"--source", "family="+dir)
+	})
+}
+
+// A --root or --config that names no configuration is an error.
+func TestPreviewDesignNeedsTheProjectItIsGiven(t *testing.T) {
+	empty := t.TempDir()
+	previewFails(t, t.TempDir(), "no docyard.toml in "+empty, "--root", empty)
+	missing := filepath.Join(t.TempDir(), "docyard.toml")
+	previewFails(t, t.TempDir(), missing, "--config", missing)
+}
+
+// A docyard.toml found from the working directory that cannot be read is a
+// warning that says nothing of a family, which nothing shows it has.
+func TestPreviewDesignWarnsWhenItCannotReadTheProject(t *testing.T) {
+	root := checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\nnot_a_key = 1\n")
+	errOut, cfg := previewIn(t, root)
+	if !strings.Contains(errOut, "docyard: warning: docyard.toml could not be read (") ||
+		!strings.Contains(errOut, "not_a_key") || !strings.Contains(errOut, "), so no family is shown\n") {
+		t.Errorf("stderr lacks the warning:\n%s", errOut)
+	}
+	if strings.Contains(errOut, "family's bar") {
+		t.Errorf("the warning speaks of the family's bar:\n%s", errOut)
+	}
+	if strings.Contains(cfg, `"mark"`) {
+		t.Errorf("app.config.ts has a bar:\n%s", cfg)
+	}
+}

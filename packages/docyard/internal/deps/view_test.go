@@ -188,7 +188,7 @@ func TestFamilyViewRefusesSourcesItDoesNotRead(t *testing.T) {
 	o.SourceDir = cache
 	o.Sources = map[string]string{"design": dir}
 	_, err := FamilyView(load(), o)
-	wantError(t, err, "--source design="+dir+": the family's bar reads only the family root's tree, so there is nothing to replace")
+	wantError(t, err, "--source design: design preview shows the design it is given, not site.design, so there is no tree to replace")
 
 	root := t.TempDir()
 	toml := filepath.Join(root, config.Filenames[0])
@@ -200,4 +200,6 @@ func TestFamilyViewRefusesSourcesItDoesNotRead(t *testing.T) {
 	o.Sources = map[string]string{"family": dir}
 	_, err = FamilyView(p, o)
 	wantError(t, err, "--source family: the site names no family.root, so there is no tree to replace")
+
+	wantError(t, RefuseViewSources(nil, o), "--source family: no docyard.toml was found, so there is no tree to replace")
 }

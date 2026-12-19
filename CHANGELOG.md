@@ -275,7 +275,10 @@ and uses its section as the GitHub release notes.
   It reads the lock for that commit only and never writes it, also in CI,
   so it takes `--lock` and `--source` but not `--locked`.
   A family it cannot show, such as that of a member without a lock, is a warning,
-  and the specimen is shown without it.
+  and so is a `docyard.toml` found from the working directory that cannot be read;
+  the specimen is then shown without a family.
+  A `--source` with no tree to replace, such as `--source design=<dir>`,
+  and a `--root` or `--config` that names no configuration are errors.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
   that names the replacement:
