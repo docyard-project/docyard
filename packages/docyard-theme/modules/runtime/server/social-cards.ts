@@ -11,7 +11,9 @@ import { throttleCards, type CardHooks } from "../../../nitro/socialCards";
 // card in flight does at about the same time. On a machine with many CPUs the
 // cards at the back of the line ran out of time and were never written.
 // A card request now waits in Nitro's `request` hook, before its handler
-// runs, until the card before it is done. A server rendering cards on
+// runs, until the card before it is done, so the time nuxt-og-image counts
+// is the card's own. (The prerenderer also gives a card far longer than
+// 15 seconds; see PRERENDER_CARD_TIMEOUT.) A server rendering cards on
 // request is left as it is.
 export default defineNitroPlugin((nitroApp) => {
   if (import.meta.prerender) throttleCards(nitroApp.hooks as CardHooks);

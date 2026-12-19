@@ -215,3 +215,48 @@ export function throttleCards(hooks: CardHooks, slots = createSlots(1)): void {
     },
   );
 }
+
+/**
+ * How long the prerenderer lets nuxt-og-image render one card, in
+ * milliseconds: 15 minutes, the limit Docyard sets on an extractor, where
+ * nuxt-og-image's own limit is 15 seconds. A card renders in about a second,
+ * but a busy or swapping machine has stalled one render for half a minute,
+ * and a card cut off then fails the build (see missingCards). The limit
+ * only stops a render that hangs. It stays below 2^31 - 1 ms, past which a
+ * timer fires after 1 ms.
+ */
+export const PRERENDER_CARD_TIMEOUT = 15 * 60 * 1000;
+
+/** Nitro's build hooks, as raiseCardTimeoutWhilePrerendering uses them. */
+export interface PrerenderHooks {
+  hook(
+    name: "prerender:config",
+    fn: (config: { runtimeConfig?: Record<string, unknown> }) => unknown,
+  ): unknown;
+}
+
+/**
+ * Gives the prerenderer nuxt-og-image's render timeout PRERENDER_CARD_TIMEOUT.
+ * The runtime config the prerenderer is built with comes from a shallow copy
+ * of the built server's, so each level is copied, not changed: a server
+ * rendering cards on request keeps nuxt-og-image's limit.
+ */
+export function raiseCardTimeoutWhilePrerendering(hooks: PrerenderHooks): void {
+  hooks.hook("prerender:config", (config) => {
+    const runtimeConfig = config.runtimeConfig;
+    const ogImage = runtimeConfig?.["nuxt-og-image"] as
+      | { security?: Record<string, unknown> }
+      | undefined;
+    if (!runtimeConfig || !ogImage) return;
+    config.runtimeConfig = {
+      ...runtimeConfig,
+      "nuxt-og-image": {
+        ...ogImage,
+        security: {
+          ...ogImage.security,
+          renderTimeout: PRERENDER_CARD_TIMEOUT,
+        },
+      },
+    };
+  });
+}

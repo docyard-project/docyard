@@ -4,6 +4,7 @@ import { addServerPlugin, createResolver, defineNuxtModule } from "@nuxt/kit";
 import {
   missingCards,
   missingCardsMessage,
+  raiseCardTimeoutWhilePrerendering,
   socialImageUrls,
   withoutBase,
 } from "../nitro/socialCards";
@@ -19,9 +20,11 @@ interface PrerenderRoute {
 
 // Makes sure no prerendered page names a social card (its `og:image`) that
 // the build did not write. The prerenderer renders cards one at a time (see
-// runtime/server/social-cards.ts), and a build in which a card still fails
-// stops with an error that names each page and why its card is missing,
-// rather than publishing pages whose shared links show no card.
+// runtime/server/social-cards.ts) and gives each 15 minutes rather than
+// nuxt-og-image's 15 seconds (see PRERENDER_CARD_TIMEOUT), and a build in
+// which a card still fails stops with an error that names each page and why
+// its card is missing, rather than publishing pages whose shared links show
+// no card.
 export default defineNuxtModule({
   meta: { name: "docyard-social-cards" },
   setup(_options, nuxt) {
@@ -34,6 +37,7 @@ export default defineNuxtModule({
     // types are omitted from NuxtHooks.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (nuxt.hook as (...args: any[]) => any)("nitro:init", (nitro: any) => {
+      raiseCardTimeoutWhilePrerendering(nitro.hooks);
       const pages = new Map<string, string[]>();
       const causes = new Map<string, string>();
       nitro.hooks.hook("prerender:route", (route: PrerenderRoute) => {

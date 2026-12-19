@@ -198,10 +198,13 @@ and uses its section as the GitHub release notes.
   which has pages its files do not show,
   rejects a `prerender = false` rule for every pattern,
   with the same exception for `_` as on Cloudflare.
-- A build renders the social images (`og:image`) of the pages it prerenders one at a time.
+- A build renders the social images (`og:image`) of the pages it prerenders one at a time,
+  and stops a render only after 15 minutes, where it stopped one after 15 seconds.
   On a machine with many CPUs, many renders started together,
   and the ones that waited longer than 15 seconds were never written,
   so their pages named an image that did not exist.
+  On a busy machine, a single render could take longer than 15 seconds as well.
+  A server that renders social images on request still stops a render after 15 seconds.
   A build in which a prerendered page names a social image that was not written now fails,
   with an error that lists each such page, its image, and why the image is missing.
 

@@ -6,6 +6,8 @@ import {
   isCardRequest,
   missingCards,
   missingCardsMessage,
+  PRERENDER_CARD_TIMEOUT,
+  raiseCardTimeoutWhilePrerendering,
   socialImageUrls,
   throttleCards,
   withoutBase,
@@ -359,5 +361,62 @@ describe("throttleCards", () => {
     const page = arrive(hooks, request("/docs/cli"));
     await tick();
     expect(page.state.passed).toBe(true);
+  });
+});
+
+describe("raiseCardTimeoutWhilePrerendering", () => {
+  // Nitro's runtime config as Nuxt gives it, with nuxt-og-image's part.
+  const runtimeConfig = () => ({
+    app: { baseURL: "/" },
+    "nuxt-og-image": {
+      version: "6.8.0",
+      security: { renderTimeout: 15_000, imageFetchTimeout: 3_000 },
+    },
+  });
+
+  async function prerenderConfig(config: Record<string, unknown>) {
+    const hooks = createHooks();
+    raiseCardTimeoutWhilePrerendering(hooks);
+    await hooks.callHook("prerender:config", config);
+    return config;
+  }
+
+  // A card's render is not cut off after nuxt-og-image's 15 seconds while
+  // prerendering, however long the machine takes.
+  it("gives the prerenderer the long render timeout", async () => {
+    const config = await prerenderConfig({ runtimeConfig: runtimeConfig() });
+    expect(config.runtimeConfig).toEqual({
+      app: { baseURL: "/" },
+      "nuxt-og-image": {
+        version: "6.8.0",
+        security: {
+          renderTimeout: PRERENDER_CARD_TIMEOUT,
+          imageFetchTimeout: 3_000,
+        },
+      },
+    });
+  });
+
+  // The config the prerenderer gets is a shallow copy of the one the built
+  // server is made with, which keeps the 15 seconds for a card it renders on
+  // request.
+  it("leaves the built server's runtime config as it is", async () => {
+    const shared = runtimeConfig();
+    await prerenderConfig({ runtimeConfig: shared });
+    expect(shared).toEqual(runtimeConfig());
+  });
+
+  it("leaves a site without social cards as it is", async () => {
+    const config = await prerenderConfig({
+      runtimeConfig: { app: { baseURL: "/" } },
+    });
+    expect(config.runtimeConfig).toEqual({ app: { baseURL: "/" } });
+  });
+
+  // setTimeout and AbortSignal.timeout fire at once for a delay of 0 and
+  // after 1 ms for one past 2^31 - 1 ms.
+  it("is a timeout every timer keeps", () => {
+    expect(PRERENDER_CARD_TIMEOUT).toBeGreaterThan(15_000);
+    expect(PRERENDER_CARD_TIMEOUT).toBeLessThanOrEqual(2 ** 31 - 1);
   });
 });
