@@ -148,6 +148,19 @@ func ReadRoot(top, sub string) (*Root, error) {
 	return r, nil
 }
 
+// ReadLock reads the docyard.lock in the directory sub (a slash path, "" for
+// the top) of the repository tree top, and nothing else: not the root's
+// docyard.toml, which may use keys only a newer Docyard knows. It returns
+// nil when there is no lock, and fails when the directory or the lock lies
+// outside top, symbolic links followed.
+func ReadLock(top, sub string) (*lock.File, error) {
+	top, dir, err := rootDir(top, sub)
+	if err != nil {
+		return nil, err
+	}
+	return readLock(top, sub, dir)
+}
+
 // rootDir checks that the directory sub (a slash path, "" for the top) stays
 // inside the tree top, symbolic links followed, and returns top as an
 // absolute path and the directory.

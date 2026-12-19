@@ -4,6 +4,11 @@
 // it makes the locked tree of each git source local,
 // and it gives the build the entries of remote API sources.
 //
+// A family member's lock pins its root's commit (the "family" entry),
+// and its Docyard version is a copy of the one in the root's lock
+// at that commit, marked as following "family".
+// A root's own view of its family needs nothing from the lock.
+//
 // It is the one place that writes the lock.
 // Whether a command runs locked is decided by the command line
 // and passed in as Options.Mode.
@@ -19,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/family"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 )
@@ -58,8 +64,12 @@ type Options struct {
 	// and Result.Origins is empty. It refuses Sources.
 	// Completing the lock resolves a missing or stale git entry with
 	// git ls-remote and fetches nothing for it,
-	// but a missing or stale API entry is resolved as in any Write mode,
+	// except a member's family entry, whose root's tree is fetched
+	// to copy the Docyard version from the root's lock;
+	// a missing or stale API entry is resolved as in any Write mode,
 	// by fetching what it pins (see run.ResolveAPI).
+	// In Locked mode a member's copy of the version is not compared
+	// with the root's lock, which would need the root's tree.
 	// It is for deploy --no-build, which publishes what is built.
 	LockOnly bool
 	// Version is the running Docyard, version.Version.
@@ -105,11 +115,15 @@ func LockedByEnv(getenv func(string) string) bool {
 }
 
 // Resolve reads the project's lock as o.Mode allows.
+// On a member it also applies the root at the locked commit
+// (family.ReadRoot and family.Inherit), except in Peek mode and with LockOnly;
+// on a root it sets p.Family to the root's own view.
 func Resolve(p *config.Project, o Options) (*Result, error) {
 	want, err := wanted(p)
 	if err != nil {
 		return nil, err
 	}
+	ownView(p)
 	return resolve(p, o, want)
 }
 
@@ -117,29 +131,49 @@ func Resolve(p *config.Project, o Options) (*Result, error) {
 // and removes entries the project no longer uses.
 // It sets the Docyard version only when the lock names none
 // and o.Version is a release.
+// On a member it instead copies the version from the root's lock
+// at the locked commit, and reads nothing else of the root.
 // It writes the file only when its content changed.
 func Lock(p *config.Project, o Options) (*Result, error) {
 	want, err := wanted(p)
 	if err != nil {
 		return nil, err
 	}
-	return lockFile(p, o, want)
+	ownView(p)
+	return lockFile(p, o, want, false)
 }
 
 // Update moves the named entries of the lock: "docyard" sets the
 // Docyard version to o.Version, forward or back;
-// "design" and "api:<name>" resolve that source again.
+// "family", "design", and "api:<name>" resolve that source again.
 // Without names, every entry moves and the version moves only forward.
+// On a member the version is the root's, as Lock copies it,
+// also when that is older, and "docyard" is refused.
 func Update(p *config.Project, names []string, o Options) (*Result, error) {
 	want, err := wanted(p)
 	if err != nil {
 		return nil, err
 	}
+	ownView(p)
 	return update(p, names, o, want)
 }
 
+// ownView sets a root's view of its own family, which needs no lock.
+func ownView(p *config.Project) {
+	if p.Config.Family.IsRoot() {
+		p.Family = family.Own(p.Config)
+	}
+}
+
+// member reports whether want holds a family root to follow.
+func member(want map[string]lock.Want) bool {
+	_, ok := want["family"]
+	return ok
+}
+
 // wanted lists the lock entries the project needs, by name:
-// "design" for a git design, and "api:<name>" for each remote [[api]] table.
+// "family" for a member's root, "design" for a git design,
+// and "api:<name>" for each remote [[api]] table.
 // It reads the configuration as written,
 // so it runs before Resolve points site.design at the fetched file.
 // Two remote tables that share an entry are an error.
@@ -214,11 +248,11 @@ func (r target) write(f *lock.File) error {
 func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, error) {
 	switch o.Mode {
 	case Write:
-		res, err := lockFile(p, o, want)
+		res, err := lockFile(p, o, want, true)
 		if err != nil {
 			return nil, err
 		}
-		warnAboutVersion(newTarget(p, o), res.Lock, o.Version)
+		warnAboutVersion(newTarget(p, o), res.Lock, o.Version, member(want))
 		return res, nil
 	case Locked, Offline:
 		r := newTarget(p, o)
@@ -227,7 +261,8 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 				return nil, err
 			}
 		}
-		res, err := locked(r, o, want)
+		trees := newResolver(r, o, o.Mode == Offline)
+		res, err := locked(r, o, want, trees)
 		if err != nil {
 			return nil, err
 		}
@@ -235,7 +270,7 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		if o.LockOnly {
 			return res, nil
 		}
-		if res.Origins, err = newResolver(r, o, o.Mode == Offline).apply(p, res.Lock, want); err != nil {
+		if res.Origins, err = trees.apply(p, res.Lock, want, true); err != nil {
 			return nil, err
 		}
 		return res, nil
@@ -261,7 +296,9 @@ func refuseSources(o Options) error {
 }
 
 // locked checks the lock without writing it.
-func locked(r target, o Options, want map[string]lock.Want) (*Result, error) {
+// On a member, outside LockOnly, it also compares the copy of the version
+// with the root's lock at the locked commit, which trees makes local.
+func locked(r target, o Options, want map[string]lock.Want, trees *resolver) (*Result, error) {
 	f, err := r.read()
 	if err != nil {
 		return nil, r.unreadable(err)
@@ -269,17 +306,38 @@ func locked(r target, o Options, want map[string]lock.Want) (*Result, error) {
 	if f == nil {
 		return nil, fmt.Errorf("%s is missing; run docyard lock and commit the file", r.name)
 	}
-	if problems := f.Problems(want); len(problems) > 0 {
+	problems := f.Problems(want)
+	if reason := markerProblem(f, member(want)); reason != "" {
+		problems = append(problems, lock.Problem{Key: "docyardFollows", Reason: reason})
+	}
+	if len(problems) > 0 {
 		lines := make([]string, len(problems))
 		for i, pr := range problems {
 			lines[i] = fmt.Sprintf("%s: %s is out of date (%s); run docyard lock", r.name, pr.Key, pr.Reason)
 		}
 		return nil, errors.New(strings.Join(lines, "\n"))
 	}
-	if err := checkVersion(r, f, o.Version); err != nil {
+	if member(want) && !o.LockOnly {
+		if err := trees.checkCopy(r, f, want["family"]); err != nil {
+			return nil, err
+		}
+	}
+	if err := checkVersion(r, f, o.Version, member(want)); err != nil {
 		return nil, err
 	}
 	return &Result{Lock: f}, nil
+}
+
+// markerProblem describes a docyardFollows that does not fit the project:
+// "missing" on a member, "no longer used" on any other site, else "".
+func markerProblem(f *lock.File, member bool) string {
+	switch {
+	case member && f.DocyardFollows != "family":
+		return "missing"
+	case !member && f.DocyardFollows != "":
+		return lock.NoLongerUsed
+	}
+	return ""
 }
 
 // peek reads the lock without writing it or failing on it,
@@ -305,16 +363,20 @@ func peek(r target, want map[string]lock.Want) *Result {
 // It resolves the git sources and remote API sources
 // whose entries are missing or stale,
 // and makes the tree of each git source local before it writes the file.
-func lockFile(p *config.Project, o Options, want map[string]lock.Want) (*Result, error) {
-	return write(p, o, want, moveNone, nil)
+// settings applies the git sources to the project (see resolver.apply).
+func lockFile(p *config.Project, o Options, want map[string]lock.Want, settings bool) (*Result, error) {
+	return write(p, o, want, moveNone, nil, settings)
 }
 
 // write completes the lock, moves the entries move names,
-// sets the version if the lock has none, makes the git sources' trees local,
+// sets the version, makes the git sources' trees local,
 // and writes the file if it changed.
-// moveVersion, if not nil, says whether to set the version to o.Version,
+// The version is the root lock's on a member;
+// elsewhere it is filled when the lock names none,
+// and moveVersion, if not nil, says whether to set it to o.Version,
 // given the version the lock names.
-func write(p *config.Project, o Options, want map[string]lock.Want, move func(string) bool, moveVersion func(locked string) bool) (*Result, error) {
+// settings applies the git sources to the project (see resolver.apply).
+func write(p *config.Project, o Options, want map[string]lock.Want, move func(string) bool, moveVersion func(locked string) bool, settings bool) (*Result, error) {
 	r := newTarget(p, o)
 	if o.LockOnly {
 		if err := refuseSources(o); err != nil {
@@ -325,6 +387,7 @@ func write(p *config.Project, o Options, want map[string]lock.Want, move func(st
 	if err != nil {
 		return nil, err
 	}
+	before, hadFamily := f.Sources["family"]
 	pinned, err := pin(f, want, move)
 	if err != nil {
 		return nil, err
@@ -335,16 +398,41 @@ func write(p *config.Project, o Options, want map[string]lock.Want, move func(st
 		return nil, err
 	}
 	changed = changed || pinned
-	if fillVersion(f, o.Version) {
-		changed = true
-	}
-	if moveVersion != nil && moveVersion(f.Docyard) && f.Docyard != o.Version {
-		f.Docyard = o.Version
-		changed = true
+	if member(want) {
+		// The copy comes from the locked commit, never from a --source
+		// directory, so a lock written with one is the lock written without.
+		// LockOnly, and a --source directory, which would otherwise need a
+		// fetch for the copy alone, read the commit only when the entry is
+		// new or moved or the marker is missing.
+		e := f.Sources["family"]
+		moved := !hadFamily || e.Src != before.Src || e.Ref != before.Ref || e.Commit != before.Commit
+		_, fromSource := o.Sources["family"]
+		if !o.LockOnly && !fromSource || moved || f.DocyardFollows != "family" {
+			root, err := trees.rootLock(f, want["family"], true)
+			if err != nil {
+				return nil, err
+			}
+			if f.Docyard != root.Docyard || f.DocyardFollows != "family" {
+				f.Docyard, f.DocyardFollows = root.Docyard, "family"
+				changed = true
+			}
+		}
+	} else {
+		if f.DocyardFollows != "" {
+			f.DocyardFollows = ""
+			changed = true
+		}
+		if fillVersion(f, o.Version) {
+			changed = true
+		}
+		if moveVersion != nil && moveVersion(f.Docyard) && f.Docyard != o.Version {
+			f.Docyard = o.Version
+			changed = true
+		}
 	}
 	var origins []Origin
 	if !o.LockOnly {
-		if origins, err = trees.apply(p, f, want); err != nil {
+		if origins, err = trees.apply(p, f, want, settings); err != nil {
 			return nil, err
 		}
 	}
@@ -387,9 +475,14 @@ func finish(r target, f *lock.File, changed bool) (*Result, error) {
 }
 
 func update(p *config.Project, names []string, o Options, want map[string]lock.Want) (*Result, error) {
+	r := newTarget(p, o)
 	moveDocyard := false
 	for _, name := range names {
 		if name == "docyard" {
+			if member(want) {
+				return nil, fmt.Errorf("%s: the Docyard version follows the family root; "+
+					"run docyard update family to move both", r.name)
+			}
 			moveDocyard = true
 			continue
 		}
@@ -411,5 +504,5 @@ func update(p *config.Project, names []string, o Options, want map[string]lock.W
 	moveVersion := func(locked string) bool {
 		return moveDocyard || len(names) == 0 && movesForward(locked, o.Version)
 	}
-	return write(p, o, want, moveNamed(names), moveVersion)
+	return write(p, o, want, moveNamed(names), moveVersion, false)
 }

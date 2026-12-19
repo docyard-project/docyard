@@ -230,6 +230,28 @@ and uses its section as the GitHub release notes.
   Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
   without user information, a query, a fragment, a backslash,
   or a dot segment written with an encoded dot.
+  A member's `docyard.lock` pins the root's commit in a `family` entry,
+  and its Docyard version follows the root:
+  the lock holds a copy of the version in the root's `docyard.lock` at that commit,
+  marked `"docyardFollows": "family"`.
+  `docyard lock` writes the copy and refreshes one that differs,
+  `docyard update family` moves the commit and the version together,
+  also to an older version,
+  and `docyard update docyard` refuses on a member.
+  To move a member to another Docyard,
+  run `docyard update docyard` in the root, push it, and run `docyard update family`.
+  `docyard lock` and `docyard update` read only the root's `docyard.lock`,
+  so a member can move to a root commit whose `[family]` only a newer Docyard reads.
+  A root without a `docyard.lock` is an error.
+  In locked mode a member also fails when its copy differs from the root's lock
+  or the running Docyard is another version.
+  A site that is no longer a member loses the marker when it writes its lock.
+  `--source family=<dir>` takes the settings from a working copy of the root instead;
+  the lock still copies the version at the locked commit,
+  and a locked build fails when the working copy's lock names another version.
+  `docyard check` prints the root's commit and the settings it supplies.
+  `docyard deploy --no-build` on a member checks only the member's own lock in CI,
+  and outside CI fetches the root only to complete a missing or out-of-date `family` entry.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.

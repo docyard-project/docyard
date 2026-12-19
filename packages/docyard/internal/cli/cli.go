@@ -211,7 +211,7 @@ in a project's root describes the project.`,
 	root.PersistentFlags().StringVar(&opts.root, "root", "", "Project directory its paths refer to (default: the file's directory; or $DOCYARD_ROOT)")
 	root.PersistentFlags().StringVar(&opts.lock, "lock", "", "Path to docyard.lock (default: beside the configuration file; or $DOCYARD_LOCK, which init ignores)")
 	root.PersistentFlags().BoolVar(&opts.locked, "locked", false, "Never write docyard.lock and fail when it is missing, out of date, or names another Docyard version; on when CI is set to anything but false or 0")
-	root.PersistentFlags().StringArrayVar(&opts.sources, "source", nil, "Use this directory instead of the locked source <role> (design), given as role=dir; repeatable")
+	root.PersistentFlags().StringArrayVar(&opts.sources, "source", nil, "Use this directory instead of the locked source <role> (family or design), given as role=dir; repeatable")
 	// Where the programs docyard runs are. This differs per machine, so it is
 	// given on the command line or in the environment, never in docyard.toml.
 	located := map[string]*string{}

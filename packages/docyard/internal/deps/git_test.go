@@ -410,11 +410,11 @@ func TestPeekModeLeavesAGitDesignAlone(t *testing.T) {
 
 func TestParseSources(t *testing.T) {
 	dir := t.TempDir()
-	got, err := ParseSources([]string{"design=" + dir})
+	got, err := ParseSources([]string{"design=" + dir, "family=" + dir})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]string{"design": dir}; !reflect.DeepEqual(got, want) {
+	if want := map[string]string{"design": dir, "family": dir}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 
@@ -440,7 +440,7 @@ func TestParseSources(t *testing.T) {
 	}
 	for _, values := range [][]string{
 		{"design"},
-		{"family=" + dir},
+		{"api=" + dir},
 		{"nope=" + dir},
 		{"design=" + filepath.Join(dir, "missing")},
 		{"design=" + file},
@@ -450,6 +450,8 @@ func TestParseSources(t *testing.T) {
 		_, err := ParseSources(values)
 		wantContains(t, err, "--source "+values[len(values)-1])
 	}
+	_, err = ParseSources([]string{"nope=" + dir})
+	wantContains(t, err, "the role is one of family, design, not nope")
 }
 
 // A locked build on a machine whose cache lacks the locked commit fetches

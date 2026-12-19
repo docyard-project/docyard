@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/family"
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
@@ -18,10 +19,14 @@ import (
 
 // gitKeys maps each role a git source can fill to the setting it fills.
 // The role is also the source's name in the lock.
-var gitKeys = map[string]string{"design": "site.design"}
+var gitKeys = map[string]string{"family": "family.root", "design": "site.design"}
 
 // gitRoles lists the roles of gitKeys in order.
-var gitRoles = []string{"design"}
+var gitRoles = []string{"family", "design"}
+
+// takenFromFamily are the keys a member always takes from its root,
+// besides those family.Inherit returns.
+var takenFromFamily = []string{"family.bar", "family.switcher", "family.sites"}
 
 var fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
@@ -56,6 +61,9 @@ func ParseSources(values []string) (map[string]string, error) {
 
 // gitWants adds the project's git sources to want, by role.
 func gitWants(p *config.Project, want map[string]lock.Want) {
+	if f := p.Config.Family; f.IsMember() {
+		want["family"] = lock.Want{Src: f.Root}
+	}
 	if design := p.Config.Site.Design; strings.HasPrefix(design, "git+") {
 		want["design"] = lock.Want{Src: design}
 	}
@@ -115,10 +123,12 @@ type resolver struct {
 	offline bool
 	// cache is the source cache, found when first needed.
 	cache string
+	// tops holds the tree each role was made local in, by role.
+	tops map[string]string
 }
 
 func newResolver(t target, o Options, offline bool) *resolver {
-	return &resolver{o: o, lockName: t.name, offline: offline, cache: o.SourceDir}
+	return &resolver{o: o, lockName: t.name, offline: offline, cache: o.SourceDir, tops: map[string]string{}}
 }
 
 func (r *resolver) cacheDir() (string, error) {
@@ -137,10 +147,28 @@ func (r *resolver) cacheDir() (string, error) {
 // else, unless offline, the tree fetched into the cache.
 // Callers join spec.Sub.
 func (r *resolver) tree(role string, spec source.Spec, e lock.Entry) (string, error) {
-	key := gitKeys[role]
 	if dir, ok := r.o.Sources[role]; ok {
 		return dir, nil
 	}
+	return r.pinned(role, spec, e)
+}
+
+// pinned returns the top of the tree of role at the commit e pins, from the
+// source cache or fetched into it, never a --source directory.
+func (r *resolver) pinned(role string, spec source.Spec, e lock.Entry) (string, error) {
+	if top, ok := r.tops[role]; ok {
+		return top, nil
+	}
+	top, err := r.makeLocal(role, spec, e)
+	if err != nil {
+		return "", err
+	}
+	r.tops[role] = top
+	return top, nil
+}
+
+func (r *resolver) makeLocal(role string, spec source.Spec, e lock.Entry) (string, error) {
+	key := gitKeys[role]
 	if !fullCommit.MatchString(e.Commit) {
 		return "", fmt.Errorf("%s: %s gives %s the commit %q, which is not 40 hex digits; run docyard update %s",
 			key, r.lockName, role, e.Commit, role)
@@ -163,13 +191,87 @@ func (r *resolver) tree(role string, spec source.Spec, e lock.Entry) (string, er
 	return f.Top, nil
 }
 
-// apply makes the tree of each git source in want local, points the
-// setting it fills at the file inside it, and lists where each came from.
+// rootLock reads the family root's docyard.lock, and only that file of the
+// root: in the --source directory, or else at the commit f pins.
+// pinned reads it at that commit even with a --source directory.
+// A root without a lock is an error.
+func (r *resolver) rootLock(f *lock.File, w lock.Want, pinned bool) (*lock.File, error) {
+	key := gitKeys["family"]
+	spec, err := source.Parse(w.Src)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	e := f.Sources["family"]
+	var top, dir string
+	if pinned {
+		top, err = r.pinned("family", spec, e)
+	} else {
+		top, err = r.tree("family", spec, e)
+		dir = r.o.Sources["family"]
+	}
+	if err != nil {
+		return nil, err
+	}
+	root, err := family.ReadLock(top, spec.Sub)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %s: %w", key, where("family", e, dir), err)
+	}
+	if root == nil {
+		fix := "run docyard lock in the root and push it"
+		if dir != "" {
+			fix = "run docyard lock in it"
+		}
+		return nil, fmt.Errorf("%s: %s has no %s; %s", key, where("family", e, dir), lock.FileName, fix)
+	}
+	return root, nil
+}
+
+// checkCopy fails when a member's copy of the Docyard version differs from
+// the version in its root's lock. Two files are compared, so it applies to a
+// development build too.
+//
+// With a --source directory the comparison is with that directory's lock,
+// whose version a lock never copies: the fix is to push the root and follow
+// it, or to build from the locked commit.
+func (r *resolver) checkCopy(t target, f *lock.File, w lock.Want) error {
+	root, err := r.rootLock(f, w, false)
+	if err != nil {
+		return err
+	}
+	if root.Docyard == f.Docyard {
+		return nil
+	}
+	theirs := "the root's lock at " + short(f.Sources["family"].Commit)
+	fix := "run docyard lock"
+	if dir, ok := r.o.Sources["family"]; ok {
+		theirs = "the lock in --source family=" + dir
+		fix = "push it and run docyard update family, or leave out --source family"
+	}
+	ours, names := "Docyard "+f.Docyard, root.Docyard
+	if ours == "Docyard " {
+		ours = "no Docyard version"
+	}
+	if names == "" {
+		names = "none"
+	}
+	return fmt.Errorf("%s names %s, and %s names %s; %s", t.name, ours, theirs, names, fix)
+}
+
+// apply makes the tree of each git source in want local and lists where
+// each came from. With settings, it also applies each to the project:
+// it points site.design at the design's file, and applies a member's root
+// with family.ReadRoot and family.Inherit.
+// Without settings, a member reads nothing of its root here, so that
+// docyard lock and docyard update can follow a root whose docyard.toml
+// only a newer Docyard reads.
 // f holds a current entry for each.
-func (r *resolver) apply(p *config.Project, f *lock.File, want map[string]lock.Want) ([]Origin, error) {
+func (r *resolver) apply(p *config.Project, f *lock.File, want map[string]lock.Want, settings bool) ([]Origin, error) {
 	for _, role := range gitRoles {
 		if _, ok := r.o.Sources[role]; ok {
 			if _, wanted := want[role]; !wanted {
+				if role == "family" {
+					return nil, fmt.Errorf("--source family: the site names no family.root, so there is no tree to replace")
+				}
 				return nil, fmt.Errorf("--source %s: %s is not a git source, so there is no tree to replace", role, gitKeys[role])
 			}
 		}
@@ -190,28 +292,53 @@ func (r *resolver) apply(p *config.Project, f *lock.File, want map[string]lock.W
 		if err != nil {
 			return nil, err
 		}
-		file := filepath.Join(top, filepath.FromSlash(spec.Sub))
 		dir := r.o.Sources[role]
-		// A directory named like the file is not the file.
-		if info, err := os.Stat(file); err != nil || info.IsDir() {
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return nil, fmt.Errorf("%s: %w", key, err)
-			}
-			if dir != "" {
-				return nil, fmt.Errorf("%s: --source %s=%s has no %s", key, role, dir, spec.Sub)
-			}
-			return nil, fmt.Errorf("%s: %s at %s has no %s", key, e.Src, e.Commit, spec.Sub)
-		}
+		var keys []string
 		switch role {
-		case "design":
-			if err := keepDesignInside(top, file, spec.Sub); err != nil {
+		case "family":
+			if !settings {
+				continue
+			}
+			root, err := family.ReadRoot(top, spec.Sub)
+			if err != nil {
 				return nil, fmt.Errorf("%s: %s: %w", key, where(role, e, dir), err)
 			}
+			if keys, err = family.Inherit(p, root); err != nil {
+				return nil, err
+			}
+			keys = append(keys, takenFromFamily...)
+		case "design":
+			file, err := r.designFile(top, spec, e, dir)
+			if err != nil {
+				return nil, err
+			}
 			p.Config.Site.Design = file
+			keys = []string{key}
 		}
-		origins = append(origins, Origin{Role: role, Src: e.Src, Commit: e.Commit, Dir: dir, Keys: []string{key}})
+		origins = append(origins, Origin{Role: role, Src: e.Src, Commit: e.Commit, Dir: dir, Keys: keys})
 	}
 	return origins, nil
+}
+
+// designFile is the design's file in the tree top, which must be a file
+// inside the tree, with the extra.css beside it inside too.
+func (r *resolver) designFile(top string, spec source.Spec, e lock.Entry, dir string) (string, error) {
+	key := gitKeys["design"]
+	file := filepath.Join(top, filepath.FromSlash(spec.Sub))
+	// A directory named like the file is not the file.
+	if info, err := os.Stat(file); err != nil || info.IsDir() {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("%s: %w", key, err)
+		}
+		if dir != "" {
+			return "", fmt.Errorf("%s: --source design=%s has no %s", key, dir, spec.Sub)
+		}
+		return "", fmt.Errorf("%s: %s at %s has no %s", key, e.Src, e.Commit, spec.Sub)
+	}
+	if err := keepDesignInside(top, file, spec.Sub); err != nil {
+		return "", fmt.Errorf("%s: %s: %w", key, where("design", e, dir), err)
+	}
+	return file, nil
 }
 
 // where names the tree of role for a message: the --source directory dir,
@@ -220,11 +347,15 @@ func where(role string, e lock.Entry, dir string) string {
 	if dir != "" {
 		return fmt.Sprintf("--source %s=%s", role, dir)
 	}
-	commit := e.Commit
+	return fmt.Sprintf("%s at %s", e.Src, short(e.Commit))
+}
+
+// short is a commit's first 12 hex digits.
+func short(commit string) string {
 	if len(commit) > 12 {
-		commit = commit[:12]
+		return commit[:12]
 	}
-	return fmt.Sprintf("%s at %s", e.Src, commit)
+	return commit
 }
 
 // keepDesignInside fails when the design file, or the extra.css the theme

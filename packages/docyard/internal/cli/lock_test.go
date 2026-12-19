@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
@@ -617,8 +618,33 @@ func TestSourceFlagHelp(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
-	if want := "Use this directory instead of the locked source <role> (design), given as role=dir; repeatable"; !strings.Contains(out, want) {
+	if want := "Use this directory instead of the locked source <role> (family or design), given as role=dir; repeatable"; !strings.Contains(out, want) {
 		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+}
+
+func TestUpdateHelpNamesTheEntries(t *testing.T) {
+	code, out, errOut := docyard(t, "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := "Move the named entries of docyard.lock (docyard, family, design, api:<name>)"; !strings.Contains(out, want) {
+		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+}
+
+// A member's lock copies the root's version, so a lock without one is the
+// root's to fix, whatever build wrote it.
+func TestNoteUnversionedOnAMemberNamesTheRoot(t *testing.T) {
+	var log bytes.Buffer
+	noteUnversioned(&log, &deps.Result{Wrote: true, Lock: &lock.File{DocyardFollows: "family"}})
+	if want := "run docyard update docyard in the root, push it, and run docyard update family"; !strings.Contains(log.String(), want) {
+		t.Errorf("note %q lacks %q", log.String(), want)
+	}
+	log.Reset()
+	noteUnversioned(&log, &deps.Result{Wrote: true, Lock: &lock.File{Docyard: "1.1.0", DocyardFollows: "family"}})
+	if log.Len() != 0 {
+		t.Errorf("note %q for a member's lock with a version", log.String())
 	}
 }
 
