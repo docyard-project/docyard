@@ -393,6 +393,36 @@ and uses its section as the GitHub release notes.
   Two remote `[[api]]` tables that would share an entry,
   such as two unnamed Rust tables of one crate,
   fail until one of them sets `name`.
+- The workflow `docyard init --ci` writes installs the Docyard version
+  that `docyard.lock` names, read with `jq` when the workflow runs,
+  where it installed the version of the Docyard that wrote it.
+  A missing lock, or one that is not JSON, fails the step with an error that names `docyard.lock`
+  and says to run `docyard lock`.
+  A lock that names no version fails the step and says what to run:
+  `docyard update docyard` for a site,
+  and for a member of a family, `docyard update docyard` in the root,
+  then `docyard update family`.
+- The workflow `docyard init --ci` writes gives Git a read-only token
+  from the repository secret `DOCYARD_GIT_TOKEN` when the secret exists,
+  for a private family root, Git design, or Git API source on GitHub.
+  Only the step that configures Git receives the secret,
+  so other actions and install scripts in the job do not see it.
+  A fine-grained token with read access to the contents of those repositories will do;
+  a site whose sources are public needs no secret.
+- `docyard init --ci <provider> --update-schedule` also writes `.github/workflows/docyard-update.yml`,
+  a weekly workflow that runs `docyard update`, builds the site,
+  and opens a pull request from the branch `docyard-update` when the lock moved.
+  On a family root or a site without a family it runs the latest Docyard release,
+  so the pull request also moves the Docyard version;
+  on a member it runs the version the lock names,
+  and the update moves the root's commit and the version together.
+  The pull request says whether the build passed.
+  When it failed, the pull request shows the last 50 lines of the build log,
+  and the workflow run fails.
+  The workflow needs the repository setting
+  "Allow GitHub Actions to create and approve pull requests",
+  which its comments name.
+  `--update-schedule` without `--ci` is an error.
 - A bibliography in the IEEE or Vancouver style shows each entry's number once.
   It showed it twice,
   as `[1] [1] J. Smith, …` in IEEE and `[1] 1. Smith J. …` in Vancouver.
@@ -557,22 +587,6 @@ and uses its section as the GitHub release notes.
 - When a `--source` does not fit,
   `docyard check` reports it with the other problems it finds;
   before, it reported only that one.
-- The workflow `docyard init --ci` writes installs the Docyard version
-  that `docyard.lock` names, read with `jq` when the workflow runs,
-  where it installed the version of the Docyard that wrote it.
-  A missing lock, or one that is not JSON, fails the step with an error that names `docyard.lock`
-  and says to run `docyard lock`.
-  A lock that names no version fails the step and says what to run:
-  `docyard update docyard` for a site,
-  and for a member of a family, `docyard update docyard` in the root,
-  then `docyard update family`.
-- The workflow `docyard init --ci` writes gives Git a read-only token
-  from the repository secret `DOCYARD_GIT_TOKEN` when the secret exists,
-  for a private family root, Git design, or Git API source on GitHub.
-  Only the step that configures Git receives the secret,
-  so other actions and install scripts in the job do not see it.
-  A fine-grained token with read access to the contents of those repositories will do;
-  a site whose sources are public needs no secret.
 
 ## 1.0.7
 

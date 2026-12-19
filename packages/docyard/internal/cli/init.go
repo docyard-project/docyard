@@ -22,6 +22,7 @@ var ciProviders = []string{"github-pages", "cloudflare-pages", "cloudflare-worke
 
 func newInitCmd(opts *options) *cobra.Command {
 	var ci string
+	var updateSchedule bool
 	cmd := &cobra.Command{
 		Use:   "init [directory]",
 		Short: "Start a documentation site, and optionally its CI workflow",
@@ -38,6 +39,9 @@ func newInitCmd(opts *options) *cobra.Command {
 			if ci != "" && !slices.Contains(ciProviders, ci) {
 				return fmt.Errorf("--ci: %q is not one of %s", ci, strings.Join(ciProviders, ", "))
 			}
+			if updateSchedule && ci == "" {
+				return errors.New("--update-schedule needs --ci; it writes a second workflow beside the one --ci writes")
+			}
 			existing := slices.ContainsFunc(config.Filenames, func(name string) bool {
 				_, err := os.Stat(filepath.Join(root, name))
 				return err == nil
@@ -45,11 +49,19 @@ func newInitCmd(opts *options) *cobra.Command {
 			if existing && ci == "" {
 				return fmt.Errorf("%s already has a configuration; add --ci to write a workflow for it", root)
 			}
-			// The workflow is written last; a workflow that exists, or whose
+			// The workflows are written last; a workflow that exists, or whose
 			// directory is a file, fails here, before any other file is written.
 			workflow := filepath.Join(root, ".github", "workflows", "docs.yml")
+			update := filepath.Join(root, ".github", "workflows", "docyard-update.yml")
+			var workflows []string
 			if ci != "" {
-				if err := writable(workflow); err != nil {
+				workflows = append(workflows, workflow)
+			}
+			if updateSchedule {
+				workflows = append(workflows, update)
+			}
+			for _, path := range workflows {
+				if err := writable(path); err != nil {
 					return err
 				}
 			}
@@ -75,17 +87,31 @@ func newInitCmd(opts *options) *cobra.Command {
 			if ci == "" {
 				return nil
 			}
-			if err := create(cmd.ErrOrStderr(), root, workflow, workflowFor(project.Config, ci)); err != nil {
-				// The lock goes with the workflow it was written for.
+			// The lock goes with the workflows it was written for, and the
+			// first workflow with the second.
+			takeBack := func(err error, paths ...string) error {
 				if wrote {
-					err = errors.Join(err, os.Remove(lockPath))
+					paths = append(paths, lockPath)
+				}
+				for _, path := range paths {
+					err = errors.Join(err, os.Remove(path))
 				}
 				return err
+			}
+			if err := create(cmd.ErrOrStderr(), root, workflow, workflowFor(project.Config, ci)); err != nil {
+				return takeBack(err)
+			}
+			if !updateSchedule {
+				return nil
+			}
+			if err := create(cmd.ErrOrStderr(), root, update, updateWorkflowFor(project.Config, ci)); err != nil {
+				return takeBack(err, workflow)
 			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&ci, "ci", "", "Write .github/workflows/docs.yml for "+strings.Join(ciProviders, ", "))
+	cmd.Flags().BoolVar(&updateSchedule, "update-schedule", false, "With --ci, also write .github/workflows/docyard-update.yml, which runs docyard update every week and opens a pull request when docyard.lock moved")
 	return cmd
 }
 

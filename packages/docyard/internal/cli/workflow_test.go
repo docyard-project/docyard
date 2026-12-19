@@ -349,3 +349,304 @@ func TestWorkflowNamesAMissingOrBrokenLock(t *testing.T) {
 		t.Errorf("the install step does not check for the lock, then its JSON, then read it:\n%s", run)
 	}
 }
+
+// updateSteps are the steps of the update workflow of a configuration.
+func updateSteps(t *testing.T, s string) []map[string]any {
+	t.Helper()
+	return jobSteps(t, s, "update")
+}
+
+// named matches the step with the given name.
+func named(name string) func(map[string]any) bool {
+	return func(step map[string]any) bool { return step["name"] == name }
+}
+
+const movedCond = "steps.lock.outputs.moved == 'true'"
+
+func TestUpdateWorkflowOfARootInstallsTheLatest(t *testing.T) {
+	root := standalone + "[family]\n[[family.sites]]\nurl = \"https://x.example/a/\"\nlabel = \"A\"\n"
+	for name, toml := range map[string]string{"standalone": standalone, "root": root} {
+		t.Run(name, func(t *testing.T) {
+			s := updateWorkflowFor(configOf(t, toml), "github-pages")
+			doc := parsed(t, s)
+			for _, want := range []string{
+				"bun add --global docyard@latest",
+				"docyard update",
+				`cron: "17 5 * * 1"`,
+				"pull-requests: write",
+				`"Allow GitHub Actions to create and approve pull requests"`,
+				"(Settings, Actions, General, Workflow permissions)",
+				"A pull request opened with GITHUB_TOKEN starts no other workflow",
+			} {
+				if !strings.Contains(s, want) {
+					t.Errorf("the update workflow lacks %q:\n%s", want, s)
+				}
+			}
+			on, _ := doc["on"].(map[string]any)
+			if _, ok := on["workflow_dispatch"]; !ok {
+				t.Errorf("the update workflow cannot be run by hand: %v", on)
+			}
+			perms, _ := doc["permissions"].(map[string]any)
+			if perms["contents"] != "write" || perms["pull-requests"] != "write" {
+				t.Errorf("permissions are %v", perms)
+			}
+			steps := updateSteps(t, s)
+			latest := stepIndex(steps, runs("docyard@latest"))
+			update := stepIndex(steps, runs("docyard update"))
+			if latest < 0 || update < 0 || latest > update {
+				t.Errorf("the latest release (%d) is not installed before docyard update (%d)", latest, update)
+			}
+			if stepIndex(steps, runs(`jq -r '.docyard // empty' docyard.lock`)) < update {
+				t.Errorf("the update workflow reads the lock's version before docyard update:\n%s", s)
+			}
+		})
+	}
+}
+
+func TestUpdateWorkflowOfAMemberFollowsItsLock(t *testing.T) {
+	s := updateWorkflowFor(configOf(t, member), "github-pages")
+	if strings.Contains(s, "docyard@latest") {
+		t.Errorf("a member installs the latest release:\n%s", s)
+	}
+	steps := updateSteps(t, s)
+	read := stepIndex(steps, runs(`jq -r '.docyard // empty' docyard.lock`))
+	update := stepIndex(steps, runs("docyard update"))
+	if read < 0 || update < 0 || read > update {
+		t.Errorf("the member does not install its locked version (%d) before docyard update (%d):\n%s", read, update, s)
+	}
+	if !strings.Contains(s, "run docyard update docyard in the root with a release, push it, run docyard update family, and commit the lock") {
+		t.Errorf("the member's install step names another fix:\n%s", s)
+	}
+}
+
+func TestUpdateWorkflowBuildsBeforeItOpensThePullRequest(t *testing.T) {
+	for name, toml := range map[string]string{"standalone": standalone, "member": member} {
+		t.Run(name, func(t *testing.T) {
+			s := updateWorkflowFor(configOf(t, toml), "github-pages")
+			steps := updateSteps(t, s)
+			update := stepIndex(steps, runs("docyard update"))
+			check := stepIndex(steps, runs("git diff --quiet docyard.lock"))
+			reinstall := stepIndex(steps, named("Install the Docyard version the moved docyard.lock names"))
+			build := stepIndex(steps, runs("docyard build"))
+			pr := stepIndex(steps, runs("gh pr"))
+			fail := stepIndex(steps, named("Fail when the build failed"))
+			if !(update >= 0 && update < check && check < reinstall && reinstall < build && build < pr && pr < fail) {
+				t.Fatalf("steps out of order: update %d, check %d, install %d, build %d, gh pr %d, fail %d:\n%s",
+					update, check, reinstall, build, pr, fail, s)
+			}
+			if fail != len(steps)-1 {
+				t.Errorf("the failing step is not the last:\n%s", s)
+			}
+			if steps[check]["id"] != "lock" {
+				t.Errorf("the check's id is %v", steps[check]["id"])
+			}
+			// Nothing after the check runs when nothing moved.
+			for _, step := range steps[check+1:] {
+				cond, _ := step["if"].(string)
+				if !strings.HasPrefix(cond, movedCond) {
+					t.Errorf("a step runs when nothing moved: %v", step)
+				}
+			}
+			b := steps[build]
+			// The outcome, not the conclusion, is failure under continue-on-error.
+			if b["id"] != "build" || b["continue-on-error"] != true || b["shell"] != "bash" {
+				t.Errorf("the build step is %v", b)
+			}
+			run, _ := b["run"].(string)
+			if run != "set -o pipefail\ndocyard build 2>&1 | tee \"$RUNNER_TEMP/build.log\"\n" {
+				t.Errorf("the build step runs %q", run)
+			}
+			if steps[fail]["if"] != movedCond+" && steps.build.outcome != 'success'" {
+				t.Errorf("the failing step's condition is %v", steps[fail]["if"])
+			}
+			body, _ := steps[pr]["run"].(string)
+			for _, want := range []string{
+				`if [ "$BUILD" = success ]; then`,
+				"the build passed",
+				"the build failed. The last 50 lines of its log:",
+				`tail -n 50 "$RUNNER_TEMP/build.log"`,
+				`gh pr edit "$number" --body-file "$body"`,
+				`gh pr create --base "$GITHUB_REF_NAME" --head docyard-update --title "Update docyard.lock" --body-file "$body"`,
+				"$RUN_URL",
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("the pull request step lacks %q:\n%s", want, body)
+				}
+			}
+			env, _ := steps[pr]["env"].(map[string]any)
+			if env["BUILD"] != "${{ steps.build.outcome }}" || env["GH_TOKEN"] != "${{ github.token }}" ||
+				env["RUN_URL"] != "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" {
+				t.Errorf("the pull request step's env is %v", env)
+			}
+		})
+	}
+}
+
+func TestUpdateWorkflowPushesWithoutTheReadToken(t *testing.T) {
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	noTokenInJobEnv(t, s)
+	steps := updateSteps(t, s)
+	give := stepIndex(steps, named("Give Git read access to private sources"))
+	update := stepIndex(steps, runs("docyard update"))
+	build := stepIndex(steps, runs("docyard build"))
+	take := stepIndex(steps, runs("--remove-section"))
+	push := stepIndex(steps, runs("git push"))
+	if !(give >= 0 && give < update && build < take && take < push) {
+		t.Fatalf("steps out of order: token %d, update %d, build %d, remove %d, push %d:\n%s", give, update, build, take, push, s)
+	}
+	env, _ := steps[take]["env"].(map[string]any)
+	if env["DOCYARD_GIT_TOKEN"] != "${{ secrets.DOCYARD_GIT_TOKEN }}" {
+		t.Errorf("the removing step's env is %v", env)
+	}
+	run, _ := steps[take]["run"].(string)
+	want := "if [ -n \"$DOCYARD_GIT_TOKEN\" ]; then\n" +
+		`  git config --global --remove-section url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/"` + "\n" +
+		"fi\n"
+	if run != want {
+		t.Errorf("the removing step runs %q, want %q", run, want)
+	}
+	commit, _ := steps[push]["run"].(string)
+	for _, want := range []string{
+		`git config user.name "github-actions[bot]"`,
+		`git config user.email "41898282+github-actions[bot]@users.noreply.github.com"`,
+		"git add docyard.lock\n",
+		"git push --force origin HEAD:refs/heads/docyard-update",
+	} {
+		if !strings.Contains(commit, want) {
+			t.Errorf("the commit step lacks %q:\n%s", want, commit)
+		}
+	}
+	if strings.Contains(commit, "git add .") || strings.Contains(commit, "git add -A") {
+		t.Errorf("the commit step adds more than the lock:\n%s", commit)
+	}
+}
+
+// A manual run and the schedule do not push the branch at the same time.
+func TestUpdateWorkflowRunsOneAtATime(t *testing.T) {
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	jobs, _ := parsed(t, s)["jobs"].(map[string]any)
+	update, _ := jobs["update"].(map[string]any)
+	c, _ := update["concurrency"].(map[string]any)
+	if c["group"] != "docyard-update" || c["cancel-in-progress"] != false {
+		t.Errorf("the update job's concurrency is %v", c)
+	}
+}
+
+// The update's build signs social images as the build workflow does.
+func TestUpdateWorkflowSignsSocialImagesAsTheBuildDoes(t *testing.T) {
+	signing := "[site]\nurl = \"https://x.example/\"\n[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\nog_images = true\n[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n"
+	cases := []struct {
+		name, toml, ci string
+	}{
+		{"cloudflare rendering social images on request", signing, "cloudflare-pages"},
+		{"static cloudflare", standalone + "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n", "cloudflare-pages"},
+		{"github pages", standalone, "github-pages"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			conf := configOf(t, c.toml)
+			builds := strings.Contains(workflowFor(conf, c.ci), "NUXT_OG_IMAGE_SECRET: ${{ secrets.NUXT_OG_IMAGE_SECRET }}")
+			s := updateWorkflowFor(conf, c.ci)
+			steps := updateSteps(t, s)
+			build := stepIndex(steps, runs("docyard build"))
+			env, _ := steps[build]["env"].(map[string]any)
+			updates := env["NUXT_OG_IMAGE_SECRET"] == "${{ secrets.NUXT_OG_IMAGE_SECRET }}"
+			if builds != updates || (c.name == cases[0].name) != updates {
+				t.Errorf("the build workflow passes the secret: %v; the update's build: %v\n%s", builds, updates, s)
+			}
+		})
+	}
+}
+
+func TestUpdateWorkflowParsesForEveryProvider(t *testing.T) {
+	cases := []struct{ name, toml, ci string }{
+		{"github pages", standalone, "github-pages"},
+		{"versions and python", "[[api]]\nlanguage = \"python\"\nsrc = \"x\"\n[versions]\n" + standalone, "github-pages"},
+		{"cloudflare workers", standalone + "[deploy]\nprovider = \"cloudflare-workers\"\nproject_name = \"p\"\n", "cloudflare-workers"},
+		{"member", member, "github-pages"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := updateWorkflowFor(configOf(t, c.toml), c.ci)
+			noTokenInJobEnv(t, s)
+			steps := updateSteps(t, s)
+			if c.name == "versions and python" {
+				with, _ := steps[0]["with"].(map[string]any)
+				if with["fetch-depth"] != 0 || stepIndex(steps, runs("griffe")) < 0 {
+					t.Errorf("the update workflow lacks the build's setup:\n%s", s)
+				}
+			}
+		})
+	}
+}
+
+func TestInitUpdateScheduleNeedsCI(t *testing.T) {
+	root := t.TempDir()
+	code, _, errOut := docyard(t, "init", root, "--update-schedule")
+	if code != 1 || !strings.Contains(errOut, "--update-schedule needs --ci") {
+		t.Fatalf("exit %d, want 1 and an error naming --ci:\n%s", code, errOut)
+	}
+	if entries, _ := os.ReadDir(root); len(entries) != 0 {
+		t.Errorf("init wrote %v before failing", entries)
+	}
+}
+
+func TestInitWritesBothWorkflows(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "docyard.toml", standalone)
+	code, _, errOut := docyard(t, "init", root, "--ci", "github-pages", "--update-schedule")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	docs := string(readFile(t, filepath.Join(root, ".github/workflows/docs.yml")))
+	update := string(readFile(t, filepath.Join(root, ".github/workflows/docyard-update.yml")))
+	if docs != workflowFor(configOf(t, standalone), "github-pages") {
+		t.Errorf("docs.yml is not the build workflow:\n%s", docs)
+	}
+	if update != updateWorkflowFor(configOf(t, standalone), "github-pages") {
+		t.Errorf("docyard-update.yml is not the update workflow:\n%s", update)
+	}
+	if !strings.Contains(errOut, "wrote .github/workflows/docyard-update.yml") {
+		t.Errorf("init does not report the update workflow:\n%s", errOut)
+	}
+}
+
+// An update workflow that exists fails init before it writes anything.
+func TestInitWithUpdateScheduleRefusesAnExistingUpdateWorkflowFirst(t *testing.T) {
+	root := checkedProject(t)
+	put(t, root, ".github/workflows/docyard-update.yml", "on: push\n")
+	code, _, errOut := docyard(t, "init", root, "--ci", "github-pages", "--update-schedule")
+	if code != 1 || !strings.Contains(errOut, "docyard-update.yml already exists") {
+		t.Fatalf("exit %d, want 1 and an error naming the workflow:\n%s", code, errOut)
+	}
+	if strings.Contains(errOut, "wrote") {
+		t.Errorf("init wrote a file before failing on the update workflow:\n%s", errOut)
+	}
+	for _, name := range []string{"docyard.lock", ".github/workflows/docs.yml"} {
+		if exists(t, filepath.Join(root, name)) {
+			t.Errorf("init wrote %s before failing on the update workflow", name)
+		}
+	}
+}
+
+// When the update workflow cannot be written, init takes back the build
+// workflow and the lock it wrote. The lock here is written where the update
+// workflow goes, which passes the check before the lock exists and fails the
+// write after it.
+func TestInitTakesBackBothWhenTheUpdateWorkflowFails(t *testing.T) {
+	root := checkedProject(t)
+	workflows := filepath.Join(root, ".github", "workflows")
+	if err := os.MkdirAll(workflows, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	update := filepath.Join(workflows, "docyard-update.yml")
+	code, _, errOut := docyard(t, "init", root, "--ci", "github-pages", "--update-schedule", "--lock", update)
+	if code != 1 || !strings.Contains(errOut, "docyard-update.yml already exists") {
+		t.Fatalf("exit %d, want 1 and an error naming the update workflow:\n%s", code, errOut)
+	}
+	for _, path := range []string{filepath.Join(workflows, "docs.yml"), update} {
+		if exists(t, path) {
+			t.Errorf("init left %s behind", path)
+		}
+	}
+}
