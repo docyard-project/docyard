@@ -14,6 +14,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { spawn } from "node:child_process";
 import { createServer, get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -249,6 +250,114 @@ describe("inBrowser", () => {
       /did not finish within 1500 ms/,
     );
     assert.ok(await ended(pid(profile)));
+  });
+});
+
+describe("endGroup", () => {
+  it("ends the process itself where its group cannot be signaled", async () => {
+    // Not detached, so the child leads no process group of its own and the
+    // signal to the group fails.
+    const child = spawn("sleep", ["60"], { stdio: "ignore" });
+    try {
+      assert.ok(alive(child.pid));
+      family.endGroup(child);
+      assert.ok(await ended(child.pid), "the process is still running");
+    } finally {
+      child.kill("SIGKILL");
+    }
+  });
+
+  it("does nothing for a program that did not start", () => {
+    family.endGroup(
+      spawn(join(dir, "missing"), { stdio: "ignore" }).on("error", () => {}),
+    );
+  });
+});
+
+describe("barLinksProblem", () => {
+  const links = [
+    { label: "One", to: "https://x.example/one/" },
+    { label: "Two", to: "https://x.example/two/" },
+  ];
+  const shown = links.map(({ label, to }) => ({ text: label, to }));
+
+  it("accepts the file's links in its order", () => {
+    assert.equal(family.barLinksProblem(shown, links), "");
+  });
+
+  it("rejects a label that differs, a target that differs, and an order that differs", () => {
+    assert.match(
+      family.barLinksProblem([{ ...shown[0], text: "Uno" }, shown[1]], links),
+      /Uno/,
+    );
+    assert.match(
+      family.barLinksProblem(
+        [{ ...shown[0], to: "https://x.example/uno/" }, shown[1]],
+        links,
+      ),
+      /uno/,
+    );
+    assert.notEqual(family.barLinksProblem([...shown].reverse(), links), "");
+    assert.match(family.barLinksProblem(null, links), /never included Four/);
+  });
+});
+
+describe("the session cap", () => {
+  it("ends the polling of the page's values with the session", async () => {
+    // The page never shows what the loops wait for; the session ends after
+    // 300 ms, and every call fails from then on as it does in inBrowser.
+    const start = Date.now();
+    const send = async (method) => {
+      if (Date.now() - start > 300)
+        throw Object.assign(new Error("the session ended"), { lost: true });
+      if (method === "Target.createTarget") return { targetId: "t" };
+      if (method === "Target.attachToTarget") return { sessionId: "s" };
+      return { result: { value: "" } };
+    };
+    const outcome = await Promise.race([
+      family
+        .shownByPage("about:blank")(send)
+        .then(
+          () => "finished",
+          (err) => err,
+        ),
+      new Promise((resolve) =>
+        setTimeout(() => resolve("still polling"), 5000),
+      ),
+    ]);
+    assert.ok(outcome instanceof Error, `the loop ${outcome}`);
+    assert.match(outcome.message, /session ended/);
+  });
+
+  it("fails the calls a session makes after the cap", async () => {
+    const server = await devtools("silent");
+    process.env.FAKE_PORT = String(server.address().port);
+    let send;
+    try {
+      await assert.rejects(
+        family.inBrowser(
+          newProfile(),
+          (s) => {
+            send = s;
+            return new Promise(() => {});
+          },
+          { chrome: fake, timeoutMs: 1000 },
+        ),
+        /did not finish within 1000 ms/,
+      );
+      const late = await Promise.race([
+        send("Page.navigate").then(
+          () => "answered",
+          (err) => err,
+        ),
+        new Promise((resolve) => setTimeout(() => resolve("hung"), 3000)),
+      ]);
+      assert.ok(late instanceof Error, `the late call ${late}`);
+      assert.equal(late.lost, true);
+    } finally {
+      delete process.env.FAKE_PORT;
+      server.stop();
+    }
   });
 });
 

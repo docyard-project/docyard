@@ -517,13 +517,19 @@ function launch(chrome, args, stdio) {
   );
 }
 
-// Ends the browser and every process it started.
-function endGroup(child) {
+// Ends the browser and every process it started. Where no process group can
+// be signaled (the group is gone already, or the platform has none), it ends
+// the browser's own process.
+export function endGroup(child) {
   if (child.pid === undefined) return;
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch {
-    // The group is gone already.
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // The process is gone already.
+    }
   }
 }
 
@@ -599,6 +605,8 @@ export async function inBrowser(
   let over = false;
   let ws;
   let timer;
+  // Fails every call of the session from now on; set once the socket is open.
+  let lose = () => {};
   const limit = new Promise((_, reject) => {
     timer = setTimeout(
       () =>
@@ -634,9 +642,12 @@ export async function inBrowser(
     let id = 0;
     let lost = "";
     const pending = new Map();
-    const lose = (why) => {
+    // The error says the session cannot go on, so that a polling loop does
+    // not take it for a passing failure.
+    const failure = () => Object.assign(new Error(lost), { lost: true });
+    lose = (why) => {
       lost ||= why;
-      for (const call of pending.values()) call.reject(new Error(lost));
+      for (const call of pending.values()) call.reject(failure());
       pending.clear();
     };
     ws.addEventListener("close", () =>
@@ -655,7 +666,7 @@ export async function inBrowser(
     });
     const send = (method, params = {}, sessionId) =>
       new Promise((resolve, reject) => {
-        if (lost) return reject(new Error(lost));
+        if (lost) return reject(failure());
         pending.set(++id, { resolve, reject });
         ws.send(JSON.stringify({ id, method, params, sessionId }));
       });
@@ -666,6 +677,9 @@ export async function inBrowser(
   } finally {
     over = true;
     clearTimeout(timer);
+    // The socket's close event may never come, so the session's calls fail
+    // here: a loop that polls through send ends with the session.
+    lose(`${chrome}'s session ended`);
     try {
       ws?.close();
     } catch {
@@ -673,6 +687,16 @@ export async function inBrowser(
     }
     endGroup(child);
   }
+}
+
+// What is wrong with the links the live bar shows (as {text, to}) against
+// the file's links ({label, to}): both the text and the target of each, in
+// the file's order. Empty when they agree.
+export function barLinksProblem(shown, links) {
+  const want = links.map(({ label, to }) => ({ text: label, to }));
+  const got = shown?.map(({ text, to }) => ({ text, to }));
+  if (isDeepStrictEqual(got, want)) return "";
+  return `the member's bar links ${got ? JSON.stringify(got) : "never included Four"} after loading, want ${JSON.stringify(want)}`;
 }
 
 // What the member's page shows once it has loaded in a browser session: the
@@ -697,7 +721,12 @@ export function shownByPage(url) {
     // The value of expression once it is truthy, or null after thirty seconds.
     const until = async (expression) => {
       for (const end = Date.now() + 30_000; Date.now() < end; ) {
-        const value = await evaluate(expression).catch(() => null);
+        // A failure of the page, such as a context replaced by a navigation,
+        // is tried again; one of the session ends the loop.
+        const value = await evaluate(expression).catch((err) => {
+          if (err.lost) throw err;
+          return null;
+        });
         if (value) return JSON.parse(value);
         await sleep(250);
       }
@@ -800,13 +829,8 @@ export async function checkRefresh({ origin, root, member, dir }) {
   }
 
   // The bar of the live page lists the file's links, in its order.
-  const wantLinks = data.network.links.map((link) => link.to);
-  const gotLinks = shown.links?.map((link) => link.to);
-  if (!isDeepStrictEqual(gotLinks, wantLinks)) {
-    fail(
-      `the member's bar links ${gotLinks ? JSON.stringify(gotLinks) : "never included Four"} after loading, want ${JSON.stringify(wantLinks)}`,
-    );
-  }
+  const barProblem = barLinksProblem(shown.links, data.network.links);
+  if (barProblem) fail(barProblem);
   // The opened menu lists the file's sites, in its order, and the entry of
   // Four shows its label and its description.
   const wantMenu = data.sites.map((site) => site.to);
