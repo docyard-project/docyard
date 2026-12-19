@@ -25,6 +25,7 @@ function context(overrides: Partial<ConvertContext> = {}): ConvertContext {
     csl: null,
     bibliographyPath: "/references",
     link: (href) => href,
+    familySites: [],
     ...overrides,
   };
 }
@@ -307,6 +308,7 @@ const INPUTS = {
       ["docyard-license-card", { title: "Apache-2.0", link: "https://x/l" }],
     ],
   ],
+  familySites: [["docyard-family-sites", {}]],
   citeUs: [
     ["docyard-cite-us", { ":citation": '{"bibtex":"@misc{a, title={T}}"}' }],
   ],
@@ -583,6 +585,76 @@ describe("bodyToMarkdown", () => {
     expect(md(INPUTS.licenses)).toContain("- [Apache-2.0](https://x/l)");
     expect(md(INPUTS.citeUs)).toBe("```bibtex\n@misc{a, title={T}}\n```\n");
     expect(md(INPUTS.citeUsStructured)).toContain("```bibtex\n@misc{doe2026,");
+  });
+
+  describe("the sites of the family", () => {
+    const sites = (items: ConvertContext["familySites"]) =>
+      md(INPUTS.familySites, context({ familySites: items }));
+
+    it("lists the members in file order, a description after a colon", () => {
+      expect(
+        sites([
+          {
+            label: "Laco",
+            to: "https://docs.khws.io/laco/",
+            description: "Flexible configuration system.",
+            icon: "i-lucide-box",
+          },
+          { label: "Expath", to: "https://docs.khws.io/expath/" },
+        ]),
+      ).toBe(
+        "- [Laco](https://docs.khws.io/laco/): Flexible configuration system.\n- [Expath](https://docs.khws.io/expath/)\n",
+      );
+    });
+
+    it("writes an address as the root's docyard.toml has it", () => {
+      expect(sites([{ label: "A", to: "https://docs.khws.io/a" }])).toBe(
+        "- [A](https://docs.khws.io/a)\n",
+      );
+    });
+
+    it("writes nothing without members", () => {
+      expect(md(INPUTS.familySites)).toBe("");
+      expect(sites([])).toBe("");
+      expect(
+        sites([
+          { label: "", to: "https://docs.khws.io/a/" },
+          { label: "B", to: "" },
+        ]),
+      ).toBe("");
+    });
+
+    it("keeps the surrounding body", () => {
+      expect(
+        md(
+          [["p", {}, "Before"], ...INPUTS.familySites, ["p", {}, "After"]],
+          context({ familySites: [{ label: "A", to: "https://x.org/a/" }] }),
+        ),
+      ).toBe("Before\n\n- [A](https://x.org/a/)\n\nAfter\n");
+    });
+
+    it("escapes what would break the link or the line", () => {
+      const out = sites([
+        {
+          label: "A [b] *c*",
+          to: "https://example.org/a b/(c)/<d>/é",
+          description: "Line one\n  line *two* [x](y)",
+        },
+        { label: "Two\nlines", to: "https://example.org/b%20c/" },
+      ]);
+      expect(out).toBe(
+        "- [A \\[b\\] \\*c\\*](https://example.org/a%20b/%28c%29/%3Cd%3E/%C3%A9): Line one line \\*two\\* \\[x]\\(y)\n- [Two lines](https://example.org/b%20c/)\n",
+      );
+      const tree = fromMarkdown(out);
+      const list = tree.children[0] as Extract<Nodes, { type: "list" }>;
+      expect(list.children).toHaveLength(2);
+      const first = (
+        list.children[0]!.children[0] as Extract<Nodes, { type: "paragraph" }>
+      ).children[0] as Extract<Nodes, { type: "link" }>;
+      expect(first.url).toBe(
+        "https://example.org/a%20b/%28c%29/%3Cd%3E/%C3%A9",
+      );
+    });
   });
 
   // A block's props as a page writes them, of another shape than the
@@ -1027,6 +1099,7 @@ describe("demo pages", () => {
         bibliographies: new Map([[DEFAULT_BIBLIOGRAPHY_PATH, bib]]),
         csl: null,
         bibliographyPath: "",
+        familySites: [],
         link: linkRewriter({
           base: "/",
           origin: "",

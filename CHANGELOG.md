@@ -313,6 +313,11 @@ and uses its section as the GitHub release notes.
   (a space, a parenthesis, an angle bracket, a backslash, a backtick, a quote, or a non-ASCII character)
   is percent-encoded in that link, and an escape already there is kept.
   The root's `llms-full.txt` holds its own pages only.
+- `::docyard-family-sites` in a page lists the family's sites as a grid of cards,
+  each with the site's label, description, and icon, in the order `[[family.sites]]` lists them,
+  and shows nothing on a site without a family.
+  The page's `.md` lists them as `- [label](address): description`, without the colon when a site has no description,
+  with the address percent-encoded as in `llms.txt`.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
   that names the replacement:

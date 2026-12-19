@@ -18,6 +18,16 @@ import { markdownHandlers, prepareHast } from "./handlers";
 import { citedKeys } from "./links";
 import { minimarkToHast } from "./tree";
 
+// A site of the family the page belongs to, as appConfig.docyard.family.sites
+// holds it.
+export interface FamilySite {
+  label: string;
+  // The site's address, as the root's docyard.toml writes it.
+  to: string;
+  description?: string;
+  icon?: string;
+}
+
 export interface ConvertContext {
   // The page's own path, for anchors and per-page numbers.
   path: string;
@@ -32,6 +42,9 @@ export interface ConvertContext {
   bibliographyPath: string;
   // The address a site link or file gets in Markdown.
   link: (href: string) => string;
+  // appConfig.docyard.family.sites, for docyard-family-sites; empty on a
+  // site without a family.
+  familySites: readonly FamilySite[];
 }
 
 // The mdast of a body, for callers that put more nodes around it.

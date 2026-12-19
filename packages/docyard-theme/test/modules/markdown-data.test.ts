@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   prerendering: false,
   // BibTeX text the parser rejects.
   malformed: "@book{unterminated",
+  // The app config's docyard.family, or null on a site without a family.
+  family: null as { sites: Record<string, string>[] } | null,
 }));
 
 vi.mock("../../modules/runtime/server/markdown/prerendering", () => ({
@@ -31,7 +33,9 @@ vi.mock("../../app/utils/bibtex", async (importOriginal) => {
 });
 
 vi.mock("#imports", () => ({
-  useAppConfig: () => ({ docyard: { name: "Site", versions: [] } }),
+  useAppConfig: () => ({
+    docyard: { name: "Site", versions: [], family: state.family },
+  }),
 }));
 vi.mock("nitropack/runtime", () => ({
   useRuntimeConfig: () => ({
@@ -120,6 +124,7 @@ beforeEach(async () => {
   state.queries = [];
   state.queryError = null;
   state.prerendering = false;
+  state.family = null;
   fetched = [];
   // A working directory without public/, as `docyard preview` runs a server.
   cwd = mkdtempSync(join(tmpdir(), "docyard-data-"));
@@ -160,6 +165,28 @@ function serveFiles(files: Record<string, string | Error>) {
     }),
   );
 }
+
+describe("the context a page is converted in", () => {
+  const context = async () => {
+    const event = forgedRequest();
+    const site = await data.loadMarkdownSite(event);
+    return data.buildPageContext(event, site, { path: "/x", body: undefined });
+  };
+
+  it("holds the sites of the family, in the app config's order", async () => {
+    state.family = {
+      sites: [
+        { label: "Laco", to: "https://docs.khws.io/laco/", description: "D" },
+        { label: "Expath", to: "https://docs.khws.io/expath/" },
+      ],
+    };
+    expect((await context()).familySites).toEqual(state.family.sites);
+  });
+
+  it("holds no site without a family", async () => {
+    expect((await context()).familySites).toEqual([]);
+  });
+});
 
 describe("the Markdown server's public files", () => {
   it("never fetches from the origin a request's Host header names", async () => {
