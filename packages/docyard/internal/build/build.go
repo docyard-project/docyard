@@ -214,6 +214,14 @@ func prepare(p *config.Project, o Options, publish bool) (*application, error) {
 			return nil, errors.New("--workspace applies to the managed application, and site.nuxt_project is set")
 		}
 		app.dir = filepath.Join(p.Root, c.Site.NuxtProject)
+		// The application's public folder, where the API files go, is served
+		// as it is, so its names get the check site.assets gets.
+		public := filepath.Join(app.dir, "public")
+		if _, err := os.Stat(public); err == nil {
+			if err := site.CheckNames("site.nuxt_project", public, filepath.ToSlash(filepath.Join(c.Site.NuxtProject, "public"))); err != nil {
+				return nil, err
+			}
+		}
 		if o.APIDir != "" {
 			if err := fsutil.CopyTree(o.APIDir, filepath.Join(app.dir, "public", "docyard")); err != nil {
 				return nil, fmt.Errorf("API files: %w", err)

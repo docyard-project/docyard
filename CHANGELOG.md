@@ -231,7 +231,11 @@ and uses its section as the GitHub release notes.
   The request reached the server instead, which does not serve those files.
 - `docyard build`, `docyard dev`, and `docyard site export` fail
   when a file or folder in `site.assets` has `%` in its name,
-  and name each one.
+  and name each one;
+  so do `docyard build` and `docyard dev`
+  for the `public` folder of an application of the project's own (`site.nuxt_project`).
+  A file in `site.assets` with such a name added while `docyard dev` runs
+  is reported and not copied.
   Hosts disagree on the address of such a name:
   a static host serves `a%20b.md` at `/a%2520b.md`,
   while the server of a `hybrid` or `ssr` site reads the name as escaped
