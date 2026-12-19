@@ -31,6 +31,9 @@ func Materialize(p *config.Project, dir string) (string, error) {
 	if err := CheckFamilyFavicon(p); err != nil {
 		return "", err
 	}
+	if err := checkFamilyFiles(p); err != nil {
+		return "", err
+	}
 	managed := dir == ""
 	if managed {
 		dir = DefaultWorkspace(p.Root)
@@ -72,6 +75,10 @@ func Materialize(p *config.Project, dir string) (string, error) {
 	}
 	// After site.assets, so the check above has seen what it would replace.
 	if err := copyFamilyFavicon(p, dir); err != nil {
+		return "", err
+	}
+	// A design preview publishes nothing of a family.
+	if err := writeSitesJSON(p, dir); err != nil {
 		return "", err
 	}
 	return dir, nil

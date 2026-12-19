@@ -275,6 +275,11 @@ and uses its section as the GitHub release notes.
   `docyard dev` leaves such a file, and on a root a `sites.json` or `sitemap_index.xml`,
   out of the served files and reports it,
   and keeps the family's favicon in the served files when the member's identical file is removed.
+  A root writes `sites.json` and `sitemap_index.xml` at the top of the site,
+  so `docyard build` and `docyard site export` refuse either file at the top of its `site.assets`
+  with an error that names it.
+  The build of a root at the root of its host warns
+  when a `robots.txt` in `site.assets` has no `Sitemap:` line naming the family's sitemap index.
   `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
   a root's own, without reading its lock,
   and a member's from the root at the commit in the member's `docyard.lock`,

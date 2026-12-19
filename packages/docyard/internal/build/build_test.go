@@ -152,6 +152,51 @@ func TestBuildWarnsWithoutASiteURL(t *testing.T) {
 	}
 }
 
+// A family root at the root of its host publishes a sitemap index, so a
+// robots.txt it ships itself should name it.
+func TestBuildWarnsWhenOwnRobotsMissesTheIndex(t *testing.T) {
+	const warning = `docyard: warning: site.assets/robots.txt does not name the family's sitemap index; add "Sitemap: https://example.org/sitemap_index.xml"`
+	const at = "[site]\nurl = \"https://example.org\"\nassets = \"assets\"\n"
+	plain := "User-agent: *\nAllow: /\n"
+	for _, c := range []struct {
+		name, toml, robots string
+		member, preview    bool
+		want               int
+	}{
+		{"plain robots.txt", at, plain, false, false, 1},
+		{"names the site's own sitemap only", at, plain + "Sitemap: https://example.org/sitemap.xml\n", false, false, 1},
+		{"names the index", at, plain + "Sitemap: https://example.org/sitemap_index.xml\n", false, false, 0},
+		{"names the index in other case and spacing", at, plain + "sitemap:https://Example.org:443/sitemap_index.xml # the family\n", false, false, 0},
+		{"names the index in a comment only", at, plain + "# Sitemap: https://example.org/sitemap_index.xml\n", false, false, 1},
+		{"a site.url with a trailing slash", "[site]\nurl = \"https://example.org/\"\nassets = \"assets\"\n", plain, false, false, 1},
+		{"no robots.txt", at, "", false, false, 0},
+		{"below a path", "[site]\nurl = \"https://example.org/docs\"\nassets = \"assets\"\n", plain, false, false, 0},
+		{"no sitemap", at + "sitemap = false\n", plain, false, false, 0},
+		{"a member", at, plain, true, false, 0},
+		{"a preview", at, plain, false, true, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := []string{"assets/logo.svg", "<svg/>"}
+			if c.robots != "" {
+				files = append(files, "assets/robots.txt", c.robots)
+			}
+			f := newFixture(t, c.toml, files...)
+			f.p.Family = &config.FamilyView{
+				RootURL: f.p.Config.Site.URL,
+				Sites:   []config.FamilySite{{Label: "A", URL: "https://example.org/a"}},
+				Member:  c.member,
+			}
+			f.p.Preview = c.preview
+			if err := Build(f.p, f.options()); err != nil {
+				t.Fatalf("Build: %v\n%s", err, f.out.String())
+			}
+			if got := strings.Count(f.out.String(), warning); got != c.want {
+				t.Errorf("warning count = %d, want %d\n%s", got, c.want, f.out.String())
+			}
+		})
+	}
+}
+
 func TestBuildWarnsWithoutAnImageSigningSecret(t *testing.T) {
 	for _, c := range []struct {
 		name, toml string

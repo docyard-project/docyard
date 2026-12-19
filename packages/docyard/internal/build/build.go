@@ -87,6 +87,9 @@ func Build(p *config.Project, o Options) error {
 	if !p.Preview && c.Site.WantsSitemap() && c.Site.URL == "" {
 		fmt.Fprintln(o.Stderr, "docyard: warning: site.url is not set, so the site has no sitemap.xml; set site.url, or site.sitemap = false")
 	}
+	if index, misses := robotsMissesTheIndex(p); misses {
+		fmt.Fprintf(o.Stderr, "docyard: warning: site.assets/robots.txt does not name the family's sitemap index; add \"Sitemap: %s\"\n", index)
+	}
 	if c.RendersSocialImagesOnRequest() && os.Getenv(imageSecretEnv) == "" {
 		fmt.Fprintln(o.Stderr, "docyard: warning: "+imageSecretEnv+" is not set, so the addresses of social images rendered on request are signed with a secret made for this build, and those of an earlier build answer 403; set it to a fixed secret for every build")
 	}
@@ -124,6 +127,33 @@ func Build(p *config.Project, o Options) error {
 	}
 	fmt.Fprintf(o.Stderr, "docyard: site written to %s (%s, %s)\n", c.Site.Output, c.Render.Mode, c.Render.Target)
 	return nil
+}
+
+// robotsMissesTheIndex reports whether a family root at the root of its host
+// publishes a sitemap index, index, and ships a robots.txt of its own in
+// site.assets without a Sitemap line naming it. Crawlers read robots.txt
+// only at the root of a host, so a root below a path has none to check.
+func robotsMissesTheIndex(p *config.Project) (index string, misses bool) {
+	c := p.Config
+	if !site.PublishesSitemapIndex(p) || c.Site.BasePath() != "/" || c.Site.Assets == "" {
+		return "", false
+	}
+	b, err := os.ReadFile(filepath.Join(p.Root, c.Site.Assets, "robots.txt"))
+	if err != nil {
+		return "", false
+	}
+	index = c.Site.Origin() + "/sitemap_index.xml"
+	want := config.NormalizeSiteURL(index)
+	for _, line := range strings.Split(string(b), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		// Field names are case-insensitive, and a value may follow the
+		// colon without a space.
+		key, value, ok := strings.Cut(line, ":")
+		if ok && strings.EqualFold(strings.TrimSpace(key), "sitemap") && config.NormalizeSiteURL(strings.TrimSpace(value)) == want {
+			return index, false
+		}
+	}
+	return index, true
 }
 
 func writeWrangler(c *config.Config, output string) error {

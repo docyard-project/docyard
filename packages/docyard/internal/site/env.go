@@ -58,6 +58,10 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 	// The sitemap lists absolute addresses, so it needs the site URL.
 	case c.Site.WantsSitemap() && c.Site.URL != "":
 		env["DOCYARD_SITEMAP"] = "1"
+		// A family root's index names its own sitemap and its members'.
+		if PublishesSitemapIndex(p) {
+			env["DOCYARD_SITEMAP_INDEX"] = jsonValue(SitemapIndex(p.Family))
+		}
 	}
 	// The theme reads a missing variable as on; a preview keeps these values,
 	// and DOCYARD_UNLISTED is what turns its Markdown pages and LLM files off.

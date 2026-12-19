@@ -1,6 +1,7 @@
 package site
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -290,5 +291,191 @@ func TestFamilyFileErrorRefusesTheFilesARootWrites(t *testing.T) {
 	}
 	if err := FamilyFileError(nil, "assets", "sites.json", "", false); err != nil {
 		t.Errorf("without a family: %v", err)
+	}
+}
+
+// khwsView is a root's view of its family in the form docs.khws.io uses: a
+// bar of three links without the members, and the menu.
+func khwsView() *config.FamilyView {
+	return &config.FamilyView{
+		RootTitle: "All projects",
+		RootURL:   "https://docs.khws.io/",
+		Switcher:  true,
+		Bar: &config.FamilyBar{Mark: "KHWS", Label: "docs", Links: []config.FooterLink{
+			{Label: "GitHub", To: "https://github.com/khwstolle"},
+			{Label: "Blog", To: "https://khws.io/blog"},
+			{Label: "Contact", To: "https://khws.io/contact"},
+		}},
+		Sites: []config.FamilySite{
+			{Label: "Laco", URL: "https://docs.khws.io/laco/", Description: "Configuration.", Icon: "i-lucide-braces"},
+			{Label: "Expath", URL: "https://docs.khws.io/expath"},
+		},
+	}
+}
+
+// decodeSites decodes sites.json.
+func decodeSites(t *testing.T, b []byte) map[string]any {
+	t.Helper()
+	var file map[string]any
+	if err := json.Unmarshal(b, &file); err != nil {
+		t.Fatalf("sites.json: %v\n%s", err, b)
+	}
+	return file
+}
+
+func TestSitesJSON(t *testing.T) {
+	file := decodeSites(t, SitesJSON(khwsView()))
+	if file["version"] != float64(1) || file["switcher"] != true {
+		t.Errorf("version %v, switcher %v; want 1 and true", file["version"], file["switcher"])
+	}
+	network, _ := file["network"].(map[string]any)
+	if network["url"] != "https://docs.khws.io/" || network["mark"] != "KHWS" || network["label"] != "docs" {
+		t.Errorf("network = %v", network)
+	}
+	if links := asObjects(t, network["links"]); len(links) != 3 || links[0]["to"] != "https://github.com/khwstolle" {
+		t.Errorf("network.links = %v, want the three links", links)
+	}
+	sites := asObjects(t, file["sites"])
+	if len(sites) != 3 || sites[0]["label"] != "All projects" || sites[0]["to"] != "https://docs.khws.io/" {
+		t.Fatalf("sites = %v, want the root, then the two members", sites)
+	}
+	if sites[1]["icon"] != "i-lucide-braces" || sites[1]["description"] != "Configuration." {
+		t.Errorf("sites[1] = %v", sites[1])
+	}
+	// Addresses as the root's file writes them; nothing left empty.
+	if want := map[string]any{"label": "Expath", "to": "https://docs.khws.io/expath"}; !reflect.DeepEqual(sites[2], want) {
+		t.Errorf("sites[2] = %v, want %v", sites[2], want)
+	}
+
+	// The same bar and menu as the application's.
+	got := appConfigFor(t, "", khwsView())
+	if !reflect.DeepEqual(file["network"], got["header"]["network"]) || !reflect.DeepEqual(file["sites"], got["header"]["sites"]) {
+		t.Errorf("sites.json %v differs from app.config.ts %v", file, got["header"])
+	}
+
+	// Without a bar, no network key; without the switcher, still the sites.
+	v := khwsView()
+	v.Bar, v.Switcher = nil, false
+	file = decodeSites(t, SitesJSON(v))
+	if _, ok := file["network"]; ok {
+		t.Errorf("network = %v without a bar", file["network"])
+	}
+	if file["switcher"] != false || len(asObjects(t, file["sites"])) != 3 {
+		t.Errorf("sites.json without a bar or menu = %v", file)
+	}
+}
+
+func TestSitemapIndex(t *testing.T) {
+	off := false
+	v := &config.FamilyView{
+		RootURL: "https://example.org",
+		Sites: []config.FamilySite{
+			{Label: "A", URL: "https://example.org/a/"},
+			{Label: "B", URL: "https://example.org/b/", Sitemap: &off},
+			// Written without its trailing slash.
+			{Label: "C", URL: "https://example.org/c"},
+		},
+	}
+	want := []string{"https://example.org/sitemap.xml", "https://example.org/a/sitemap.xml", "https://example.org/c/sitemap.xml"}
+	if got := SitemapIndex(v); !reflect.DeepEqual(got, want) {
+		t.Errorf("SitemapIndex = %q, want %q", got, want)
+	}
+	v.RootURL = "https://example.org/docs/"
+	if got := SitemapIndex(v)[0]; got != "https://example.org/docs/sitemap.xml" {
+		t.Errorf("the root's sitemap is %q", got)
+	}
+}
+
+// rootProject is a family root's project with its view.
+func rootProject(t *testing.T, toml string, files ...string) *config.Project {
+	t.Helper()
+	p := project(t, toml, files...)
+	p.Family = khwsView()
+	return p
+}
+
+func TestMaterializeWritesSitesJSON(t *testing.T) {
+	p := rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\nassets = \"assets\"\n", "assets/robots.txt", "x")
+	dir, err := Materialize(p, filepath.Join(t.TempDir(), "app"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "public", "sites.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != string(SitesJSON(p.Family)) {
+		t.Errorf("public/sites.json = %s, want SitesJSON's", b)
+	}
+	if !exists(filepath.Join(dir, "public", "robots.txt")) {
+		t.Error("site.assets was not copied")
+	}
+}
+
+func TestMaterializeWritesNoSitesJSONOnAMember(t *testing.T) {
+	for name, view := range map[string]*config.FamilyView{"a member": {Member: true, RootURL: "https://docs.khws.io/"}, "no family": nil} {
+		p := project(t, "[site]\nurl = \"https://docs.khws.io/laco/\"\n")
+		p.Family = view
+		dir, err := Materialize(p, filepath.Join(t.TempDir(), "app"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if exists(filepath.Join(dir, "public", "sites.json")) {
+			t.Errorf("%s has public/sites.json", name)
+		}
+	}
+}
+
+func TestMaterializeRefusesFamilyFiles(t *testing.T) {
+	for _, name := range []string{"sites.json", "sitemap_index.xml"} {
+		p := rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\nassets = \"assets\"\n", "assets/"+name, "{}")
+		dir := filepath.Join(t.TempDir(), "app")
+		_, err := Materialize(p, dir)
+		if want := "site.assets: assets/" + name + " is written by the family root; remove it"; err == nil || err.Error() != want {
+			t.Errorf("%s: error %v, want %q", name, err, want)
+		}
+		if exists(dir) {
+			t.Errorf("%s: the application was written", name)
+		}
+		// A member's site.assets may hold it.
+		p.Family = &config.FamilyView{Member: true}
+		if _, err := Materialize(p, filepath.Join(t.TempDir(), "app")); err != nil {
+			t.Errorf("%s on a member: %v", name, err)
+		}
+	}
+	// A folder at the address is refused as well.
+	p := rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\nassets = \"assets\"\n", "assets/sites.json/x", "{}")
+	if _, err := Materialize(p, filepath.Join(t.TempDir(), "app")); err == nil || !strings.Contains(err.Error(), "assets/sites.json is written by the family root") {
+		t.Errorf("a folder: error %v", err)
+	}
+}
+
+func TestEnvNamesTheSitemapIndex(t *testing.T) {
+	p := rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\n")
+	got := env(t, p, nil, nil)
+	var list []string
+	if err := json.Unmarshal([]byte(got["DOCYARD_SITEMAP_INDEX"]), &list); err != nil {
+		t.Fatalf("DOCYARD_SITEMAP_INDEX = %q: %v", got["DOCYARD_SITEMAP_INDEX"], err)
+	}
+	if want := SitemapIndex(p.Family); !reflect.DeepEqual(list, want) || len(list) != 3 {
+		t.Errorf("DOCYARD_SITEMAP_INDEX = %q, want %q", list, want)
+	}
+
+	for name, p := range map[string]*config.Project{
+		"sitemap = false": rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\nsitemap = false\n"),
+		"no site.url":     rootProject(t, ""),
+		"a member":        project(t, "[site]\nurl = \"https://docs.khws.io/laco/\"\n"),
+		"no family":       project(t, "[site]\nurl = \"https://docs.khws.io\"\n"),
+		"a preview":       rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\n"),
+	} {
+		switch name {
+		case "a member":
+			p.Family = &config.FamilyView{Member: true, RootURL: "https://docs.khws.io/", Sites: khwsView().Sites}
+		case "a preview":
+			p.Preview = true
+		}
+		if v, ok := env(t, p, nil, nil)["DOCYARD_SITEMAP_INDEX"]; ok {
+			t.Errorf("%s: DOCYARD_SITEMAP_INDEX = %q, want it unset", name, v)
+		}
 	}
 }

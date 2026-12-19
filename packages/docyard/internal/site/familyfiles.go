@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -126,4 +127,95 @@ func copyFamilyFavicon(p *config.Project, dir string) error {
 		return fmt.Errorf("site.favicon: %w", err)
 	}
 	return nil
+}
+
+// sitesFile is the root's /sites.json, for pages not built with Docyard
+// and for members that refresh their bar and menu in the browser.
+type sitesFile struct {
+	Version  int      `json:"version"`
+	Switcher bool     `json:"switcher"`
+	Network  object   `json:"network,omitempty"`
+	Sites    []object `json:"sites"`
+}
+
+// SitesJSON is the root's /sites.json:
+// {"version":1,"switcher":…,"network":…,"sites":[root, members…]}, with
+// network as app.config.ts writes header.network (absent without a bar),
+// and each site {label, to, description?, icon?} at its address as the
+// root's docyard.toml writes it.
+func SitesJSON(f *config.FamilyView) []byte {
+	file := sitesFile{Version: 1, Switcher: f.Switcher, Sites: familyMenu(f)}
+	if f.Bar != nil {
+		file.Network = familyBar(f)
+	}
+	// Marshaling these values cannot fail.
+	b, _ := json.MarshalIndent(file, "", "  ")
+	return append(b, '\n')
+}
+
+// SitemapIndex lists the sitemaps the root's sitemap index names: the
+// root's own sitemap.xml, then that of each member that publishes one
+// (FamilySite.PublishesSitemap).
+func SitemapIndex(f *config.FamilyView) []string {
+	out := []string{withSlash(f.RootURL) + "sitemap.xml"}
+	for _, s := range f.Sites {
+		if s.PublishesSitemap() {
+			out = append(out, withSlash(s.URL)+"sitemap.xml")
+		}
+	}
+	return out
+}
+
+// withSlash is a site's address with a trailing slash, so a file name can
+// follow it; the family's addresses are as the user wrote them.
+func withSlash(address string) string {
+	if strings.HasSuffix(address, "/") {
+		return address
+	}
+	return address + "/"
+}
+
+// publishesFamily reports whether p is a family root whose build publishes
+// the family's files: not a member, and not a design preview.
+func publishesFamily(p *config.Project) bool {
+	return p.Family != nil && !p.Family.Member && !p.Preview
+}
+
+// PublishesSitemapIndex reports whether the build of p publishes the
+// family's sitemap index: p is a family root, not a preview, with a
+// sitemap (site.sitemap and site.url).
+func PublishesSitemapIndex(p *config.Project) bool {
+	return publishesFamily(p) && p.Config.Site.WantsSitemap() && p.Config.Site.URL != ""
+}
+
+// checkFamilyFiles fails when site.assets holds, at its top, a file or
+// folder that the family root writes (FamilyFileError).
+func checkFamilyFiles(p *config.Project) error {
+	assets := p.Config.Site.Assets
+	if p.Family == nil || p.Family.Member || assets == "" {
+		return nil
+	}
+	for _, name := range familyFiles {
+		file := filepath.Join(p.Root, assets, name)
+		info, err := os.Stat(file)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("site.assets: %w", err)
+		}
+		if err := FamilyFileError(p.Family, assets, name, file, info.IsDir()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeSitesJSON writes the root's sites.json into the public files of the
+// application at dir.
+func writeSitesJSON(p *config.Project, dir string) error {
+	if !publishesFamily(p) {
+		return nil
+	}
+	return fsutil.WriteFile(filepath.Join(dir, "public", "sites.json"), bytes.NewReader(SitesJSON(p.Family)))
 }

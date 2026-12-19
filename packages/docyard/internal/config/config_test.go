@@ -346,6 +346,7 @@ func TestValidateRejects(t *testing.T) {
 		{"reserved file names", "[env]\nDOCYARD_FILE_NAMES = \"windows\"", "env.DOCYARD_FILE_NAMES: set by the command line"},
 		{"reserved env key that unlists every page", "[env]\nDOCYARD_UNLISTED = \"1\"", "env.DOCYARD_UNLISTED: set by the command line"},
 		{"reserved env key that turns the sitemap on", "[env]\nDOCYARD_SITEMAP = \"1\"", "env.DOCYARD_SITEMAP: set by the command line"},
+		{"reserved env key that names the family's sitemaps", "[env]\nDOCYARD_SITEMAP_INDEX = \"[]\"", "env.DOCYARD_SITEMAP_INDEX: set by the command line"},
 		{"reserved env key that turns the Markdown pages on", "[env]\nDOCYARD_MARKDOWN_PAGES = \"1\"", "env.DOCYARD_MARKDOWN_PAGES: set by the command line"},
 		{"reserved env key that turns the LLM files on", "[env]\nDOCYARD_LLMS = \"1\"", "env.DOCYARD_LLMS: set by the command line"},
 		{"reserved env key that turns the page actions on", "[env]\nDOCYARD_PAGE_ACTIONS = \"1\"", "env.DOCYARD_PAGE_ACTIONS: set by the command line"},
