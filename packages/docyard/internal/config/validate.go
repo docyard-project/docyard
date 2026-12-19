@@ -559,11 +559,15 @@ func (c *Config) validateFamily(fail failer) {
 }
 
 // nonASCIIHost says that an address has a host outside ASCII, written or
-// percent-encoded, and names the host's ASCII form. The sitemap, the robots
-// file, and the links of llms.txt need one written form of each address, and
-// hosts and browsers compare the ASCII one.
+// percent-encoded, and names the host's ASCII form when asciiHost can give
+// it. The sitemap, the robots file, and the links of llms.txt need one
+// written form of each address, and hosts and browsers compare the ASCII one.
 func nonASCIIHost(address string, u *url.URL) string {
-	return fmt.Sprintf("%q has a host with non-ASCII characters; write the host in its ASCII form, %s", address, asciiHost(u.Hostname()))
+	msg := fmt.Sprintf("%q has a host with non-ASCII characters; write the host in its ASCII form", address)
+	if ascii, ok := asciiHost(u.Hostname()); ok {
+		msg += ", " + ascii
+	}
+	return msg
 }
 
 // hasEncodedSlash reports whether an address holds "%2F" in either case.

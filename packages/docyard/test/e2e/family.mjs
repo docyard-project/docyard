@@ -10,7 +10,10 @@
 //   KEEP          when set, keeps the temporary directory after a pass
 //
 // The temporary directory is made in the system's (TMPDIR) and holds the
-// source cache (XDG_CACHE_HOME), so the user's cache is not touched.
+// source cache (XDG_CACHE_HOME), so on Linux, where Docyard reads
+// XDG_CACHE_HOME, the user's cache is not touched. Git runs without the
+// user's and the system's git configuration. A failed build keeps the
+// directory and prints its path.
 // buildFamily and checkFamily are exported for a check that serves the
 // builds. No npm dependencies; plain Node ESM.
 
@@ -131,12 +134,20 @@ function run(command, args, options) {
   return done;
 }
 
+// Git without the user's and the system's configuration, so a setting such
+// as commit.gpgsign or core.hooksPath on the machine does not change the
+// commits.
 function git(cwd, ...args) {
   run(
     "git",
     ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...args],
     {
       cwd,
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
     },
   );
 }
@@ -157,10 +168,20 @@ export function freePort() {
 // http://127.0.0.1:<port>, in a new temporary directory. The root is locked
 // and committed, and its bare clone made, before the member locks against
 // it. Returns the origin and the directories; root.dist is served at the
-// origin, member.dist at <origin>/one/.
+// origin, member.dist at <origin>/one/. On a failure the error's dir is the
+// temporary directory, which is kept.
 export function buildFamily(port, log = console.log) {
-  const origin = `http://127.0.0.1:${port}`;
   const dir = mkdtempSync(join(tmpdir(), "docyard-family-"));
+  try {
+    return writeAndBuild(dir, port, log);
+  } catch (err) {
+    err.dir = dir;
+    throw err;
+  }
+}
+
+function writeAndBuild(dir, port, log) {
+  const origin = `http://127.0.0.1:${port}`;
   const env = {
     ...process.env,
     CI: "true",
@@ -425,6 +446,7 @@ async function main() {
     family = buildFamily(port);
   } catch (err) {
     console.error(`family: FAIL: ${err.message}`);
+    if (err.dir) console.error(`family: kept ${err.dir}`);
     process.exit(1);
   }
   console.log(

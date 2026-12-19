@@ -2,21 +2,30 @@ package config
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
 // asciiHost gives the ASCII form of a host name: each label holding a
 // character outside ASCII becomes "xn--" and its punycode (RFC 3492). The
 // host is put in lower case first; no other mapping of IDNA is done, so the
-// result is a suggestion for an error message, not a canonical form.
-func asciiHost(host string) string {
+// result is a suggestion for an error message, not a canonical form. ok is
+// false when a label holds a combining mark (Unicode category Mn): such a
+// label may be decomposed (an "a" followed by U+0308 for "ä"), which IDNA
+// composes before encoding and this function does not, so its suggestion
+// would name another host.
+func asciiHost(host string) (ascii string, ok bool) {
 	labels := strings.Split(strings.ToLower(host), ".")
 	for i, label := range labels {
-		if !isASCII(label) {
-			labels[i] = "xn--" + punycode(label)
+		if isASCII(label) {
+			continue
 		}
+		if strings.IndexFunc(label, func(r rune) bool { return unicode.Is(unicode.Mn, r) }) >= 0 {
+			return "", false
+		}
+		labels[i] = "xn--" + punycode(label)
 	}
-	return strings.Join(labels, ".")
+	return strings.Join(labels, "."), true
 }
 
 // isASCII reports whether s holds only ASCII characters.

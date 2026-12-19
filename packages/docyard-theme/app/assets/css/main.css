@@ -330,6 +330,10 @@
    * in a stylesheet every design loads, so the component and a preset that
    * gives a header button its padding back read the one value. */
   --dy-switcher-pad: 0.3rem 0.5rem 0.3rem 0.75rem;
+
+  /* The width over which the family bar's links fade out at a side with
+   * more links past it (AppNetworkBar.vue). 0px turns the fade off. */
+  --dy-network-fade: 2rem;
 }
 
 /* The page container (header, main area, footer) spans the whole window

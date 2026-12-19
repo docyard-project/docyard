@@ -418,6 +418,11 @@ html {
  * --dy-network-name-*   name size, weight, color          1rem, 700, text
  * --dy-network-mark-color  the mark, the name's first part  primary color
  * --dy-network-link-*   link size, gap, color, hover color  0.9rem, 1.5rem, text, primary
+ * --dy-network-fade     width of the fade at a side of     2rem (main.css)
+ *                       the links with more links past it;
+ *                       the links keep to one line and
+ *                       scroll sideways when they do not
+ *                       fit; 0px turns the fade off
  * --dy-switcher-*       site menu button ([family] switcher = true):
  *                       gap, max-width, pad, border, radius, bg, hover-bg,
  *                       color, font, size, weight, icon-color

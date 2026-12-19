@@ -234,12 +234,12 @@ and uses its section as the GitHub release notes.
   Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
   without user information, a query, a fragment, a backslash,
   an encoded slash, or a dot segment written with an encoded dot.
-  `docyard check` prints the root's commit and the settings it supplies,
-  such as `site.design`, `site.favicon`, and `family.bar`.
 - A member's `docyard.lock` pins the root's commit in a `family` entry,
   and its Docyard version follows the root:
   the lock holds a copy of the version in the root's `docyard.lock` at that commit,
   marked `"docyardFollows": "family"`.
+  `docyard check` prints that commit and the settings the root supplies,
+  such as `site.design`, `site.favicon`, and `family.bar`.
   `docyard lock` writes the copy and refreshes one that differs,
   `docyard update family` moves the commit and the version together,
   also to an older version,
@@ -264,6 +264,9 @@ and uses its section as the GitHub release notes.
 - The site export and the build show the family:
   the bar above the header, with the members as links when `sites` is set,
   and the menu of sites in the header when the root sets `switcher`.
+  The bar's links stay on one line and scroll sideways when they do not fit,
+  and the bar fades out at a side with more links past it;
+  `--dy-network-fade` sets the width of the fade.
   They link to each address as the root's `docyard.toml` writes it;
   only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,
   the case of the host, and a default port.
@@ -304,9 +307,11 @@ and uses its section as the GitHub release notes.
 - A `site.url` with a query, a fragment, a backslash (written or `%5C`),
   an encoded slash (`%2F`), or a `.` or `..` segment written with encoded dots is an error for any site,
   and a member refuses a root whose `site.url` is one of these.
-  So is a `site.url` or a `[[family.sites]]` `url` whose host has a non-ASCII character,
-  written or percent-encoded;
-  the error names the host's ASCII form, such as `xn--exmple-cua.org` for `exämple.org`.
+  A `site.url` or a `[[family.sites]]` `url` whose host has a non-ASCII character,
+  written or percent-encoded, is also an error.
+  The error names the host's ASCII form, such as `xn--exmple-cua.org` for `exämple.org`,
+  unless the host holds a combining mark,
+  where it only says to write the host in its ASCII form.
 - Every built-in design styles the family bar and the site menu,
   and `docyard design preview` shows both on its specimens.
   Outside a family it shows a sample family of the specimen's own pages,
@@ -320,6 +325,7 @@ and uses its section as the GitHub release notes.
   A family it cannot show, such as that of a member without a lock, is a warning,
   and so is a `docyard.toml` found from the working directory that cannot be read;
   the specimen then shows the sample family.
+  A preview publishes nothing of a family.
   A `--source` with no tree to replace, such as `--source design=<dir>`,
   and a `--root` or `--config` that names no configuration,
   or one that cannot be read, are errors.
@@ -327,7 +333,6 @@ and uses its section as the GitHub release notes.
   the design is the `DESIGN.md` in the project directory
   that `--root`, `--config`, `DOCYARD_ROOT`, or `DOCYARD_CONFIG` names,
   else the one in the working directory.
-  A preview publishes nothing of a family.
   `--check` also fails when the specimen's home page has no element with the family bar's class,
   or none with the site menu button's class when the family has a menu.
 - The theme reads a family's bar and menu from the application only.

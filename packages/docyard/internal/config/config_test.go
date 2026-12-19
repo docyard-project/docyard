@@ -232,6 +232,23 @@ const (
 
 // Every rule below was an evaluation-time assertion in the Nix module the CLI
 // replaces; each case names the key a user has to change.
+// A host with a combining mark gets the advice without an xn-- form, which
+// could name another host (see asciiHost).
+func TestNonASCIIHostWithACombiningMarkNamesNoForm(t *testing.T) {
+	for name, body := range map[string]string{
+		"site.url":     "[site]\nurl = \"https://exa\u0308mple.org/docs/\"",
+		"family.sites": "[site]\nurl = \"https://example.org/docs/\"\n[[family.sites]]\nlabel = \"A\"\nurl = \"https://exa\u0308mple.org/docs/a/\"",
+	} {
+		_, err := load(t, body)
+		if err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+		if msg := err.Error(); !strings.Contains(msg, "has a host with non-ASCII characters; write the host in its ASCII form") || strings.Contains(msg, "xn--") {
+			t.Errorf("%s: error %q, want the advice without an xn-- form", name, msg)
+		}
+	}
+}
+
 func TestValidateRejects(t *testing.T) {
 	cf := "[render]\ntarget = \"cloudflare-pages\"\n"
 	hybridPages := "[render]\nmode = \"hybrid\"\ntarget = \"cloudflare-pages\"\n"

@@ -11,8 +11,19 @@ func TestASCIIHost(t *testing.T) {
 		"häagen-däzs.example": "xn--hagen-dzs-v2ag.example",
 		"example.org":         "example.org",
 	} {
-		if got := asciiHost(host); got != want {
-			t.Errorf("asciiHost(%q) = %q, want %q", host, got, want)
+		if got, ok := asciiHost(host); got != want || !ok {
+			t.Errorf("asciiHost(%q) = %q, %v; want %q, true", host, got, ok, want)
+		}
+	}
+}
+
+// A label with a combining mark may be decomposed: "exa\u0308mple" is how
+// "exämple" reads after NFD, and its punycode (xn--example-hie) is not the
+// host a browser resolves for it (xn--exmple-cua). No suggestion is given.
+func TestASCIIHostRefusesACombiningMark(t *testing.T) {
+	for _, host := range []string{"exa\u0308mple.org", "docs.exa\u0301mple.org"} {
+		if got, ok := asciiHost(host); ok {
+			t.Errorf("asciiHost(%q) = %q, true; want no suggestion", host, got)
 		}
 	}
 }
