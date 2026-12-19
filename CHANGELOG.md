@@ -276,9 +276,11 @@ and uses its section as the GitHub release notes.
   The browser stores the last file it read and shows it on the next page before fetching again.
   When the fetch fails on the network, or the server answers with an error other than 404 or 410,
   the page keeps what it shows, the stored file included.
-  When the root answers 404 or 410, redirects to another origin,
+  When the root answers 404 or 410
   or serves something other than a version 1 file it accepts,
   the browser drops the stored file and the page shows the built menu and links.
+  A request that a redirect sends to another origin fails in the browser unless that origin allows it,
+  which counts as a network error.
   It refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
   a bar link uses a `javascript:`, `data:`, or `vbscript:` address,
   or a list names an address twice.

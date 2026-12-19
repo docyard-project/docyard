@@ -272,10 +272,8 @@ export async function refreshFamily(
     }
     if (stored) {
       const built: { network?: NetworkBar; sites?: SiteLink[] } = {};
-      if (refresh.bar && context.built.links)
-        built.network = { links: context.built.links };
-      if (refresh.menu && context.built.sites)
-        built.sites = context.built.sites;
+      if (refresh.bar) built.network = { links: context.built.links ?? [] };
+      if (refresh.menu) built.sites = context.built.sites ?? [];
       context.apply(built);
     }
     return "cleared";

@@ -515,6 +515,22 @@ describe("refreshFamily", () => {
     ]);
   });
 
+  // A built bar without links or a built menu that is absent shows empty
+  // after a definite answer, as the apply path does for a file without them.
+  it("puts back an empty list when the built one had none", async () => {
+    const { ctx, store, applied } = context({
+      built: {},
+      fetch: async () => answer(404, async () => ({})),
+    });
+    store.set(key, JSON.stringify(storedFile));
+    expect(await refreshFamily(ctx)).toBe("cleared");
+    expect(applied).toEqual([
+      { network: storedFile.network, sites: storedFile.sites },
+      { network: { links: [] }, sites: [] },
+    ]);
+    expect(store.has(key)).toBe(false);
+  });
+
   it("follows a redirect that stays on the origin", async () => {
     const { ctx, applied } = context({
       fetch: async () =>

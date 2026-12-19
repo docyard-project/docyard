@@ -84,8 +84,8 @@ func AppConfig(c *config.Config, f *config.FamilyView, preview bool) string {
 // sites.json after the page has hydrated: the bar's links when the bar came
 // from the root, and the menu when it is on (a member's switcher = false
 // turns it off). The bar's mark, label, and address, a member's own
-// [family.bar], and every other setting change only through the lock. A preview gets none of it, so its bar does not change at
-// runtime.
+// [family.bar], and every other setting change only through the lock.
+// A preview gets none of it, so its bar does not change at runtime.
 func familyRefresh(f *config.FamilyView) object {
 	return object{
 		"bar":  f.BarInherited && f.Bar != nil,
