@@ -163,3 +163,35 @@ func TestRouteFileOfADirectoryAddress(t *testing.T) {
 		}
 	}
 }
+
+// The specimen shows the family it is given: the application it writes holds
+// the family's bar.
+func TestPreviewDesignShowsTheFamilyBar(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "sample")
+	if err := site.UnpackSpecimen(site.SampleSpecimen, root); err != nil {
+		t.Fatal(err)
+	}
+	p, err := config.Resolve(config.Source{ConfigPath: filepath.Join(root, config.Filenames[0]), Dir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Specimen{Check: true, Family: &config.FamilyView{
+		RootTitle: "P8N",
+		RootURL:   "https://example.org/",
+		Bar:       &config.FamilyBar{Mark: "P8N"},
+	}}
+	if err := s.configure(p, "chart"); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := site.Materialize(p, filepath.Join(t.TempDir(), "app"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := os.ReadFile(filepath.Join(dir, "app", "app.config.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cfg), `"mark": "P8N"`) {
+		t.Errorf("app.config.ts lacks the family's bar:\n%s", cfg)
+	}
+}

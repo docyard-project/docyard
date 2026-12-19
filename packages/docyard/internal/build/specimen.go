@@ -37,6 +37,8 @@ type Specimen struct {
 	// https://example.org/themes/chart/specimen/; its path is the base path.
 	// Empty builds it for the root of a host.
 	URL string
+	// Family is the family whose bar and menu the specimen shows; nil shows none.
+	Family *config.FamilyView
 }
 
 // designFile names the design to show: the DESIGN.md that Design is or holds,
@@ -126,8 +128,10 @@ func PreviewDesign(s Specimen, o Options) error {
 
 // configure applies the design and the command's options to the specimen's
 // project, which is built as a preview: unlisted and without a sitemap.
+// The specimen shows s.Family, the family of the project the command runs in.
 func (s Specimen) configure(p *config.Project, design string) error {
 	p.Preview = true
+	p.Family = s.Family
 	if s.URL != "" {
 		u, err := url.Parse(s.URL)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {

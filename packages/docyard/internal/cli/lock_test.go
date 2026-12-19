@@ -657,10 +657,10 @@ func TestCommandsRefuseLockFlagsTheyDoNotUse(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"preview", "--source", "design=" + dir}, "docyard preview does not take --source; build, check, deploy, dev, lock, site export, and update do"},
+		{[]string{"preview", "--source", "design=" + dir}, "docyard preview does not take --source; build, check, deploy, design preview, dev, lock, site export, and update do"},
+		{[]string{"preview", "--lock", "x.lock"}, "docyard preview does not take --lock; build, check, deploy, design preview, dev, extract all, init, lock, site export, and update do"},
 		{[]string{"preview", "--locked"}, "docyard preview does not take --locked; build, check, deploy, dev, lock, site export, and update do"},
 		{[]string{"extract", "all", "--locked"}, "docyard extract all does not take --locked; "},
-		{[]string{"preview", "--lock", "x.lock"}, "docyard preview does not take --lock; "},
 		{[]string{"design", "preview", "--locked"}, "docyard design preview does not take --locked"},
 		{[]string{"extract", "python", "--lock", "x.lock"}, "docyard extract python does not take --lock"},
 		{[]string{"extract", "all", "--source", "design=" + dir}, "docyard extract all does not take --source"},
@@ -904,5 +904,122 @@ func TestSiteExportRefusesAFaviconClash(t *testing.T) {
 	}
 	if got := string(readFile(t, filepath.Join(app, "public", "favicon.svg"))); got != "<svg id=\"own\"/>\n" {
 		t.Errorf("public/favicon.svg = %q, want the member's own file", got)
+	}
+}
+
+// failingBun makes bun a program that fails at once, so design preview
+// --check stops at installing the application's dependencies, after it has
+// written the application.
+func failingBun(t *testing.T) {
+	t.Helper()
+	bun := filepath.Join(t.TempDir(), "bun")
+	if err := os.WriteFile(bun, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DOCYARD_BUN", bun)
+}
+
+// previewIn runs design preview --check of a preset in dir, with a bun that
+// fails, and returns what it printed and the app.config.ts it wrote.
+func previewIn(t *testing.T, dir string, args ...string) (errOut, appConfig string) {
+	t.Helper()
+	failingBun(t)
+	chdir(t, dir)
+	code, _, errOut := docyard(t, append([]string{"design", "preview", "chart", "--check"}, args...)...)
+	if code != 1 || !strings.Contains(errOut, "install dependencies") {
+		t.Fatalf("exit %d, want the install step to fail:\n%s", code, errOut)
+	}
+	cfg := readFile(t, filepath.Join(dir, ".docyard", "design-site", "app", "app.config.ts"))
+	return errOut, string(cfg)
+}
+
+// design preview builds the specimen without the project's lock, also in
+// CI: in a root, which shows its own family, it neither needs nor writes one.
+func TestPreviewDesignIgnoresTheLock(t *testing.T) {
+	privateCache(t)
+	t.Setenv("CI", "true")
+	root := checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\ntitle = \"P8N\"\nurl = \"https://tue-p8n.github.io\"\n\n"+
+		"[family]\nswitcher = true\n\n[family.bar]\nmark = \"P8N\"\nlabel = \"documentation\"\nsites = true\n\n"+
+		"[[family.sites]]\nlabel = \"DeformOps\"\nurl = \""+familyMember+"/\"\n")
+	errOut, cfg := previewIn(t, root)
+	if strings.Contains(errOut, "docyard.lock") {
+		t.Errorf("it mentions the lock:\n%s", errOut)
+	}
+	if exists(t, filepath.Join(root, lock.FileName)) {
+		t.Error("it wrote docyard.lock")
+	}
+	if !strings.Contains(cfg, `"mark": "P8N"`) {
+		t.Errorf("app.config.ts lacks the root's bar:\n%s", cfg)
+	}
+}
+
+// In a member, the specimen shows the root's bar and menu at the locked
+// commit, from the source cache: no git runs and the lock stays as it is.
+func TestPreviewDesignShowsTheMembersFamily(t *testing.T) {
+	privateCache(t)
+	root, _, _ := familyProject(t)
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	before := readFile(t, filepath.Join(root, lock.FileName))
+	t.Setenv("CI", "true")
+	git, log := failingGit(t)
+	errOut, cfg := previewIn(t, root, git)
+	if strings.Contains(errOut, "warning") {
+		t.Errorf("it warned:\n%s", errOut)
+	}
+	for _, want := range []string{`"mark": "P8N"`, `"label": "documentation"`, `"to": "` + familyMember + `/"`} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("app.config.ts lacks %s:\n%s", want, cfg)
+		}
+	}
+	noGitCalls(t, log)
+	if after := readFile(t, filepath.Join(root, lock.FileName)); string(after) != string(before) {
+		t.Errorf("the lock changed:\n%s", after)
+	}
+}
+
+// --lock names the lock the member's view reads.
+func TestPreviewDesignReadsTheLockTheFlagNames(t *testing.T) {
+	privateCache(t)
+	root, _, _ := familyProject(t)
+	other := filepath.Join(t.TempDir(), "other.lock")
+	if code, _, errOut := docyard(t, "lock", "--root", root, "--lock", other); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	_, cfg := previewIn(t, root, "--lock", other)
+	if !strings.Contains(cfg, `"mark": "P8N"`) {
+		t.Errorf("app.config.ts lacks the root's bar:\n%s", cfg)
+	}
+}
+
+// A member whose family cannot be shown still gets its specimen, with a
+// warning that says why, and its lock is not written.
+func TestPreviewDesignWarnsWhenTheFamilyCannotBeShown(t *testing.T) {
+	privateCache(t)
+	root, _, _ := familyProject(t)
+	errOut, cfg := previewIn(t, root)
+	want := "docyard: warning: the family's bar is not shown (docyard.lock is missing; run docyard lock)\n"
+	if !strings.Contains(errOut, want) {
+		t.Errorf("stderr lacks %q:\n%s", want, errOut)
+	}
+	if strings.Contains(cfg, `"mark"`) {
+		t.Errorf("app.config.ts has a bar:\n%s", cfg)
+	}
+	if exists(t, filepath.Join(root, lock.FileName)) {
+		t.Error("it wrote docyard.lock")
+	}
+}
+
+// Outside any project, design preview shows no family and says nothing of one.
+func TestPreviewDesignOutsideAProject(t *testing.T) {
+	dir := t.TempDir()
+	errOut, cfg := previewIn(t, dir)
+	if strings.Contains(errOut, "warning") {
+		t.Errorf("it warned:\n%s", errOut)
+	}
+	if strings.Contains(cfg, `"mark"`) {
+		t.Errorf("app.config.ts has a bar:\n%s", cfg)
 	}
 }

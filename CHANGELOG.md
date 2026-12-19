@@ -268,6 +268,14 @@ and uses its section as the GitHub release notes.
   `docyard dev` leaves such a file, and on a root a `sites.json` or `sitemap_index.xml`,
   out of the served files and reports it,
   and keeps the family's favicon in the served files when the member's identical file is removed.
+  `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
+  a root's own, without reading its lock,
+  and a member's from the root at the commit in the member's `docyard.lock`,
+  taken from `--source family=<dir>`, the source cache, or a fetch of that commit.
+  It reads the lock for that commit only and never writes it, also in CI,
+  so it takes `--lock` and `--source` but not `--locked`.
+  A family it cannot show, such as that of a member without a lock, is a warning,
+  and the specimen is shown without it.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
   that names the replacement:
