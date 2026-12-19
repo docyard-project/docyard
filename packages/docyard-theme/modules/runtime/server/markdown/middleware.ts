@@ -51,7 +51,7 @@ export default defineEventHandler(async (event) => {
   const site = await loadMarkdownSite(event);
   const pagePath = pagePathOf(path);
   const target = pagePath === null ? null : site.pages.markdownOf(pagePath);
-  const page = target ? await render(event, site, target) : null;
+  const page = target ? await renderOrNull(event, site, target) : null;
   if (!page) {
     setResponseStatus(event, 404);
     setResponseHeader(event, "content-type", "text/plain; charset=utf-8");
@@ -65,6 +65,30 @@ export default defineEventHandler(async (event) => {
   );
   return page.markdown;
 });
+
+let warned = false;
+
+// The page as Markdown, or null when a query it needs fails, such as the
+// content query of a server whose content cannot be read: the address then
+// has no Markdown, as when loadMarkdownSite finds no content pages.
+async function renderOrNull(
+  event: H3Event,
+  site: MarkdownSite,
+  target: MarkdownTarget,
+): Promise<Rendered | null> {
+  try {
+    return await render(event, site, target);
+  } catch (err) {
+    if (!warned) {
+      warned = true;
+      console.warn(
+        "[docyard] a page's Markdown could not be built, so its address answers 404:",
+        err,
+      );
+    }
+    return null;
+  }
+}
 
 interface Rendered {
   markdown: string;
