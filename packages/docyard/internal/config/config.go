@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -127,19 +128,28 @@ func (f *Family) IsMember() bool { return f != nil && f.Root != "" }
 func (f *Family) IsRoot() bool { return f != nil && f.Root == "" }
 
 // NormalizeSiteURL gives the form in which site addresses are compared: the
-// scheme and host in lower case, the path, and a trailing "/" on the path,
-// without any user information, query, or fragment. An address that does not
-// parse is returned as it is.
+// scheme and host in lower case, without the scheme's default port (443 for
+// https, 80 for http), and the path with its "." and ".." segments resolved,
+// repeated slashes joined, and a trailing "/", without any user information,
+// query, or fragment. An address that does not parse is returned as it is.
 func NormalizeSiteURL(address string) string {
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return address
 	}
-	p := u.EscapedPath()
-	if !strings.HasSuffix(p, "/") {
-		p += "/"
+	scheme, host := strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+	switch port := u.Port(); {
+	case port == "" && strings.HasSuffix(host, ":"),
+		scheme == "https" && port == "443",
+		scheme == "http" && port == "80":
+		host = strings.TrimSuffix(host, ":"+port)
 	}
-	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + p
+	clean := path.Clean("/" + u.Path)
+	if clean != "/" {
+		clean += "/"
+	}
+	resolved := url.URL{Path: clean}
+	return scheme + "://" + host + resolved.EscapedPath()
 }
 
 // FamilyView is what a site shows of its family, for app.config.ts, the

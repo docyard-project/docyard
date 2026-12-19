@@ -468,6 +468,12 @@ func (c *Config) validateFamily(fail failer) {
 			fail("%s: %q is not an absolute http or https address", key("url"), site.URL)
 			continue
 		}
+		// A "?" or "#" cannot stand in a URL unescaped for anything else, and
+		// an empty query or fragment leaves no other trace.
+		if u.User != nil || strings.ContainsAny(site.URL, "?#") {
+			fail("%s: %q holds user information, a query, or a fragment; write the site's address alone", key("url"), site.URL)
+			continue
+		}
 		address := NormalizeSiteURL(site.URL)
 		if first, ok := seen[address]; ok {
 			fail("%s: %q is the address of family.sites[%d] too", key("url"), site.URL, first)
