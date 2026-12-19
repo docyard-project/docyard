@@ -48,7 +48,8 @@ and uses its section as the GitHub release notes.
   and the front matter keys `markdown`, `llms`, and `page_actions`
   turn these on or off for a site or a page;
   a notebook sets them in its `docyard` metadata.
-  A value other than `true` or `false` fails the build.
+  A value other than `true` or `false`, `null` included, fails the build,
+  as does `docyard` metadata in a notebook that is not an object.
 - `llms.txt` links the `.md` pages with the base path and lists the API references;
   `llms-full.txt` is GitHub-flavored Markdown;
   both leave out archived versions.

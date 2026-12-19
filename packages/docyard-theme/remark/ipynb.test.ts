@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
+  NotebookMetadataError,
   normalizeIpynbFile,
   notebookFrontMatter,
   notebookToMarkdown,
@@ -249,11 +250,25 @@ describe("notebookToMarkdown", () => {
     expect(md).toContain('markdown: "no"');
   });
 
-  it("omits a key the notebook does not set, and one set to null", () => {
+  // A Markdown page that sets a key to null fails the build; so does a
+  // notebook, through the same check of the front matter.
+  it("omits a key the notebook does not set, and keeps one set to null", () => {
     const md = notebookFrontMatter({
       metadata: { docyard: { llms: false, markdown: null } },
     });
-    expect(md).toBe("---\nllms: false\n---\n\n");
+    expect(md).toBe("---\nmarkdown: null\nllms: false\n---\n\n");
+  });
+
+  it("rejects docyard metadata that is not an object", () => {
+    for (const docyard of ["no", [], null, 5, true]) {
+      expect(
+        () => notebookFrontMatter({ metadata: { docyard } }),
+        String(docyard),
+      ).toThrow(NotebookMetadataError);
+      expect(() => notebookFrontMatter({ metadata: { docyard } })).toThrow(
+        'metadata.docyard must be an object of page keys, such as {"markdown": false}',
+      );
+    }
   });
 
   it("writes no front matter without docyard metadata", () => {

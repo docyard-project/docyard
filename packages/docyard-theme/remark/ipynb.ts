@@ -137,21 +137,35 @@ function outputBlock(kind: string, text: string, plain?: string): string {
 const PAGE_KEYS = ["unlisted", "markdown", "llms", "page_actions"] as const;
 
 /**
+ * The error for `metadata.docyard` that is not an object of page keys. The
+ * notebook module fails the build with it, naming the notebook.
+ */
+export class NotebookMetadataError extends Error {}
+
+/**
  * The YAML front matter block (`---`, the keys, `---`, a blank line) holding
  * each page key that `metadata.docyard` sets, or an empty string when it sets
  * none. A notebook has no front matter of its own, so this is how it sets the
  * keys a Markdown page sets there. Values are written as JSON, which is valid
- * YAML, so a value that is not a boolean stays visible to the key check. A key
- * the notebook leaves out, or sets to null, is omitted.
+ * YAML, so a value that is not a boolean, `null` included, stays visible to
+ * the key check, as in a Markdown page. A key the notebook leaves out is
+ * omitted. Throws NotebookMetadataError when `metadata.docyard` is not an
+ * object.
  */
 export function notebookFrontMatter(nb: Notebook): string {
-  const docyard = nb?.metadata?.docyard;
-  if (!docyard || typeof docyard !== "object" || Array.isArray(docyard))
+  const metadata = nb?.metadata as Record<string, unknown> | undefined;
+  if (!metadata || typeof metadata !== "object" || !("docyard" in metadata))
     return "";
+  const docyard = metadata.docyard;
+  if (!docyard || typeof docyard !== "object" || Array.isArray(docyard)) {
+    throw new NotebookMetadataError(
+      'metadata.docyard must be an object of page keys, such as {"markdown": false}',
+    );
+  }
   const lines: string[] = [];
   for (const key of PAGE_KEYS) {
     const value = (docyard as Record<string, unknown>)[key];
-    if (value === undefined || value === null) continue;
+    if (value === undefined) continue;
     const json = JSON.stringify(value);
     if (json !== undefined) lines.push(`${key}: ${json}`);
   }
