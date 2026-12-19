@@ -7,6 +7,7 @@ import {
   refreshedHeader,
   refreshFamily,
   sameOrigin,
+  scriptAddress,
   type RefreshContext,
   type SitesFile,
 } from "./familySites";
@@ -33,19 +34,21 @@ const file: SitesFile = {
   ],
 };
 const copy = () => JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
+// The address the file is read from; its origin is the root's.
+const ROOT = "https://docs.khws.io/sites.json";
 
 describe("readSitesFile", () => {
   it("reads a version 1 file", () => {
-    expect(readSitesFile(copy())).toEqual(file);
+    expect(readSitesFile(copy(), ROOT)).toEqual(file);
     const { network: _, switcher: __, ...bare } = file;
-    expect(readSitesFile(JSON.parse(JSON.stringify(bare)))).toEqual(bare);
+    expect(readSitesFile(JSON.parse(JSON.stringify(bare)), ROOT)).toEqual(bare);
   });
 
   it("keeps only the keys the theme reads", () => {
     const data = copy();
     data.extra = { a: 1 };
     (data.sites as Record<string, unknown>[])[0]!.target = "_blank";
-    const read = readSitesFile(data);
+    const read = readSitesFile(data, ROOT);
     expect(read).toEqual(file);
     expect(read).not.toHaveProperty("extra");
     expect(read!.sites[0]).not.toHaveProperty("target");
@@ -86,8 +89,98 @@ describe("readSitesFile", () => {
       "a string": "{}",
       "a list": [file],
     })) {
-      expect(readSitesFile(data), name).toBeNull();
+      expect(readSitesFile(data, ROOT), name).toBeNull();
     }
+  });
+
+  // The menu's addresses follow the build's rule for [[family.sites]]:
+  // absolute http or https on the root's origin.
+  it("refuses a site address the build would refuse", () => {
+    for (const to of [
+      "/laco/",
+      "laco/",
+      "//docs.khws.io/laco/",
+      "https://other.io/laco/",
+      "http://docs.khws.io/laco/",
+      "https://docs.khws.io:8443/laco/",
+      "ftp://docs.khws.io/laco/",
+      "javascript:alert(1)",
+      "not an address",
+    ]) {
+      const data = copy();
+      (data.sites as Record<string, unknown>[])[1]!.to = to;
+      expect(readSitesFile(data, ROOT), to).toBeNull();
+    }
+    // The default port is the same origin.
+    const data = copy();
+    (data.sites as Record<string, unknown>[])[1]!.to =
+      "https://docs.khws.io:443/laco/";
+    expect(readSitesFile(data, ROOT)).not.toBeNull();
+    // The root's origin comes from the address read.
+    expect(readSitesFile(copy(), "https://other.io/sites.json")).toBeNull();
+    expect(readSitesFile(copy(), "not an address")).toBeNull();
+  });
+
+  // Bar links may be relative or elsewhere, as the build allows, but not a
+  // script address.
+  it("refuses a bar link with a script address", () => {
+    for (const to of [
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      " \tjavascript:alert(1)",
+      "\u0001javascript:alert(1)",
+      "java\nscript:alert(1)",
+      "data:text/html,<p>x</p>",
+      "DATA:text/html,x",
+      "vbscript:msgbox(1)",
+    ]) {
+      const data = copy();
+      (data.network as { links: Array<{ to: string }> }).links[0]!.to = to;
+      expect(readSitesFile(data, ROOT), JSON.stringify(to)).toBeNull();
+    }
+    for (const to of [
+      "/about/",
+      "../other/",
+      "https://github.com/khwstolle",
+      "mailto:a@b.io",
+      "#top",
+    ]) {
+      const data = copy();
+      (data.network as { links: Array<{ to: string }> }).links[0]!.to = to;
+      expect(readSitesFile(data, ROOT), to).not.toBeNull();
+    }
+  });
+
+  it("refuses a list that repeats an address", () => {
+    const sites = copy();
+    (sites.sites as Record<string, unknown>[]).push({
+      label: "Again",
+      to: "https://docs.khws.io/laco/",
+    });
+    expect(readSitesFile(sites, ROOT)).toBeNull();
+    const links = copy();
+    (
+      links.network as { links: Array<{ label: string; to: string }> }
+    ).links.push({ label: "Again", to: "https://github.com/khwstolle" });
+    expect(readSitesFile(links, ROOT)).toBeNull();
+    // The same address in both lists is fine.
+    const both = copy();
+    (
+      both.network as { links: Array<{ label: string; to: string }> }
+    ).links.push({ label: "Laco", to: "https://docs.khws.io/laco/" });
+    expect(readSitesFile(both, ROOT)).not.toBeNull();
+  });
+});
+
+describe("scriptAddress", () => {
+  it("reads the scheme as a browser does", () => {
+    expect(scriptAddress("javascript:x")).toBe(true);
+    expect(scriptAddress("\u0000 \r\nJaVaScRiPt:x")).toBe(true);
+    expect(scriptAddress("jav\tascript:x")).toBe(true);
+    expect(scriptAddress("data:,x")).toBe(true);
+    expect(scriptAddress("vbscript:x")).toBe(true);
+    expect(scriptAddress("https://javascript.info/")).toBe(false);
+    expect(scriptAddress("/javascript:x")).toBe(false);
   });
 });
 
@@ -233,15 +326,29 @@ describe("refreshFamily", () => {
   const address = "https://docs.khws.io/sites.json";
   const page = "https://docs.khws.io/laco/guide/";
 
+  // The header as built.
+  const built = {
+    links: [{ label: "Built", to: "https://docs.khws.io/built/" }],
+    sites: [{ label: "Built", to: "https://docs.khws.io/" }],
+  };
+  const key = `${CACHE_PREFIX}${address}`;
+  // A stored copy that differs from the built values and from the file.
+  const storedFile: SitesFile = {
+    version: 1,
+    network: { links: [{ label: "Stored", to: "/stored/" }] },
+    sites: [{ label: "Stored", to: "https://docs.khws.io/" }],
+  };
+  const answer = (
+    status: number,
+    body: () => Promise<unknown>,
+    url = address,
+  ) => ({ ok: status >= 200 && status < 300, status, url, json: body });
+
   function context(overrides: Partial<RefreshContext> = {}) {
     const store = new Map<string, string>();
     const applied: unknown[] = [];
     const debug = vi.fn();
-    const fetch = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => copy(),
-    }));
+    const fetch = vi.fn(async () => answer(200, async () => copy()));
     const ctx: RefreshContext = {
       sitesJson: address,
       refresh: { bar: true, menu: true },
@@ -249,9 +356,11 @@ describe("refreshFamily", () => {
       storage: {
         getItem: (key) => store.get(key) ?? null,
         setItem: (key, value) => void store.set(key, value),
+        removeItem: (key) => void store.delete(key),
       },
       fetch,
       apply: (header) => void applied.push(header),
+      built,
       debug,
       ...overrides,
     };
@@ -302,37 +411,117 @@ describe("refreshFamily", () => {
     }
   });
 
-  it("keeps what is shown when the fetch gives no readable file", async () => {
+  // A network error says nothing about the file: what is shown stays,
+  // the stored copy included.
+  it("keeps what is shown after a network error or a server error", async () => {
     const answers: Record<string, RefreshContext["fetch"]> = {
-      "a network error": async () => {
+      "the fetch rejects": async () => {
         throw new TypeError("Failed to fetch");
       },
-      "a 404": async () => ({ ok: false, status: 404, json: async () => ({}) }),
-      "not JSON": async () => ({
-        ok: true,
-        status: 200,
-        json: async () => {
-          throw new SyntaxError("Unexpected token <");
-        },
-      }),
-      "version 2": async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ ...copy(), version: 2 }),
-      }),
-      "a site without to": async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ version: 1, sites: [{ label: "A" }] }),
-      }),
+      "the fetch times out": async () => {
+        throw new DOMException("The operation timed out.", "TimeoutError");
+      },
+      "the body read fails": async () =>
+        answer(200, async () => {
+          throw new TypeError("network error");
+        }),
+      "a 500": async () => answer(500, async () => ({})),
+      "a 503": async () => answer(503, async () => ({})),
     };
     for (const [name, fetch] of Object.entries(answers)) {
+      // Without a stored copy: the built values stay, nothing is stored.
+      const fresh = context({ fetch });
+      expect(await refreshFamily(fresh.ctx), name).toBe("kept");
+      expect(fresh.applied, name).toEqual([]);
+      expect(fresh.store.size, name).toBe(0);
+      expect(fresh.debug, name).toHaveBeenCalledTimes(1);
+      // With one: it stays shown and stored.
       const { ctx, store, applied, debug } = context({ fetch });
+      store.set(key, JSON.stringify(storedFile));
       expect(await refreshFamily(ctx), name).toBe("kept");
-      expect(applied, name).toEqual([]);
-      expect(store.size, name).toBe(0);
+      expect(applied, name).toEqual([
+        { network: storedFile.network, sites: storedFile.sites },
+      ]);
+      expect(store.get(key), name).toBe(JSON.stringify(storedFile));
       expect(debug, name).toHaveBeenCalledTimes(1);
     }
+  });
+
+  // A definite answer says the root has no usable file: the stored copy goes
+  // and the built values show again.
+  it("clears the stored copy after a definite answer", async () => {
+    const answers: Record<string, RefreshContext["fetch"]> = {
+      "a 404": async () => answer(404, async () => ({})),
+      "a 410": async () => answer(410, async () => ({})),
+      "not JSON": async () =>
+        answer(200, async () => {
+          throw new SyntaxError("Unexpected token <");
+        }),
+      "version 2": async () =>
+        answer(200, async () => ({ ...copy(), version: 2 })),
+      "a site without to": async () =>
+        answer(200, async () => ({ version: 1, sites: [{ label: "A" }] })),
+      "a site on another origin": async () =>
+        answer(200, async () => ({
+          version: 1,
+          sites: [{ label: "A", to: "https://other.io/" }],
+        })),
+      "a bar link with a script address": async () =>
+        answer(200, async () => ({
+          version: 1,
+          network: { links: [{ label: "A", to: "javascript:alert(1)" }] },
+          sites: [],
+        })),
+      "a repeated address": async () =>
+        answer(200, async () => ({
+          version: 1,
+          sites: [
+            { label: "A", to: "https://docs.khws.io/a/" },
+            { label: "B", to: "https://docs.khws.io/a/" },
+          ],
+        })),
+      "a redirect to another origin": async () =>
+        answer(200, async () => copy(), "https://other.io/sites.json"),
+    };
+    for (const [name, fetch] of Object.entries(answers)) {
+      // Without a stored copy the built values are already shown.
+      const fresh = context({ fetch });
+      expect(await refreshFamily(fresh.ctx), name).toBe("cleared");
+      expect(fresh.applied, name).toEqual([]);
+      expect(fresh.debug, name).toHaveBeenCalledTimes(1);
+      // With one: shown first, then replaced by the built values, and gone.
+      const { ctx, store, applied, debug } = context({ fetch });
+      store.set(key, JSON.stringify(storedFile));
+      expect(await refreshFamily(ctx), name).toBe("cleared");
+      expect(applied, name).toEqual([
+        { network: storedFile.network, sites: storedFile.sites },
+        { network: { links: built.links }, sites: built.sites },
+      ]);
+      expect(store.has(key), name).toBe(false);
+      expect(debug, name).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("puts back only what the site refreshes", async () => {
+    const { ctx, store, applied } = context({
+      refresh: { bar: false, menu: true },
+      fetch: async () => answer(404, async () => ({})),
+    });
+    store.set(key, JSON.stringify(storedFile));
+    expect(await refreshFamily(ctx)).toBe("cleared");
+    expect(applied).toEqual([
+      { sites: storedFile.sites },
+      { sites: built.sites },
+    ]);
+  });
+
+  it("follows a redirect that stays on the origin", async () => {
+    const { ctx, applied } = context({
+      fetch: async () =>
+        answer(200, async () => copy(), "https://docs.khws.io/v2/sites.json"),
+    });
+    expect(await refreshFamily(ctx)).toBe("refreshed");
+    expect(applied).toHaveLength(1);
   });
 
   it("ignores storage that throws and a damaged stored copy", async () => {
@@ -343,12 +532,20 @@ describe("refreshFamily", () => {
       setItem: () => {
         throw new DOMException("full", "QuotaExceededError");
       },
+      removeItem: () => {
+        throw new DOMException("blocked", "SecurityError");
+      },
     };
     for (const storage of [throwing, null]) {
       const { ctx, applied, debug } = context({ storage });
       expect(await refreshFamily(ctx)).toBe("refreshed");
       expect(applied).toHaveLength(1);
       expect(debug).not.toHaveBeenCalled();
+      const gone = context({
+        storage,
+        fetch: async () => answer(404, async () => ({})),
+      });
+      expect(await refreshFamily(gone.ctx)).toBe("cleared");
     }
     for (const damaged of ["{not json", JSON.stringify({ version: 2 })]) {
       const { ctx, store, applied } = context();
@@ -363,11 +560,7 @@ describe("refreshFamily", () => {
   it("applies nothing when the file has nothing the site refreshes", async () => {
     const { ctx, applied } = context({
       refresh: { bar: true, menu: false },
-      fetch: async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ version: 1, sites: [] }),
-      }),
+      fetch: async () => answer(200, async () => ({ version: 1, sites: [] })),
     });
     expect(await refreshFamily(ctx)).toBe("refreshed");
     expect(applied).toEqual([]);
@@ -387,5 +580,12 @@ it("wires the plugin to the app config after hydration", () => {
   expect(plugin).toMatch(/refresh: family\?\.refresh/);
   expect(plugin).toMatch(/page: window\.location\.href/);
   expect(plugin).toMatch(/applyHeader\(appConfig\.header, header\)/);
+  // The built lists are copied before anything is applied.
+  expect(plugin).toMatch(
+    /const built = JSON\.parse\(\s*JSON\.stringify\(\{\s*links: appConfig\.header\?\.network\?\.links,\s*sites: appConfig\.header\?\.sites \?\? undefined,/,
+  );
+  expect(plugin.indexOf("const built")).toBeLessThan(
+    plugin.indexOf("void refreshFamily"),
+  );
   expect(plugin).toMatch(/console\.debug\(message\)/);
 });

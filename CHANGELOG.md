@@ -273,8 +273,15 @@ and uses its section as the GitHub release notes.
   so a site added to the root shows on the members without a member deploy.
   The bar's mark, label, and address, a member's own `[family.bar]`,
   and every other setting change only through the lock.
-  The browser stores the last file it read and shows it on the next page before fetching again;
-  a file it cannot fetch, or one of another version or shape, leaves the built menu and links.
+  The browser stores the last file it read and shows it on the next page before fetching again.
+  When the fetch fails on the network, or the server answers with an error other than 404 or 410,
+  the page keeps what it shows, the stored file included.
+  When the root answers 404 or 410, redirects to another origin,
+  or serves something other than a version 1 file it accepts,
+  the browser drops the stored file and the page shows the built menu and links.
+  It refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
+  a bar link uses a `javascript:`, `data:`, or `vbscript:` address,
+  or a list names an address twice.
   A design preview fetches nothing.
   They link to each address as the root's `docyard.toml` writes it;
   only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,

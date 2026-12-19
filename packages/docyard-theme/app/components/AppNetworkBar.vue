@@ -111,7 +111,8 @@ onBeforeUnmount(() => resize?.disconnect());
 }
 /* The links keep to one line and scroll sideways; the scrollbar is hidden,
  * and a side with more links past it fades out over --dy-network-fade
- * (main.css holds its default). */
+ * (main.css holds its default). The same width as scroll padding keeps a
+ * link that gets keyboard focus clear of the fade. */
 .dy-network-links {
   display: flex;
   flex-wrap: nowrap;
@@ -119,6 +120,7 @@ onBeforeUnmount(() => resize?.disconnect());
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--dy-network-fade);
   scrollbar-width: none;
   --dy-network-fade-left: 0px;
   --dy-network-fade-right: 0px;

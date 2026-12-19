@@ -46,6 +46,10 @@ describe("the family bar's links", () => {
     expect(value(links, "overflow-x")).toBe("auto");
     expect(value(links, "min-width")).toBe("0");
     expect(value(links, "scrollbar-width")).toBe("none");
+    // A link scrolled into view by keyboard focus stops clear of the fade.
+    expect(value(links, "scroll-padding-inline")).toBe(
+      "var(--dy-network-fade)",
+    );
     expect(
       value(body([".dy-network-links::-webkit-scrollbar"]), "display"),
     ).toBe("none");

@@ -20,6 +20,14 @@ export default defineNuxtPlugin(() => {
     } catch {
       // Site data blocked: no stored copy, the fetch still applies.
     }
+    // A plain copy of the built lists, put back if a definite answer clears
+    // a stored copy already shown.
+    const built = JSON.parse(
+      JSON.stringify({
+        links: appConfig.header?.network?.links,
+        sites: appConfig.header?.sites ?? undefined,
+      }),
+    );
     void refreshFamily({
       sitesJson: family?.sitesJson,
       refresh: family?.refresh,
@@ -27,6 +35,7 @@ export default defineNuxtPlugin(() => {
       storage,
       fetch: (address, init) => window.fetch(address, init),
       apply: (header) => applyHeader(appConfig.header, header),
+      built,
       debug: (message) => console.debug(message),
     });
   });
