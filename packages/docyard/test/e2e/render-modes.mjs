@@ -702,7 +702,7 @@ function percentNameRejected() {
     timeout: 120_000,
   });
   const out = `${built.stdout ?? ""}${built.stderr ?? ""}`;
-  const want = `site.assets: the file assets/${name} has "%" in its name, which an address reads as a percent escape; rename it without the percent escape`;
+  const want = `site.assets: the file assets/${name} has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`;
   if (built.status === 0 || !out.includes(want)) {
     return `docyard build ${built.status === 0 ? "succeeded" : "failed"} without the error "${want}", project: ${root}\n${out.split("\n").slice(-20).join("\n")}`;
   }

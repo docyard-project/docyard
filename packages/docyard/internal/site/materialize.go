@@ -24,7 +24,7 @@ func DefaultWorkspace(root string) string {
 func Materialize(p *config.Project, dir string) (string, error) {
 	// Checked before anything is written, so the error comes first.
 	if assets := p.Config.Site.Assets; assets != "" {
-		if err := checkAssetNames(filepath.Join(p.Root, assets), assets); err != nil {
+		if err := CheckNames("site.assets", filepath.Join(p.Root, assets), assets); err != nil {
 			return "", err
 		}
 	}

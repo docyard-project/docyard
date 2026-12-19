@@ -25,8 +25,10 @@ assets = "assets"
 	}
 	msg := err.Error()
 	for _, want := range []string{
-		`site.assets: the file assets/api/pets/default/total%24.md has "%" in its name, which an address reads as a percent escape; rename it without the percent escape`,
-		`site.assets: the file assets/100%.txt has "%" in its name`,
+		`site.assets: the file assets/api/pets/default/total%24.md has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`,
+		// A "%" without two hex digits after it is no escape; the message
+		// fits it as well.
+		`site.assets: the file assets/100%.txt has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`,
 		`site.assets: the folder assets/50%off has "%" in its name`,
 	} {
 		if !strings.Contains(msg, want) {
