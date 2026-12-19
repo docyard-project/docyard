@@ -32,13 +32,15 @@ Run a single theme test with `bun run --filter @docyard/theme test -- -t '<name>
 
 The demo site in `demo` is also the integration test;
 [demo/README.md](demo/README.md) explains how to run it.
-To build it and test every render mode with the command from your checkout:
+To build it, test every render mode, and build a family root with a member
+with the command from your checkout:
 
 ```bash
 go build -C packages/docyard -o /tmp/docyard ./cmd/docyard
 (cd demo && bun install && /tmp/docyard build)
 SKIP_BUILD=1 node demo/test/e2e/file-list.mjs
 DOCYARD_BIN=/tmp/docyard node packages/docyard/test/e2e/render-modes.mjs
+DOCYARD_BIN=/tmp/docyard node packages/docyard/test/e2e/family.mjs
 ```
 
 After an intended change to the built files,

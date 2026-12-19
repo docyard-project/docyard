@@ -233,8 +233,10 @@ and uses its section as the GitHub release notes.
   and says to add it to the root.
   Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
   without user information, a query, a fragment, a backslash,
-  or a dot segment written with an encoded dot.
-  A member's `docyard.lock` pins the root's commit in a `family` entry,
+  an encoded slash, or a dot segment written with an encoded dot.
+  `docyard check` prints the root's commit and the settings it supplies,
+  such as `site.design`, `site.favicon`, and `family.bar`.
+- A member's `docyard.lock` pins the root's commit in a `family` entry,
   and its Docyard version follows the root:
   the lock holds a copy of the version in the root's `docyard.lock` at that commit,
   marked `"docyardFollows": "family"`.
@@ -256,12 +258,10 @@ and uses its section as the GitHub release notes.
   the lock still copies the version at the locked commit,
   and a locked build fails when the working copy's lock names another version,
   which `docyard lock` repairs when the directory is the locked commit.
-  `docyard check` prints the root's commit and the settings it supplies,
-  such as `site.design`, `site.favicon`, and `family.bar`.
   `docyard deploy --no-build` on a member checks only the member's own lock in CI,
   and outside CI fetches the root only to complete a missing or out-of-date `family` entry
   or a missing `docyardFollows` marker.
-  The site export and the build show the family:
+- The site export and the build show the family:
   the bar above the header, with the members as links when `sites` is set,
   and the menu of sites in the header when the root sets `switcher`.
   They link to each address as the root's `docyard.toml` writes it;
@@ -275,24 +275,43 @@ and uses its section as the GitHub release notes.
   `docyard dev` leaves such a file, and on a root a `sites.json` or `sitemap_index.xml`,
   out of the served files and reports it,
   and keeps the family's favicon in the served files when the member's identical file is removed.
-  A root writes `sites.json` and `sitemap_index.xml` at the top of the site,
-  so `docyard build` and `docyard site export` refuse either file at the top of its `site.assets`
-  with an error that names it.
-  The build of a root at the root of its host warns
-  when a `robots.txt` in `site.assets` has no `Sitemap:` line naming the family's sitemap index.
-  The build of a root with `site.url` and a sitemap writes `sitemap_index.xml` at the top of the site, at any base path.
-  It names the root's `sitemap.xml` first and then that of each member that publishes one,
-  and a `[[family.sites]]` entry with `sitemap = false` leaves its member out.
-  A root at the root of its host without a `robots.txt` in `site.assets`
-  gets one that names the index instead of `sitemap.xml`.
-  A `site.url` with a query, a fragment, a backslash (written or `%5C`),
+- A family root publishes files that describe the family.
+  It writes `/sites.json`, which holds its bar and its list of sites with a `version` field,
+  for pages not built with Docyard.
+  With `site.url` and a sitemap it writes `sitemap_index.xml` at the top of the site, at any base path,
+  naming the root's `sitemap.xml` first and then that of each member;
+  a `[[family.sites]]` entry with `sitemap = false` leaves its member out,
+  for a site that publishes no sitemap.
+  At the root of its host, a root without a `robots.txt` in `site.assets`
+  gets one that names the index instead of `sitemap.xml`,
+  and the build warns when the `robots.txt` in `site.assets` has no `Sitemap:` line naming the index.
+  `docyard build` and `docyard site export` refuse a `sites.json` or `sitemap_index.xml`
+  at the top of a root's `site.assets` with an error that names it.
+  With `site.llms` on, the root's `llms.txt` links the `llms.txt` of each member under the heading "Family sites";
+  `llms = false` in a `[[family.sites]]` entry leaves its member out,
+  for a site that publishes no `llms.txt`.
+  A character in a member's address that a Markdown link cannot hold
+  (a space, a parenthesis, an angle bracket, a backslash, a backtick, a quote, or a non-ASCII character)
+  is percent-encoded in that link, and an escape already there is kept.
+  The root's `llms-full.txt` holds its own pages only.
+- `::docyard-family-sites` in a page lists the members of the family as a grid of cards,
+  each with the site's label, description, and icon, in the order `[[family.sites]]` lists them,
+  and shows nothing on a site without a family.
+  A root places it on its landing page.
+  On a member's pages it lists the same sites as on the root's, the member among them.
+  The page's `.md` lists the same sites as `- [label](address): description`, without the colon when a site has no description,
+  with the address percent-encoded as in `llms.txt`.
+- A `site.url` with a query, a fragment, a backslash (written or `%5C`),
   an encoded slash (`%2F`), or a `.` or `..` segment written with encoded dots is an error for any site,
-  and a member refuses a root whose `site.url` is one of these;
-  a `[[family.sites]]` `url` with a backslash, an encoded slash, or an encoded dot segment is an error too.
+  and a member refuses a root whose `site.url` is one of these.
   So is a `site.url` or a `[[family.sites]]` `url` whose host has a non-ASCII character,
   written or percent-encoded;
   the error names the host's ASCII form, such as `xn--exmple-cua.org` for `exämple.org`.
-  `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
+- Every built-in design styles the family bar and the site menu,
+  and `docyard design preview` shows both on its specimens.
+  Outside a family it shows a sample family of the specimen's own pages,
+  which links only to the specimen.
+  Run inside a family, it shows that family's bar and menu:
   a root's own, without reading its lock,
   and a member's from the root at the commit in the member's `docyard.lock`,
   taken from `--source family=<dir>`, the source cache, or a fetch of that commit.
@@ -308,34 +327,14 @@ and uses its section as the GitHub release notes.
   the design is the `DESIGN.md` in the project directory
   that `--root`, `--config`, `DOCYARD_ROOT`, or `DOCYARD_CONFIG` names,
   else the one in the working directory.
-- The `llms.txt` of a family root with `site.llms` on
-  links the `llms.txt` of each member under the heading "Family sites".
-  A `[[family.sites]]` entry with `llms = false` leaves its member out,
-  for a site that publishes no `llms.txt`.
-  A character in a member's address that a Markdown link cannot hold
-  (a space, a parenthesis, an angle bracket, a backslash, a backtick, a quote, or a non-ASCII character)
-  is percent-encoded in that link, and an escape already there is kept.
-  The root's `llms-full.txt` holds its own pages only.
-- `::docyard-family-sites` in a page lists the family's sites as a grid of cards,
-  each with the site's label, description, and icon, in the order `[[family.sites]]` lists them,
-  and shows nothing on a site without a family.
-  On a member's pages it lists the same sites as on the root's, the member among them.
-  The page's `.md` lists the same sites as `- [label](address): description`, without the colon when a site has no description,
-  with the address percent-encoded as in `llms.txt`.
+  A preview publishes nothing of a family.
+  `--check` also fails when the specimen's home page has no element with the family bar's class,
+  or none with the site menu button's class when the family has a menu.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
   that names the replacement:
   `[family.bar]` and `[[family.sites]]` in the family root's `docyard.toml`.
   A menu entry's `icon` shows in the menu of sites.
-- Every built-in design styles the family bar and the site menu,
-  and `docyard design preview` shows both on its specimens,
-  with a sample family of the specimen's own pages,
-  unless it runs inside a project with a `[family]`,
-  whose bar and menu it shows instead.
-  The sample family links only to the specimen,
-  and a preview publishes nothing of a family.
-  `--check` also fails when the specimen's home page has no element with the family bar's class,
-  or none with the site menu button's class when the family has a menu.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.
