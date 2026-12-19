@@ -77,7 +77,7 @@ export function loadPagefind(): Promise<PagefindApi | null> {
  * serves a page without ".html" and spells each segment of its address as
  * encodeURIComponent does (see addressSegment), the one spelling Cloudflare's
  * static assets serve without a redirect. The pages whose names keep an
- * escaped "." or "~" are never prerendered (PRERENDER_UNSAFE), so Pagefind
+ * escaped "." or "~" are never prerendered (see prerenderRoute), so Pagefind
  * indexes none of them. An origin, a query, and an anchor are kept.
  */
 export function pagefindAddress(url: string): string {

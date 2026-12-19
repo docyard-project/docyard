@@ -1,10 +1,4 @@
-export interface CrossrefEntry {
-  kind: string;
-  number: number;
-  path: string;
-}
-
-const KIND_RE = /^(fig|tbl|eq|sec|lst)-/;
+import { collectCrossrefs, type CrossrefEntry } from "../utils/crossrefIndex";
 
 const CROSSREF_KEY = "docyard:crossref-index";
 
@@ -18,7 +12,7 @@ async function buildCrossrefIndex(): Promise<CrossrefIndex> {
   const docs = await queryCollection("content").all();
   const map: CrossrefIndex = {};
   for (const doc of docs) {
-    collect(
+    collectCrossrefs(
       (doc as { body?: { value?: unknown } }).body?.value,
       {},
       (doc as { path?: string }).path ?? "",
@@ -57,33 +51,4 @@ export function useCrossrefs() {
  */
 export async function prefetchCrossrefs(): Promise<void> {
   await useAsyncData(CROSSREF_KEY, buildCrossrefIndex);
-}
-
-/**
- * Recursively walk a minimark body. A node is `[tag, props, ...children]`; a
- * node list (e.g. the top-level `body.value`) is an array whose first element
- * is itself a node array, not a string.
- */
-export function collect(
-  node: unknown,
-  perDoc: Record<string, number>,
-  path: string,
-  map: Record<string, CrossrefEntry>,
-): void {
-  if (!Array.isArray(node)) return;
-  if (typeof node[0] === "string") {
-    const props = node[1] as Record<string, unknown> | undefined;
-    const id = props?.id;
-    if (typeof id === "string") {
-      const kind = KIND_RE.exec(id)?.[1];
-      if (kind) {
-        const n = (perDoc[kind] ?? 0) + 1;
-        perDoc[kind] = n;
-        map[id] = { kind, number: n, path };
-      }
-    }
-    for (let i = 2; i < node.length; i++) collect(node[i], perDoc, path, map);
-  } else {
-    for (const child of node) collect(child, perDoc, path, map);
-  }
 }

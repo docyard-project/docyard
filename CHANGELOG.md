@@ -30,6 +30,47 @@ and uses its section as the GitHub release notes.
   and on `nuxt-og-image` ~6.8.0 instead of ^6.6.0.
   An application of its own (`site.nuxt_project`) that lists `nuxt-og-image` itself
   should list the same range.
+- Every page is also published as GitHub-flavored Markdown at its address plus `.md`,
+  with callouts as GitHub alerts, math as `$…$` and `$$…$$`,
+  numbered figures, tables, and equations, and formatted citations,
+  including the typed templates, the landing page, the blog and papers listings,
+  archived versions, and every API reference page.
+  Each page links it with `<link rel="alternate" type="text/markdown">`.
+  Links between pages point to the linked page's `.md` address when it has one,
+  and a link to a versioned API's own path to its latest version's `.md` address.
+  A build in which a page's Markdown cannot be written fails,
+  naming the page and the cause,
+  as does one in which the content the Markdown is written from cannot be read.
+  Template data of another shape than the template reads,
+  such as a `team` that is not a list,
+  is left out of the Markdown.
+- A row of page actions ("Copy page", "View as Markdown", "Copy link")
+  at the bottom of each page.
+- `site.markdown_pages`, `site.llms`, and `site.page_actions` (all on by default)
+  and the front matter keys `markdown`, `llms`, and `page_actions`
+  turn these on or off for a site or a page;
+  a notebook sets them in its `docyard` metadata.
+  A value other than `true` or `false`, `null` included, fails the build,
+  as does `docyard` metadata in a notebook that is not an object.
+- `llms.txt` links each page at its `.md` address with the base path,
+  or at its own address when it has no Markdown,
+  and lists the API references;
+  `llms-full.txt` is GitHub-flavored Markdown;
+  both leave out archived versions.
+  A project that ships its own `llms.txt` or `llms-full.txt` in `site.assets` keeps it.
+- Removed: the `/raw/<path>.md` files; use `<path>.md`.
+- An application with its own Nuxt configuration that sets `llms` fails with an error;
+  remove the block.
+- A `hybrid` or `ssr` server reads the site's public files,
+  such as the extracted API files and bibliographies,
+  from its own build output,
+  never from the host a request's `Host` header names
+  or a `public` folder in the directory it was started from.
+  Before, a request with another `Host` header made a Node server
+  fetch these files from that host while rendering the page.
+- A file in `site.assets` at a page's Markdown address
+  is served in place of the generated Markdown, in every render mode,
+  and the build log names the file and the page.
 - `docyard versions` reads the git tags of the project given by `--root`
   (or `DOCYARD_ROOT`, or the directory of the configuration file),
   not of the current directory's repository.
@@ -50,13 +91,22 @@ and uses its section as the GitHub release notes.
   and the link written pointed into the root of the current drive.
 - `unlisted: true` in a page's front matter replaces `site.unlisted`.
   The page gets a robots `noindex` tag and is left out of `sitemap.xml`.
+  It has no `.md` file and no entry in `llms.txt` or `llms-full.txt`;
+  `llms: true` gives it its entries in the LLM files,
+  where `llms.txt` links its HTML address.
+  An unlisted page that sets `markdown: true` fails the build,
+  as does a notebook whose `docyard` metadata sets both;
+  the error names the page.
   A `docyard.toml` that still sets `site.unlisted` fails to load
   with an error naming the front matter key.
-  Previews built by `docyard design preview` are unlisted without a setting.
+  Previews built by `docyard design preview` are unlisted without a setting,
+  and publish neither Markdown pages nor the LLM files.
 - `env.DOCYARD_UNLISTED` and `env.DOCYARD_SITEMAP` in `docyard.toml` are rejected,
   as the other variables the command sets are.
   The first gave every page a robots `noindex` tag and turned the sitemap off;
   the second turned the sitemap on against `site.sitemap`, or without `site.url`.
+  `env.DOCYARD_MARKDOWN_PAGES`, `env.DOCYARD_LLMS`, and `env.DOCYARD_PAGE_ACTIONS` are rejected too;
+  each overrode the value of `site.markdown_pages`, `site.llms`, or `site.page_actions`.
 - On Linux and macOS, `kill` (SIGTERM) or SIGHUP sent to `docyard` alone
   no longer leaves the program it runs behind,
   such as the server of `docyard preview` or `docyard dev`, which kept the port.
@@ -115,6 +165,16 @@ and uses its section as the GitHub release notes.
   and, for a site below a path, every file past those 95, such as the API's `.docs.json` file;
   without `content_runtime = "d1"` the server answered a content page with 404.
   The same holds for the pages an `ssr` site lists in `render.prerender`.
+- A bibliography in the IEEE or Vancouver style shows each entry's number once.
+  It showed it twice,
+  as `[1] [1] J. Smith, …` in IEEE and `[1] 1. Smith J. …` in Vancouver.
+  The citation a "Cite us" block copies in these styles
+  no longer starts with `[1]` or `1.`.
+- A citation on a page without a `::bibliography` or `::full-bibliography` block
+  shows its label without a link,
+  unless `bibliographyPath` names a references page.
+  So does a citation of a key that the page's bibliography files do not hold.
+  Both linked to an entry anchor that did not exist on the page.
 - A `static` site, and a `hybrid` site on `cloudflare-pages` or `cloudflare-workers`
   without `content_runtime = "d1"`, prerender every content page,
   including pages no other page links to,
@@ -145,8 +205,45 @@ and uses its section as the GitHub release notes.
   the prerenderer requested `a%7Eb` as `a~b`,
   which the theme reads as the item `a` with the tag `b`.
   Such a page is left out of the prerendered pages,
-  as names with other escapes the prerenderer changes already were,
-  and a `hybrid` or `ssr` server renders it on request.
+  as names with other escapes the prerenderer changes already were
+  (see below for where links to it lead).
+- A build prerenders the page of an API item whose name holds
+  `&`, `+`, `,`, `:`, `;`, `=`, or `@`,
+  such as a TypeScript index signature (`[key: string]`),
+  and its Markdown at its address plus `.md`.
+  It left such a page to a server, which a `static` site does not have,
+  so there the links to it, in the pages and in their Markdown, led to no file.
+- Links to an API item whose name holds `.`, `~`, `#`, `?`, or `/`,
+  such as `[Symbol.iterator]` or the OpenAPI operation id `storage.buckets.list`,
+  lead to the item's entry on its parent's page, in every render mode,
+  and links to the items below it to places of their own in that entry.
+  An OpenAPI tag named so, such as `pets.v1`,
+  leads to its heading on the API's index,
+  and its operations to their rows there.
+  No build has a page at such an address:
+  the prerenderer cannot request it,
+  and a `hybrid` or `ssr` server redirected an address with an escaped `.`
+  to one split at the `.`, which has no page either.
+  A server now redirects such an address to where links to the item lead,
+  and its Markdown address to the Markdown of that page.
+  The sitemap of a `hybrid` or `ssr` site no longer lists these addresses.
+  In a page's Markdown, such a link leads to the Markdown of the page with the entry,
+  without the entry's fragment, which only the HTML page has.
+  At such a place, the sidebar marks the item's row as the current one,
+  also below the index of an API version.
+- A build on Windows links an API item whose name holds a character
+  Windows forbids in file names (`"`, `*`, `:`, `<`, `>`, `\`, or `|`)
+  to its entry on its parent's page, as it does for the names above,
+  and leaves its page out of the prerendered pages and the sitemap.
+  The build could not write the file of such a page,
+  so its links led to no file.
+  Builds on Linux and macOS keep these pages.
+  `DOCYARD_FILE_NAMES=windows` in the environment of `docyard`
+  builds the same site on any platform, such as for a Windows host,
+  and `DOCYARD_FILE_NAMES=posix` the other way round;
+  `[env]` in `docyard.toml` cannot set it.
+- `sitemap.xml` spells `,`, `:`, `;`, `=`, and `@` in an address
+  as `%2C`, `%3A`, `%3B`, `%3D`, and `%40`, as the site's links do.
 - A Pagefind search result (`search.backend = "pagefind"`) leads to the page's address,
   without `.html` and with its name spelled as the site's links spell it.
   It led to the name of the page's file, such as `/guide.html` or `/api/pets/total$.html`,
@@ -176,7 +273,9 @@ and uses its section as the GitHub release notes.
   is checked against the pages of the project:
   the content files at the addresses the theme gives them,
   the home page, the blog and papers listings, the license and cookie pages,
-  every page of each API, and the generated files `llms.txt`, `llms-full.txt`,
+  every page of each API, the Markdown of each page at its address plus `.md`
+  (unless `site.markdown_pages = false`), the generated files
+  `llms.txt` and `llms-full.txt` (unless `site.llms = false`),
   `blog/rss.xml`, `sitemap.xml`, `robots.txt`, and the `render.prerender` routes.
   A file or folder name the command cannot spell as the theme does
   (beyond printable ASCII, or with a colon)
@@ -207,6 +306,26 @@ and uses its section as the GitHub release notes.
   A server that renders social images on request still stops a render after 15 seconds.
   A build in which a prerendered page names a social image that was not written now fails,
   with an error that lists each such page, its image, and why the image is missing.
+- The blog's RSS feed is titled with `site.title`
+  (or `blog.feed.title` of the app config, when a site sets it).
+  It was always titled "Blog",
+  because the feed read an app config without the site's settings.
+- A `hybrid` or `ssr` site on `cloudflare-pages` serves a file of `site.assets`
+  whose name needs escapes in an address, such as a space,
+  from its static files.
+  The request reached the server instead, which does not serve those files.
+- `docyard build`, `docyard dev`, and `docyard site export` fail
+  when a file or folder in `site.assets` has `%` in its name,
+  and name each one;
+  so do `docyard build` and `docyard dev`
+  for the `public` folder of an application of the project's own (`site.nuxt_project`).
+  A file in `site.assets` with such a name added while `docyard dev` runs
+  is reported and not copied.
+  Hosts disagree on the address of such a name:
+  a static host serves `a%20b.md` at `/a%2520b.md`,
+  while the server of a `hybrid` or `ssr` site reads the name as escaped
+  and serves it at `/a%20b.md`, the address of `a b.md`.
+  A `%` without two hex digits after it failed the build of a `hybrid` or `ssr` site.
 
 ## 1.0.7
 

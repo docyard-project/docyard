@@ -9,7 +9,8 @@
  * The text arrives base64-encoded, so quotes and line breaks in the license
  * survive the trip through the Markdown source.
  */
-import { decodeLicenseText, webLink } from "../utils/licenseCard";
+import { decodeBase64Utf8 } from "../utils/base64Text";
+import { webLink } from "../utils/licenseCard";
 
 const props = defineProps<{
   /** The display name of the license. */
@@ -25,7 +26,7 @@ const props = defineProps<{
 }>();
 
 const content = computed(() =>
-  props.text ? decodeLicenseText(props.text) : "",
+  props.text ? decodeBase64Utf8(props.text) : "",
 );
 const safeLink = computed(() => webLink(props.link));
 const safeRepo = computed(() => webLink(props.repo));

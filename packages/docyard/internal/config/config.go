@@ -115,10 +115,16 @@ type Site struct {
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
 	Navigation string `toml:"navigation"`
 	// Sitemap, unset or true, publishes sitemap.xml for a site with a URL.
-	Sitemap *bool   `toml:"sitemap"`
-	Favicon string  `toml:"favicon"`
-	Logo    Logo    `toml:"logo"`
-	OGImage OGImage `toml:"og_image"`
+	Sitemap *bool `toml:"sitemap"`
+	// MarkdownPages, unset or true, publishes each page as Markdown.
+	MarkdownPages *bool `toml:"markdown_pages"`
+	// LLMs, unset or true, publishes llms.txt and llms-full.txt.
+	LLMs *bool `toml:"llms"`
+	// PageActions, unset or true, shows the row of page actions.
+	PageActions *bool   `toml:"page_actions"`
+	Favicon     string  `toml:"favicon"`
+	Logo        Logo    `toml:"logo"`
+	OGImage     OGImage `toml:"og_image"`
 
 	// NuxtProject is the directory of a Nuxt application the project maintains
 	// itself. Empty means the command line manages the application.
@@ -129,6 +135,24 @@ type Site struct {
 // the sitemap off. It does not look at the URL; callers do.
 func (s Site) WantsSitemap() bool {
 	return s.Sitemap == nil || *s.Sitemap
+}
+
+// WantsMarkdownPages reports whether the site publishes its pages as Markdown:
+// it does not turn them off. A page's front matter overrides it.
+func (s Site) WantsMarkdownPages() bool {
+	return s.MarkdownPages == nil || *s.MarkdownPages
+}
+
+// WantsLLMs reports whether the site publishes llms.txt and llms-full.txt:
+// it does not turn them off. A page's front matter overrides it.
+func (s Site) WantsLLMs() bool {
+	return s.LLMs == nil || *s.LLMs
+}
+
+// ShowsPageActions reports whether pages show the row of page actions: the
+// site does not turn it off. A page's front matter overrides it.
+func (s Site) ShowsPageActions() bool {
+	return s.PageActions == nil || *s.PageActions
 }
 
 // Origin is the scheme and host of the site URL, without its path.
@@ -394,7 +418,11 @@ type Hooks struct {
 // that control them are used instead.
 var ReservedEnv = []string{
 	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_FILE_NAMES",
+	"DOCYARD_LLMS",
+	"DOCYARD_MARKDOWN_PAGES",
 	"DOCYARD_OG_IMAGES",
+	"DOCYARD_PAGE_ACTIONS",
 	"DOCYARD_RENDER_MODE",
 	"DOCYARD_RENDER_TARGET",
 	"DOCYARD_SITEMAP",

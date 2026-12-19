@@ -13,7 +13,7 @@ One file, `docyard.toml`, describes the project.
 - API references become browsable pages,
   and `docyard diff` compares them between releases.
 - Sites deploy to GitHub Pages, Cloudflare, any static host, or a Node server.
-- Every site also gets an `llms.txt` file and the API references as JSON.
+- Every site also gets an `llms.txt` file, a Markdown version of every page, and the API references as JSON.
 
 ## Getting started
 

@@ -1,0 +1,358 @@
+[
+  ["p", {}, "Each section below uses one Markdoc feature."],
+  ["h2", { "id": "_1-variables" }, "1. Variables"],
+  [
+    "p",
+    {},
+    "Frontmatter keys are available as ",
+    ["code", {}, "$"],
+    "-prefixed variables. This page's title comes from ",
+    ["code", {}, "{% $title %}"],
+    " in the source, which renders as \"Markdoc showcase\"."
+  ],
+  [
+    "p",
+    {},
+    "The description field: \"The Markdoc features Docyard supports.\"."
+  ],
+  [
+    "p",
+    {},
+    "The site's version from ",
+    ["code", {}, "$docyard.version"],
+    ": ",
+    ["code", {}, "{% $docyard.version %}"],
+    " (the name of the site's first version, and empty on a site without ",
+    ["code", {}, "[versions]"],
+    ")."
+  ],
+  ["h2", { "id": "_2-conditionals" }, "2. Conditionals"],
+  [
+    "p",
+    {},
+    "This page's frontmatter has no ",
+    ["code", {}, "draft"],
+    " key, so ",
+    ["code", {}, "$draft"],
+    " resolves to ",
+    ["code", {}, "undefined"],
+    ", which is falsy. The conditional block below produces no output, and the rendered HTML omits the paragraph between ",
+    ["code", {}, "{% if %}"],
+    " and ",
+    ["code", {}, "{% /if %}"],
+    "."
+  ],
+  [
+    "p",
+    {},
+    "Set ",
+    ["code", {}, "draft: true"],
+    " in the frontmatter to see the block."
+  ],
+  ["h2", { "id": "_3-callout" }, "3. Callout"],
+  [
+    "p",
+    {},
+    "The ",
+    ["code", {}, "{% callout %}"],
+    " tag renders all five callout types:"
+  ],
+  [
+    "docyard-callout",
+    { "type": "note" },
+    [
+      "p",
+      {},
+      "A ",
+      ["code", {}, "note"],
+      " callout. Use it for supplementary information the reader can skip."
+    ]
+  ],
+  [
+    "docyard-callout",
+    { "type": "tip", "title": "Shortcut" },
+    [
+      "p",
+      {},
+      "A ",
+      ["code", {}, "tip"],
+      " callout with a custom title. Use it for shortcuts and recommended practice."
+    ]
+  ],
+  [
+    "docyard-callout",
+    { "type": "warning", "title": "Watch out" },
+    [
+      "p",
+      {},
+      "A ",
+      ["code", {}, "warning"],
+      " callout. Use it for content that could cause problems if ignored."
+    ]
+  ],
+  [
+    "docyard-callout",
+    { "type": "caution", "collapse": "true" },
+    [
+      "p",
+      {},
+      "A ",
+      ["code", {}, "caution"],
+      " callout that starts collapsed. Use it for steps with consequences that are hard to undo."
+    ]
+  ],
+  [
+    "docyard-callout",
+    { "type": "important" },
+    [
+      "p",
+      {},
+      "An ",
+      ["code", {}, "important"],
+      " callout. Use it for information the reader must not skip."
+    ]
+  ],
+  ["h2", { "id": "_4-procedural-steps" }, "4. Procedural steps"],
+  [
+    "docyard-steps",
+    {},
+    [
+      "docyard-step",
+      { "title": "Install the dependency" },
+      [
+        "p",
+        {},
+        "Add ",
+        ["code", {}, "@markdoc/markdoc"],
+        " to your site's dependencies:"
+      ],
+      [
+        "pre",
+        {
+          "className": "language-bash shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+          "code": "bun add @markdoc/markdoc\n",
+          "language": "bash",
+          "meta": "",
+          "style": ""
+        },
+        [
+          "code",
+          { "__ignoreMap": "" },
+          [
+            "span",
+            { "class": "line", "line": 1 },
+            ["span", { "class": "sK71F" }, "bun"],
+            ["span", { "class": "shU9J" }, " add"],
+            ["span", { "class": "shU9J" }, " @markdoc/markdoc\n"]
+          ]
+        ]
+      ]
+    ],
+    [
+      "docyard-step",
+      { "title": "Create a .mdoc file" },
+      [
+        "p",
+        {},
+        "Add a file with a ",
+        ["code", {}, ".mdoc"],
+        " extension to your content directory. Docyard runs the Markdoc pipeline on every file with that extension."
+      ]
+    ],
+    [
+      "docyard-step",
+      { "title": "Use Markdoc syntax" },
+      [
+        "p",
+        {},
+        "Write variables, conditionals, and tags. The build processes them before the remark pipeline runs, so citations and cross-references work as they do in Markdown files."
+      ]
+    ]
+  ],
+  ["h2", { "id": "_5-figure" }, "5. Figure"],
+  [
+    "docyard-figure",
+    {
+      "alt": "Placeholder image",
+      "caption": "A figure inserted with the Markdoc figure tag.",
+      "id": "fig-markdoc",
+      "src": "/image.svg"
+    }
+  ],
+  [
+    "p",
+    {},
+    "See ",
+    ["docyard-cross-ref", { "target": "fig-markdoc" }],
+    " for the rendered figure above."
+  ],
+  ["h2", { "id": "_6-table" }, "6. Table"],
+  [
+    "docyard-table",
+    {
+      "caption": "A table inserted with the Markdoc table tag.",
+      "id": "tbl-markdoc"
+    },
+    [
+      "table",
+      {},
+      ["thead", {}, ["tr", {}, ["th", {}, "Language"], ["th", {}, "Paradigm"]]],
+      [
+        "tbody",
+        {},
+        ["tr", {}, ["td", {}, "TypeScript"], ["td", {}, "Typed JavaScript"]],
+        ["tr", {}, ["td", {}, "Go"], ["td", {}, "Compiled, concurrent"]],
+        ["tr", {}, ["td", {}, "Python"], ["td", {}, "Dynamic, interpreted"]]
+      ]
+    ]
+  ],
+  [
+    "p",
+    {},
+    "See ",
+    ["docyard-cross-ref", { "target": "tbl-markdoc" }],
+    " for the rendered table above."
+  ],
+  ["h2", { "id": "_7-equation" }, "7. Equation"],
+  [
+    "docyard-equation",
+    { "id": "eq-markdoc" },
+    [
+      "span",
+      { "className": ["katex-display"] },
+      [
+        "span",
+        { "className": ["katex"] },
+        [
+          "span",
+          { "className": ["katex-mathml"] },
+          [
+            "math",
+            {
+              "xmlns": "http://www.w3.org/1998/Math/MathML",
+              "display": "block"
+            },
+            [
+              "semantics",
+              {},
+              [
+                "mrow",
+                {},
+                ["mi", {}, "E"],
+                ["mo", {}, "="],
+                ["mi", {}, "m"],
+                ["msup", {}, ["mi", {}, "c"], ["mn", {}, "2"]]
+              ],
+              ["annotation", { "encoding": "application/x-tex" }, "E = mc^2"]
+            ]
+          ]
+        ],
+        [
+          "span",
+          { "className": ["katex-html"], "ariaHidden": "true" },
+          [
+            "span",
+            { "className": ["base"] },
+            ["span", { "className": ["strut"], "style": "height:0.6833em;" }],
+            [
+              "span",
+              {
+                "className": ["mord", "mathnormal"],
+                "style": "margin-right:0.0576em;"
+              },
+              "E"
+            ],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+            ],
+            ["span", { "className": ["mrel"] }, "="],
+            [
+              "span",
+              { "className": ["mspace"], "style": "margin-right:0.2778em;" }
+            ]
+          ],
+          [
+            "span",
+            { "className": ["base"] },
+            ["span", { "className": ["strut"], "style": "height:0.8641em;" }],
+            ["span", { "className": ["mord", "mathnormal"] }, "m"],
+            [
+              "span",
+              { "className": ["mord"] },
+              ["span", { "className": ["mord", "mathnormal"] }, "c"],
+              [
+                "span",
+                { "className": ["msupsub"] },
+                [
+                  "span",
+                  { "className": ["vlist-t"] },
+                  [
+                    "span",
+                    { "className": ["vlist-r"] },
+                    [
+                      "span",
+                      { "className": ["vlist"], "style": "height:0.8641em;" },
+                      [
+                        "span",
+                        { "style": "top:-3.113em;margin-right:0.05em;" },
+                        [
+                          "span",
+                          { "className": ["pstrut"], "style": "height:2.7em;" }
+                        ],
+                        [
+                          "span",
+                          {
+                            "className": [
+                              "sizing",
+                              "reset-size6",
+                              "size3",
+                              "mtight"
+                            ]
+                          },
+                          ["span", { "className": ["mord", "mtight"] }, "2"]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    ]
+  ],
+  [
+    "p",
+    {},
+    "See ",
+    ["docyard-cross-ref", { "target": "eq-markdoc" }],
+    " for Einstein's mass-energy equivalence."
+  ],
+  ["h2", { "id": "_8-built-in-functions" }, "8. Built-in functions"],
+  [
+    "p",
+    {},
+    "Built-in functions can be called inline. The title of this page in uppercase: ",
+    ["strong", {}, "MARKDOC SHOWCASE"],
+    "."
+  ],
+  ["p", {}, "The description has 38 characters."],
+  [
+    "p",
+    {},
+    "This page's frontmatter defines no ",
+    ["code", {}, "$subtitle"],
+    " variable, so the ",
+    ["code", {}, "default"],
+    " function supplies a fallback: ",
+    ["strong", {}, "No subtitle set"],
+    "."
+  ],
+  [
+    "style",
+    {},
+    "html pre.shiki code .sK71F, html code.shiki .sK71F{--shiki-light:var(--shiki-token-function);--shiki-default:var(--shiki-token-function);--shiki-dark:var(--shiki-token-function)}html pre.shiki code .shU9J, html code.shiki .shU9J{--shiki-light:var(--shiki-token-string);--shiki-default:var(--shiki-token-string);--shiki-dark:var(--shiki-token-string)}html .light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html.light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html .default .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html.dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}"
+  ]
+]

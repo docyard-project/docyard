@@ -1,0 +1,296 @@
+import { describe, expect, it } from "vitest";
+import type { ApiManifest } from "../../app/utils/apiFile";
+import {
+  llmsApis,
+  llmsFiles,
+  llmsFullTxt,
+  llmsPageEntry,
+  llmsPages,
+  llmsTxt,
+} from "./llms";
+import { markdownSettings } from "./settings";
+
+const on = markdownSettings({});
+const off = markdownSettings({ DOCYARD_LLMS: "0" });
+const preview = markdownSettings({ DOCYARD_UNLISTED: "1" });
+
+describe("llmsTxt", () => {
+  it("lists pages and APIs", () => {
+    expect(
+      llmsTxt({
+        title: "Docs",
+        description: "About",
+        pages: [
+          { title: "Guide", href: "/repo/guide.md", description: "How to" },
+        ],
+        apis: [{ title: "pkg", href: "/repo/api/pkg.md" }],
+        fullHref: "/repo/llms-full.txt",
+      }),
+    ).toBe(
+      "# Docs\n\n> About\n\n## Documentation\n\n- [Guide](/repo/guide.md): How to\n\n## API reference\n\n- [pkg](/repo/api/pkg.md)\n\n## Full text\n\n- [llms-full.txt](/repo/llms-full.txt)\n",
+    );
+  });
+
+  it("leaves out an empty API section", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [{ title: "Guide", href: "/guide.md" }],
+      apis: [],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("## API reference");
+    expect(text).not.toContain(">");
+    expect(text).toBe(
+      "# Docs\n\n## Documentation\n\n- [Guide](/guide.md)\n\n## Full text\n\n- [llms-full.txt](/llms-full.txt)\n",
+    );
+  });
+
+  it("leaves out an empty page section", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [],
+      apis: [{ title: "pkg", href: "/api/pkg.md" }],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("## Documentation");
+    expect(text).toContain("## API reference\n\n- [pkg](/api/pkg.md)\n");
+  });
+
+  it("lists a page at an API's address once, under the API", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [
+        { title: "Guide", href: "/guide.md" },
+        { title: "About pkg", href: "/api/pkg.md" },
+      ],
+      apis: [{ title: "pkg", href: "/api/pkg.md" }],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("About pkg");
+    expect(text.match(/\/api\/pkg\.md/g)).toHaveLength(1);
+  });
+
+  it("lists a page at a versioned API's index once, slash or not", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [{ title: "About w", href: "/api/w/2.0" }],
+      apis: [{ title: "w", href: "/api/w/2.0/" }],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("About w");
+    expect(text).not.toContain("## Documentation");
+  });
+
+  it("links the full text only when a page is listed", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "",
+      pages: [],
+      apis: [{ title: "pkg", href: "/api/pkg.md" }],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).not.toContain("## Full text");
+    expect(text).not.toContain("llms-full.txt");
+    expect(text).toBe("# Docs\n\n## API reference\n\n- [pkg](/api/pkg.md)\n");
+  });
+
+  it("keeps titles and descriptions on their line", () => {
+    const text = llmsTxt({
+      title: "Docs",
+      description: "Two\nlines",
+      pages: [
+        {
+          title: "Arrays [1] \\ more",
+          href: "/a.md",
+          description: "First\n  second",
+        },
+      ],
+      apis: [],
+      fullHref: "/llms-full.txt",
+    });
+    expect(text).toContain("> Two lines\n");
+    expect(text).toContain(
+      "- [Arrays \\[1\\] \\\\ more](/a.md): First second\n",
+    );
+  });
+});
+
+describe("llmsFullTxt", () => {
+  it("joins the full text", () => {
+    expect(llmsFullTxt(["# A\n", "# B\n"])).toBe("# A\n\n# B\n");
+  });
+
+  it("ends each document in one newline", () => {
+    expect(llmsFullTxt(["# A", "# B\n\n"])).toBe("# A\n\n# B\n");
+    expect(llmsFullTxt([])).toBe("");
+  });
+});
+
+describe("llmsPages", () => {
+  const page = (path: string, stem: string, meta = {}) => ({
+    path,
+    stem,
+    meta,
+  });
+
+  it("orders the pages by navigation order, then path", () => {
+    const pages = [
+      page("/b", "2.b"),
+      page("/a", "1.a"),
+      page("/c", "1.a"),
+      page("/guide/x", "1.guide/1.x"),
+    ];
+    expect(llmsPages(on, pages, []).map((p) => p.path)).toEqual([
+      "/a",
+      "/c",
+      "/guide/x",
+      "/b",
+    ]);
+  });
+
+  it("puts a section's index page first among its pages, and the root first", () => {
+    const pages = [
+      page("/guide/a", "guide/a"),
+      page("/guide", "guide/index"),
+      page("/guide/z", "guide/z"),
+      page("/about", "about"),
+      page("/", "index"),
+    ];
+    expect(llmsPages(on, pages, []).map((p) => p.path)).toEqual([
+      "/",
+      "/about",
+      "/guide",
+      "/guide/a",
+      "/guide/z",
+    ]);
+    const numbered = [
+      page("/guide/a", "2.guide/1.a"),
+      page("/guide", "2.guide/1.index"),
+      page("/start", "1.start"),
+      page("/", "0.index"),
+    ];
+    expect(llmsPages(on, numbered, []).map((p) => p.path)).toEqual([
+      "/",
+      "/start",
+      "/guide",
+      "/guide/a",
+    ]);
+  });
+
+  it("leaves out the pages of past site versions", () => {
+    const pages = [page("/v1/guide", "v1/guide"), page("/v10", "v10")];
+    expect(llmsPages(on, pages, ["v1"]).map((p) => p.path)).toEqual(["/v10"]);
+    expect(
+      llmsPages(on, [page("/v1/a", "v1/a", { llms: true })], ["v1"]),
+    ).toEqual([]);
+  });
+
+  it("follows the page's llms key, then unlisted, then the site", () => {
+    const pages = [
+      page("/listed", "1"),
+      page("/unlisted", "2", { unlisted: true }),
+      page("/in", "3", { unlisted: true, llms: true }),
+      page("/out", "4", { llms: false }),
+    ];
+    expect(llmsPages(on, pages, []).map((p) => p.path)).toEqual([
+      "/listed",
+      "/in",
+    ]);
+    expect(llmsPages(off, pages, []).map((p) => p.path)).toEqual(["/in"]);
+  });
+
+  it("reads front matter at the top level too", () => {
+    expect(llmsPages(off, [{ path: "/a", llms: true }], [])).toHaveLength(1);
+  });
+
+  it("lists nothing in a preview", () => {
+    expect(llmsPages(preview, [page("/a", "a", { llms: true })], [])).toEqual(
+      [],
+    );
+  });
+});
+
+describe("llmsApis", () => {
+  const manifest: ApiManifest = {
+    apis: [
+      { name: "pkg", title: "Package", versions: null },
+      {
+        name: "w",
+        title: "Widgets",
+        versions: {
+          latest: "2.0",
+          versions: [
+            { slug: "2.0", version: "2.0.1", unreleased: false },
+            { slug: "1.0", version: "1.0.4", unreleased: false },
+          ],
+        },
+      },
+    ],
+    sites: { v1: [{ name: "old", title: "Old" }] },
+  };
+
+  it("names the index of each API, the latest version of a versioned one", () => {
+    expect(llmsApis(on, manifest)).toEqual([
+      { title: "Package", path: "/api/pkg" },
+      { title: "Widgets", path: "/api/w/2.0/" },
+    ]);
+  });
+
+  it("follows the site's setting alone", () => {
+    expect(llmsApis(off, manifest)).toEqual([]);
+    expect(llmsApis(preview, manifest)).toEqual([]);
+  });
+});
+
+describe("llmsPageEntry", () => {
+  const link = (href: string) => `/repo${href}.md`;
+
+  it("links the page through the rewriter", () => {
+    expect(
+      llmsPageEntry(
+        { path: "/guide", title: "Guide", description: "How to" },
+        link,
+      ),
+    ).toEqual({
+      title: "Guide",
+      href: "/repo/guide.md",
+      description: "How to",
+    });
+  });
+
+  it("escapes a path a Markdown link cannot hold", () => {
+    expect(llmsPageEntry({ path: "/a b/ü", title: "A" }, link).href).toBe(
+      "/repo/a%20b/%C3%BC.md",
+    );
+  });
+
+  it("prefers the SEO description, and names an untitled page by its path", () => {
+    expect(
+      llmsPageEntry(
+        {
+          path: "/x",
+          title: "",
+          description: "Plain",
+          seo: { description: "Search" },
+        },
+        link,
+      ),
+    ).toEqual({ title: "/x", href: "/repo/x.md", description: "Search" });
+    expect(
+      llmsPageEntry({ path: "/x", title: "X" }, link).description,
+    ).toBeUndefined();
+  });
+});
+
+describe("llmsFiles", () => {
+  it("writes llms-full.txt only when a page is listed", () => {
+    expect(llmsFiles(true, false)).toEqual(["llms.txt", "llms-full.txt"]);
+    expect(llmsFiles(true, true)).toEqual(["llms.txt", "llms-full.txt"]);
+    expect(llmsFiles(false, true)).toEqual(["llms.txt"]);
+    expect(llmsFiles(false, false)).toEqual([]);
+  });
+});

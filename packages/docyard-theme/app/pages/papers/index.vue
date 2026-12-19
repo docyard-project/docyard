@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
+import { newestFirst } from "~/utils/newestFirst";
 
 interface PaperEntry {
   path: string;
@@ -14,22 +15,31 @@ const { data: docs, error } = await useAsyncData("papers-index", () =>
   queryCollection("content").where("path", "LIKE", "/papers/%").all(),
 );
 
-const papers = computed<PaperEntry[]>(() => {
-  return (docs.value ?? [])
-    .map((d) => {
+const papers = computed<PaperEntry[]>(() =>
+  newestFirst(
+    (docs.value ?? []).map((d) => {
       const meta = (d as { meta?: Record<string, unknown> }).meta ?? {};
       return {
         path: d.path,
         title: d.title ?? "",
         paper: meta.paper as PaperEntry["paper"],
       };
-    })
-    .sort((a, b) => (b.paper?.date ?? "").localeCompare(a.paper?.date ?? ""));
-});
+    }),
+    (entry) => entry.paper?.date,
+  ),
+);
 
 useSeoMeta({ title: "Papers" });
 
 const showRail = useTocRail();
+
+// The listing has Markdown when it lists a page, as the Markdown server
+// decides; it has no front matter of its own.
+const { markdownHref, showActions } = usePageMarkdown(
+  "/papers",
+  undefined,
+  () => (docs.value ?? []).map((d) => ({ path: d.path, frontmatter: {} })),
+);
 </script>
 
 <template>
@@ -73,6 +83,8 @@ const showRail = useTocRail();
             </NuxtLink>
           </li>
         </ul>
+
+        <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
       </div>
 
       <template v-if="showRail" #right>

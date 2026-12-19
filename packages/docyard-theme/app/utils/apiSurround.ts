@@ -1,5 +1,5 @@
 import type { ItemSummary } from "../types/docyard-api";
-import { apiSlugHref, type ApiMount } from "./apiRoute";
+import { apiSlugLinkHref, type ApiMount } from "./apiRoute";
 
 /** A neighbor link in the shape of the site's previous/next component. */
 export interface SurroundEntry {
@@ -20,6 +20,6 @@ export function siblingSurround(
   const at = siblings.findIndex((s) => s.id === currentId);
   if (at < 0) return [null, null];
   const entry = (s: ItemSummary | undefined): SurroundEntry | null =>
-    s ? { title: s.name, path: apiSlugHref(mount, s.slug) } : null;
+    s ? { title: s.name, path: apiSlugLinkHref(mount, s.slug) } : null;
   return [entry(siblings[at - 1]), entry(siblings[at + 1])];
 }

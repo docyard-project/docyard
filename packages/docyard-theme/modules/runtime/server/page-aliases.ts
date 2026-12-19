@@ -6,6 +6,8 @@ import { pageAliases, unexpectedManifest } from "../../../nitro/pageAliases";
 // Registers each prerendered page in Nitro's public asset manifest at its
 // address as well (see pageAliases), so the server answers a request for it
 // from the page's file, as a static host does, instead of rendering it again.
+// On Cloudflare Pages a file whose name needs escapes is registered as the
+// request spells it too.
 // Nitro's static handler (Node) and the Cloudflare Pages function (which
 // hands the request to the static assets) both look a request up in this
 // object, so adding keys to it is enough. Nitro runs plugins before it serves

@@ -62,6 +62,17 @@ describe("resolveProseHref", () => {
     expect(resolveProseHref("docyard:pkg.A", past)).toBe("/v1.0/api/pkg/A");
   });
 
+  // No build has a page for an item whose name holds a character no route
+  // can carry (see apiLinkHref).
+  it("leads a docyard link to an item without a page to its card", () => {
+    const link = "docyard:pkg.A.%5BSymbol%2Eiterator%5D";
+    const card = "/api/pkg/A#m-_5BSymbol_2Eiterator_5D";
+    expect(resolveProseHref(link, PKG)).toBe(card);
+    // The fragment named a place on the item's own page.
+    expect(resolveProseHref(`${link}#x`, PKG)).toBe(card);
+    expect(resolveProseHref("docyard:pkg.A#m-b", PKG)).toBe("/api/pkg/A#m-b");
+  });
+
   it("keeps web, mail, and fragment links", () => {
     expect(resolveProseHref("https://example.org/x", PKG)).toBe(
       "https://example.org/x",

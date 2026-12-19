@@ -64,7 +64,7 @@ func (c *Config) Validate() error {
 	}
 	for _, key := range ReservedEnv {
 		if _, ok := c.Env[key]; ok {
-			fail("env.%s: set by the command line from [site], [render] and [versions]; remove it", key)
+			fail("env.%s: set by the command line from [site], [render], [versions], and the platform it runs on; remove it", key)
 		}
 	}
 	return errors.Join(problems...)

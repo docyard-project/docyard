@@ -3,7 +3,7 @@
 // Builds the demo with `docyard build` (the binary named by DOCYARD_BIN, else
 // `docyard` on PATH), then compares the resulting file list against a
 // committed golden, so a change cannot silently drop a route or remove
-// llms.txt.
+// the home page.
 //
 // Hash-stability: the filter deliberately excludes every directory whose
 // filenames churn across rebuilds:
@@ -14,9 +14,10 @@
 //   _og/s/       -- content-derived OG images whose names encode page titles/
 //                   descriptions and change on any frontmatter edit
 //
-// Everything else (HTML routes, _payload.json, raw Markdown, llms.txt,
-// references.bib, _og-static-fonts, __nuxt_content) is route-derived and
-// therefore name-stable between rebuilds.
+// Everything else (HTML routes, _payload.json, the Markdown version of each
+// page at <page>.md, llms.txt and llms-full.txt, references.bib,
+// _og-static-fonts, __nuxt_content) is route-derived and therefore
+// name-stable between rebuilds.
 //
 // OG generation health is checked via a structural assertion (see below)
 // rather than the golden file-list.
@@ -37,6 +38,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { brokenLinks, markdownPageProblems } from "./internal-links.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const demoDir = join(__dirname, "..", "..");
@@ -118,6 +120,40 @@ if (named === 0 || unwritten.length > 0) {
   );
 }
 
+// ─── Internal links ───────────────────────────────────────────────────────────
+
+// Every link to the site in a page's HTML and Markdown leads to a file of
+// the build, and a fragment to a place in an HTML page (see internal-links.mjs).
+const { broken, checked } = brokenLinks(outputPublic);
+if (checked === 0 || broken.length > 0) {
+  throw new Error(
+    checked === 0
+      ? `no page links to the site`
+      : `links that lead to no file or place of the build (${broken.length}):\n` +
+          broken
+            .slice(0, 50)
+            .map((line) => `  ${line}`)
+            .join("\n"),
+  );
+}
+console.log(`internal links OK (${checked} links lead to files and places)`);
+
+// ─── Markdown pages ───────────────────────────────────────────────────────────
+
+// Each page links its Markdown, and no Markdown file is an HTML page. The
+// demo has no site URL and is built at the site's root.
+const markdownProblems = markdownPageProblems(outputPublic);
+if (markdownProblems.length > 0) {
+  throw new Error(
+    `Markdown pages with problems (${markdownProblems.length}):\n` +
+      markdownProblems
+        .slice(0, 50)
+        .map((line) => `  ${line}`)
+        .join("\n"),
+  );
+}
+console.log("Markdown pages OK");
+
 // ─── Collect filtered file list ───────────────────────────────────────────────
 
 // Directories to exclude: their filenames churn on every rebuild.
@@ -154,11 +190,11 @@ const files = collectFiles(outputPublic).sort(); // JS sort is stable and consis
 
 // ─── Sanity-check the filtered list ──────────────────────────────────────────
 
-const hasIndex = files.includes("index.html");
-const hasLlms = files.includes("llms.txt");
-if (!hasIndex || !hasLlms) {
+const expected = ["index.html", "index.md", "llms.txt"];
+const absent = expected.filter((f) => !files.includes(f));
+if (absent.length > 0) {
   throw new Error(
-    `Filter produced a degenerate golden -- expected index.html and llms.txt, ` +
+    `Filter produced a degenerate golden -- expected ${absent.join(", ")}, ` +
       `got:\n${files.slice(0, 20).join("\n")}`,
   );
 }

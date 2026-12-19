@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BlogPostMeta } from "~/components/DocyardBlogCard.vue";
+import { newestFirst } from "~/utils/newestFirst";
 
 const route = useRoute();
 const appConfig = useAppConfig();
@@ -8,9 +9,9 @@ const { data: docs, error } = await useAsyncData("blog-index", () =>
   queryCollection("content").where("path", "LIKE", "/blog/%").all(),
 );
 
-const allPosts = computed<BlogPostMeta[]>(() => {
-  return (docs.value ?? [])
-    .map((d) => {
+const allPosts = computed<BlogPostMeta[]>(() =>
+  newestFirst(
+    (docs.value ?? []).map((d) => {
       const meta = (d as { meta?: Record<string, unknown> }).meta ?? {};
       return {
         path: d.path,
@@ -21,9 +22,10 @@ const allPosts = computed<BlogPostMeta[]>(() => {
         tags: meta.tags as string[] | undefined,
         cover: meta.cover as string | undefined,
       };
-    })
-    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-});
+    }),
+    (post) => post.date,
+  ),
+);
 
 const activeTag = computed(() => route.query.tag as string | undefined);
 const filteredPosts = computed(() =>
@@ -60,6 +62,12 @@ useHead({
 });
 
 const showRail = useTocRail();
+
+// The listing has Markdown when it lists a page, as the Markdown server
+// decides; it has no front matter of its own.
+const { markdownHref, showActions } = usePageMarkdown("/blog", undefined, () =>
+  (docs.value ?? []).map((d) => ({ path: d.path, frontmatter: {} })),
+);
 </script>
 
 <template>
@@ -100,6 +108,8 @@ const showRail = useTocRail();
             {{ p }}
           </NuxtLink>
         </nav>
+
+        <DocsPageActions v-if="showActions" :markdown-href="markdownHref" />
       </div>
 
       <template v-if="showRail" #right>

@@ -16,18 +16,4 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: { siteUrl: "http://localhost:3000" },
   },
-
-  // The theme registers nuxt-llms unconditionally and always builds
-  // /llms-full.txt, which exists only when the full file is configured. The
-  // links in these files use the site's address (the deployed one in CI).
-  llms: {
-    domain: process.env.NUXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-    title: "Docyard Demo",
-    description:
-      "Development site for the Docyard framework, exercising every authoring feature end to end.",
-    full: {
-      title: "Docyard Demo, full text",
-      description: "The text of every page of the Docyard demo site.",
-    },
-  },
 });

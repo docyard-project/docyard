@@ -94,6 +94,16 @@ const syntaxHighlightTheme: {
       }
     : { default: "github-light", dark: "github-dark" };
 
+// The file names the build can write (FileNames in app/utils/apiRoute.ts):
+// the docyard command passes "windows" on Windows. The app and the server
+// bundle read it as a constant compiled in; code that runs at build time,
+// such as the planned prerender routes, reads the variable itself.
+const fileNames =
+  process.env.DOCYARD_FILE_NAMES === "windows" ? "windows" : "posix";
+const fileNamesDefine = {
+  __DOCYARD_FILE_NAMES__: JSON.stringify(fileNames),
+};
+
 // `docyard design preview` builds its specimens with every page unlisted.
 const unlisted = process.env.DOCYARD_UNLISTED === "1";
 
@@ -256,6 +266,9 @@ export default defineNuxtConfig({
     // Builds the static Pagefind index after prerender when the Pagefind search
     // backend is selected (gated on DOCYARD_SEARCH_BACKEND inside the module).
     resolve("./modules/pagefind"),
+    // Serves each page as Markdown at its address plus ".md"
+    // (see modules/markdown.ts).
+    resolve("./modules/markdown"),
     // Gives directory index addresses of the sitemap their trailing slash and
     // writes a robots.txt that names the sitemap (see modules/sitemap.ts).
     resolve("./modules/sitemap"),
@@ -295,7 +308,6 @@ export default defineNuxtConfig({
     "@nuxt/icon",
     "@nuxt/image",
     "@nuxt/ui",
-    "nuxt-llms",
     // Always loaded; see ogImage above.
     "nuxt-og-image",
   ],
@@ -399,26 +411,22 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: render.preset,
+    replace: fileNamesDefine,
     prerender: {
       crawlLinks: render.prerenderCrawl,
-      // llms.txt / llms-full.txt / blog/rss.xml are forced into the
-      // prerender set so they remain static artifacts in every render mode
-      // (under the default static preset the Nitro crawler never discovers
-      // them — nothing links to the feed with an <a href>, and static mode
-      // otherwise emits only what's crawled or explicitly listed here). Safe
-      // to force unconditionally even for sites with no blog content: the
-      // route just renders an empty feed, and failOnError below keeps the
-      // build resilient either way.
-      routes: [
-        ...render.prerenderRoutes,
-        "/llms.txt",
-        "/llms-full.txt",
-        "/blog/rss.xml",
-        ...extraPrerender,
-      ],
+      // blog/rss.xml is forced into the prerender set so it remains a static
+      // artifact in every render mode. Under the default static preset the
+      // Nitro crawler never discovers it, because nothing links to the feed
+      // with an <a href>, and static mode otherwise emits only what is
+      // crawled or explicitly listed here. Forcing it is safe even for sites
+      // with no blog content: the route just renders an empty feed, and
+      // failOnError below keeps the build resilient either way.
+      routes: [...render.prerenderRoutes, "/blog/rss.xml", ...extraPrerender],
       // The crawler follows links on the pages it renders, and requests an
       // API page whose name needs an escaped reserved character with that
-      // escape escaped again, so it can never be found (see apiPageRoutes).
+      // escape escaped again, so it can never be found. apiPageRoutes lists
+      // such a page in a spelling the prerenderer can request, when it has
+      // one (see prerenderRoute).
       ignore: [PRERENDER_UNSAFE],
       autoSubfolderIndex: false,
       failOnError: false,
@@ -436,6 +444,7 @@ export default defineNuxtConfig({
   experimental: { asyncContext: true },
 
   vite: {
+    define: fileNamesDefine,
     optimizeDeps: {
       // @vue/devtools-*: suggested by Nuxt at startup.
       // dayjs: CJS-only (no exports field); imported by mermaid's Gantt chunk.

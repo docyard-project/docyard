@@ -4,18 +4,19 @@
     <h2 v-if="title">{{ title }}</h2>
     <ul>
       <li
-        v-for="{ entry, num, label } in entries"
+        v-for="{ entry, label } in entries"
         :id="`ref-${entry.key}`"
         :key="entry.key"
       >
         <span class="bib-key">{{ label }}</span>
-        <CslEntry :entry="entry" :style-name="csl" :num="num" />
+        <CslEntry :entry="entry" :style-name="csl" />
       </li>
     </ul>
   </section>
 </template>
 
 <script setup lang="ts">
+import { DEFAULT_BIBLIOGRAPHY_PATH, isNumberedCslStyle } from "../utils/csl";
 import CslEntry from "./CslEntry.vue";
 
 const props = withDefaults(
@@ -23,7 +24,7 @@ const props = withDefaults(
     path?: string;
     title?: string;
   }>(),
-  { path: "/references.bib", title: "References" },
+  { path: DEFAULT_BIBLIOGRAPHY_PATH, title: "References" },
 );
 
 const appConfig = useAppConfig();
@@ -40,12 +41,10 @@ const entries = computed(() => {
     .map((key, idx) => {
       const entry = allEntries.value!.find((e) => e.key === key);
       if (!entry) return null;
-      const num = idx + 1;
-      const label =
-        csl.value === "ieee" || csl.value === "vancouver"
-          ? `[${num}]`
-          : `[${entry.key}]`;
-      return { entry, num, label };
+      const label = isNumberedCslStyle(csl.value)
+        ? `[${idx + 1}]`
+        : `[${entry.key}]`;
+      return { entry, label };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 });

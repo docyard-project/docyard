@@ -10,7 +10,7 @@ export interface SitemapOptions {
     | "nuxt:route-rules"
     | "@nuxt/content@v3:urls"
   )[];
-  exclude: string[];
+  exclude: (string | RegExp)[];
   discoverImages: false;
   discoverVideos: false;
   xsl: false;
@@ -81,11 +81,17 @@ export function sitemapOptions(env: Env): SitemapOptions {
       "@nuxt/content@v3:urls",
     ],
     // The module keeps its own default `/_**`: Nuxt merges module options over
-    // the defaults with defu, which concatenates arrays.
-    exclude: versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
-      `/${slug}`,
-      `/${slug}/**`,
-    ]),
+    // the defaults with defu, which concatenates arrays. The last rule keeps
+    // the Markdown version of a page (`<page>.md`) out of the sitemap. The
+    // prerender source already drops `.md` routes; the rule keeps the
+    // exclusion independent of which sources are enabled.
+    exclude: [
+      ...versionSlugs(env.DOCYARD_VERSIONS).flatMap((slug) => [
+        `/${slug}`,
+        `/${slug}/**`,
+      ]),
+      /\.md$/,
+    ],
     discoverImages: false,
     discoverVideos: false,
     xsl: false,
@@ -156,19 +162,23 @@ export function withBaseFreeHome(
   });
 }
 
+// The characters of a page's name that encodePath keeps and
+// encodeURIComponent escapes, and an XML character reference, whose ";" is
+// no part of a name.
+const KEPT_BY_ENCODE_PATH = /(&(?:[a-z]+|#\d+|#x[\da-f]+);)|[$,:;=@|]/gi;
+
 // Cloudflare's static assets answer a request for a file at any spelling
 // but the one encodeURIComponent gives each decoded segment of its path with
 // a redirect to that spelling, which GitHub Pages, Cloudflare Pages, and Node
 // serve as well. The sitemap module writes an address as encodePath does,
-// which differs from that in keeping "$" and "|" (the reserved characters it
-// also keeps never occur in a prerendered page's address). This escapes the
-// two in the path of each <loc>, so the sitemap names every page at the
-// address its links use (see addressSegment).
+// which differs from that in keeping "$ , : ; = @ |" as characters. This
+// escapes those in the path of each <loc>, so the sitemap names every page
+// at the address its links use (see addressSegment).
 export function withAssetSpelling(xml: string): string {
   return xml.replace(
     /<loc>((?:[a-z][a-z0-9+.-]*:\/\/[^/<]*)?)([^<]*)<\/loc>/gi,
     (_, origin: string, path: string) =>
-      `<loc>${origin}${path.replace(/\$/g, "%24").replace(/\|/g, "%7C")}</loc>`,
+      `<loc>${origin}${path.replace(KEPT_BY_ENCODE_PATH, (match, entity?: string) => entity ?? encodeURIComponent(match))}</loc>`,
   );
 }
 
@@ -222,15 +232,16 @@ function joinPath(parent: string, path: string): string {
 }
 
 // The escapes of a page's address that the sitemap module spells as
-// characters when it lists a prerendered page. Nitro decodes a route with
+// characters when it lists a prerendered page. The page's route spells some
+// escapes as characters (see prerenderRoute), Nitro decodes the route with
 // decodeURI before prerendering it, and the module lists it at encodePath of
-// that route, which keeps "$" and "|" as themselves where the address (see
-// addressSegment) escapes them. Writing these two as characters gives the
+// that route, which keeps "$ , : ; = @ |" as themselves where the address
+// (see addressSegment) escapes them. Writing these as characters gives the
 // entry for a prerendered page the same address as the module's own, and
 // the module merges the two; withAssetSpelling escapes them again. Other
-// escapes come out of a prerendered route as they went in, or belong to
-// pages that are never prerendered (PRERENDER_UNSAFE).
-const DECODED_WHEN_PRERENDERED = /%(?:24|7C)/gi;
+// escapes come out of a prerendered route as they went in ("&" and "+" as
+// "%26" and "%2B"), or belong to pages no route can reach ("%2E", "%7E").
+const DECODED_WHEN_PRERENDERED = /%(?:24|2C|3A|3B|3D|40|7C)/gi;
 
 // A content page as the on-request sitemap reads it: its path and the front
 // matter the content collection keeps outside its schema.
@@ -268,7 +279,7 @@ export function pageEntries(
       content.add(route);
     }
   }
-  // An API path keeps the escapes of its item's id ("%3A" belongs to the
+  // An API path keeps the escapes of its item's id ("%26" belongs to the
   // name), so it is marked as encoded once its non-ASCII characters are.
   const api = apiPages.map(
     (path): PageEntry => ({

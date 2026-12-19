@@ -1,6 +1,6 @@
 import type { DocyardFile, DocyardKind } from "../types/docyard-api";
 import { displayPath } from "./apiId";
-import { apiIdHref, type ApiMount } from "./apiRoute";
+import { apiLinkHref, type ApiMount } from "./apiRoute";
 import { isListed } from "./apiNav";
 
 /** One searchable API symbol. */
@@ -49,7 +49,7 @@ export function buildApiSearchEntries(
       qualified: displayPath(file.language, item.path),
       kind: item.kind,
       summary: plainText(item.summary),
-      href: apiIdHref(mount, item.id),
+      href: apiLinkHref(mount, item.id),
     });
   }
   return out;

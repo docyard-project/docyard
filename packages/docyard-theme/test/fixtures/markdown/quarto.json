@@ -1,0 +1,184 @@
+[
+  [
+    "p",
+    {},
+    "This file has the ",
+    ["code", {}, ".qmd"],
+    " extension and a Quarto frontmatter header.\nThe ",
+    ["a", { "href": "/components" }, "component showcase"],
+    " uses the same Quarto syntax\nfrom plain ",
+    ["code", {}, ".md"],
+    " files;\nthis page tests what changes when the file itself is a ",
+    ["code", {}, ".qmd"],
+    "."
+  ],
+  [
+    "h2",
+    { "id": "_1-frontmatter-normalization" },
+    "1. Frontmatter normalization"
+  ],
+  [
+    "p",
+    {},
+    "The frontmatter of this page sets ",
+    ["code", {}, "format:"],
+    " and ",
+    ["code", {}, "execute:"],
+    ",\nwhich control HTML rendering and code execution in the Quarto CLI.\nDocyard strips both,\nso a file written for the Quarto CLI renders here unchanged.\n",
+    ["code", {}, "title"],
+    " and ",
+    ["code", {}, "description"],
+    " pass through as they do in ",
+    ["code", {}, ".md"],
+    " files."
+  ],
+  [
+    "h2",
+    { "id": "_2-executable-code-cell-fences" },
+    "2. Executable code-cell fences"
+  ],
+  [
+    "p",
+    {},
+    "Quarto marks executable cells with a language tag in curly braces.\nDocyard does not execute code,\nso these cells render as highlighted code blocks:"
+  ],
+  [
+    "pre",
+    {
+      "className": "language-text shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "#| echo: false\nimport pandas as pd\ndf = pd.DataFrame({\"x\": [1, 2, 3]})\ndf.describe()\n",
+      "highlights": [0],
+      "language": "text",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", {}, "#| echo: false\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 2 },
+        ["span", {}, "import pandas as pd\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 3 },
+        ["span", {}, "df = pd.DataFrame({\"x\": [1, 2, 3]})\n"]
+      ],
+      ["span", { "class": "line", "line": 4 }, ["span", {}, "df.describe()\n"]]
+    ]
+  ],
+  [
+    "p",
+    {},
+    "The ",
+    ["code", {}, "#| echo: false"],
+    " cell option has no effect,\nand the fence displays as written."
+  ],
+  [
+    "p",
+    {},
+    "A plain fence can name its file in square brackets after the language,\nwhich renders as a title bar above the listing:"
+  ],
+  [
+    "pre",
+    {
+      "className": "language-python shiki shiki-themes docyard-syntax-variables docyard-syntax-variables docyard-syntax-variables",
+      "code": "from pathlib import Path\n\n\ndef load_rows(path: Path) -> list[str]:\n    \"\"\"Read non-empty lines from a text file.\"\"\"\n    return [line for line in path.read_text().splitlines() if line.strip()]\n",
+      "filename": "prepare.py",
+      "language": "python",
+      "meta": "",
+      "style": ""
+    },
+    [
+      "code",
+      { "__ignoreMap": "" },
+      [
+        "span",
+        { "class": "line", "line": 1 },
+        ["span", { "class": "skH_V" }, "from"],
+        ["span", { "class": "scmCz" }, " pathlib "],
+        ["span", { "class": "skH_V" }, "import"],
+        ["span", { "class": "scmCz" }, " Path\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 2 },
+        ["span", { "emptyLinePlaceholder": true }, "\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 3 },
+        ["span", { "emptyLinePlaceholder": true }, "\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 4 },
+        ["span", { "class": "skH_V" }, "def"],
+        ["span", { "class": "sK71F" }, " load_rows"],
+        ["span", { "class": "scmCz" }, "(path: Path) -> list["],
+        ["span", { "class": "sUkAg" }, "str"],
+        ["span", { "class": "scmCz" }, "]:\n"]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 5 },
+        [
+          "span",
+          { "class": "shU9J" },
+          "    \"\"\"Read non-empty lines from a text file.\"\"\"\n"
+        ]
+      ],
+      [
+        "span",
+        { "class": "line", "line": 6 },
+        ["span", { "class": "skH_V" }, "    return"],
+        ["span", { "class": "scmCz" }, " [line "],
+        ["span", { "class": "skH_V" }, "for"],
+        ["span", { "class": "scmCz" }, " line "],
+        ["span", { "class": "skH_V" }, "in"],
+        ["span", { "class": "scmCz" }, " path.read_text().splitlines() "],
+        ["span", { "class": "skH_V" }, "if"],
+        ["span", { "class": "scmCz" }, " line.strip()]\n"]
+      ]
+    ]
+  ],
+  ["h2", { "id": "_3-shared-syntax" }, "3. Shared syntax"],
+  [
+    "p",
+    {},
+    "Citations, callouts, cross-references, and math\nwork in ",
+    ["code", {}, ".qmd"],
+    " files as they do in ",
+    ["code", {}, ".md"],
+    " files."
+  ],
+  [
+    "docyard-callout",
+    { "type": "note" },
+    [
+      "p",
+      {},
+      "This callout comes from a ",
+      ["code", {}, ".qmd"],
+      " file.\nThe extension changes only how frontmatter is handled,\nnot which syntax is available."
+    ]
+  ],
+  [
+    "p",
+    {},
+    "A citation resolves here as well: ",
+    ["docyard-cite", { "bib": "docyard2026" }],
+    "."
+  ],
+  [
+    "style",
+    {},
+    "html .light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html.light .shiki span {color: var(--shiki-light);background: var(--shiki-light-bg);font-style: var(--shiki-light-font-style);font-weight: var(--shiki-light-font-weight);text-decoration: var(--shiki-light-text-decoration);}html .default .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .shiki span {color: var(--shiki-default);background: var(--shiki-default-bg);font-style: var(--shiki-default-font-style);font-weight: var(--shiki-default-font-weight);text-decoration: var(--shiki-default-text-decoration);}html .dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html.dark .shiki span {color: var(--shiki-dark);background: var(--shiki-dark-bg);font-style: var(--shiki-dark-font-style);font-weight: var(--shiki-dark-font-weight);text-decoration: var(--shiki-dark-text-decoration);}html pre.shiki code .skH_V, html code.shiki .skH_V{--shiki-light:var(--shiki-token-keyword);--shiki-default:var(--shiki-token-keyword);--shiki-dark:var(--shiki-token-keyword)}html pre.shiki code .scmCz, html code.shiki .scmCz{--shiki-light:var(--shiki-foreground);--shiki-default:var(--shiki-foreground);--shiki-dark:var(--shiki-foreground)}html pre.shiki code .sK71F, html code.shiki .sK71F{--shiki-light:var(--shiki-token-function);--shiki-default:var(--shiki-token-function);--shiki-dark:var(--shiki-token-function)}html pre.shiki code .sUkAg, html code.shiki .sUkAg{--shiki-light:var(--shiki-token-constant);--shiki-default:var(--shiki-token-constant);--shiki-dark:var(--shiki-token-constant)}html pre.shiki code .shU9J, html code.shiki .shU9J{--shiki-light:var(--shiki-token-string);--shiki-default:var(--shiki-token-string);--shiki-dark:var(--shiki-token-string)}"
+  ]
+]

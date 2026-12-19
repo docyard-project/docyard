@@ -55,6 +55,15 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if !cfg.Site.WantsSitemap() {
 		t.Error("a sitemap should be on by default")
 	}
+	if !cfg.Site.WantsMarkdownPages() {
+		t.Error("Markdown pages should be on by default")
+	}
+	if !cfg.Site.WantsLLMs() {
+		t.Error("llms.txt should be on by default")
+	}
+	if !cfg.Site.ShowsPageActions() {
+		t.Error("page actions should be on by default")
+	}
 	if cfg.Dev.Port != 3000 {
 		t.Errorf("dev.port = %d, want 3000", cfg.Dev.Port)
 	}
@@ -80,6 +89,36 @@ func TestWantsSitemap(t *testing.T) {
 			}
 			if got := cfg.Site.WantsSitemap(); got != c.want {
 				t.Errorf("WantsSitemap() = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestPageSettings(t *testing.T) {
+	cases := []struct {
+		name, body                       string
+		markdownPages, llms, pageActions bool
+	}{
+		{"default", "", true, true, true},
+		{"markdown pages off", "[site]\nmarkdown_pages = false", false, true, true},
+		{"llms off", "[site]\nllms = false", true, false, true},
+		{"page actions off", "[site]\npage_actions = false", true, true, false},
+		{"all on", "[site]\nmarkdown_pages = true\nllms = true\npage_actions = true", true, true, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cfg, err := load(t, c.body)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if got := cfg.Site.WantsMarkdownPages(); got != c.markdownPages {
+				t.Errorf("WantsMarkdownPages() = %v, want %v", got, c.markdownPages)
+			}
+			if got := cfg.Site.WantsLLMs(); got != c.llms {
+				t.Errorf("WantsLLMs() = %v, want %v", got, c.llms)
+			}
+			if got := cfg.Site.ShowsPageActions(); got != c.pageActions {
+				t.Errorf("ShowsPageActions() = %v, want %v", got, c.pageActions)
 			}
 		})
 	}
@@ -295,8 +334,12 @@ func TestValidateRejects(t *testing.T) {
 		{"output is inside the workspace", "[site]\noutput = \".docyard/site\"", "site.output"},
 		{"content outside the project", "[site]\ncontent = \"../docs\"", "site.content"},
 		{"reserved env key", "[env]\nDOCYARD_RENDER_MODE = \"ssr\"", "DOCYARD_RENDER_MODE"},
+		{"reserved file names", "[env]\nDOCYARD_FILE_NAMES = \"windows\"", "env.DOCYARD_FILE_NAMES: set by the command line"},
 		{"reserved env key that unlists every page", "[env]\nDOCYARD_UNLISTED = \"1\"", "env.DOCYARD_UNLISTED: set by the command line"},
 		{"reserved env key that turns the sitemap on", "[env]\nDOCYARD_SITEMAP = \"1\"", "env.DOCYARD_SITEMAP: set by the command line"},
+		{"reserved env key that turns the Markdown pages on", "[env]\nDOCYARD_MARKDOWN_PAGES = \"1\"", "env.DOCYARD_MARKDOWN_PAGES: set by the command line"},
+		{"reserved env key that turns the LLM files on", "[env]\nDOCYARD_LLMS = \"1\"", "env.DOCYARD_LLMS: set by the command line"},
+		{"reserved env key that turns the page actions on", "[env]\nDOCYARD_PAGE_ACTIONS = \"1\"", "env.DOCYARD_PAGE_ACTIONS: set by the command line"},
 		{"bad version granularity", "[versions]\ngranularity = \"week\"", "versions.granularity"},
 		{"bad version filter", "[versions]\nfilter = \"(\"", "versions.filter"},
 		{"port out of range", "[dev]\nport = 70000", "dev.port"},
@@ -363,6 +406,9 @@ func TestValidateAccepts(t *testing.T) {
 			"[[api]]\nlanguage = \"rust\"\nsrc = \"d\"\nall_features = true",
 		"nuxt app at the root":       "[site]\nnuxt_project = \".\"",
 		"sitemap off":                "[site]\nsitemap = false",
+		"markdown pages off":         "[site]\nmarkdown_pages = false",
+		"llms off":                   "[site]\nllms = false",
+		"page actions off":           "[site]\npage_actions = false",
 		"logo without the title":     "[site]\nlogo = { dark = \"/d.svg\", text = false }",
 		"legal license declarations": "[legal.license]\nsoftware = \"MIT AND Apache-2.0\"\ndocumentation = \"CC0-1.0\"\n[legal.cookies]\ncontact = \"privacy@example.org\"",
 		"remote sources": "[[api]]\nlanguage = \"python\"\nsrc = \"pypi:torchmatch@1.4.2\"\n" +

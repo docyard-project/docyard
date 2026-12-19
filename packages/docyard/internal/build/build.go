@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
@@ -150,13 +151,18 @@ func Dev(p *config.Project, o Options, args []string) error {
 // application reads it where it is.
 func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
 	var mirrors []*fsutil.Mirror
-	add := func(src, dst string) {
+	add := func(src, dst string, reject func(string, fs.FileInfo) error) {
 		if src != "" {
-			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst)))
+			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst), reject))
 		}
 	}
-	add(p.Config.Site.Components, filepath.Join("app", "components", "content"))
-	add(p.Config.Site.Assets, "public")
+	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
+	// A static file added while the server runs gets the check the build
+	// gives it (site.CheckNames); one that fails it is reported, not copied.
+	assets := p.Config.Site.Assets
+	add(assets, "public", func(rel string, info fs.FileInfo) error {
+		return site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir())
+	})
 
 	sync := func() {
 		for _, m := range mirrors {
@@ -208,6 +214,14 @@ func prepare(p *config.Project, o Options, publish bool) (*application, error) {
 			return nil, errors.New("--workspace applies to the managed application, and site.nuxt_project is set")
 		}
 		app.dir = filepath.Join(p.Root, c.Site.NuxtProject)
+		// The application's public folder, where the API files go, is served
+		// as it is, so its names get the check site.assets gets.
+		public := filepath.Join(app.dir, "public")
+		if _, err := os.Stat(public); err == nil {
+			if err := site.CheckNames("site.nuxt_project", public, filepath.ToSlash(filepath.Join(c.Site.NuxtProject, "public"))); err != nil {
+				return nil, err
+			}
+		}
 		if o.APIDir != "" {
 			if err := fsutil.CopyTree(o.APIDir, filepath.Join(app.dir, "public", "docyard")); err != nil {
 				return nil, fmt.Errorf("API files: %w", err)

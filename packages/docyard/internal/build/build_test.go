@@ -355,3 +355,56 @@ func TestInstallerNeedsBunOrNpm(t *testing.T) {
 		t.Errorf("npm: %q %v", name, err)
 	}
 }
+
+// docyard dev copies a static file added while it runs with the check the
+// build gives it: a name with "%" is reported and not copied, and the
+// server goes on.
+func TestDevMirrorLeavesOutAPercentInAnAssetName(t *testing.T) {
+	f := newFixture(t, "[site]\nassets = \"assets\"\n",
+		"assets/ok.txt", "ok",
+		"assets/100%.txt", "x",
+	)
+	dir := t.TempDir()
+	var warn strings.Builder
+	stop := mirror(f.p, dir, &warn)
+	stop()
+	if _, err := os.Stat(filepath.Join(dir, "public", "ok.txt")); err != nil {
+		t.Errorf("the accepted file was not copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "public", "100%.txt")); err == nil {
+		t.Error("the file with a percent sign was copied")
+	}
+	want := `site.assets: the file assets/100%.txt has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`
+	if !strings.Contains(warn.String(), want) {
+		t.Errorf("output lacks %q:\n%s", want, warn.String())
+	}
+}
+
+// An application of the project's own serves its public folder as it is, so
+// its names get the check site.assets gets, before Nuxt runs, in a build and
+// when the development server starts.
+func TestOwnNuxtProjectRejectsAPercentInAPublicName(t *testing.T) {
+	want := `site.nuxt_project: the file web/public/api/total%24.md has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`
+	for _, c := range []struct {
+		name string
+		run  func(f *fixture) error
+	}{
+		{"build", func(f *fixture) error { return Build(f.p, f.options()) }},
+		{"dev", func(f *fixture) error { return Dev(f.p, f.options(), nil) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, "[site]\nnuxt_project = \"web\"",
+				"web/nuxt.config.ts", "export default {}",
+				"web/public/logo.svg", "<svg/>",
+				"web/public/api/total%24.md", "x",
+			)
+			err := c.run(f)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("error = %v, want %q", err, want)
+			}
+			if calls := f.calls(t); calls != "" {
+				t.Errorf("ran tools before the check:\n%s", calls)
+			}
+		})
+	}
+}

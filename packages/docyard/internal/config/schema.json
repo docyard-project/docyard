@@ -63,6 +63,21 @@
           "default": true,
           "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url. A page with unlisted: true in its front matter is left out."
         },
+        "markdown_pages": {
+          "type": "boolean",
+          "default": true,
+          "description": "Publish each page as GitHub-flavored Markdown at its address plus .md, linked from the page. A page's markdown front matter overrides it; an unlisted page has none, and setting markdown: true on one fails the build."
+        },
+        "llms": {
+          "type": "boolean",
+          "default": true,
+          "description": "Publish llms.txt and llms-full.txt. A page's llms front matter overrides it; an unlisted page is left out unless it sets llms: true."
+        },
+        "page_actions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the row of page actions (Copy page, View as Markdown, Copy link) at the bottom of each page. A page's page_actions front matter overrides it."
+        },
         "favicon": {
           "type": "string",
           "description": "Public path of an SVG favicon."

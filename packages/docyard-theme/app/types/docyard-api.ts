@@ -403,6 +403,11 @@ export interface ItemSummary {
    * so the card links the names in it. Absent when there are none.
    */
   refs?: DocyardRef[];
+  /**
+   * On the card of a member without a page of its own: the anchors of the
+   * items below it (see cardAnchor), which links to them lead to.
+   */
+  anchors?: string[];
 }
 
 /** Everything one API page renders, computed on the server. */

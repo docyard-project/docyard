@@ -125,6 +125,21 @@ describe("the API module and the sitemap", () => {
     );
   });
 
+  // The Markdown middleware parses API routes and finds archived pages
+  // with the manifest.
+  it("hands the manifest to the server", () => {
+    setup("/");
+    const template = kit.serverTemplates.find(
+      (t) => t.filename === "#docyard/api-manifest.mjs",
+    );
+    const read = readApiDir(join(dir, "public/docyard"));
+    const { manifest } = planApis(read.files, read.versionLists);
+    expect(manifest.apis.map((a) => a.name)).toEqual(["pkg"]);
+    expect(template?.getContents()).toBe(
+      `export default ${JSON.stringify(manifest)};\n`,
+    );
+  });
+
   // A server renders the API pages on request; the sitemap lists them.
   it("hands the API pages to the server", () => {
     setup("/");

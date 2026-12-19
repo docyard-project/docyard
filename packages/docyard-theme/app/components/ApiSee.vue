@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DocyardRef } from "../types/docyard-api";
-import { apiIdHref } from "../utils/apiRoute";
+import { apiLinkHref } from "../utils/apiRoute";
 
 // Links an item lists as related: a documented item or an external page.
 defineProps<{ links: DocyardRef[] }>();
@@ -13,7 +13,7 @@ const context = useApiContext();
     <li v-for="(link, i) in links" :key="i">
       <NuxtLink
         v-if="link.id"
-        :to="apiIdHref(context.mount, link.id)"
+        :to="apiLinkHref(context.mount, link.id)"
         class="api-link"
       >
         <code>{{ link.text }}</code>

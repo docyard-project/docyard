@@ -18,33 +18,23 @@
 </template>
 
 <script setup lang="ts">
+import { decodeBase64Utf8 } from "../utils/base64Text";
+
 const props = defineProps<{
   // stream (stdout/stderr) | result (text/plain) | error (traceback) | html
   kind: "stream" | "result" | "error" | "html";
   // base64-encoded UTF-8 payload (avoids quoting issues in MDC attributes)
   data: string;
+  // base64-encoded text/plain alternative of an html output, read by the
+  // Markdown converter; the page itself does not show it
+  plain?: string;
 }>();
 
 // Rich `text/html` outputs are rendered as-is (trusted mode): notebook source
 // is dev-authored, the same trust level as raw HTML in Markdown content. This
 // renders server-side, and avoids pulling a DOM-shimming sanitizer into the
 // prerender/client bundle (which balloons the static build).
-const text = computed(() => decode(props.data));
-
-function decode(b64: string): string {
-  if (!b64) return "";
-  // Prefer Node's Buffer when present; `import.meta.server` is also true on edge
-  // runtimes (Workers/Edge) where Buffer is unavailable, so feature-detect it.
-  if (typeof Buffer !== "undefined") {
-    return Buffer.from(b64, "base64").toString("utf8");
-  }
-  try {
-    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return "";
-  }
-}
+const text = computed(() => decodeBase64Utf8(props.data));
 </script>
 
 <style scoped>
