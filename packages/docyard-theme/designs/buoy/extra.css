@@ -1243,6 +1243,10 @@ html:root .dy-surround-link:hover .dy-surround-arrow {
     padding: 0;
     justify-content: center;
   }
+  /* The site menu button keeps the padding of a field. */
+  html:root header[data-slot="root"] button.dy-switcher {
+    padding: var(--dy-switcher-pad, 0.3rem 0.5rem 0.3rem 0.75rem);
+  }
   /* The collapsed "On this page" bar keeps clear of the first paragraph. */
   html:root .dy-landing .dy-article .docs-prose {
     margin-top: 1.5rem;
