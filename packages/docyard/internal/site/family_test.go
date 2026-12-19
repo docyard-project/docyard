@@ -241,6 +241,36 @@ func TestMaterializeRefusesAPercentInTheFamilyFavicon(t *testing.T) {
 	}
 }
 
+// A view whose favicon address leaves public/ copies nothing: the guard is
+// in this package, not only in the reader of the root.
+func TestMaterializeKeepsTheFamilyFaviconInPublic(t *testing.T) {
+	for _, address := range []string{"/../escape.svg", "/a/../../escape.svg", "/.."} {
+		p, _ := familyFavicon(t, "")
+		p.Family.Favicon.Public = address
+		parent := t.TempDir()
+		dir, err := Materialize(p, filepath.Join(parent, "app"))
+		if err != nil {
+			t.Fatalf("%s: %v", address, err)
+		}
+		if exists(filepath.Join(dir, "escape.svg")) || exists(filepath.Join(parent, "escape.svg")) {
+			t.Errorf("%s: the favicon was written outside public/", address)
+		}
+		if exists(filepath.Join(dir, "public", "escape.svg")) {
+			t.Errorf("%s: the favicon was written below public/ at a name the address does not give", address)
+		}
+	}
+}
+
+// A file where a folder of the favicon's address should be is no file at
+// that address, so it clashes with nothing.
+func TestCheckFamilyFaviconIgnoresAFileAboveTheAddress(t *testing.T) {
+	p, _ := familyFavicon(t, "[site]\nassets = \"assets\"\n", "assets/brand", "a file, not a folder")
+	p.Family.Favicon.Public = "/brand/icon.svg"
+	if err := CheckFamilyFavicon(p); err != nil {
+		t.Errorf("CheckFamilyFavicon: %v", err)
+	}
+}
+
 func TestFamilyFileErrorRefusesTheFilesARootWrites(t *testing.T) {
 	root := &config.FamilyView{}
 	for _, name := range []string{"sites.json", "sitemap_index.xml"} {

@@ -154,31 +154,7 @@ func Dev(p *config.Project, o Options, args []string) error {
 // application while the development server runs. Content needs no copying: the
 // application reads it where it is.
 func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
-	var mirrors []*fsutil.Mirror
-	add := func(src, dst string, reject func(string, fs.FileInfo) error) {
-		if src != "" {
-			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst), reject))
-		}
-	}
-	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
-	// A static file added while the server runs gets the checks the build
-	// gives it (site.CheckNames, and the files the family owns); one that
-	// fails them is reported, not copied.
-	assets := p.Config.Site.Assets
-	add(assets, "public", func(rel string, info fs.FileInfo) error {
-		if err := site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir()); err != nil {
-			return err
-		}
-		return site.FamilyFileError(p.Family, assets, filepath.ToSlash(rel), filepath.Join(p.Root, assets, rel), info.IsDir())
-	})
-
-	sync := func() {
-		for _, m := range mirrors {
-			if err := m.Sync(); err != nil {
-				fmt.Fprintln(warn, "docyard:", err)
-			}
-		}
-	}
+	sync := mirrorPass(p, dir, warn)
 	sync()
 	done := make(chan struct{})
 	finished := make(chan struct{})
@@ -196,6 +172,44 @@ func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
 		}
 	}()
 	return func() { close(done); <-finished }
+}
+
+// mirrorPass returns the function that brings the application up to date
+// with the files mirror watches, reporting what it leaves out to warn.
+func mirrorPass(p *config.Project, dir string, warn io.Writer) (sync func()) {
+	var mirrors []*fsutil.Mirror
+	add := func(src, dst string, reject func(string, fs.FileInfo) error) {
+		if src != "" {
+			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst), reject))
+		}
+	}
+	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
+	// A static file added while the server runs gets the checks the build
+	// gives it (site.CheckNames, and the files the family owns); one that
+	// fails them is reported, not copied.
+	assets := p.Config.Site.Assets
+	add(assets, "public", func(rel string, info fs.FileInfo) error {
+		if err := site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir()); err != nil {
+			return err
+		}
+		if err := site.FamilyFileError(p.Family, assets, filepath.ToSlash(rel), filepath.Join(p.Root, assets, rel), info.IsDir()); err != nil {
+			return err
+		}
+		// The favicon is in the application with the family's bytes, which
+		// this file repeats, so the mirror neither copies nor removes it.
+		if site.IsFamilyFavicon(p.Family, filepath.ToSlash(rel)) {
+			return fsutil.ErrSkip
+		}
+		return nil
+	})
+
+	return func() {
+		for _, m := range mirrors {
+			if err := m.Sync(); err != nil {
+				fmt.Fprintln(warn, "docyard:", err)
+			}
+		}
+	}
 }
 
 // prepare brings the application to the point where Nuxt can run.

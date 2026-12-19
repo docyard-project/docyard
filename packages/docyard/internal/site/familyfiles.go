@@ -2,11 +2,14 @@ package site
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
@@ -22,7 +25,19 @@ func faviconAddress(f *config.FamilyView) string {
 	if f == nil || f.Favicon == nil {
 		return ""
 	}
-	return path.Clean(strings.TrimPrefix(f.Favicon.Public, "/"))
+	address := path.Clean(strings.TrimLeft(f.Favicon.Public, "/"))
+	// The copy stays in public/, whatever the view holds.
+	if address == "." || !filepath.IsLocal(filepath.FromSlash(address)) {
+		return ""
+	}
+	return address
+}
+
+// IsFamilyFavicon reports whether rel, a slash path below site.assets, is
+// the address of the favicon the project takes from its family.
+func IsFamilyFavicon(f *config.FamilyView, rel string) bool {
+	address := faviconAddress(f)
+	return address != "" && rel == address
 }
 
 // FamilyFileError is the error for a file of site.assets that the family
@@ -77,7 +92,8 @@ func CheckFamilyFavicon(p *config.Project) error {
 	}
 	file := filepath.Join(p.Root, assets, filepath.FromSlash(address))
 	info, err := os.Stat(file)
-	if os.IsNotExist(err) {
+	// A file where a folder of the address should be holds nothing there.
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return nil
 	}
 	if err != nil {

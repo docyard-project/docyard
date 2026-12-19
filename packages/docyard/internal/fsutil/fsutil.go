@@ -103,9 +103,15 @@ type Mirror struct {
 	reported map[string]bool // rejected paths already reported
 }
 
+// ErrSkip is what a reject function returns for a file or folder that is not
+// copied and not reported: the destination already has what it needs there.
+var ErrSkip = errors.New("not copied")
+
 // NewMirror mirrors src into dst. reject, if not nil, returns an error for
 // each file or folder (by its path below src) that must not be copied; Sync
-// leaves it and what is below it out and reports it once.
+// leaves it and what is below it out and reports it once. It never removes
+// a rejected path from dst, so what the destination holds there stays. A
+// reject that returns ErrSkip leaves the path out without reporting it.
 func NewMirror(src, dst string, reject func(rel string, info fs.FileInfo) error) *Mirror {
 	return &Mirror{src: src, dst: dst, copied: map[string]time.Time{}, reject: reject, reported: map[string]bool{}}
 }
@@ -130,10 +136,14 @@ func (m *Mirror) Sync() error {
 		}
 		if m.reject != nil {
 			if err := m.reject(rel, info); err != nil {
-				rejected[rel] = true
+				seen[rel] = true
 				if info.IsDir() {
 					rejectedDirs = append(rejectedDirs, rel)
 				}
+				if errors.Is(err, ErrSkip) {
+					return nil
+				}
+				rejected[rel] = true
 				if !m.reported[rel] {
 					problems = append(problems, err)
 				}

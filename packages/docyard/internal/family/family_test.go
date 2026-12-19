@@ -777,8 +777,8 @@ func TestReadRootKeepsItsFilesInside(t *testing.T) {
 		name, want string
 		files      map[string]string
 	}{
-		{"docyard.toml", "#site: docyard.toml leaves the root's repository", nil},
-		{"docyard.lock", "#site: docyard.lock leaves the root's repository", map[string]string{"site/docyard.toml": rootSite + rootFamily}},
+		{"docyard.toml", "site/docyard.toml leaves the root's repository", nil},
+		{"docyard.lock", "site/docyard.lock leaves the root's repository", map[string]string{"site/docyard.toml": rootSite + rootFamily}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			top := tree(t, c.files)

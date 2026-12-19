@@ -193,11 +193,7 @@ func rootDir(top, sub string) (absTop, dir string, err error) {
 // once symbolic links are followed.
 func keepInside(top, sub, file string) error {
 	if _, err := inside(top, file); err != nil {
-		name := filepath.Base(file)
-		if sub != "" {
-			name = "#" + sub + ": " + name
-		}
-		return named(name, err)
+		return named(path.Join(sub, filepath.Base(file)), err)
 	}
 	return nil
 }
