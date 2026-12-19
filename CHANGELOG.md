@@ -224,6 +224,8 @@ and uses its section as the GitHub release notes.
   The sitemap of a `hybrid` or `ssr` site no longer lists these addresses.
   In a page's Markdown, such a link leads to the Markdown of the page with the entry,
   without the entry's fragment, which only the HTML page has.
+  At such a place, the sidebar marks the item's row as the current one,
+  also below the index of an API version.
 - A build on Windows links an API item whose name holds a character
   Windows forbids in file names (`"`, `*`, `:`, `<`, `>`, `\`, or `|`)
   to its entry on its parent's page, as it does for the names above,

@@ -370,4 +370,31 @@ describe("the sidebar rows below an item without a page", () => {
       "/api/g",
     ]);
   });
+
+  // A version's index has an address ending in a slash, so the rows below
+  // it name places such as `/api/g/v2.0/#m-pets_2Ev1`; the route's path may
+  // carry the slash or not.
+  it("marks the row at the route's place below a versioned API's index", () => {
+    const mount: ApiMount = { name: "g", version: "v2.0", site: null };
+    const versioned = nestApiTree(mount, "G", buildApiTreeRows(file));
+    const items = versioned.children ?? [];
+    const getV1 = "/api/g/v2.0/#m-pets_2Ev1/getV1";
+    expect(
+      items.find((c) => c.title === "pets.v1")?.children?.map((c) => c.path),
+    ).toContain(getV1);
+    for (const route of ["/api/g/v2.0/", "/api/g/v2.0"]) {
+      expect(
+        current(markActiveLink(items, route, "#m-pets_2Ev1/getV1")),
+        route,
+      ).toEqual([getV1]);
+      expect(
+        open(markOpenGroups(items, route, "#m-pets_2Ev1/getV1")),
+        route,
+      ).toEqual(["/api/g/v2.0/#m-pets_2Ev1"]);
+      const own = markActiveLink(items, route, "#m-pets_2Ev1/getV1").find(
+        (item) => item.path === "/api/g/v2.0/",
+      );
+      expect(own?.exactHash, route).toBe(true);
+    }
+  });
 });

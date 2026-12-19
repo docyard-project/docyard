@@ -117,7 +117,7 @@ export function flattenSidebarSections<T extends SidebarNavItem>(
  * any descendant. The root path "/" contains only itself. An item whose path
  * names a place on a page (an API item without a page of its own, such as
  * `/api/pkg#m-a_2Eb`) is the route only at that place: `hash` is the
- * route's fragment.
+ * route's fragment, and trailing slashes of the paths are ignored.
  */
 export function navItemContainsRoute(
   item: SidebarNavItem,
@@ -125,7 +125,8 @@ export function navItemContainsRoute(
   hash = "",
 ): boolean {
   if (item.path?.includes("#")) {
-    if (item.path === routePath + hash) return true;
+    if (placeKey(item.path) === normalizeRoutePath(routePath) + hash)
+      return true;
   } else if (item.path) {
     if (item.path === routePath) return true;
     if (item.path !== "/" && routePath.startsWith(`${item.path}/`)) return true;
@@ -370,6 +371,15 @@ function normalizeRoutePath(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
 
+// A place on a page (`<path>#<fragment>`) as the route's path and fragment
+// are compared with it: the path's trailing slashes ignored, so a place below
+// a version's index (`/api/pkg/v2.0/#m-x`) is the route `/api/pkg/v2.0`
+// with that fragment.
+function placeKey(path: string): string {
+  const hash = path.indexOf("#");
+  return normalizeRoutePath(path.slice(0, hash)) + path.slice(hash);
+}
+
 /**
  * Copy the tree with `aria-current="page"` on every leaf whose path is the
  * current route (trailing slashes ignored). The navigation component passes
@@ -392,7 +402,9 @@ export function markActiveLink<T extends SidebarNavItem>(
   const place = hash ? current + hash : null;
   const atPlace = (nodes: SidebarNavItem[]): boolean =>
     nodes.some((node) =>
-      node.children?.length ? atPlace(node.children) : node.path === place,
+      node.children?.length
+        ? atPlace(node.children)
+        : !!node.path?.includes("#") && placeKey(node.path) === place,
     );
   const placed = place !== null && atPlace(items);
   const mark = (nodes: T[]): T[] =>
@@ -400,7 +412,9 @@ export function markActiveLink<T extends SidebarNavItem>(
       if (item.children?.length)
         return { ...item, children: mark(item.children as T[]) };
       if (item.path?.includes("#")) {
-        return item.path === place ? { ...item, "aria-current": "page" } : item;
+        return placeKey(item.path) === place
+          ? { ...item, "aria-current": "page" }
+          : item;
       }
       if (!item.path || normalizeRoutePath(item.path) !== current) return item;
       return placed
