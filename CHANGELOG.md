@@ -285,7 +285,8 @@ and uses its section as the GitHub release notes.
   and a `[[family.sites]]` entry with `sitemap = false` leaves its member out.
   A root at the root of its host without a `robots.txt` in `site.assets`
   gets one that names the index instead of `sitemap.xml`.
-  A `site.url` with a query or a fragment is an error.
+  A `site.url` with a query, a fragment, or an encoded slash (`%2F`) is an error for any site,
+  and so is a `[[family.sites]]` `url` with an encoded slash.
   `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
   a root's own, without reading its lock,
   and a member's from the root at the commit in the member's `docyard.lock`,

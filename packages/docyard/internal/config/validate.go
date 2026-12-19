@@ -341,6 +341,10 @@ func (c *Config) validateSite(fail failer) {
 			// The address is joined with file names (sitemap.xml, robots.txt),
 			// and an empty query or fragment leaves no other trace.
 			fail("site.url: %q holds a query or a fragment; write the site's address alone", s.URL)
+		} else if hasEncodedSlash(s.URL) {
+			// The base path is the decoded path, so "%2F" would read as a
+			// separator there and as part of a segment in the address.
+			fail("site.url: %q holds an encoded slash; write the path with \"/\"", s.URL)
 		}
 	}
 
@@ -506,7 +510,7 @@ func (c *Config) validateFamily(fail failer) {
 		// Browsers read "\" as "/", so "..\" climbs out of the root's path
 		// where the comparison below sees one segment.
 		if hasHiddenSegment(site.URL) {
-			fail("%s: %q holds a backslash or an encoded dot segment; write the path with \"/\" and plain segments", key("url"), site.URL)
+			fail("%s: %q holds a backslash, an encoded slash, or an encoded dot segment; write the path with \"/\" and plain segments", key("url"), site.URL)
 			continue
 		}
 		address := NormalizeSiteURL(site.URL)
@@ -528,12 +532,18 @@ func (c *Config) validateFamily(fail failer) {
 	}
 }
 
+// hasEncodedSlash reports whether an address holds "%2F" in either case.
+func hasEncodedSlash(address string) bool {
+	return strings.Contains(strings.ToLower(address), "%2f")
+}
+
 // hasHiddenSegment reports whether an address holds a backslash, written or
-// encoded, or a "." or ".." segment written with an encoded dot: forms a
-// browser reads as a path separator or a dot segment.
+// encoded, an encoded slash, or a "." or ".." segment written with an encoded
+// dot: forms read as a path separator or a dot segment, by a browser or by
+// the base path, which is the decoded path.
 func hasHiddenSegment(address string) bool {
 	lower := strings.ToLower(address)
-	if strings.Contains(lower, `\`) || strings.Contains(lower, "%5c") {
+	if strings.Contains(lower, `\`) || strings.Contains(lower, "%5c") || hasEncodedSlash(address) {
 		return true
 	}
 	for _, segment := range strings.Split(lower, "/") {
