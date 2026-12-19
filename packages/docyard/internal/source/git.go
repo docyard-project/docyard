@@ -31,7 +31,9 @@ func git(dir string, args ...string) (string, error) {
 // gitTransfer runs git as git does, for a command that downloads a tree.
 // It takes as long as the tree is large, so it has no deadline,
 // as the fetch and push of a Pages deploy have none.
-func gitTransfer(dir string, args ...string) (string, error) {
+//
+// It is a variable so that a test can make the transfer fail in ways git does not.
+var gitTransfer = func(dir string, args ...string) (string, error) {
 	return gitWith(proc.Untimed, dir, nil, args...)
 }
 
@@ -276,8 +278,8 @@ func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
 			// The fetch has no deadline, so it can outlast staleAge;
 			// fresh directories are not another run's leftovers.
 			stop := keepFresh(work, tmp)
+			defer stop()
 			_, err := gitTransfer(work, "fetch", "-q", "--depth", "1", "--no-tags", "--end-of-options", s.URL, commit)
-			stop()
 			if err != nil {
 				return fmt.Errorf("%s: fetch %s: %w", label(s, version), commit, err)
 			}

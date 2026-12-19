@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -586,36 +587,92 @@ func TestFetchGitStopsAStuckLocalCommand(t *testing.T) {
 // A fetch without a deadline can outlast staleAge, so it keeps its temporary
 // directories fresh: another run that cleans the cache meanwhile does not
 // take them for a killed run's leftovers.
+//
+// The test does not wait for time to pass: while the transfer runs, it ages
+// the directories past staleAge and waits, as long as the machine needs, for
+// keepFresh to touch them, and only then cleans as another run would.
 func TestFetchGitKeepsItsDirectoriesFresh(t *testing.T) {
 	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
 	cache := t.TempDir()
 	base := gitBase(cache, r.URL())
-	gittest.Slow(t, 3, "fetch")
 	every := freshEvery
-	freshEvery = 50 * time.Millisecond
+	freshEvery = 10 * time.Millisecond
 	t.Cleanup(func() { freshEvery = every })
-	cleaned := make(chan int, 1)
-	go func() {
-		// While the fetch waits: age the directories past staleAge, give
-		// keepFresh time to touch them, and clean as another run would.
-		time.Sleep(time.Second)
-		old := time.Now().Add(-2 * staleAge())
+	transfer := gitTransfer
+	t.Cleanup(func() { gitTransfer = transfer })
+	kept := -1
+	gitTransfer = func(dir string, args ...string) (string, error) {
 		entries, _ := os.ReadDir(base)
+		old := time.Now().Add(-2 * staleAge())
 		for _, e := range entries {
-			_ = os.Chtimes(filepath.Join(base, e.Name()), old, old)
+			if strings.HasPrefix(e.Name(), ".tmp-") {
+				_ = os.Chtimes(filepath.Join(base, e.Name()), old, old)
+			}
 		}
-		time.Sleep(500 * time.Millisecond)
+		// Fresh again means keepFresh ran after the directories aged.
+		deadline := time.Now().Add(time.Minute)
+		for stale(base, staleAge()) > 0 && time.Now().Before(deadline) {
+			time.Sleep(5 * time.Millisecond)
+		}
 		removeStale(base)
-		cleaned <- len(entries)
-	}()
+		kept = 0
+		after, _ := os.ReadDir(base)
+		for _, e := range after {
+			if strings.HasPrefix(e.Name(), ".tmp-") {
+				kept++
+			}
+		}
+		return transfer(dir, args...)
+	}
 	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", cache)
-	if n := <-cleaned; n < 2 {
-		t.Fatalf("%d temporary directories while the fetch ran, want the work and tree directories", n)
+	if kept < 2 {
+		t.Fatalf("%d temporary directories survived the cleaning, want the work and tree directories", kept)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, filepath.Join(f.Top, "a.txt")); got != "a\n" {
 		t.Errorf("a.txt holds %q", got)
+	}
+}
+
+// stale counts the temporary entries of dir that removeStale would remove.
+func stale(dir string, age time.Duration) int {
+	entries, _ := os.ReadDir(dir)
+	n := 0
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && strings.HasPrefix(e.Name(), ".tmp-") && info.ModTime().Before(time.Now().Add(-age)) {
+			n++
+		}
+	}
+	return n
+}
+
+// A panic during the transfer must not leave the goroutine that keeps the
+// directories fresh running.
+func TestFetchGitStopsKeepingFreshWhenTheTransferPanics(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	transfer := gitTransfer
+	t.Cleanup(func() { gitTransfer = transfer })
+	gitTransfer = func(string, ...string) (string, error) { panic("transfer") }
+	func() {
+		defer func() {
+			if got := recover(); got != "transfer" {
+				t.Fatalf("recovered %v, want the transfer's panic", got)
+			}
+		}()
+		_, _ = Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		buf := make([]byte, 1<<20)
+		buf = buf[:runtime.Stack(buf, true)]
+		if !strings.Contains(string(buf), "source.keepFresh") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("keepFresh still runs after the panic:\n%s", buf)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

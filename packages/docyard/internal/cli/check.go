@@ -42,12 +42,15 @@ func newCheckCmd(opts *options) *cobra.Command {
 			case err != nil:
 				return err
 			}
-			do, err := opts.depsOptions(cmd, opts.buildMode())
-			if err != nil {
-				return err
+			// A lock problem, or a --source that does not fit, is one of the
+			// problems, so the report lists the others too.
+			var res *deps.Result
+			var resolveErr error
+			if do, err := opts.depsOptions(cmd, opts.buildMode()); err != nil {
+				resolveErr = err
+			} else {
+				res, resolveErr = deps.Resolve(project, do)
 			}
-			// A lock problem is one of the problems, so the report lists the others too.
-			res, resolveErr := deps.Resolve(project, do)
 			if resolveErr != nil {
 				problems = append(problems, resolveErr)
 			}

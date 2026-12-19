@@ -394,6 +394,9 @@ and uses its section as the GitHub release notes.
   while the server of a `hybrid` or `ssr` site reads the name as escaped
   and serves it at `/a%20b.md`, the address of `a b.md`.
   A `%` without two hex digits after it failed the build of a `hybrid` or `ssr` site.
+- `docyard check` reports a `--source` that does not fit
+  beside the other problems of the project,
+  instead of ending the report with that one.
 
 ## 1.0.7
 

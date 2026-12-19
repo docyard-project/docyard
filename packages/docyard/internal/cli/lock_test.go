@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -100,6 +101,40 @@ func TestLockedCheckNeedsTheLock(t *testing.T) {
 	}
 	if !strings.Contains(errOut, "development build does not check the Docyard version") {
 		t.Errorf("no development-build warning:\n%s", errOut)
+	}
+}
+
+// A route rule that does not fit the project's files and a lock problem are
+// both reported by one run.
+func TestCheckReportsRouteRulesAndTheLockTogether(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "docyard.toml", "[render.route_rules.\"/guide/**\"]\nprerender = false\n")
+	put(t, root, "docs/guide.md", "# Guide\n")
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools", "--locked")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, errOut)
+	}
+	for _, want := range []string{`render.route_rules: "/guide/**"`, "run docyard lock"} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("report does not mention %s:\n%s", want, errOut)
+		}
+	}
+}
+
+// A --source that does not fit is a problem of the lock too, so it does not
+// hide a route rule problem.
+func TestCheckReportsRouteRulesAndABadSourceTogether(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "docyard.toml", "[render.route_rules.\"/guide/**\"]\nprerender = false\n")
+	put(t, root, "docs/guide.md", "# Guide\n")
+	code, _, errOut := docyard(t, "check", "--root", root, "--skip-tools", "--source", "nope")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, errOut)
+	}
+	for _, want := range []string{`render.route_rules: "/guide/**"`, "--source nope"} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("report does not mention %s:\n%s", want, errOut)
+		}
 	}
 }
 
@@ -514,7 +549,7 @@ func TestSiteExportReadsTheCache(t *testing.T) {
 // DESIGN.md and the extra.css beside it, so the other files of its tree,
 // in the source cache, may have any name.
 func TestSiteExportAcceptsAPercentNameBesideAGitDesign(t *testing.T) {
-	privateCache(t)
+	cache := privateCache(t)
 	files := map[string]string{"brand/100%.svg": "<svg/>\n", "brand/50%off/a.txt": "a\n"}
 	for name, body := range designFiles {
 		files[name] = body
@@ -525,6 +560,22 @@ func TestSiteExportAcceptsAPercentNameBesideAGitDesign(t *testing.T) {
 	put(t, root, "docyard.toml", "[site]\ndesign = \""+r.Src()+"@design-v1#brand/DESIGN.md\"\n")
 	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
 		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	// The cache tree holds the names, so the export passes over them
+	// instead of the repository lacking them.
+	var cached []string
+	err := filepath.WalkDir(cache, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && strings.Contains(d.Name(), "%") {
+			cached = append(cached, d.Name())
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(cached)
+	if want := []string{"100%.svg", "50%off"}; !slices.Equal(cached, want) {
+		t.Fatalf("the source cache holds the names %q, want %q", cached, want)
 	}
 	app := filepath.Join(t.TempDir(), "app")
 	if code, _, errOut := docyard(t, "site", "export", app, "--root", root); code != 0 {
