@@ -138,6 +138,28 @@ describe("pageAliases", () => {
     );
   });
 
+  // The Cloudflare Pages function hands a request to the static assets only
+  // when its path, as the request spells it, is a manifest key; any other
+  // request reaches the server, whose Markdown middleware would answer a
+  // project file at a page's Markdown address with the page's Markdown.
+  it("finds a file whose name needs escapes as the request spells it", () => {
+    expect(
+      pageAliases(
+        [
+          "/api/x/find pets<all>.md",
+          "/api/x/a&b.md",
+          "/caf\u00e9.md",
+          "/docyard/x.docs.json",
+        ],
+        pages,
+      ),
+    ).toEqual({
+      "/api/x/find%20pets%3Call%3E.md": "/api/x/find pets<all>.md",
+      "/api/x/a%26b.md": "/api/x/a&b.md",
+      "/caf%C3%A9.md": "/caf\u00e9.md",
+    });
+  });
+
   it("adds no escaped address where the server decodes the request", () => {
     expect(pageAliases(["/café.html", "/x/().html"], node)).toEqual({
       "/café": "/café.html",

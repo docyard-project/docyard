@@ -225,6 +225,11 @@ and uses its section as the GitHub release notes.
   (or `blog.feed.title` of the app config, when a site sets it).
   It was always titled "Blog",
   because the feed read an app config without the site's settings.
+- A `hybrid` or `ssr` site on `cloudflare-pages` serves a file of `site.assets`
+  whose name needs escapes in an address, such as a space,
+  from its static files.
+  The request reached the server instead, which does not serve the files,
+  so a project file at the Markdown address of a page was answered with the page's Markdown.
 
 ## 1.0.7
 

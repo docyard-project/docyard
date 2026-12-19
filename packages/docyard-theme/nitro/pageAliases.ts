@@ -19,12 +19,13 @@ export interface PageAliasOptions {
 // without its trailing slash. An address that is already a key keeps its
 // own file.
 //
-// With `encoded`, each address is also registered as a request spells it,
-// since the prerenderer decodes a route before it names the file: as
-// encodeURI writes it, and as encodeURIComponent writes each segment, which
-// is how the theme's links spell an API page (see addressSegment) and how a
-// browser sends a letter outside ASCII. With a base path other than "/",
-// every key and address is registered below the base path instead.
+// With `encoded`, each address, and the address of each file that is no
+// page, is also registered as a request spells it, since the prerenderer
+// decodes a route before it names the file: as encodeURI writes it, and as
+// encodeURIComponent writes each segment, which is how the theme's links
+// spell an API page (see addressSegment) and how a browser sends a letter
+// outside ASCII. With a base path other than "/", every key and address is
+// registered below the base path instead.
 export function pageAliases(
   keys: readonly string[],
   { encoded, base }: PageAliasOptions,
@@ -45,6 +46,11 @@ export function pageAliases(
   };
   if (prefix !== "") for (const key of keys) put(prefix + key, key);
   const pages = keys.filter((key) => key.endsWith(".html"));
+  // Every other file at its own address as a request spells it, such as a
+  // page's Markdown or a project file with a space in its name.
+  if (encoded) {
+    for (const key of keys.filter((k) => !k.endsWith(".html"))) add(key, key);
+  }
   for (const key of pages.filter((k) => !k.endsWith("/index.html"))) {
     const path = key.slice(0, -".html".length);
     add(path, key);
