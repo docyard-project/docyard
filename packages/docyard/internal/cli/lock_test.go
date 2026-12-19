@@ -509,6 +509,29 @@ func TestSiteExportReadsTheCache(t *testing.T) {
 	noGitCalls(t, log)
 }
 
+// The site serves the files of site.assets under their own names, so a "%"
+// in one is rejected. A git design reaches the site only through its
+// DESIGN.md and the extra.css beside it, so the other files of its tree,
+// in the source cache, may have any name.
+func TestSiteExportAcceptsAPercentNameBesideAGitDesign(t *testing.T) {
+	privateCache(t)
+	files := map[string]string{"brand/100%.svg": "<svg/>\n", "brand/50%off/a.txt": "a\n"}
+	for name, body := range designFiles {
+		files[name] = body
+	}
+	r := gittest.New(t, files)
+	r.Tag(t, "design-v1")
+	root := checkedProject(t)
+	put(t, root, "docyard.toml", "[site]\ndesign = \""+r.Src()+"@design-v1#brand/DESIGN.md\"\n")
+	if code, _, errOut := docyard(t, "lock", "--root", root); code != 0 {
+		t.Fatalf("lock: exit %d: %s", code, errOut)
+	}
+	app := filepath.Join(t.TempDir(), "app")
+	if code, _, errOut := docyard(t, "site", "export", app, "--root", root); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+}
+
 func TestSiteExportWithASourceDirectory(t *testing.T) {
 	privateCache(t)
 	root, _, _ := gitDesignProject(t)
