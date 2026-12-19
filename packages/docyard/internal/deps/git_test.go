@@ -623,3 +623,26 @@ func TestGitDesignStaysInsideItsTree(t *testing.T) {
 		})
 	}
 }
+
+// A locked commit that the repository no longer has, such as after a force
+// push, cannot be fetched with any network access, so the error also names
+// the update that moves the lock to a commit that exists.
+func TestAFetchOfACommitGoneUpstreamNamesTheUpdate(t *testing.T) {
+	r := designRepo(t)
+	src := r.Src() + "@design-v1#brand/DESIGN.md"
+	load, path := designProject(t, src)
+	if _, err := Lock(load(), gitOptions(path, Write, t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	editLock(t, path, func(f *lock.File) {
+		e := f.Sources["design"]
+		e.Commit = strings.Repeat("0123456789", 4)
+		f.Sources["design"] = e
+	})
+	_, err := Resolve(load(), gitOptions(path, Locked, t.TempDir()))
+	if err == nil || !strings.HasPrefix(err.Error(), "site.design: ") ||
+		!strings.HasSuffix(err.Error(), "; run docyard lock with network access, or pass --source design=<dir>, "+
+			"or, if the commit no longer exists upstream, run docyard update design") {
+		t.Errorf("got error %v, want the fetch's failure and every remedy", err)
+	}
+}

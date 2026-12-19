@@ -154,9 +154,11 @@ func (s Specimen) configure(p *config.Project, design string) error {
 }
 
 // checkRoutes fails when a page of the specimen is missing from the built
-// site, or its home page lacks the bar or the menu of sites that family,
-// the family it shows, has. Nuxt leaves out a page that fails to render and
-// still exits with status 0, which would let a broken design pass.
+// site, or its home page has no element with the class of the bar or of
+// the menu button of family, the family it shows, when it has one. A design
+// that hides an element with CSS still passes. Nuxt leaves out a page that
+// fails to render and still exits with status 0, which would let a broken
+// design pass.
 func checkRoutes(kind site.SpecimenKind, dir string, family *config.FamilyView) error {
 	routes, err := site.SpecimenRoutes(kind)
 	if err != nil {
@@ -181,9 +183,9 @@ func checkRoutes(kind site.SpecimenKind, dir string, family *config.FamilyView) 
 	classes := classNames(string(home))
 	switch {
 	case family.Bar != nil && !classes["dy-network"]:
-		return fmt.Errorf("the %s has no family bar; the design hides it", kind)
+		return fmt.Errorf("the %s's home page has no element with the class dy-network, the family bar", kind)
 	case family.Switcher && !classes["dy-switcher"]:
-		return fmt.Errorf("the %s has no site menu; the design hides it", kind)
+		return fmt.Errorf("the %s's home page has no element with the class dy-switcher, the site menu button", kind)
 	}
 	return nil
 }

@@ -27,7 +27,8 @@ func newDesignCmd(opts *options) *cobra.Command {
 		Long: `Shows a design on a specimen: a small site with every page type, element, and
 component, and an API reference for each language. The design is a DESIGN.md,
 a directory holding one (default: the current directory, or the project
-directory --root or --config names), or a built-in preset.
+directory that --root, --config, DOCYARD_ROOT, or DOCYARD_CONFIG names), or a
+built-in preset.
 Editing the DESIGN.md or the extra.css beside it, or the presets it extends,
 restarts the server with the change. No docyard.toml is needed.
 

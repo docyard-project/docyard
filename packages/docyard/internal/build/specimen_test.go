@@ -331,6 +331,24 @@ func TestPreviewPublishesNothingOfAFamily(t *testing.T) {
 	}
 }
 
+// A member's preview shows what the member's site shows, so it serves the
+// favicon the member takes from its root.
+func TestPreviewOfAMemberKeepsTheRootsFavicon(t *testing.T) {
+	icon := filepath.Join(t.TempDir(), "root-icon.svg")
+	write(t, icon, "<svg>root</svg>")
+	member := &config.FamilyView{
+		RootTitle: "P8N", RootURL: "https://example.org/",
+		Bar:    &config.FamilyBar{Mark: "P8N"},
+		Sites:  []config.FamilySite{{Label: "DeformOps", URL: "https://example.org/themes/chart/specimen/"}},
+		Member: true, BarInherited: true,
+		Favicon: &config.InheritedFile{Public: "/brand/root-icon.svg", Source: icon},
+	}
+	_, dir := specimenApp(t, site.SampleSpecimen, Specimen{Check: true, URL: "https://example.org/themes/chart/specimen/", Family: member})
+	if b, err := os.ReadFile(filepath.Join(dir, "public", "brand", "root-icon.svg")); err != nil || string(b) != "<svg>root</svg>" {
+		t.Errorf("public/brand/root-icon.svg = %q, %v; want the root's favicon", b, err)
+	}
+}
+
 // The specimen's home page must show the bar and the menu of the family it
 // shows, and a design that leaves either out fails. A class name in a style
 // sheet is not the element.
@@ -356,8 +374,8 @@ func TestCheckRoutesNeedsTheBar(t *testing.T) {
 		view       *config.FamilyView
 		want       string
 	}{
-		{"no bar", style + button, view, "the sample has no family bar; the design hides it"},
-		{"no menu", style + bar + `<span class="dy-switcher-title">`, view, "the sample has no site menu; the design hides it"},
+		{"no bar", style + button, view, "the sample's home page has no element with the class dy-network, the family bar"},
+		{"no menu", style + bar + `<span class="dy-switcher-title">`, view, "the sample's home page has no element with the class dy-switcher, the site menu button"},
 		{"both", style + bar + button, view, ""},
 		{"the bar among other classes", `<div class="x dy-network y">` + `<button class="a dy-switcher">`, view, ""},
 		{"a bar and no menu to show", style + bar, &config.FamilyView{Bar: &config.FamilyBar{Mark: "P8N"}}, ""},

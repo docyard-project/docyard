@@ -136,7 +136,8 @@ func TestFamilyViewNamesTheRemedyForAFailedFetch(t *testing.T) {
 	o.SourceDir = t.TempDir()
 	_, err := FamilyView(load(), o)
 	if err == nil || !strings.HasPrefix(err.Error(), "family.root: ") ||
-		!strings.HasSuffix(err.Error(), "; run docyard lock with network access, or pass --source family=<dir>") {
+		!strings.HasSuffix(err.Error(), "; run docyard lock with network access, or pass --source family=<dir>, "+
+			"or, if the commit no longer exists upstream, run docyard update family") {
 		t.Errorf("got error %v, want the fetch's failure and the remedy", err)
 	}
 }

@@ -12,21 +12,39 @@ export type SwitcherItem = SwitcherSite & {
   "aria-current"?: "true";
 };
 
-function withTrailingSlash(path: string): string {
-  return path.endsWith("/") ? path : `${path}/`;
+/**
+ * A path in the form the command compares site addresses in: decoded, with
+ * repeated slashes joined, "." and ".." segments resolved, and a trailing
+ * slash. A path that does not decode is compared as written.
+ */
+function normalPath(path: string): string {
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    // Kept as written.
+  }
+  const segments: string[] = [];
+  for (const segment of decoded.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") segments.pop();
+    else segments.push(segment);
+  }
+  return segments.length > 0 ? `/${segments.join("/")}/` : "/";
 }
 
 function pathOf(to: string): string {
   try {
-    return withTrailingSlash(new URL(to, "https://site.invalid").pathname);
+    return normalPath(new URL(to, "https://site.invalid").pathname);
   } catch {
-    return withTrailingSlash(to);
+    return normalPath(to);
   }
 }
 
 /**
  * The entries of the site menu.
- * The entry whose path is baseURL, this site's base path, is the current one;
+ * The entry whose path is baseURL, this site's base path, is the current one,
+ * both compared in normalPath's form;
  * when no entry is, home (this site's title and home page) is added first
  * as the current one.
  */
@@ -35,7 +53,7 @@ export function switcherItems(
   baseURL: string,
   home: { label: string; to: string },
 ): SwitcherItem[] {
-  const here = withTrailingSlash(baseURL || "/");
+  const here = normalPath(baseURL || "/");
   const marked = sites.map((site) => ({
     ...site,
     current: pathOf(site.to) === here,

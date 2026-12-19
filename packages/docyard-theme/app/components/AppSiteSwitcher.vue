@@ -55,7 +55,7 @@ function isCurrent(item: unknown): boolean {
   gap: var(--dy-switcher-gap, 0.6rem);
   max-width: var(--dy-switcher-max-width, 16rem);
   min-width: 0;
-  padding: var(--dy-switcher-pad, 0.3rem 0.5rem 0.3rem 0.75rem);
+  padding: var(--dy-switcher-pad);
   border: var(--dy-switcher-border, 1px solid var(--ui-border-accented));
   border-radius: var(--dy-switcher-radius, var(--ui-radius));
   background: var(--dy-switcher-bg, transparent);

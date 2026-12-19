@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   compare,
@@ -85,6 +86,12 @@ function unpaddedSwitchers(text: string, base = ""): string[] {
   return problems;
 }
 
+// The theme's own stylesheet, loaded under every design, and the component.
+const read = (path: string) =>
+  readFileSync(new URL(path, import.meta.url), "utf8");
+const themeCss = read("../app/assets/css/main.css");
+const switcherVue = read("../app/components/AppSiteSwitcher.vue");
+
 describe("the site menu button under the presets", () => {
   it("finds a header rule that takes the padding off the button", () => {
     const zeroed = `@media (max-width: 40rem) { html:root header[data-slot="root"] button { padding: 0; } }`;
@@ -134,7 +141,23 @@ describe("the site menu button under the presets", () => {
 
   it("keeps the button's padding in every preset", () => {
     for (const preset of presets) {
-      expect(unpaddedSwitchers(css(preset), css("base")), preset).toEqual([]);
+      expect(
+        unpaddedSwitchers(css(preset), css("base") + themeCss),
+        preset,
+      ).toEqual([]);
+    }
+  });
+
+  // The theme's main.css, which every design loads, holds the default; the
+  // component and the presets read the variable without repeating it.
+  it("declares the button's default padding once", () => {
+    const pad = resolve("var(--dy-switcher-pad)", [rules(themeCss)]);
+    expect(pad && !isZero(pad)).toBe(true);
+    const fallback = /var\(\s*--dy-switcher-pad\s*,/;
+    expect(switcherVue).toMatch(/padding:\s*var\(--dy-switcher-pad\)/);
+    expect(switcherVue).not.toMatch(fallback);
+    for (const preset of presets) {
+      expect(css(preset), preset).not.toMatch(fallback);
     }
   });
 });

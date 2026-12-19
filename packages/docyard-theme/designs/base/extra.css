@@ -422,7 +422,8 @@ html {
  *                       gap, max-width, pad, border, radius, bg, hover-bg,
  *                       color, font, size, weight, icon-color
  *                       (the button reads as a form field: a border,
- *                       the UI face at 0.98rem and 700, and a fill on hover)
+ *                       the UI face at 0.98rem and 700, and a fill on hover;
+ *                       the theme's main.css sets pad on :root)
  * --dy-footer-bg        footer fill                       unset (page ground)
  * --dy-footer-color     footer text color                 unset (inherited)
  * --dy-footer-font-size font size of the footer element   unset (inherited);

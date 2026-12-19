@@ -352,6 +352,18 @@ func TestLockedHelpNamesTheCIValues(t *testing.T) {
 	}
 }
 
+// The help of design preview names every way of naming the project whose
+// DESIGN.md is the default design.
+func TestPreviewDesignHelpNamesWhereTheDefaultDesignComesFrom(t *testing.T) {
+	code, out, errOut := docyard(t, "design", "preview", "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := "directory that --root, --config, DOCYARD_ROOT, or DOCYARD_CONFIG names"; !strings.Contains(out, want) {
+		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+}
+
 // The help of --lock says that init does not read DOCYARD_LOCK.
 func TestLockHelpSaysInitIgnoresTheEnvironment(t *testing.T) {
 	code, out, errOut := docyard(t, "--help")

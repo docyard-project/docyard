@@ -200,8 +200,9 @@ and uses its section as the GitHub release notes.
   `--source design=<dir>` uses a working copy instead,
   and `docyard site export` reads it from the source cache or `--source` without network access.
   A locked commit that cannot be fetched, such as without network access,
-  fails with an error that says to run `docyard lock` with network access
-  or to pass `--source design=<dir>` (`--source family=<dir>` for a family root).
+  fails with an error that says to run `docyard lock` with network access,
+  to pass `--source design=<dir>` (`--source family=<dir>` for a family root),
+  or, for a commit that no longer exists upstream, to run `docyard update design` (`docyard update family`).
   `docyard check` prints the commit of the design, or the directory `--source` gave,
   and the settings it supplies.
   `docyard deploy --no-build` checks the lock but reads no design,
@@ -287,7 +288,8 @@ and uses its section as the GitHub release notes.
   and a `--root` or `--config` that names no configuration,
   or one that cannot be read, are errors.
   Without a design argument,
-  the design is the `DESIGN.md` in the project directory that `--root` or `--config` names,
+  the design is the `DESIGN.md` in the project directory
+  that `--root`, `--config`, `DOCYARD_ROOT`, or `DOCYARD_CONFIG` names,
   else the one in the working directory.
 - The theme reads a family's bar and menu from the application only.
   A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
@@ -301,8 +303,8 @@ and uses its section as the GitHub release notes.
   whose bar and menu it shows instead.
   The sample family links only to the specimen,
   and a preview publishes nothing of a family.
-  `--check` also fails when the specimen's home page lacks the family bar,
-  or the site menu when the family has one.
+  `--check` also fails when the specimen's home page has no element with the family bar's class,
+  or none with the site menu button's class when the family has a menu.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.

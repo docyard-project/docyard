@@ -186,8 +186,10 @@ func (r *resolver) makeLocal(role string, spec source.Spec, e lock.Entry) (strin
 	}
 	f, err := source.Fetch(spec, e.Commit, "", "", cache)
 	if err != nil {
-		// Without network access the fetch fails as it does offline.
-		return "", fmt.Errorf("%s: %w; run docyard lock with network access, or pass --source %s=<dir>", key, err, role)
+		// Without network access the fetch fails as it does offline; a commit
+		// gone from the repository, such as after a force push, needs a new one.
+		return "", fmt.Errorf("%s: %w; run docyard lock with network access, or pass --source %s=<dir>, "+
+			"or, if the commit no longer exists upstream, run docyard update %s", key, err, role, role)
 	}
 	return f.Top, nil
 }

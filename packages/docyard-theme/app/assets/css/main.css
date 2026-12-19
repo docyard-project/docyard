@@ -325,6 +325,11 @@
   --dy-measure: 34em;
   --dy-page-title-size: clamp(2rem, 1.35rem + 1.6vw, 2.5rem);
   --dy-paper-title-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.75rem);
+
+  /* The site menu button's padding (AppSiteSwitcher.vue). It lives here,
+   * in a stylesheet every design loads, so the component and a preset that
+   * gives a header button its padding back read the one value. */
+  --dy-switcher-pad: 0.3rem 0.5rem 0.3rem 0.75rem;
 }
 
 /* The page container (header, main area, footer) spans the whole window
