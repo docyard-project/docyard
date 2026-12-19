@@ -38,7 +38,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { brokenLinks } from "./internal-links.mjs";
+import { brokenLinks, markdownPageProblems } from "./internal-links.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const demoDir = join(__dirname, "..", "..");
@@ -137,6 +137,22 @@ if (checked === 0 || broken.length > 0) {
   );
 }
 console.log(`internal links OK (${checked} links lead to files and places)`);
+
+// ─── Markdown pages ───────────────────────────────────────────────────────────
+
+// Each page links its Markdown, and no Markdown file is an HTML page. The
+// demo has no site URL and is built at the site's root.
+const markdownProblems = markdownPageProblems(outputPublic);
+if (markdownProblems.length > 0) {
+  throw new Error(
+    `Markdown pages with problems (${markdownProblems.length}):\n` +
+      markdownProblems
+        .slice(0, 50)
+        .map((line) => `  ${line}`)
+        .join("\n"),
+  );
+}
+console.log("Markdown pages OK");
 
 // ─── Collect filtered file list ───────────────────────────────────────────────
 

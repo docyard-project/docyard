@@ -25,7 +25,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { brokenLinks } from "../../../../demo/test/e2e/internal-links.mjs";
+import {
+  brokenLinks,
+  markdownPageProblems,
+  pageLinks,
+} from "../../../../demo/test/e2e/internal-links.mjs";
 
 const DOCYARD = process.env.DOCYARD_BIN || "docyard";
 const D1 =
@@ -601,9 +605,21 @@ async function check(
         `expected status 404${plainNotFound ? " in plain text" : ""}`,
       );
     }
+    // llms.txt links each page at the site's URL with its base path, and
+    // each link leads to a page of the site.
     const llms = await fetchPage(`${base}/llms.txt`);
-    if (llms.status !== 200 || !llms.body.includes("/guide.md")) {
-      return failure("/llms.txt", llms, "expected a link to /guide.md");
+    if (llms.status !== 200 || !llms.body.includes(`](${site}/guide.md)`)) {
+      return failure("/llms.txt", llms, `expected a link to ${site}/guide.md`);
+    }
+    for (const href of pageLinks(llms.body, true)) {
+      if (!href.startsWith(`${site}/`)) {
+        return failure("/llms.txt", llms, `links ${href} outside ${site}/`);
+      }
+      const path = href.slice(site.length).replace(/#.*$/, "");
+      const res = await fetchPage(base + path);
+      if (res.status !== 200) {
+        return failure(path, res, `linked from llms.txt, expected status 200`);
+      }
     }
     // The project's own files are served as they are.
     for (const { path, body } of PROJECT_FILES) {
@@ -725,6 +741,15 @@ async function check(
       const { broken, checked } = brokenLinks(dist);
       if (!checked || broken.length) {
         return `links that lead to no file or place of the build (${broken.length} of ${checked}):\n${broken.slice(0, 20).join("\n")}`;
+      }
+      // Each page links its Markdown at the site's URL, and no Markdown
+      // file is an HTML page.
+      const problems = markdownPageProblems(dist, {
+        base: `${below}/`,
+        origin: "https://example.org",
+      });
+      if (problems.length) {
+        return `Markdown pages with problems (${problems.length}):\n${problems.slice(0, 20).join("\n")}`;
       }
     }
     // A page named index and the index next to it are two pages, each

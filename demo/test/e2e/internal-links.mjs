@@ -2,12 +2,15 @@
 // the build, and to a place in it.
 //
 // The links are each href in a page's HTML and each link destination or
-// reference definition in a page's Markdown (outside fenced code). A link
-// leads to a file as a static host looks it up: each segment of the path
-// decoded with decodeURIComponent, then that file, `<path>.html`, or
-// `<path>/index.html`. A link with a fragment to an HTML file leads to a
-// place in it when the file has an element with that id. A Markdown file has
-// no ids, so a fragment of a link to one is not checked.
+// reference definition in a page's Markdown and in the LLM files (outside
+// fenced code). A link leads to a file as a static host looks it up: each
+// segment of the path decoded with decodeURIComponent, then that file,
+// `<path>.html`, or `<path>/index.html`. A link with a fragment to an HTML
+// file leads to a place in it when the file has an element with that id. A
+// Markdown file has no ids, so a fragment of a link to one is not checked.
+//
+// It also checks that each page links its Markdown and that the Markdown is
+// no HTML page (markdownPageProblems).
 //
 // A static host has no server to render a page the build did not write.
 // Used by demo/test/e2e/file-list.mjs and by the render-mode check.
@@ -128,11 +131,19 @@ export function brokenLinks(dir, skip = ["_nuxt/", "_nb/"]) {
   };
   const broken = [];
   let checked = 0;
-  for (const file of [...filesBelow(dir, ".html"), ...filesBelow(dir, ".md")]) {
+  // The LLM files are Markdown too.
+  const llms = ["llms.txt", "llms-full.txt"]
+    .map((name) => join(dir, name))
+    .filter((file) => existsSync(file));
+  for (const file of [
+    ...filesBelow(dir, ".html"),
+    ...filesBelow(dir, ".md"),
+    ...llms,
+  ]) {
     const rel = relative(dir, file).replace(/\\/g, "/");
     if (skip.some((folder) => rel.startsWith(folder))) continue;
     const text = readFileSync(file, "utf8");
-    for (const href of pageLinks(text, file.endsWith(".md"))) {
+    for (const href of pageLinks(text, !file.endsWith(".html"))) {
       if (!href.startsWith("/") || href.startsWith("//")) continue;
       checked++;
       const hash = href.indexOf("#");
@@ -154,4 +165,65 @@ export function brokenLinks(dir, skip = ["_nuxt/", "_nb/"]) {
     }
   }
   return { broken: [...new Set(broken)], checked };
+}
+
+// The addresses each `<link rel="alternate" type="text/markdown">` of an
+// HTML page names.
+function alternateLinks(html) {
+  return [...html.matchAll(/<link\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter(
+      (tag) =>
+        /\srel="alternate"/.test(tag) && /\stype="text\/markdown"/.test(tag),
+    )
+    .map((tag) => unescapeHtml(/\shref="([^"]*)"/.exec(tag)?.[1] ?? ""));
+}
+
+/**
+ * The problems of the Markdown pages of the build at `dir`, as "<file>: <why>"
+ * lines: a `.md` file that starts with "<" (an HTML page where Markdown
+ * belongs), and an HTML page whose Markdown file the build wrote but which
+ * does not link it with `<link rel="alternate" type="text/markdown">`. The
+ * page of `<path>.md` is `<path>.html` or `<path>/index.html` (`index.html`
+ * for `index.md`); a `.md` file without one is a file of the project. The
+ * link names the file at the site's `base` path, after `origin` when the
+ * site has a URL, each segment escaped. `skip` names folders whose files are
+ * not pages.
+ */
+export function markdownPageProblems(
+  dir,
+  { base = "/", origin = "", skip = ["_nuxt/", "_nb/"] } = {},
+) {
+  const prefix = origin + base.replace(/\/+$/, "");
+  const problems = [];
+  for (const file of filesBelow(dir, ".md")) {
+    const rel = relative(dir, file).replace(/\\/g, "/");
+    if (skip.some((folder) => rel.startsWith(folder))) continue;
+    if (readFileSync(file, "utf8").trimStart().startsWith("<")) {
+      problems.push(`${rel}: starts with <, not Markdown`);
+    }
+    const stem = rel.slice(0, -".md".length);
+    const page = (
+      stem === "index" ? ["index.html"] : [`${stem}.html`, `${stem}/index.html`]
+    ).find((candidate) => existsSync(join(dir, candidate)));
+    if (!page) continue;
+    const named = alternateLinks(readFileSync(join(dir, page), "utf8")).some(
+      (href) => {
+        if (!href.startsWith(`${prefix}/`)) return false;
+        try {
+          return (
+            href
+              .slice(prefix.length + 1)
+              .split("/")
+              .map(decodeURIComponent)
+              .join("/") === rel
+          );
+        } catch {
+          return false;
+        }
+      },
+    );
+    if (!named) problems.push(`${page}: no alternate link to ${rel}`);
+  }
+  return problems;
 }
