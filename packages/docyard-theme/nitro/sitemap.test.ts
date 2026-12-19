@@ -344,6 +344,17 @@ describe("pageEntries", () => {
   // The pages of the app without a parameter that apply a content page's
   // robots tag are the ones CONTENT_ROBOTS_ROUTES names.
   it("names each app route that applies a content page's robots tag", () => {
+    // The route of a page file below app/pages; a page named index is its
+    // folder's.
+    const routeOf = (file: string) =>
+      `/${file.replace(/\\/g, "/").replace(/\.vue$/, "")}`.replace(
+        /(^|\/)index$/,
+        "",
+      ) || "/";
+    expect(["index.vue", "blog/index.vue", "reindex.vue"].map(routeOf)).toEqual(
+      ["/", "/blog", "/reindex"],
+    );
+
     const pagesDir = join(__dirname, "../app/pages");
     const routes = readdirSync(pagesDir, { recursive: true })
       .map(String)
@@ -351,13 +362,7 @@ describe("pageEntries", () => {
       .filter((file) =>
         readFileSync(join(pagesDir, file), "utf8").includes("unlistedHead("),
       )
-      .map(
-        (file) =>
-          `/${file.replace(/\\/g, "/").replace(/\.vue$/, "")}`.replace(
-            /\/?index$/,
-            "",
-          ) || "/",
-      );
+      .map(routeOf);
     expect(routes.sort()).toEqual([...CONTENT_ROBOTS_ROUTES].sort());
   });
 
