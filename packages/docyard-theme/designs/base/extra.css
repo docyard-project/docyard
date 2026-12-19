@@ -408,7 +408,7 @@ html {
  * --dy-topbar-border    header bottom border shorthand    Nuxt UI (1px solid --ui-border)
  * --dy-topbar-shadow    header bottom hairline (box-shadow)   0 1px 0 0 var(--dy-rule)
  * --dy-bar-bg           breadcrumb bar fill               page color at 85%
- * --dy-network-bg       network bar fill (layout.network) page color
+ * --dy-network-bg       network bar fill (family bar)     page color
  * --dy-network-color    network bar text color            page text color
  * --dy-network-border   network bar bottom border         1px solid --ui-border
  * --dy-network-height   network bar minimum height        2.75rem

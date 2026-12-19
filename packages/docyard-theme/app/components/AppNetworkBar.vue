@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// A bar above the site header that a design sets once for every site that
-// uses it (layout.network): the family's name, then links to sibling sites.
+// A bar above the site header that the family's root sets once for every site
+// of the family ([family.bar] in its docyard.toml): the family's name, then
+// links to sibling sites.
 // It scrolls away with the page; the site header below stays sticky.
 const appConfig = useAppConfig();
 const network = computed(() => appConfig.header?.network);

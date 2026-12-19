@@ -19,7 +19,12 @@ export type NetworkBar = {
   links?: Array<{ label: string; to: string }>;
 };
 
-export type SiteLink = { label: string; to: string; description?: string };
+export type SiteLink = {
+  label: string;
+  to: string;
+  description?: string;
+  icon?: string;
+};
 
 export type DesignLayout = {
   navigation?: Navigation;
@@ -41,13 +46,6 @@ export type DesignLayout = {
     menuDropdowns?: boolean;
   };
   colorMode?: "auto" | "light" | "dark";
-  // A bar above the site header that is the same on every site using the
-  // design: a name (`mark` set apart in the accent color, then `label`) that
-  // links to `url`, and links to the sibling sites.
-  network?: NetworkBar;
-  // The sites of one family. The site title in the header becomes a menu that
-  // lists them, so a reader can switch between the sites of the design.
-  sites?: SiteLink[];
   // Build time only: selects the code highlighting theme. "github" keeps the
   // fixed GitHub light/dark themes; "variables" colors tokens through CSS
   // variables that a design can override.
@@ -63,8 +61,6 @@ export type LayoutAppConfig = {
     sidebarFilter?: boolean;
     toggleSide?: "left" | "right";
     menuDropdowns?: boolean;
-    network?: NetworkBar;
-    sites?: SiteLink[];
   };
   docyard?: {
     breadcrumbs?: "none" | "inline" | "bar";
@@ -88,8 +84,6 @@ export const LAYOUT_APP_CONFIG_PATHS = [
   "header.sidebarFilter",
   "header.toggleSide",
   "header.menuDropdowns",
-  "header.network",
-  "header.sites",
   "docyard.breadcrumbs",
   "docyard.colorMode",
   "toc.placement",
@@ -102,13 +96,7 @@ type Rule =
   // `also` lists string values accepted besides true and false.
   | { kind: "boolean"; also?: readonly string[] }
   | { kind: "string" }
-  | { kind: "object"; fields: Record<string, Rule> }
-  // A list of objects; each item must set every key in `required`.
-  | {
-      kind: "list";
-      fields: Record<string, Rule>;
-      required: readonly string[];
-    };
+  | { kind: "object"; fields: Record<string, Rule> };
 
 export const NAVIGATION_VALUES = ["sidebar", "tabs", "header"] as const;
 
@@ -148,28 +136,6 @@ const LAYOUT_SCHEMA: Record<string, Rule> = {
     },
   },
   colorMode: { kind: "enum", values: ["auto", "light", "dark"] },
-  network: {
-    kind: "object",
-    fields: {
-      mark: { kind: "string" },
-      label: { kind: "string" },
-      url: { kind: "string" },
-      links: {
-        kind: "list",
-        fields: { label: { kind: "string" }, to: { kind: "string" } },
-        required: ["label", "to"],
-      },
-    },
-  },
-  sites: {
-    kind: "list",
-    fields: {
-      label: { kind: "string" },
-      to: { kind: "string" },
-      description: { kind: "string" },
-    },
-    required: ["label", "to"],
-  },
   syntax: { kind: "enum", values: ["github", "variables"] },
 };
 
@@ -242,36 +208,15 @@ function checkFields(
         }
         checkFields(val as Record<string, unknown>, rule.fields, name);
         break;
-      case "list":
-        if (!Array.isArray(val)) {
-          throw new Error(
-            `[docyard:theme] Invalid design layout value: ${name} must be a list (got: ${describe(
-              val,
-            )})`,
-          );
-        }
-        val.forEach((item, i) => {
-          const at = `${name}[${i}]`;
-          if (!item || typeof item !== "object" || Array.isArray(item)) {
-            throw new Error(
-              `[docyard:theme] Invalid design layout value: ${at} must be an object (got: ${describe(
-                item,
-              )})`,
-            );
-          }
-          checkFields(item as Record<string, unknown>, rule.fields, at);
-          for (const key of rule.required) {
-            if ((item as Record<string, unknown>)[key] == null) {
-              throw new Error(
-                `[docyard:theme] Invalid design layout value: ${at} needs a "${key}"`,
-              );
-            }
-          }
-        });
-        break;
     }
   }
 }
+
+// The layout keys that moved out of a design, with where to set them now.
+const MOVED_TO_FAMILY: Record<string, string> = {
+  network: "set [family.bar] in the family root's docyard.toml",
+  sites: "list the sites as [[family.sites]] in the family root's docyard.toml",
+};
 
 // Throws a descriptive error for an unknown key or an out-of-range value.
 // An absent or null block is valid (no layout changes).
@@ -283,6 +228,16 @@ export function validateLayout(layout: unknown): void {
         layout,
       )})`,
     );
+  }
+  // The family's bar and menu come from the application (docyard.toml's
+  // [family]), so a design that sets them gets the replacement, not the
+  // unknown-key error.
+  for (const [key, moved] of Object.entries(MOVED_TO_FAMILY)) {
+    if (key in (layout as Record<string, unknown>)) {
+      throw new Error(
+        `[docyard:theme] layout.${key} moved to docyard.toml: ${moved}`,
+      );
+    }
   }
   checkFields(layout as Record<string, unknown>, LAYOUT_SCHEMA, "layout");
 }
@@ -327,8 +282,6 @@ export function designLayoutToAppConfig(
     header.toggleSide = layout.header.toggleSide;
   if (layout.header?.menuDropdowns != null)
     header.menuDropdowns = layout.header.menuDropdowns;
-  if (layout.network != null) header.network = layout.network;
-  if (layout.sites != null) header.sites = layout.sites;
 
   if (layout.breadcrumbs != null) docyard.breadcrumbs = layout.breadcrumbs;
   if (layout.colorMode != null) docyard.colorMode = layout.colorMode;

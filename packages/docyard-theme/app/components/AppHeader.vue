@@ -251,7 +251,7 @@ const searchAsField = computed(() => {
       class="dy-header-nav hidden lg:flex"
     />
 
-    <!-- layout.sites replaces the title link with a menu of the sibling
+    <!-- The family's site menu replaces the title link with a menu of its
          sites, since a menu cannot sit inside a link. -->
     <template v-if="header?.sites?.length" #left>
       <AppSiteSwitcher />

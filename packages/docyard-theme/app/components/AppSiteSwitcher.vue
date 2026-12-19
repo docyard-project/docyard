@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The site title in the header as a menu of the sites of the design's family
-// (layout.sites): the title is the field that opens it, and choosing a site
+// The site title in the header as a menu of the sites of the family
+// ([[family.sites]] in the root's docyard.toml): the title is the field that opens it, and choosing a site
 // goes there. The entry whose path is this site's base URL is marked as the
 // current one; a site missing from the list is added first and links home.
 const appConfig = useAppConfig();
@@ -32,12 +32,14 @@ const items = computed(() => {
       label: title.value,
       to: appConfig.header?.to || "/",
       description: undefined,
+      icon: undefined,
       current: true,
     });
   }
   return sites.map((site) => ({
     label: site.label,
     description: site.description,
+    icon: site.icon,
     to: site.to,
     current: site.current,
     "aria-current": site.current ? ("true" as const) : undefined,

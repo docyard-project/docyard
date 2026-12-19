@@ -266,7 +266,13 @@ and uses its section as the GitHub release notes.
   that names both;
   the root's favicon file may not have a `%` in its name.
   `docyard dev` leaves such a file, and on a root a `sites.json` or `sitemap_index.xml`,
-  out of the served files and reports it.
+  out of the served files and reports it,
+  and keeps the family's favicon in the served files when the member's identical file is removed.
+- The theme reads a family's bar and menu from the application only.
+  A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
+  that names the replacement:
+  `[family.bar]` and `[[family.sites]]` in the family root's `docyard.toml`.
+  A menu entry's `icon` shows in the menu of sites.
 - Only the commands that use `--lock`, `--locked`, and `--source` take them;
   the others, such as `docyard preview` and `docyard extract python`, refuse them
   and name the commands that take them.
