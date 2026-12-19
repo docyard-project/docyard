@@ -25,6 +25,13 @@ const origin = computed(() => {
 
 <template>
   <article class="api-card" :data-deprecated="member.deprecated || undefined">
+    <!-- The places of the items below a member without a page of its own. -->
+    <span
+      v-for="anchor in member.anchors ?? []"
+      :id="anchor"
+      :key="anchor"
+      class="api-card-anchor"
+    />
     <header class="api-card-head">
       <ApiHeading :id="id" :level="3">
         <NuxtLink :to="href" class="api-card-name">{{ member.name }}</NuxtLink>
@@ -56,6 +63,11 @@ const origin = computed(() => {
   border-radius: var(--ui-radius, 0.375rem);
   background: var(--ui-bg);
   min-width: 0;
+}
+.api-card-anchor {
+  display: block;
+  height: 0;
+  scroll-margin-top: 5rem;
 }
 .api-card[data-deprecated] {
   border-color: color-mix(in oklab, var(--ui-warning) 45%, var(--ui-border));

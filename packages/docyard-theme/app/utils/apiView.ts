@@ -6,6 +6,7 @@ import type {
   ItemSummary,
 } from "../types/docyard-api";
 import { canonicalSlug, idSlug, slugToId } from "./apiId";
+import { cardAnchor, hasApiPage } from "./apiRoute";
 
 /** A file with the lookup tables every page of it needs. */
 export interface ApiIndex {
@@ -86,6 +87,26 @@ export function summarizeMember(
   );
   if (refs.length) out.refs = refs;
   return out;
+}
+
+/**
+ * A member card with the anchors of the items below the member when the
+ * member has no page (see hasApiPage): links to those items lead to this
+ * card (see apiSlugLinkHref), each at an anchor of its own.
+ */
+function withBelowAnchors(index: ApiIndex, member: ItemSummary): ItemSummary {
+  const segment = member.slug.at(-1);
+  if (segment === undefined || hasApiPage(segment)) return member;
+  const start = member.slug.length - 1;
+  const anchors: string[] = [];
+  const visit = (parent: string) => {
+    for (const child of index.children.get(parent) ?? []) {
+      anchors.push(cardAnchor(idSlug(child.id).slice(start)));
+      visit(child.id);
+    }
+  };
+  visit(member.id);
+  return anchors.length ? { ...member, anchors } : member;
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
@@ -171,7 +192,9 @@ export function buildApiView(index: ApiIndex, slug: string[]): ApiView {
   const summarize = (it: DocyardItem) => summarizeItem(it, webhook(it));
   const own = index.children.get(id) ?? [];
   const members = [
-    ...own.map((it) => summarizeMember(it, webhook(it))),
+    ...own.map((it) =>
+      withBelowAnchors(index, summarizeMember(it, webhook(it))),
+    ),
     // Operations of other tags that name this tag follow the tag's own, with
     // positions that continue its own.
     ...(index.tagged.get(id) ?? []).map((it, i) => ({

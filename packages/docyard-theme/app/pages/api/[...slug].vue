@@ -15,6 +15,7 @@ import {
   apiFileUrl,
   apiRedirect,
   canonicalUrl,
+  middlewarePath,
   missingItemRedirect,
   parseApiRoute,
   showsContentPage,
@@ -39,13 +40,23 @@ import {
 // leads to its latest version, and so does a version the API does not have
 // (see apiRedirect). The target is a router path: the router, and on the
 // server navigateTo, put the site's base path before it.
+// The server reads the path as the request spells it (see middlewarePath).
 definePageMeta({
   layout: "docs",
   middleware: (to) => {
-    const redirect = apiRedirect(to.path, useApiManifest().catalog);
+    const path = middlewarePath(
+      to,
+      import.meta.server ? useRequestEvent()?.node.req.url : undefined,
+      useRuntimeConfig().app.baseURL,
+    );
+    const redirect = apiRedirect(path, useApiManifest().catalog);
     if (redirect) {
       return navigateTo(
-        { path: redirect.path, query: to.query, hash: to.hash },
+        {
+          path: redirect.path,
+          query: to.query,
+          hash: redirect.hash ?? to.hash,
+        },
         { redirectCode: redirect.status, replace: true },
       );
     }

@@ -3,6 +3,7 @@ import { apiCatalog, type ApiManifest } from "../../app/utils/apiFile";
 import { parseApiRoute } from "../../app/utils/apiRoute";
 import { markdownSettings } from "./settings";
 import {
+  apiMarkdownRedirect,
   apiMarkdownRoute,
   archivedPage,
   landingFirstPath,
@@ -367,5 +368,30 @@ describe("landingFirstPath", () => {
 
   it("is null for a site with nothing to read", () => {
     expect(landingFirstPath([], { apis: [], sites: {} }, [])).toBeNull();
+  });
+});
+
+// No build has the page of an API item that no route can reach (see
+// apiRedirect); its Markdown address leads to the Markdown of the page that
+// links to the item lead to.
+describe("apiMarkdownRedirect", () => {
+  it("leads an item without a page to its parent's Markdown", () => {
+    expect(apiMarkdownRedirect("/api/pkg/Queue/a%2Eb", catalog)).toBe(
+      "/api/pkg/Queue.md",
+    );
+    expect(apiMarkdownRedirect("/api/pkg/a%7Eb/c", catalog)).toBe(
+      "/api/pkg.md",
+    );
+    expect(apiMarkdownRedirect("/api/w/2.0/a%2Fb", catalog)).toBe(
+      "/api/w/2.0.md",
+    );
+    expect(apiMarkdownRoute("/api/pkg/Queue/a%2Eb", catalog)).toBeNull();
+  });
+
+  it("leaves every other address to the Markdown middleware", () => {
+    expect(apiMarkdownRedirect("/api/pkg/Queue", catalog)).toBeNull();
+    expect(apiMarkdownRedirect("/api/pkg/a%3Ab", catalog)).toBeNull();
+    expect(apiMarkdownRedirect("/api/w", catalog)).toBeNull();
+    expect(apiMarkdownRedirect("/guide", catalog)).toBeNull();
   });
 });

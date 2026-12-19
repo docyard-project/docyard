@@ -24,6 +24,7 @@ import {
 import { pageToMarkdown } from "../../../../nitro/markdown/page";
 import type { ApiRoute } from "../../../../app/utils/apiRoute";
 import {
+  apiMarkdownRedirect,
   archivedPage,
   type MarkdownTarget,
 } from "../../../../nitro/markdown/route";
@@ -50,6 +51,15 @@ export default defineEventHandler(async (event) => {
 
   const site = await loadMarkdownSite(event);
   const pagePath = pagePathOf(path);
+  // An API item no build has a page for: its Markdown address leads to the
+  // Markdown of the page that links to the item lead to.
+  const moved =
+    pagePath === null ? null : apiMarkdownRedirect(pagePath, site.catalog);
+  if (moved) {
+    setResponseStatus(event, 301);
+    setResponseHeader(event, "location", siteAddress(moved, site.base, ""));
+    return "";
+  }
   const target = pagePath === null ? null : site.pages.markdownOf(pagePath);
   const page = target ? await render(event, site, target) : null;
   if (!page) {

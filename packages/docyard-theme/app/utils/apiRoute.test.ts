@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  BUILD_FILE_NAMES,
+  cardAnchor,
+  hasApiPage,
+  middlewarePath,
   apiFileUrl,
   apiIdHref,
   apiIndexHref,
@@ -692,12 +696,16 @@ describe("apiLinkHref", () => {
     expect(apiLinkHref(plain, "pkg.C.a%3Fb")).toBe("/api/pkg/C#m-a_3Fb");
   });
 
-  // The items below it have no page either; the link leads to the card of
-  // the first item on the way that has none.
-  it("links an item below such an item to that item's card", () => {
-    expect(apiLinkHref(plain, "pkg.a%2Eb.C.d")).toBe("/api/pkg#m-a_2Eb");
+  // The items below it have no page either. The card of the first item on
+  // the way without one carries an anchor for each (see apiView), so each
+  // link leads to a place of its own on the page that has the card.
+  it("links an item below such an item to its own place at that item's card", () => {
+    expect(apiLinkHref(plain, "pkg.a%2Eb.C.d")).toBe("/api/pkg#m-a_2Eb/C/d");
     expect(apiSlugLinkHref(plain, ["A", "b%23c", "d"])).toBe(
-      "/api/pkg/A#m-b_23c",
+      "/api/pkg/A#m-b_23c/d",
+    );
+    expect(apiSlugLinkHref(plain, ["A", "b%23c", "d"])).not.toBe(
+      apiSlugLinkHref(plain, ["A", "b%23c", "e"]),
     );
   });
 
@@ -714,5 +722,144 @@ describe("apiLinkHref", () => {
       expect(apiLinkHref(plain, id), id).toBe(apiIdHref(plain, id));
       expect(apiLinkHref(v20, id), id).toBe(apiIdHref(v20, id));
     }
+  });
+});
+
+describe("cardAnchor", () => {
+  it("is a member's card anchor, and a path of anchors below it", () => {
+    expect(cardAnchor(["a%2Eb"])).toBe("m-a_2Eb");
+    expect(cardAnchor(["pets%2Ev1", "listV1"])).toBe("m-pets_2Ev1/listV1");
+  });
+});
+
+// A build on Windows cannot write a file whose name holds a character
+// Windows forbids, so an item named with one has no page there.
+describe("the file names of a build", () => {
+  const signature = "pkg.JsonObject.%5Bkey%3A%20string%5D";
+
+  it("gives an item named with a character Windows forbids a page elsewhere", () => {
+    expect(apiLinkHref(plain, signature, "posix")).toBe(
+      "/api/pkg/JsonObject/%5Bkey%3A%20string%5D",
+    );
+    expect(hasApiPage("/api/pkg/a%7Cb", "posix")).toBe(true);
+    expect(prerenderRoute("/api/pkg/find%20pets%3Call%3E", "posix")).toBe(
+      "/api/pkg/find%20pets%3Call%3E",
+    );
+  });
+
+  it("links such an item to its card on Windows, and prerenders no page of it", () => {
+    expect(apiLinkHref(plain, signature, "windows")).toBe(
+      "/api/pkg/JsonObject#m-_5Bkey_3A_20string_5D",
+    );
+    for (const name of [
+      "a%3Ab",
+      "a%7Cb",
+      "a%3Cb%3E",
+      "a*b",
+      "a%22b",
+      "a%5Cb",
+    ]) {
+      expect(hasApiPage(`/api/pkg/${name}`, "windows"), name).toBe(false);
+      expect(prerenderRoute(`/api/pkg/${name}`, "windows"), name).toBeNull();
+      expect(apiSlugLinkHref(plain, [name, "c"], "windows"), name).toBe(
+        `/api/pkg#${cardAnchor([name, "c"])}`,
+      );
+    }
+    // The other reserved characters stay writable there.
+    for (const name of ["total%24", "a%26b", "%28%29", "a%40b"]) {
+      expect(hasApiPage(`/api/pkg/${name}`, "windows"), name).toBe(true);
+    }
+  });
+
+  it("follows DOCYARD_FILE_NAMES where nothing compiled it in", async () => {
+    expect(BUILD_FILE_NAMES).toBe("posix");
+    expect(apiLinkHref(plain, signature)).toBe(apiIdHref(plain, signature));
+    vi.stubEnv("DOCYARD_FILE_NAMES", "windows");
+    vi.resetModules();
+    try {
+      const windows = await import("./apiRoute");
+      expect(windows.BUILD_FILE_NAMES).toBe("windows");
+      expect(windows.apiLinkHref(plain, signature)).toBe(
+        "/api/pkg/JsonObject#m-_5Bkey_3A_20string_5D",
+      );
+      expect(windows.prerenderRoute("/api/pkg/ratio%3Apets")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+});
+
+// A server's router decodes an escaped "." or "/", which the page would read
+// as a separator; the page reads the request's own spelling and sends it
+// where links to the item lead.
+describe("apiRedirect of an item without a page", () => {
+  const redirect = (path: string) => apiRedirect(path, CATALOG);
+
+  it("sends it to the item's card on its parent's page, permanently", () => {
+    expect(redirect("/api/pkg/A/sum%2Epets")).toEqual({
+      path: "/api/pkg/A",
+      hash: "#m-sum_2Epets",
+      status: 301,
+    });
+    for (const [name, anchor] of [
+      ["a%7Eb", "m-a_7Eb"],
+      ["a%2Fb", "m-a_2Fb"],
+      ["a%23b", "m-a_23b"],
+      ["a%3Fb", "m-a_3Fb"],
+      ["a%2eb", "m-a_2Eb"],
+    ]) {
+      expect(redirect(`/api/pkg/A/${name}`), name).toEqual({
+        path: "/api/pkg/A",
+        hash: `#${anchor}`,
+        status: 301,
+      });
+    }
+  });
+
+  it("sends an item below it to its own place at that card", () => {
+    expect(redirect("/api/pkg/pets%2Ev1/listV1")).toEqual({
+      path: "/api/pkg",
+      hash: "#m-pets_2Ev1/listV1",
+      status: 301,
+    });
+    expect(redirect("/api/ver/v1.4/a%2Eb")).toEqual({
+      path: "/api/ver/v1.4/",
+      hash: "#m-a_2Eb",
+      status: 301,
+    });
+    expect(redirect("/v1.0/api/pkg/A/a%2Eb/")).toEqual({
+      path: "/v1.0/api/pkg/A",
+      hash: "#m-a_2Eb",
+      status: 301,
+    });
+  });
+
+  it("renders an item named with an escape a route can carry", () => {
+    expect(redirect("/api/pkg/JsonObject/%5Bkey%3A%20string%5D")).toBeNull();
+    expect(redirect("/api/pkg/a%26b")).toBeNull();
+  });
+});
+
+describe("middlewarePath", () => {
+  it("reads the request's spelling for the route the request names", () => {
+    const to = { path: "/api/pkg/A/sum.pets" };
+    expect(middlewarePath(to, "/api/pkg/A/sum%2Epets?x=1", "/")).toBe(
+      "/api/pkg/A/sum%2Epets",
+    );
+    expect(middlewarePath(to, "/docs/api/pkg/A/sum%2Epets", "/docs/")).toBe(
+      "/api/pkg/A/sum%2Epets",
+    );
+    expect(middlewarePath(to, undefined, "/")).toBe("/api/pkg/A/sum.pets");
+  });
+
+  // The request stays the first route's while the router follows a
+  // redirect, so reading it again would redirect without end.
+  it("reads the target's own path after a redirect", () => {
+    const to = { path: "/api/ver/v2.0/", redirectedFrom: { path: "/api/ver" } };
+    expect(middlewarePath(to, "/api/ver", "/")).toBe("/api/ver/v2.0/");
+    expect(
+      apiRedirect(middlewarePath(to, "/api/ver", "/"), CATALOG),
+    ).toBeNull();
   });
 });

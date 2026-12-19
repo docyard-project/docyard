@@ -307,6 +307,8 @@ jobs:
             echo "::error::demo build emitted resolution/parse warnings (see log above)"
             exit 1
           fi
+      - name: The internal link check reads links and places
+        run: node --test demo/test/e2e/internal-links.test.mjs
       - name: Output matches the golden file list
         env:
           SKIP_BUILD: "1"
@@ -342,6 +344,7 @@ jobs:
       matrix:
         case:
           - static-node
+          - static-windows-names
           - hybrid-node
           - ssr-node
           - hybrid-pages

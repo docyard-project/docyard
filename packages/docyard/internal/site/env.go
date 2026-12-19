@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -34,6 +35,11 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		"DOCYARD_SKIP":            "1",
 		"NUXT_TELEMETRY_DISABLED": "1",
 	}
+	names, err := fileNames(getenv)
+	if err != nil {
+		return nil, err
+	}
+	env["DOCYARD_FILE_NAMES"] = names
 	// Nuxt's build peaks well above Node's default heap on a site of any size.
 	if getenv("NODE_OPTIONS") == "" {
 		env["NODE_OPTIONS"] = "--max-old-space-size=8192"
@@ -93,6 +99,28 @@ func Env(p *config.Project, workspace string, slots []versions.Slot, getenv func
 		env[k] = v
 	}
 	return env, nil
+}
+
+// goos is the platform the build runs on; tests set another.
+var goos = runtime.GOOS
+
+// fileNames tells the theme which file names the build can write:
+// "windows" when it runs on Windows, whose file systems forbid characters
+// such as ":" and "|" that an API item's name can hold, and "posix"
+// otherwise. A DOCYARD_FILE_NAMES of the caller's chooses either on any
+// platform, such as to build the site a Windows host serves.
+func fileNames(getenv func(string) string) (string, error) {
+	switch names := getenv("DOCYARD_FILE_NAMES"); names {
+	case "posix", "windows":
+		return names, nil
+	case "":
+	default:
+		return "", fmt.Errorf("DOCYARD_FILE_NAMES: %q is neither \"posix\" nor \"windows\"", names)
+	}
+	if goos == "windows" {
+		return "windows", nil
+	}
+	return "posix", nil
 }
 
 // flag encodes a setting as the theme reads it.

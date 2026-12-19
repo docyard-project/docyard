@@ -70,13 +70,13 @@ const grouped = computed(
 function prepare(items: ContentNavigationItem[]) {
   const opened = query.value
     ? openAllGroups(items)
-    : markOpenGroups(items, route.path);
-  return markActiveLink(opened, route.path);
+    : markOpenGroups(items, route.path, route.hash);
+  return markActiveLink(opened, route.path, route.hash);
 }
 // Remount a list when its open groups change, and on every change of the
 // filter text, since the accordion reads defaultOpen only on mount.
 function listKey(items: ContentNavigationItem[]) {
-  const open = openGroupSignature(items, route.path);
+  const open = openGroupSignature(items, route.path, route.hash);
   return query.value ? `${open}?${query.value}` : open;
 }
 
@@ -136,9 +136,13 @@ function findTocTarget() {
   tocTarget.value = (link?.closest("li") as HTMLElement | null) ?? null;
 }
 onMounted(findTocTarget);
-watch([() => route.path, openKey, openSections, tocInSidebar], findTocTarget, {
-  flush: "post",
-});
+watch(
+  [() => route.path, () => route.hash, openKey, openSections, tocInSidebar],
+  findTocTarget,
+  {
+    flush: "post",
+  },
+);
 </script>
 
 <template>

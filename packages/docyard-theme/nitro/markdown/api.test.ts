@@ -166,9 +166,10 @@ describe("apiPageToMarkdown", () => {
   });
 
   // No build has a page for an item whose name holds a character no route
-  // can carry (see apiLinkHref), so the Markdown links to the item's card on
-  // its parent's page, as the HTML does.
-  it("links a member without a page of its own to its card", () => {
+  // can carry (see apiLinkHref), so the Markdown links to the Markdown of
+  // its parent's page, which lists it, as the HTML links to its card there.
+  // A Markdown file has no card anchors, so the fragment goes.
+  it("links a member without a page of its own to its parent's Markdown", () => {
     const file = makeFile("typescript", "pkg", [
       { id: "pkg", kind: "module" },
       { id: "pkg.Iterable", kind: "interface" },
@@ -180,13 +181,22 @@ describe("apiPageToMarkdown", () => {
         summary: "See [it](docyard:pkg.Iterable.%5BSymbol%2Eiterator%5D).",
       },
     ]);
-    const card = "/api/pkg/Iterable.md#m-_5BSymbol_2Eiterator_5D";
-    const members = page(file, ["Iterable"]);
+    const link = linkRewriter({
+      base: "/",
+      origin: "",
+      hasMarkdown: () => true,
+      isPage: () => true,
+    });
+    const own = (slug: string[]) =>
+      apiPageToMarkdown(input(file, slug, { link }))!;
+    const card = "/api/pkg/Iterable.md";
+    const members = own(["Iterable"]);
     expect(members).toContain(`(${card})`);
     expect(members).not.toContain("/api/pkg/Iterable/%5BSymbol%2Eiterator%5D");
     // An index signature has a page of its own.
     expect(members).toContain("(/api/pkg/Iterable/%5Bkey%3A%20string%5D.md)");
-    expect(page(file, ["use"])).toContain(`[it](${card})`);
+    expect(members).not.toContain("#m-");
+    expect(own(["use"])).toContain(`[it](${card})`);
   });
 
   it("rewrites docyard links", () => {

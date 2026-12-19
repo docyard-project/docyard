@@ -345,3 +345,25 @@ describe("the Go sample files", () => {
     });
   }
 });
+
+// Links to the items below a member without a page lead to the member's card,
+// each at an anchor of its own (see apiSlugLinkHref), which the card carries.
+describe("the card of a member without a page", () => {
+  const file = makeFile("typescript", "lib", [
+    { id: "lib", kind: "module" },
+    { id: "lib.Box", kind: "class" },
+    { id: "lib.Box.%5BSymbol%2Eiterator%5D", kind: "method" },
+    { id: "lib.Box.a%2Eb", kind: "class" },
+    { id: "lib.Box.a%2Eb.c", kind: "method" },
+    { id: "lib.Box.a%2Eb.c.d", kind: "field" },
+    { id: "lib.Box.size", kind: "field" },
+  ]);
+  const members = buildApiView(indexApiFile(file), ["Box"]).members;
+  const card = (name: string) => members.find((m) => m.name === name)!;
+
+  it("carries the anchors of the items below the member", () => {
+    expect(card("a.b").anchors).toEqual(["m-a_2Eb/c", "m-a_2Eb/c/d"]);
+    expect(card("[Symbol.iterator]").anchors).toBeUndefined();
+    expect(card("size").anchors).toBeUndefined();
+  });
+});

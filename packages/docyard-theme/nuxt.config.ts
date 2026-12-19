@@ -94,6 +94,16 @@ const syntaxHighlightTheme: {
       }
     : { default: "github-light", dark: "github-dark" };
 
+// The file names the build can write (FileNames in app/utils/apiRoute.ts):
+// the docyard command passes "windows" on Windows. The app and the server
+// bundle read it as a constant compiled in; code that runs at build time,
+// such as the planned prerender routes, reads the variable itself.
+const fileNames =
+  process.env.DOCYARD_FILE_NAMES === "windows" ? "windows" : "posix";
+const fileNamesDefine = {
+  __DOCYARD_FILE_NAMES__: JSON.stringify(fileNames),
+};
+
 // `docyard design preview` builds its specimens with every page unlisted.
 const unlisted = process.env.DOCYARD_UNLISTED === "1";
 
@@ -401,6 +411,7 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: render.preset,
+    replace: fileNamesDefine,
     prerender: {
       crawlLinks: render.prerenderCrawl,
       // blog/rss.xml is forced into the prerender set so it remains a static
@@ -433,6 +444,7 @@ export default defineNuxtConfig({
   experimental: { asyncContext: true },
 
   vite: {
+    define: fileNamesDefine,
     optimizeDeps: {
       // @vue/devtools-*: suggested by Nuxt at startup.
       // dayjs: CJS-only (no exports field); imported by mermaid's Gantt chunk.

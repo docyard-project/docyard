@@ -166,13 +166,32 @@ and uses its section as the GitHub release notes.
   It left such a page to a server, which a `static` site does not have,
   so there the links to it, in the pages and in their Markdown, led to no file.
 - Links to an API item whose name holds `.`, `~`, `#`, `?`, or `/`,
-  such as `[Symbol.iterator]`,
-  lead to the item's entry on its parent's page, in every render mode.
+  such as `[Symbol.iterator]` or the OpenAPI operation id `storage.buckets.list`,
+  lead to the item's entry on its parent's page, in every render mode,
+  and links to the items below it to places of their own in that entry.
+  An OpenAPI tag named so, such as `pets.v1`,
+  leads to its heading on the API's index,
+  and its operations to their rows there.
   No build has a page at such an address:
   the prerenderer cannot request it,
-  and a `hybrid` or `ssr` server redirects an address with an escaped `.`
-  to one split at the `.`.
+  and a `hybrid` or `ssr` server redirected an address with an escaped `.`
+  to one split at the `.`, which has no page either.
+  A server now redirects such an address to where links to the item lead,
+  and its Markdown address to the Markdown of that page.
   The sitemap of a `hybrid` or `ssr` site no longer lists these addresses.
+  In a page's Markdown, such a link leads to the Markdown of the page with the entry,
+  without the entry's fragment, which only the HTML page has.
+- A build on Windows links an API item whose name holds a character
+  Windows forbids in file names (`"`, `*`, `:`, `<`, `>`, `\`, or `|`)
+  to its entry on its parent's page, as it does for the names above,
+  and leaves its page out of the prerendered pages and the sitemap.
+  The build could not write the file of such a page,
+  so its links led to no file.
+  Builds on Linux and macOS keep these pages.
+  `DOCYARD_FILE_NAMES=windows` in the environment of `docyard`
+  builds the same site on any platform, such as for a Windows host,
+  and `DOCYARD_FILE_NAMES=posix` the other way round;
+  `[env]` in `docyard.toml` cannot set it.
 - `sitemap.xml` spells `,`, `:`, `;`, `=`, and `@` in an address
   as `%2C`, `%3A`, `%3B`, `%3D`, and `%40`, as the site's links do.
 - A Pagefind search result (`search.backend = "pagefind"`) leads to the page's address,

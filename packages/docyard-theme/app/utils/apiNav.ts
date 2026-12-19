@@ -26,6 +26,12 @@ export interface ApiNavNode {
   page?: boolean;
   /** True when the title is a code symbol, which the sidebar sets as code. */
   code?: boolean;
+  /**
+   * True on a link to a place on a page (an item without a page of its own,
+   * see apiSlugLinkHref): the link is the current one only when the address's
+   * fragment is that place, not anywhere on the page.
+   */
+  exactHash?: boolean;
   children?: ApiNavNode[];
   [key: string]: unknown;
 }
@@ -95,6 +101,7 @@ export function nestApiTree(
         ? apiIndexHref(mount)
         : apiSlugLinkHref(mount, slug.split("/"));
     const node: ApiNavNode = { title: name, path, code: true };
+    if (path.includes("#")) node.exactHash = true;
     // A row deeper than its predecessor's children opens a group.
     const parent = stack[Math.min(depth, stack.length - 1)]!;
     (parent.children ??= []).push(node);
@@ -110,7 +117,11 @@ export function nestApiTree(
       ...node,
       page: false,
       children: [
-        { title: "Overview", path: node.path },
+        {
+          title: "Overview",
+          path: node.path,
+          ...(node.exactHash ? { exactHash: true } : {}),
+        },
         ...node.children.map(withOverview),
       ],
     };

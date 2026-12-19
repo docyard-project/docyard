@@ -334,6 +334,7 @@ func TestValidateRejects(t *testing.T) {
 		{"output is inside the workspace", "[site]\noutput = \".docyard/site\"", "site.output"},
 		{"content outside the project", "[site]\ncontent = \"../docs\"", "site.content"},
 		{"reserved env key", "[env]\nDOCYARD_RENDER_MODE = \"ssr\"", "DOCYARD_RENDER_MODE"},
+		{"reserved file names", "[env]\nDOCYARD_FILE_NAMES = \"windows\"", "env.DOCYARD_FILE_NAMES: set by the command line"},
 		{"reserved env key that unlists every page", "[env]\nDOCYARD_UNLISTED = \"1\"", "env.DOCYARD_UNLISTED: set by the command line"},
 		{"reserved env key that turns the sitemap on", "[env]\nDOCYARD_SITEMAP = \"1\"", "env.DOCYARD_SITEMAP: set by the command line"},
 		{"reserved env key that turns the Markdown pages on", "[env]\nDOCYARD_MARKDOWN_PAGES = \"1\"", "env.DOCYARD_MARKDOWN_PAGES: set by the command line"},

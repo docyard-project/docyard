@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { markdownPages } from "../../nitro/markdown/route";
 import { markdownSettings } from "../../nitro/markdown/settings";
 import { apiCatalog, type ApiManifest } from "./apiFile";
+import { prerenderRoute } from "./apiRoute";
 import {
-  announcedAddress,
   apiPageMarkdown,
   contentPathsOf,
   storedPageAt,
@@ -90,7 +90,8 @@ describe("pageMarkdownAddress", () => {
     // version's index and of an item named index.
     expect(address("/api/w/2.0/")).toBe("/api/w/2.0.md");
     expect(address("/api/pkg/index/")).toBe("/api/pkg/index.md");
-    expect(address("/api/pkg/a%2Eb")).toBe("/api/pkg/a%2Eb.md");
+    // No build has the page of an item that no route can reach.
+    expect(address("/api/pkg/a%2Eb")).toBeNull();
     // A versioned API's own path redirects to its latest version.
     expect(address("/api/w")).toBeNull();
   });
@@ -156,7 +157,7 @@ describe("pageMarkdownLinks", () => {
   });
 });
 
-describe("announcedAddress", () => {
+describe("prerenderRoute of a page's Markdown address", () => {
   // The request Nitro's prerenderer makes for addresses a page announces.
   // Nuxt's prerenderRoutes escapes each with encodeURIComponent and joins
   // them with ", " into x-nitro-prerender. Nitro splits the header at
@@ -164,7 +165,7 @@ describe("announcedAddress", () => {
   // decodeURI, and requests encodeURI of that.
   const requested = (...addresses: string[]) =>
     addresses
-      .map((address) => encodeURIComponent(announcedAddress(address)!))
+      .map((address) => encodeURIComponent(prerenderRoute(address)!))
       .join(", ")
       .split(",")
       .map((entry) => encodeURI(decodeURI(decodeURIComponent(entry.trim()))));
@@ -194,8 +195,8 @@ describe("announcedAddress", () => {
   });
 
   it("announces nothing for an address no request can carry", () => {
-    expect(announcedAddress("/api/pkg/%5BSymbol%2Eiterator%5D.md")).toBeNull();
-    expect(announcedAddress("/api/pkg/a%7Eb.md")).toBeNull();
+    expect(prerenderRoute("/api/pkg/%5BSymbol%2Eiterator%5D.md")).toBeNull();
+    expect(prerenderRoute("/api/pkg/a%7Eb.md")).toBeNull();
   });
 
   it("keeps a comma or a non-ASCII letter in one entry", () => {

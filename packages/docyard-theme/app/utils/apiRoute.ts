@@ -1,4 +1,5 @@
-import { addressSegment, anchorId, canonicalSlug, idSlug } from "./apiId";
+import { withoutBase } from "ufo";
+import { addressSegment, canonicalSlug, idSlug } from "./apiId";
 
 /** Where every generated API of the current site version lives. */
 export const API_PREFIX = "/api";
@@ -100,49 +101,110 @@ const SPELLED_IN_ROUTE = /%(?:24|26|2[bBcC]|3[aAbBdD]|40)/g;
 // The escapes no route can carry: "#" and "?" as characters end the path,
 // "/" separates its segments, "." splits a segment (a dotted form such as
 // `Widget.name`), and "~" starts a tag suffix (see canonicalSlug). The
-// prerenderer cannot request a page whose address holds one, nor can a
-// server reach it: the page reads the path as the server's router gives
-// it, with such an escape decoded (an address with "%2E" redirects to the
-// dotted form, split at the dot). No build has such a page.
+// prerenderer cannot request a page whose address holds one, so no build
+// writes the page; a server's router gives the page the path with such an
+// escape decoded, so the page redirects a request for it (apiRedirect).
 const NO_ROUTE = /%(?:23|2[eEfF]|3[fF]|7[eE])/;
+
+// The characters Windows forbids in a file name, as an address spells them:
+// `"`, "*", ":", "<", ">", "\\", and "|" ("/" and "?" are in NO_ROUTE).
+// The prerenderer cannot write the file of a page whose address holds one.
+const WINDOWS_FORBIDDEN = /%(?:22|2[aA]|3[aAcCeE]|5[cC]|7[cC])|\*/;
+
+/**
+ * The file names a build can write: any but "/" (`posix`), or none with a
+ * character Windows forbids (`windows`). The docyard command passes
+ * "windows" in DOCYARD_FILE_NAMES when it builds on Windows.
+ */
+export type FileNames = "posix" | "windows";
+
+// The app and the server bundle get DOCYARD_FILE_NAMES compiled in (see
+// nuxt.config.ts); code that runs in the build itself reads the variable.
+declare const __DOCYARD_FILE_NAMES__: string | undefined;
+const fileNamesSetting =
+  typeof __DOCYARD_FILE_NAMES__ !== "undefined"
+    ? __DOCYARD_FILE_NAMES__
+    : typeof process !== "undefined"
+      ? process.env.DOCYARD_FILE_NAMES
+      : undefined;
+
+/** The file names of the running build (see FileNames). */
+export const BUILD_FILE_NAMES: FileNames =
+  fileNamesSetting === "windows" ? "windows" : "posix";
+
+// Whether no build with `names` has the page of an item whose address
+// segment (or address) is `segment`.
+function withoutPage(segment: string, names: FileNames): boolean {
+  return (
+    NO_ROUTE.test(segment) ||
+    (names === "windows" && WINDOWS_FORBIDDEN.test(segment))
+  );
+}
 
 /**
  * The route the prerenderer is given for the page at `address`, so that it
  * requests the page and writes the file a static host serves at `address`:
- * each escape of SPELLED_IN_ROUTE as its character. Null when no route can
- * reach the page (NO_ROUTE).
+ * each escape of SPELLED_IN_ROUTE as its character. Null when the build has
+ * no such page (see hasApiPage).
  */
-export function prerenderRoute(address: string): string | null {
-  if (NO_ROUTE.test(address)) return null;
+export function prerenderRoute(
+  address: string,
+  names: FileNames = BUILD_FILE_NAMES,
+): string | null {
+  if (withoutPage(address, names)) return null;
   return address.replace(SPELLED_IN_ROUTE, (escape) =>
     String.fromCharCode(parseInt(escape.slice(1), 16)),
   );
 }
 
-/** Whether a build has the page at `address` (see NO_ROUTE). */
-export function hasApiPage(address: string): boolean {
-  return !NO_ROUTE.test(address);
+/**
+ * Whether a build has the page at `address`: not when it holds an escape no
+ * route can carry (NO_ROUTE), nor, in a build that writes Windows file
+ * names, a character Windows forbids in a file name.
+ */
+export function hasApiPage(
+  address: string,
+  names: FileNames = BUILD_FILE_NAMES,
+): boolean {
+  return !withoutPage(address, names);
+}
+
+/**
+ * The anchor on the page of an item's nearest ancestor with a page that
+ * shows the item whose id segments below that ancestor are `slug`: the
+ * item's card (`m-<segment>`, see anchorId) for a member of the page, and
+ * `m-<segment>/<segment>…` for an item further below, which the card of
+ * the member it is below carries (and the OpenAPI index's row of an
+ * operation, below its tag).
+ */
+export function cardAnchor(slug: readonly string[]): string {
+  return "m-" + slug.map((segment) => segment.replace(/%/g, "_")).join("/");
 }
 
 /**
  * The address a link to the item whose id segments below the API root are
- * `slug` leads to: the item's page, as apiSlugHref gives it. No build has a
- * page for an item whose name holds a character no route can carry, nor
- * for the items below it (see NO_ROUTE); a link to one leads to the card of
- * the first such item on its parent's page, the nearest page there is.
+ * `slug` leads to: the item's page, as apiSlugHref gives it. A build has no
+ * page for an item whose name holds a character it cannot route or write
+ * (see hasApiPage), nor for the items below it; a link to one leads to its
+ * place on the page of its nearest ancestor that has one (cardAnchor).
  */
 export function apiSlugLinkHref(
   mount: ApiMount,
   slug: readonly string[],
+  names: FileNames = BUILD_FILE_NAMES,
 ): string {
-  const at = slug.findIndex((segment) => NO_ROUTE.test(segment));
+  const at = slug.findIndex((segment) => withoutPage(segment, names));
   if (at < 0) return apiSlugHref(mount, slug);
-  return `${apiSlugHref(mount, slug.slice(0, at))}#${anchorId(slug[at]!)}`;
+  return `${apiSlugHref(mount, slug.slice(0, at))}#${cardAnchor(slug.slice(at))}`;
 }
 
 /** The address a link to the item `id` leads to (see apiSlugLinkHref). */
-export function apiLinkHref(mount: ApiMount, id: string): string {
-  return apiSlugLinkHref(mount, idSlug(id));
+export function apiLinkHref(
+  mount: ApiMount,
+  id: string,
+  names: FileNames = BUILD_FILE_NAMES,
+): string {
+  return apiSlugLinkHref(mount, idSlug(id), names);
 }
 
 /**
@@ -252,9 +314,30 @@ export function showsContentPage(
   return (route?.slug.length ?? 0) === 0 || !view;
 }
 
+/**
+ * The path the API page's middleware reads for the route `to`: on the
+ * server, the request's own spelling (`requestUrl`, without the base path
+ * `base`, which h3 removes there already), since the server's router gives
+ * `to.path` decoded and so cannot tell an escaped "." or "/" from a
+ * separator; elsewhere `to.path`, which keeps the escapes. The request names
+ * only the first route: a redirect's target comes back to the middleware
+ * with `redirectedFrom` set while the request stays the same, so the
+ * target's own path is read then, or the redirect would never end.
+ */
+export function middlewarePath(
+  to: { path: string; redirectedFrom?: unknown },
+  requestUrl: string | undefined,
+  base: string,
+): string {
+  if (!requestUrl || to.redirectedFrom) return to.path;
+  return withoutBase(requestUrl.replace(/[?#].*$/, ""), base);
+}
+
 /** A redirect of the API page: where to and with which status. */
 export interface ApiRedirect {
   path: string;
+  /** A fragment of the target ("#m-…"): the card of an item without a page. */
+  hash?: string;
   status: 301 | 302;
 }
 
@@ -263,7 +346,11 @@ export interface ApiRedirect {
  * render it. Another form of a page goes to its canonical path, permanently
  * (see parseApiRoute). A version the API does not have goes to the latest
  * version's index, temporarily, since that version can appear later. The
- * path is a router path, without the site's base path.
+ * address of an item no build has a page for (its name holds an escape no
+ * route can carry) goes where links to the item lead, permanently: the item's
+ * place on an ancestor's page (apiSlugLinkHref), with `hash`. The path is a
+ * router path, without the site's base path. `requestPath` is spelled as the
+ * request spells it, which tells an escaped "." from a separator.
  */
 export function apiRedirect(
   requestPath: string,
@@ -272,6 +359,12 @@ export function apiRedirect(
   const route = parseApiRoute(requestPath, catalog);
   if (!route) return null;
   const mount = route.mount;
+  // No build has the page of an item that no route can reach; its address
+  // leads where links to the item lead.
+  if (mount && route.slug.some((segment) => NO_ROUTE.test(segment))) {
+    const [path, hash] = apiSlugLinkHref(mount, route.slug).split("#");
+    return { path: path!, hash: `#${hash}`, status: 301 };
+  }
   const versions = mount?.version ? catalog.versions[mount.name] : undefined;
   if (
     mount &&

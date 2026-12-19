@@ -15,6 +15,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -23,6 +24,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { brokenLinks } from "../../../../demo/test/e2e/internal-links.mjs";
 
 const DOCYARD = process.env.DOCYARD_BIN || "docyard";
 const D1 =
@@ -54,12 +56,22 @@ const COLON = "/api/pets/default/ratio%3Apets";
 const RESERVED = "/api/pets/default/a%26b";
 
 // An API item whose name holds a ".", which no route can carry (a "." splits
-// a segment): the prerenderer cannot request its page, and a server's router
-// gives the page the name with the dot. No build has the page, so every
-// build links to the operation's card on its parent's page instead.
+// a segment): the prerenderer cannot request its page, so no build has the
+// page, and every build links to the operation's card on its parent's page
+// instead. A server sends a request for the page there.
 const NO_ROUTE_PARENT = "/api/pets/default";
 const NO_ROUTE_PAGE = `${NO_ROUTE_PARENT}/sum%2Epets`;
 const NO_ROUTE_CARD = `${NO_ROUTE_PARENT}#m-sum_2Epets`;
+// A tag whose name holds a ".": links to it lead to its heading on the API's
+// index, and links to its operation to the operation's row there.
+const DOTTED_TAG = "/api/pets#m-pets_2Ev1";
+const DOTTED_TAG_OPERATION = "/api/pets#m-pets_2Ev1/listV1";
+// Items named with a character Windows forbids in a file name: a build that
+// writes Windows file names has no page for them and links to their cards.
+const WINDOWS_CARDS = [
+  [COLON, `${NO_ROUTE_PARENT}#m-ratio_3Apets`],
+  [ESCAPED, `${NO_ROUTE_PARENT}#m-find_20pets_3Call_3E`],
+];
 
 // Pages named index, each next to another index page: an operation in the
 // default group, a tag at the top of an unversioned API, and a tag at the top
@@ -117,6 +129,22 @@ const CASES = {
       PARENTHESES,
       DOLLAR,
       COLON,
+      RESERVED,
+      ...INDEX_PAGES,
+    ],
+  },
+  // A build that writes only the file names Windows allows, as a build on
+  // Windows does; DOCYARD_FILE_NAMES chooses it on any platform.
+  "static-windows-names": {
+    toml: render("static", "node"),
+    env: { DOCYARD_FILE_NAMES: "windows" },
+    windowsNames: true,
+    socialImages: SOCIAL_IMAGES,
+    fromFile: [
+      "/direct",
+      "/hidden",
+      PARENTHESES,
+      DOLLAR,
       RESERVED,
       ...INDEX_PAGES,
     ],
@@ -262,7 +290,7 @@ function project(toml, manyPages = 0, below = "", unlistedHome = false) {
   const ok = '{ "200": { description: ok } }';
   put(
     "pets.yaml",
-    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/both:\n    get: { operationId: "a&b", summary: Both pets, responses: ${ok} }\n  /pets/ratio:\n    get: { operationId: "ratio:pets", summary: Ratio of pets, responses: ${ok} }\n  /pets/sum:\n    get: { operationId: "sum.pets", summary: Sum of pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n`,
+    `openapi: "3.0.0"\ninfo: { title: Pets, version: "1.0.0" }\ntags:\n  - { name: index, description: Pets by rank. }\n  - { name: pets.v1, description: Version one. }\npaths:\n  /pets:\n    get: { summary: List pets, responses: ${ok} }\n  /pets/all:\n    get: { operationId: "find pets<all>", summary: Find all pets, responses: ${ok} }\n  /pets/count:\n    get: { operationId: "count(pets)", summary: Count pets, responses: ${ok} }\n  /pets/total:\n    get: { operationId: "total$", summary: Total pets, responses: ${ok} }\n  /pets/index:\n    get: { operationId: index, summary: Index pets, responses: ${ok} }\n  /pets/both:\n    get: { operationId: "a&b", summary: Both pets, responses: ${ok} }\n  /pets/ratio:\n    get: { operationId: "ratio:pets", summary: Ratio of pets, responses: ${ok} }\n  /pets/sum:\n    get: { operationId: "sum.pets", summary: Sum of pets, responses: ${ok} }\n  /pets/top:\n    get: { tags: [index], operationId: top, summary: Top pets, responses: ${ok} }\n  /pets/v1:\n    get: { tags: [pets.v1], operationId: listV1, summary: List pets v1, responses: ${ok} }\n`,
   );
   // A versioned API takes its versions from the project's git tags.
   put(
@@ -438,12 +466,15 @@ async function check(
     rendered: renderedPages = [],
     unlistedHome = false,
     plainNotFound = false,
+    env = {},
+    windowsNames = false,
   },
   port,
 ) {
   const root = project(toml, manyPages, below, unlistedHome);
   const log = join(root, "build.log");
   const built = spawnSync(DOCYARD, ["build", "--root", root], {
+    env: { ...process.env, ...env },
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     timeout: 900_000,
@@ -539,15 +570,21 @@ async function check(
     // other. A build runs Nuxt more than once, and the line may print in
     // each run, so the log is searched for it.
     const buildLog = readFileSync(log, "utf8");
-    for (const { file, page } of PROJECT_FILES) {
+    for (const { file, page: named } of PROJECT_FILES) {
+      // A build that writes Windows file names has no page for a name with
+      // "<" or ":", so a file there is at no page's Markdown address.
+      const page =
+        windowsNames && WINDOWS_CARDS.some(([p]) => p === named)
+          ? undefined
+          : named;
       const line = `public file ${file} is at the Markdown address of the page${page ? ` ${page}` : ""}`;
       if (buildLog.includes(line) !== (page !== undefined)) {
         return `build log ${page ? "lacks" : "has"} "${line}", log: ${log}`;
       }
     }
     // A link to an API item that no route can reach leads to its card on
-    // its parent's page (which has the anchor), in the page's HTML and in
-    // its Markdown.
+    // its parent's page (which has the anchor) in the page's HTML, and to
+    // the Markdown of that page in its Markdown, which has no anchors.
     {
       const html = await fetchPage(base + NO_ROUTE_PARENT);
       if (
@@ -564,13 +601,80 @@ async function check(
       }
       const path = `${NO_ROUTE_PARENT}.md`;
       const md = await fetchPage(base + path);
-      const card = `${site}${NO_ROUTE_PARENT}.md#m-sum_2Epets`;
+      const own = `${site}${NO_ROUTE_PARENT}.md`;
       if (
         md.status !== 200 ||
-        !md.body.includes(`](${card})`) ||
-        md.body.includes(`${NO_ROUTE_PAGE}.md`)
+        !md.body.includes(`](${own})`) ||
+        md.body.includes(`${NO_ROUTE_PAGE}.md`) ||
+        md.body.includes("#m-")
       ) {
-        return failure(path, md, `expected a link to ${card}`);
+        return failure(path, md, `expected a link to ${own}`);
+      }
+      // A build that writes Windows file names links these items to cards.
+      for (const [page, card] of WINDOWS_CARDS) {
+        const linked = html.body.includes(
+          `href="${below}${windowsNames ? card : page}"`,
+        );
+        const other = html.body.includes(
+          `href="${below}${windowsNames ? page : card}"`,
+        );
+        const anchor = html.body.includes(`id="${card.split("#")[1]}"`);
+        if (!linked || other || !anchor) {
+          return failure(
+            NO_ROUTE_PARENT,
+            html,
+            `expected a link to ${below}${windowsNames ? card : page}, its card's anchor, and no link to ${windowsNames ? page : card}`,
+          );
+        }
+        if (windowsNames) {
+          const gone = await fetchPage(base + page);
+          if (gone.status !== 404) {
+            return failure(page, gone, "expected status 404: no file");
+          }
+        }
+      }
+    }
+    // A tag without a page: the API's index has a place for it and for its
+    // operation, where links to them lead.
+    {
+      const html = await fetchPage(`${base}/api/pets`);
+      const missing = [DOTTED_TAG, DOTTED_TAG_OPERATION].filter(
+        (target) => !html.body.includes(`id="${target.split("#")[1]}"`),
+      );
+      if (html.status !== 200 || missing.length) {
+        return failure(
+          "/api/pets",
+          html,
+          `expected the ids of ${missing.join(", ")}`,
+        );
+      }
+    }
+    // A server sends a request for the page of an item that no route can
+    // reach, and for its Markdown, where links to the item lead.
+    if (!/mode = "static"/.test(toml)) {
+      for (const [path, want] of [
+        [NO_ROUTE_PAGE, `${below}${NO_ROUTE_CARD}`],
+        [`${NO_ROUTE_PAGE}.md`, `${below}${NO_ROUTE_PARENT}.md`],
+      ]) {
+        const res = await fetchHeaders(base + path);
+        const location = res.headers.get("location") ?? "";
+        if (
+          res.status !== 301 ||
+          location.replace(/^https?:\/\/[^/]+/, "") !== want
+        ) {
+          return `GET ${path}: status ${res.status}, location ${location || "none"}, expected 301 to ${want}${res.error ? ` (${res.error})` : ""}`;
+        }
+      }
+    }
+    // Every link of a static build leads to a file and a place in it.
+    if (/mode = "static"/.test(toml)) {
+      const dist = join(root, "dist");
+      if (!existsSync(join(dist, "index.html"))) {
+        return `no static output at ${dist}`;
+      }
+      const { broken, checked } = brokenLinks(dist);
+      if (!checked || broken.length) {
+        return `links that lead to no file or place of the build (${broken.length} of ${checked}):\n${broken.slice(0, 20).join("\n")}`;
       }
     }
     // A page named index and the index next to it are two pages, each
@@ -604,7 +708,11 @@ async function check(
     if (sitemap.status !== 200) {
       return failure("/sitemap.xml", sitemap, "expected status 200");
     }
-    const missing = SITEMAP_LISTED.filter((path) => !unlisted.includes(path))
+    const wanted = windowsNames
+      ? SITEMAP_LISTED.filter((path) => path !== COLON)
+      : SITEMAP_LISTED;
+    const missing = wanted
+      .filter((path) => !unlisted.includes(path))
       .map((path) => `<loc>${site}${path}</loc>`)
       .filter((loc) => !sitemap.body.includes(loc));
     if (missing.length) {
@@ -634,6 +742,7 @@ async function check(
       "/llms.txt",
       "/llms-full.txt",
       NO_ROUTE_PAGE,
+      ...(windowsNames ? [COLON, ESCAPED] : []),
     ];
     const filesListed = notPages.filter((path) =>
       locs(path).some((loc) => sitemap.body.includes(loc)),

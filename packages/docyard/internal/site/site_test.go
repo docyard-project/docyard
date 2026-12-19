@@ -319,6 +319,33 @@ func TestEnvPassesThePageSettings(t *testing.T) {
 	}
 }
 
+func TestEnvPassesTheFileNamesOfThePlatform(t *testing.T) {
+	defer func(was string) { goos = was }(goos)
+	for _, c := range []struct{ goos, outer, want string }{
+		{"linux", "", "posix"},
+		{"darwin", "", "posix"},
+		{"windows", "", "windows"},
+		// The caller's choice wins on any platform.
+		{"linux", "windows", "windows"},
+		{"windows", "posix", "posix"},
+	} {
+		goos = c.goos
+		got := env(t, project(t, ""), nil, map[string]string{"DOCYARD_FILE_NAMES": c.outer})
+		if got["DOCYARD_FILE_NAMES"] != c.want {
+			t.Errorf("on %s with %q: DOCYARD_FILE_NAMES = %q, want %q", c.goos, c.outer, got["DOCYARD_FILE_NAMES"], c.want)
+		}
+	}
+	_, err := Env(project(t, ""), "ws", nil, func(k string) string {
+		if k == "DOCYARD_FILE_NAMES" {
+			return "dos"
+		}
+		return ""
+	})
+	if err == nil || !strings.Contains(err.Error(), `DOCYARD_FILE_NAMES: "dos" is neither "posix" nor "windows"`) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestEnvKeepsTheCallersNodeOptions(t *testing.T) {
 	got := env(t, project(t, ""), nil, map[string]string{"NODE_OPTIONS": "--max-old-space-size=100"})
 	if _, ok := got["NODE_OPTIONS"]; ok {

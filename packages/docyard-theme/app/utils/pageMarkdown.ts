@@ -7,7 +7,7 @@ import {
   pageFlag,
   type MarkdownSettings,
 } from "../../nitro/markdown/settings";
-import { prerenderRoute, type ApiCatalog } from "./apiRoute";
+import type { ApiCatalog } from "./apiRoute";
 
 // A content page the answer depends on, with its flatFrontmatter.
 export interface KnownPage {
@@ -49,17 +49,6 @@ export function pageMarkdownLinks(
     markdownHref: siteAddress(address, base, ""),
     alternateHref: siteAddress(address, base, origin),
   };
-}
-
-// The path a page passes to prerenderRoutes so that the prerenderer
-// requests `address`, or null when no path can reach it. Nuxt escapes the
-// path with encodeURIComponent, and Nitro decodes it with decodeURIComponent
-// and then with decodeURI, so a "%25" survives and a comma does not split
-// the header. Escapes such as "%24" and "%3A" go as "$" and ":", as
-// apiPageRoutes sends them (see prerenderRoute), since the crawler
-// ignores their escapes (PRERENDER_UNSAFE).
-export function announcedAddress(address: string): string | null {
-  return prerenderRoute(address);
 }
 
 // Whether a page shows its page actions: its own `page_actions`, else the

@@ -38,6 +38,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { brokenLinks } from "./internal-links.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const demoDir = join(__dirname, "..", "..");
@@ -121,77 +122,21 @@ if (named === 0 || unwritten.length > 0) {
 
 // ─── Internal links ───────────────────────────────────────────────────────────
 
-// Every link to the site in a page's HTML (an href) and in a page's Markdown
-// (a link destination or a reference definition) leads to a file of the
-// build, as a static host looks it up: each segment of the path decoded with
-// decodeURIComponent, then that file, `<path>.html`, or `<path>/index.html`.
-// A static host has no server to render a page the build did not write.
-function filesBelow(dir, ext) {
-  return readdirSync(dir).flatMap((entry) => {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) return filesBelow(full, ext);
-    return entry.endsWith(ext) ? [full] : [];
-  });
-}
-function siteLinks(file) {
-  const text = readFileSync(file, "utf8");
-  if (file.endsWith(".html")) {
-    return [...text.matchAll(/\shref="([^"]*)"/g)].map((m) =>
-      m[1].replace(/&amp;/g, "&"),
-    );
-  }
-  const links = [];
-  // Fenced code holds examples, not links.
-  const prose = text.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "");
-  for (const m of prose.matchAll(/\]\(\s*(<[^>]*>|[^)\s]*)/g)) {
-    links.push(m[1].replace(/^<(.*)>$/, "$1"));
-  }
-  for (const m of prose.matchAll(/^ {0,3}\[[^\]\n]+\]:[ \t]*(<[^>]*>|\S+)/gm)) {
-    links.push(m[1].replace(/^<(.*)>$/, "$1"));
-  }
-  return links;
-}
-function servedFile(href) {
-  const path = href.replace(/[?#].*$/, "");
-  let decoded;
-  try {
-    decoded = path.split("/").map(decodeURIComponent).join("/");
-  } catch {
-    return null;
-  }
-  const local = join(outputPublic, decoded);
-  const candidates = decoded.endsWith("/")
-    ? [join(local, "index.html")]
-    : [local, `${local}.html`, join(local, "index.html")];
-  return candidates.find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
-}
-const broken = [];
-let checked = 0;
-for (const file of [
-  ...filesBelow(outputPublic, ".html"),
-  ...filesBelow(outputPublic, ".md"),
-]) {
-  const rel = relative(outputPublic, file);
-  if (rel.startsWith("_nuxt/") || rel.startsWith("_nb/")) continue;
-  for (const href of siteLinks(file)) {
-    if (!href.startsWith("/") || href.startsWith("//")) continue;
-    checked++;
-    if (servedFile(href) === null) broken.push(`${rel}: ${href}`);
-  }
-}
+// Every link to the site in a page's HTML and Markdown leads to a file of
+// the build, and a fragment to a place in an HTML page (see internal-links.mjs).
+const { broken, checked } = brokenLinks(outputPublic);
 if (checked === 0 || broken.length > 0) {
-  const unique = [...new Set(broken)];
   throw new Error(
     checked === 0
       ? `no page links to the site`
-      : `links that lead to no file of the build (${unique.length}):\n` +
-          unique
+      : `links that lead to no file or place of the build (${broken.length}):\n` +
+          broken
             .slice(0, 50)
             .map((line) => `  ${line}`)
             .join("\n"),
   );
 }
-console.log(`internal links OK (${checked} links lead to files)`);
+console.log(`internal links OK (${checked} links lead to files and places)`);
 
 // ─── Collect filtered file list ───────────────────────────────────────────────
 

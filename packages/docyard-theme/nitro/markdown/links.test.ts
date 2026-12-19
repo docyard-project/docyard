@@ -18,6 +18,14 @@ describe("linkRewriter", () => {
     expect(link("/guide?tab=1#setup")).toBe("/guide.md#setup");
   });
 
+  // A card anchor is an id of the HTML page, which its Markdown lacks.
+  it("drops the fragment of an API card from a Markdown address", () => {
+    const link = linkRewriter({ base: "/", origin: "", hasMarkdown, isPage });
+    expect(link("/api/pkg/A#m-_5BSymbol_2Eiterator_5D")).toBe("/api/pkg/A.md");
+    expect(link("/api/pkg#m-pets_2Ev1/listV1")).toBe("/api/pkg.md");
+    expect(link("/private#m-x")).toBe("/private#m-x");
+  });
+
   it("keeps the HTML address of a page without Markdown", () => {
     const link = linkRewriter({ base: "/", origin: "", hasMarkdown, isPage });
     expect(link("/benchmarks")).toBe("/benchmarks");

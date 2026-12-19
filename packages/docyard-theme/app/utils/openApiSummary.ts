@@ -3,7 +3,8 @@ import type {
   DocyardHttpMethod,
   DocyardSecurityScheme,
 } from "../types/docyard-api";
-import { apiLinkHref, type ApiMount } from "./apiRoute";
+import { idSlug } from "./apiId";
+import { apiLinkHref, cardAnchor, type ApiMount } from "./apiRoute";
 
 /** One operation in the server-rendered summary. */
 export interface OpenApiOperationRow {
@@ -24,6 +25,11 @@ export interface OpenApiOperationRow {
   webhook: boolean;
   /** The operation's own page below the API. */
   href: string;
+  /**
+   * The row's id, on the listing under the operation's own tag (see
+   * cardAnchor): where links to an operation lead when its tag has no page.
+   */
+  anchor?: string;
 }
 
 /**
@@ -36,6 +42,11 @@ export interface OpenApiGroup {
   webhooks?: boolean;
   /** Block Markdown. */
   description?: string;
+  /**
+   * The heading's id, for a tag of the file (see cardAnchor): where links to
+   * the tag lead when it has no page.
+   */
+  anchor?: string;
   operations: OpenApiOperationRow[];
 }
 
@@ -92,7 +103,11 @@ export function buildOpenApiOverview(
   const tagged = new Map<string, OpenApiGroup>();
   for (const item of file.items) {
     if (item.kind === "module" && item.subkind === "tag") {
-      const group: OpenApiGroup = { name: item.name, operations: [] };
+      const group: OpenApiGroup = {
+        name: item.name,
+        anchor: cardAnchor(idSlug(item.id)),
+        operations: [],
+      };
       if (item.description) group.description = item.description;
       tagged.set(item.name, group);
     }
@@ -143,6 +158,13 @@ export function buildOpenApiOverview(
         webhook,
         href: apiLinkHref(mount, item.id),
       };
+      if (
+        !webhook &&
+        parentTag?.subkind === "tag" &&
+        group.name === parentTag.name
+      ) {
+        row.anchor = cardAnchor(idSlug(item.id));
+      }
       if (item.http.operationId) row.operationId = item.http.operationId;
       if (item.summary) row.summary = item.summary;
       group.operations.push(row);

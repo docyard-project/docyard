@@ -66,6 +66,17 @@ export function apiMarkdownRoute(
   return page?.mount ? page : null;
 }
 
+// Where the Markdown address of an API item without a page leads (see
+// apiRedirect): the Markdown of the page its links lead to, which lists it.
+// Null for any other path.
+export function apiMarkdownRedirect(
+  path: string,
+  catalog: ApiCatalog,
+): string | null {
+  const redirect = apiRedirect(withoutTrailingSlash(path), catalog);
+  return redirect?.hash ? markdownAddress(redirect.path) : null;
+}
+
 // A path without its trailing slashes ("/" stays as it is).
 function withoutTrailingSlash(path: string): string {
   return path.replace(/(.)\/+$/, "$1");

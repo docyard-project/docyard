@@ -29,7 +29,8 @@ const FILE_NAME = /[^/]\.[^/.]+$/;
 // file and gets siteAddress, query and fragment kept; any other path, and a
 // dotted one that isPage knows, is a page and gets its .md address when
 // hasMarkdown is true, its own address otherwise, the query dropped and the
-// fragment kept.
+// fragment kept. A .md address drops the fragment of an API card ("#m-…",
+// see cardAnchor), an id of the HTML page that its Markdown does not have.
 export function linkRewriter(options: LinkOptions): (href: string) => string {
   const { base, origin, hasMarkdown, isPage } = options;
   return (href) => {
@@ -42,8 +43,10 @@ export function linkRewriter(options: LinkOptions): (href: string) => string {
     if (FILE_NAME.test(path) && !isPage(pagePath)) {
       return siteAddress(href, base, origin);
     }
-    const address = hasMarkdown(pagePath) ? markdownAddress(pagePath) : path;
-    return siteAddress(address, base, origin) + fragment;
+    if (!hasMarkdown(pagePath))
+      return siteAddress(path, base, origin) + fragment;
+    const kept = fragment.startsWith("#m-") ? "" : fragment;
+    return siteAddress(markdownAddress(pagePath), base, origin) + kept;
   };
 }
 

@@ -114,18 +114,24 @@ export function flattenSidebarSections<T extends SidebarNavItem>(
 /**
  * Whether `item` is the page at `routePath` or contains it: the route equals
  * the item's path, sits below it (`/blog` contains `/blog/post`), or matches
- * any descendant. The root path "/" contains only itself.
+ * any descendant. The root path "/" contains only itself. An item whose path
+ * names a place on a page (an API item without a page of its own, such as
+ * `/api/pkg#m-a_2Eb`) is the route only at that place: `hash` is the
+ * route's fragment.
  */
 export function navItemContainsRoute(
   item: SidebarNavItem,
   routePath: string,
+  hash = "",
 ): boolean {
-  if (item.path) {
+  if (item.path?.includes("#")) {
+    if (item.path === routePath + hash) return true;
+  } else if (item.path) {
     if (item.path === routePath) return true;
     if (item.path !== "/" && routePath.startsWith(`${item.path}/`)) return true;
   }
   return (item.children ?? []).some((child) =>
-    navItemContainsRoute(child, routePath),
+    navItemContainsRoute(child, routePath, hash),
   );
 }
 
@@ -137,13 +143,14 @@ export function navItemContainsRoute(
 export function markOpenGroups<T extends SidebarNavItem>(
   items: T[],
   routePath: string,
+  hash = "",
 ): T[] {
   return items.map((item) => {
     if (!item.children?.length) return item;
     return {
       ...item,
-      defaultOpen: navItemContainsRoute(item, routePath),
-      children: markOpenGroups(item.children, routePath),
+      defaultOpen: navItemContainsRoute(item, routePath, hash),
+      children: markOpenGroups(item.children, routePath, hash),
     };
   });
 }
@@ -156,12 +163,15 @@ export function markOpenGroups<T extends SidebarNavItem>(
 export function openGroupSignature(
   items: SidebarNavItem[],
   routePath: string,
+  hash = "",
 ): string {
   const open: string[] = [];
   const walk = (nodes: SidebarNavItem[]) => {
     for (const node of nodes) {
       if (!node.children?.length) continue;
-      if (navItemContainsRoute(node, routePath)) open.push(node.path ?? "");
+      if (navItemContainsRoute(node, routePath, hash)) {
+        open.push(node.path ?? "");
+      }
       walk(node.children);
     }
   };
@@ -365,23 +375,32 @@ function normalizeRoutePath(path: string): string {
  * current route (trailing slashes ignored). The navigation component passes
  * `aria-*` keys of an item through to its link element. Groups are left
  * unmarked: an ancestor group of the active page is the
- * `li[data-slot="itemWithChildren"]` that contains the marked link.
+ * `li[data-slot="itemWithChildren"]` that contains the marked link. A leaf
+ * whose path names a place on a page is current only at that place (`hash`
+ * the route's fragment), and then it is the only current leaf.
  */
 export function markActiveLink<T extends SidebarNavItem>(
   items: T[],
   routePath: string,
+  hash = "",
 ): T[] {
   const current = normalizeRoutePath(routePath);
-  return items.map((item) => {
-    if (item.children?.length)
-      return {
-        ...item,
-        children: markActiveLink(item.children as T[], routePath),
-      };
-    if (item.path && normalizeRoutePath(item.path) === current)
-      return { ...item, "aria-current": "page" };
-    return item;
-  });
+  const place = hash ? current + hash : null;
+  const atPlace = (nodes: SidebarNavItem[]): boolean =>
+    nodes.some((node) =>
+      node.children?.length ? atPlace(node.children) : node.path === place,
+    );
+  const placed = place !== null && atPlace(items);
+  const mark = (nodes: T[]): T[] =>
+    nodes.map((item) => {
+      if (item.children?.length)
+        return { ...item, children: mark(item.children as T[]) };
+      const at = item.path?.includes("#")
+        ? item.path === place
+        : !placed && !!item.path && normalizeRoutePath(item.path) === current;
+      return at ? { ...item, "aria-current": "page" } : item;
+    });
+  return mark(items);
 }
 
 /**

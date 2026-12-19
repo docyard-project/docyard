@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter } from "vue";
 import type { MarkdownSettings } from "../../nitro/markdown/settings";
+import { prerenderRoute } from "../utils/apiRoute";
 import {
-  announcedAddress,
   pageMarkdownAddress,
   pageMarkdownLinks,
   showsPageActions,
@@ -56,7 +56,12 @@ export function usePageMarkdown(
   // The prerenderer requests every address a page announces (Nuxt appends
   // it to x-nitro-prerender, without the base path), so a static build
   // writes the page's Markdown too. Nothing is announced outside a prerender.
-  const announced = address.value ? announcedAddress(address.value) : null;
+  // Nuxt escapes the path with encodeURIComponent, and Nitro decodes it with
+  // decodeURIComponent and then with decodeURI, so a "%25" survives and a
+  // comma does not split the header. The path is spelled as the API page
+  // routes are (prerenderRoute), and an address no route can carry is not
+  // announced.
+  const announced = address.value ? prerenderRoute(address.value) : null;
   if (import.meta.prerender && announced && useRequestEvent()) {
     prerenderRoutes(announced);
   }
