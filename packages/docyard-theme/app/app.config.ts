@@ -177,6 +177,10 @@ export default defineAppConfig({
     colorMode: "auto" as "auto" | "light" | "dark",
     // The family this site belongs to, written by docyard from the family
     // root's docyard.toml: the sites it lists. Null: the site has no family.
+    // On a member (not a design preview), sitesJson is the root's
+    // /sites.json and refresh says what the browser replaces from it after
+    // the page has mounted: the bar links (bar) and the menu of sites (menu)
+    // (see plugins/family-refresh.client.ts).
     family: null as {
       sites: Array<{
         label: string;
@@ -184,6 +188,8 @@ export default defineAppConfig({
         description?: string;
         icon?: string;
       }>;
+      sitesJson?: string;
+      refresh?: { bar: boolean; menu: boolean };
     } | null,
   },
   seo: {

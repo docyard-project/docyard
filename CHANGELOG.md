@@ -267,6 +267,15 @@ and uses its section as the GitHub release notes.
   The bar's links stay on one line and scroll sideways when they do not fit,
   and the bar fades out at a side with more links past it;
   `--dy-network-fade` sets the width of the fade.
+  Once a member's page has loaded,
+  the browser fetches the root's `/sites.json` when it lies on the page's origin
+  and replaces the menu of sites and the bar's links with the file's,
+  so a site added to the root shows on the members without a member deploy.
+  The bar's mark, label, and address, a member's own `[family.bar]`,
+  and every other setting change only through the lock.
+  The browser stores the last file it read and shows it on the next page before fetching again;
+  a file it cannot fetch, or one of another version or shape, leaves the built menu and links.
+  A design preview fetches nothing.
   They link to each address as the root's `docyard.toml` writes it;
   only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,
   the case of the host, and a default port.
@@ -280,7 +289,7 @@ and uses its section as the GitHub release notes.
   and keeps the family's favicon in the served files when the member's identical file is removed.
 - A family root publishes files that describe the family.
   It writes `/sites.json`, which holds its bar and its list of sites with a `version` field,
-  for pages not built with Docyard.
+  for the members' pages and for pages not built with Docyard.
   With `site.url` and a sitemap it writes `sitemap_index.xml` at the top of the site, at any base path,
   naming the root's `sitemap.xml` first and then that of each member;
   a `[[family.sites]]` entry with `sitemap = false` leaves its member out,

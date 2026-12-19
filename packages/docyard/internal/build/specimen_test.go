@@ -303,6 +303,11 @@ func TestPreviewPublishesNothingOfAFamily(t *testing.T) {
 	}
 	root := *member
 	root.Member, root.BarInherited, root.MenuInherited = false, false, false
+	// Outside a preview the member's application names both keys this test
+	// looks for, so their absence below is the preview's doing.
+	if text := site.AppConfig(&config.Config{}, member, false); !strings.Contains(text, `"sitesJson": "https://example.org/sites.json"`) || !strings.Contains(text, `"refresh"`) {
+		t.Fatalf("a member outside a preview: app.config.ts names no sitesJson or refresh:\n%s", text)
+	}
 	for name, view := range map[string]*config.FamilyView{"the sample": nil, "a root": &root, "a member": member} {
 		p, dir := specimenApp(t, site.SampleSpecimen, Specimen{Check: true, URL: "https://example.org/themes/chart/specimen/", Family: view})
 		if p.Family == nil {

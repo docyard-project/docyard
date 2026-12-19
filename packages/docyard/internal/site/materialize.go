@@ -56,7 +56,7 @@ func Materialize(p *config.Project, dir string) (string, error) {
 	}
 
 	c := p.Config
-	if err := fsutil.WriteFile(filepath.Join(dir, "app", "app.config.ts"), strings.NewReader(AppConfig(c, p.Family))); err != nil {
+	if err := fsutil.WriteFile(filepath.Join(dir, "app", "app.config.ts"), strings.NewReader(AppConfig(c, p.Family, p.Preview))); err != nil {
 		return "", err
 	}
 	if err := appendSource(filepath.Join(dir, "app", "assets", "css", "site.css"), filepath.Join(p.Root, c.Site.Content)); err != nil {
