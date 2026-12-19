@@ -280,6 +280,11 @@ and uses its section as the GitHub release notes.
   with an error that names it.
   The build of a root at the root of its host warns
   when a `robots.txt` in `site.assets` has no `Sitemap:` line naming the family's sitemap index.
+  The build of a root with `site.url` and a sitemap writes `sitemap_index.xml` at the top of the site, at any base path.
+  It names the root's `sitemap.xml` first and then that of each member that publishes one,
+  and a `[[family.sites]]` entry with `sitemap = false` leaves its member out.
+  A root at the root of its host without a `robots.txt` in `site.assets`
+  gets one that names the index instead of `sitemap.xml`.
   A `site.url` with a query or a fragment is an error.
   `docyard design preview`, run inside a family, shows its bar and menu on the specimen:
   a root's own, without reading its lock,

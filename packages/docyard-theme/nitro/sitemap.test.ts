@@ -5,8 +5,10 @@ import {
   CONTENT_ROBOTS_ROUTES,
   pageEntries,
   pageRoutes,
+  familySitemaps,
   robotsTxt,
   servesOnRequest,
+  sitemapIndexXml,
   sitemapOptions,
   withAssetSpelling,
   withBaseFreeHome,
@@ -19,6 +21,65 @@ describe("robotsTxt", () => {
       "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap.xml\n";
     expect(robotsTxt("https://example.org")).toBe(expected);
     expect(robotsTxt("https://example.org/")).toBe(expected);
+  });
+
+  it("names the sitemap index of a family root", () => {
+    expect(robotsTxt("https://example.org", "/sitemap_index.xml")).toBe(
+      "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap_index.xml\n",
+    );
+  });
+});
+
+describe("sitemapIndexXml", () => {
+  it("lists each sitemap, escaped", () => {
+    expect(
+      sitemapIndexXml([
+        "https://example.org/sitemap.xml",
+        "https://example.org/a/sitemap.xml?x=1&y=2",
+      ]),
+    ).toBe(
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+        "  <sitemap><loc>https://example.org/sitemap.xml</loc></sitemap>\n" +
+        "  <sitemap><loc>https://example.org/a/sitemap.xml?x=1&amp;y=2</loc></sitemap>\n" +
+        "</sitemapindex>\n",
+    );
+  });
+
+  it("escapes the other characters XML reserves", () => {
+    expect(sitemapIndexXml([`https://example.org/<a>"b"'c'`])).toContain(
+      "<loc>https://example.org/&lt;a&gt;&quot;b&quot;&apos;c&apos;</loc>",
+    );
+  });
+});
+
+describe("familySitemaps", () => {
+  it("reads the list of the family's sitemaps", () => {
+    const list = [
+      "https://example.org/sitemap.xml",
+      "https://example.org/a/sitemap.xml",
+    ];
+    expect(
+      familySitemaps({ DOCYARD_SITEMAP_INDEX: JSON.stringify(list) }),
+    ).toEqual(list);
+  });
+
+  it("is empty without a list, or when the list is malformed", () => {
+    for (const value of [
+      undefined,
+      "",
+      "not json",
+      '{"a":1}',
+      "[1]",
+      '["a",1]',
+      "[]",
+    ]) {
+      expect(
+        familySitemaps({ DOCYARD_SITEMAP_INDEX: value }),
+        String(value),
+      ).toEqual([]);
+    }
+    expect(familySitemaps({})).toEqual([]);
   });
 });
 

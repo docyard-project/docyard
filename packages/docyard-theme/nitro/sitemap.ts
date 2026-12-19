@@ -100,10 +100,57 @@ export function sitemapOptions(env: Env): SitemapOptions {
 }
 
 // The robots.txt of a site at the root of its host: everything allowed, the
-// sitemap named.
-export function robotsTxt(origin: string): string {
-  const sitemap = new URL("/sitemap.xml", origin).href;
+// sitemap named. A family root names its sitemap index instead.
+export function robotsTxt(
+  origin: string,
+  sitemapPath = "/sitemap.xml",
+): string {
+  const sitemap = new URL(sitemapPath, origin).href;
   return `User-agent: *\nAllow: /\n\nSitemap: ${sitemap}\n`;
+}
+
+const XML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&apos;",
+};
+
+// The sitemap index of a family root: the sitemaps of the root and of its
+// members, which the root's command lists in DOCYARD_SITEMAP_INDEX.
+export function sitemapIndexXml(sitemaps: readonly string[]): string {
+  const entries = sitemaps.map(
+    (sitemap) =>
+      `  <sitemap><loc>${sitemap.replace(/[&<>"']/g, (c) => XML_ESCAPES[c] ?? c)}</loc></sitemap>\n`,
+  );
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    entries.join("") +
+    "</sitemapindex>\n"
+  );
+}
+
+// The sitemaps a family root's index names. The command sets the variable on
+// a root with a sitemap and an address; without it, or when it is not a list
+// of addresses, there is no index.
+export function familySitemaps(env: Env): string[] {
+  const raw = env.DOCYARD_SITEMAP_INDEX;
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every((item) => typeof item === "string" && item !== "")
+  ) {
+    return [];
+  }
+  return parsed as string[];
 }
 
 // The sitemap module writes every address without a trailing slash, while a
