@@ -133,11 +133,17 @@ func parsed(t *testing.T, s string) map[string]any {
 // stepsOf are the steps of the build job of a workflow.
 func stepsOf(t *testing.T, s string) []map[string]any {
 	t.Helper()
+	return jobSteps(t, s, "build")
+}
+
+// jobSteps are the steps of the named job of a workflow.
+func jobSteps(t *testing.T, s, job string) []map[string]any {
+	t.Helper()
 	jobs, _ := parsed(t, s)["jobs"].(map[string]any)
-	build, _ := jobs["build"].(map[string]any)
-	list, _ := build["steps"].([]any)
+	one, _ := jobs[job].(map[string]any)
+	list, _ := one["steps"].([]any)
 	if len(list) == 0 {
-		t.Fatalf("the build job has no steps:\n%s", s)
+		t.Fatalf("the %s job has no steps:\n%s", job, s)
 	}
 	var steps []map[string]any
 	for _, item := range list {
@@ -207,12 +213,6 @@ func TestWorkflowGivesGitATokenWhenOneExists(t *testing.T) {
 				toml += "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n"
 			}
 			s := workflowFor(configOf(t, toml), ci)
-			jobs, _ := parsed(t, s)["jobs"].(map[string]any)
-			build, _ := jobs["build"].(map[string]any)
-			env, _ := build["env"].(map[string]any)
-			if env["DOCYARD_GIT_TOKEN"] != "${{ secrets.DOCYARD_GIT_TOKEN }}" {
-				t.Errorf("the build job's env is %v", env)
-			}
 			steps := stepsOf(t, s)
 			give := stepIndex(steps, func(step map[string]any) bool {
 				return step["name"] == "Give Git read access to private sources"
@@ -220,12 +220,21 @@ func TestWorkflowGivesGitATokenWhenOneExists(t *testing.T) {
 			if give < 0 {
 				t.Fatalf("no credential step:\n%s", s)
 			}
-			if steps[give]["if"] != "env.DOCYARD_GIT_TOKEN != ''" {
-				t.Errorf("the credential step's condition is %v", steps[give]["if"])
+			// Only this step sees the token. Its env is not visible to its
+			// if:, so its script checks for the token itself.
+			env, _ := steps[give]["env"].(map[string]any)
+			if env["DOCYARD_GIT_TOKEN"] != "${{ secrets.DOCYARD_GIT_TOKEN }}" {
+				t.Errorf("the credential step's env is %v", env)
+			}
+			if cond, ok := steps[give]["if"]; ok {
+				t.Errorf("the credential step has the condition %v", cond)
 			}
 			run, _ := steps[give]["run"].(string)
-			if !strings.Contains(run, `git config --global url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/".insteadOf "https://github.com/"`) {
-				t.Errorf("the credential step runs %q", run)
+			want := "if [ -n \"$DOCYARD_GIT_TOKEN\" ]; then\n" +
+				`  git config --global url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/".insteadOf "https://github.com/"` + "\n" +
+				"fi\n"
+			if run != want {
+				t.Errorf("the credential step runs %q, want %q", run, want)
 			}
 			build1 := stepIndex(steps, runs("docyard build"))
 			if ci != "github-pages" {
@@ -271,10 +280,9 @@ func TestWorkflowOfAMemberIsTheSame(t *testing.T) {
 	if strings.Contains(one, "run docyard update docyard with a release and commit it") {
 		t.Errorf("the member is told to update its own version:\n%s", one)
 	}
-	for _, want := range []string{"in the root", "docyard update family"} {
-		if !strings.Contains(one, want) {
-			t.Errorf("the member's message lacks %q:\n%s", want, one)
-		}
+	want := `echo "::error::docyard.lock names no Docyard version; run docyard update docyard in the root with a release, push it, run docyard update family, and commit the lock"`
+	if !strings.Contains(one, want) {
+		t.Errorf("the member's workflow lacks %q:\n%s", want, one)
 	}
 	lines := func(s string) []string {
 		var out []string
@@ -289,4 +297,55 @@ func TestWorkflowOfAMemberIsTheSame(t *testing.T) {
 		t.Errorf("a member's workflow differs beyond the message:\n%s\n---\n%s", site, one)
 	}
 	parsed(t, one)
+}
+
+// No job hands the token to every step: third-party actions and package
+// install scripts would see it in their environment.
+func TestWorkflowKeepsTheTokenOutOfJobEnv(t *testing.T) {
+	cases := []struct{ name, toml, ci string }{
+		{"github pages", standalone, "github-pages"},
+		{"github pages elsewhere", standalone + "[deploy]\nprovider = \"github-pages\"\nrepository = \"o/r\"\nbranch = \"main\"\n", "github-pages"},
+		{"cloudflare pages", standalone + "[deploy]\nprovider = \"cloudflare-pages\"\nproject_name = \"p\"\n", "cloudflare-pages"},
+		{"member", member, "github-pages"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			noTokenInJobEnv(t, workflowFor(configOf(t, c.toml), c.ci))
+		})
+	}
+}
+
+// noTokenInJobEnv fails the test when the workflow or one of its jobs sets
+// DOCYARD_GIT_TOKEN in its env.
+func noTokenInJobEnv(t *testing.T, s string) {
+	t.Helper()
+	doc := parsed(t, s)
+	if env, _ := doc["env"].(map[string]any); env["DOCYARD_GIT_TOKEN"] != nil {
+		t.Errorf("the workflow's env holds the token:\n%s", s)
+	}
+	jobs, _ := doc["jobs"].(map[string]any)
+	for name, job := range jobs {
+		env, _ := job.(map[string]any)["env"].(map[string]any)
+		if env["DOCYARD_GIT_TOKEN"] != nil {
+			t.Errorf("the %s job's env holds the token:\n%s", name, s)
+		}
+	}
+}
+
+// A lock that is missing or not JSON fails the install step with an error
+// that names the file, before jq reads it.
+func TestWorkflowNamesAMissingOrBrokenLock(t *testing.T) {
+	s := workflowFor(configOf(t, standalone), "github-pages")
+	steps := stepsOf(t, s)
+	install := stepIndex(steps, runs(`bun add --global "docyard@$version"`))
+	if install < 0 {
+		t.Fatalf("no install step:\n%s", s)
+	}
+	run, _ := steps[install]["run"].(string)
+	missing := strings.Index(run, `if [ ! -f docyard.lock ]; then`+"\n"+`  echo "::error::docyard.lock is missing; run docyard lock and commit it"`)
+	broken := strings.Index(run, `if ! jq empty docyard.lock >/dev/null 2>&1; then`+"\n"+`  echo "::error::docyard.lock is not JSON; run docyard lock and commit it"`)
+	read := strings.Index(run, `jq -r '.docyard // empty' docyard.lock`)
+	if missing < 0 || broken < 0 || read < 0 || !(missing < broken && broken < read) {
+		t.Errorf("the install step does not check for the lock, then its JSON, then read it:\n%s", run)
+	}
 }

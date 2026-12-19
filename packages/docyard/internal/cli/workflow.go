@@ -43,8 +43,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      DOCYARD_GIT_TOKEN: ${{ secrets.DOCYARD_GIT_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 `)
@@ -84,6 +82,14 @@ jobs:
 	}
 	fmt.Fprintf(&b, `      - name: Install the Docyard version docyard.lock names
         run: |
+          if [ ! -f docyard.lock ]; then
+            echo "::error::docyard.lock is missing; run docyard lock and commit it"
+            exit 1
+          fi
+          if ! jq empty docyard.lock >/dev/null 2>&1; then
+            echo "::error::docyard.lock is not JSON; run docyard lock and commit it"
+            exit 1
+          fi
           version="$(jq -r '.docyard // empty' docyard.lock)"
           if [ -z "$version" ]; then
             echo "::error::docyard.lock names no Docyard version; %s"
@@ -94,9 +100,15 @@ jobs:
 	b.WriteString(`      # Private sources (the family root, a Git design, Git API sources) need
       # the secret DOCYARD_GIT_TOKEN: a fine-grained token with read access to
       # the contents of those repositories. Public sites need nothing.
+      # Only this step sees the secret, so other actions and install scripts
+      # do not; it does nothing when the secret is not set.
       - name: Give Git read access to private sources
-        if: env.DOCYARD_GIT_TOKEN != ''
-        run: git config --global url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/".insteadOf "https://github.com/"
+        env:
+          DOCYARD_GIT_TOKEN: ${{ secrets.DOCYARD_GIT_TOKEN }}
+        run: |
+          if [ -n "$DOCYARD_GIT_TOKEN" ]; then
+            git config --global url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/".insteadOf "https://github.com/"
+          fi
 `)
 
 	switch {

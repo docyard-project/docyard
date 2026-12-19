@@ -560,13 +560,17 @@ and uses its section as the GitHub release notes.
 - The workflow `docyard init --ci` writes installs the Docyard version
   that `docyard.lock` names, read with `jq` when the workflow runs,
   where it installed the version of the Docyard that wrote it.
-  A lock that names none fails the step and says what to run:
+  A missing lock, or one that is not JSON, fails the step with an error that names `docyard.lock`
+  and says to run `docyard lock`.
+  A lock that names no version fails the step and says what to run:
   `docyard update docyard` for a site,
   and for a member of a family, `docyard update docyard` in the root,
   then `docyard update family`.
-  The build job also passes the repository secret `DOCYARD_GIT_TOKEN` as an environment variable,
-  and when it is set, a step lets Git read private sources on GitHub with it
-  (the family root, a Git design, Git API sources).
+- The workflow `docyard init --ci` writes gives Git a read-only token
+  from the repository secret `DOCYARD_GIT_TOKEN` when the secret exists,
+  for a private family root, Git design, or Git API source on GitHub.
+  Only the step that configures Git receives the secret,
+  so other actions and install scripts in the job do not see it.
   A fine-grained token with read access to the contents of those repositories will do;
   a site whose sources are public needs no secret.
 
