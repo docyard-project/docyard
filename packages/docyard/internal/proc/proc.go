@@ -46,7 +46,9 @@ func Timeout() time.Duration {
 }
 
 // Cmd is a deadline-bound external command. Build one with Command, configure
-// its streams like any exec.Cmd through the embedded field, then Run it.
+// its streams like any exec.Cmd through the embedded field, then Run it (or
+// Output or CombinedOutput). The methods of exec.Cmd that would run the
+// program some other way cannot be called (see unsupervised).
 type Cmd struct {
 	*exec.Cmd
 
@@ -114,6 +116,41 @@ func (c *Cmd) Run(label string) error {
 	}
 	return nil
 }
+
+// CombinedOutput runs the command as Run does and returns what it wrote to
+// its standard output and standard error.
+func (c *Cmd) CombinedOutput(label string) ([]byte, error) {
+	if c.Stdout != nil || c.Stderr != nil {
+		c.Close()
+		return nil, errors.New(label + ": the standard output or error is already set")
+	}
+	var out bytes.Buffer
+	c.Stdout, c.Stderr = &out, &out
+	err := c.Run(label)
+	return out.Bytes(), err
+}
+
+// unsupervised is a type no other package can make a value of. The methods
+// of exec.Cmd that start or wait for the program, or connect a pipe to it,
+// would run it without Run's deadline and supervision; Cmd shadows each with
+// a method that takes an unsupervised, so a call to one does not compile.
+// Set Stdin, Stdout, or Stderr to an io.Pipe instead of asking for a pipe.
+type unsupervised struct{ notExported struct{} }
+
+// Start cannot be called; use Run.
+func (*Cmd) Start(unsupervised) {}
+
+// Wait cannot be called; use Run.
+func (*Cmd) Wait(unsupervised) {}
+
+// StdinPipe cannot be called; set Stdin, such as to an io.Pipe, and Run.
+func (*Cmd) StdinPipe(unsupervised) {}
+
+// StdoutPipe cannot be called; set Stdout, such as to an io.Pipe, and Run.
+func (*Cmd) StdoutPipe(unsupervised) {}
+
+// StderrPipe cannot be called; set Stderr, such as to an io.Pipe, and Run.
+func (*Cmd) StderrPipe(unsupervised) {}
 
 // Output runs the command as Run does and returns what it wrote to its
 // standard output.

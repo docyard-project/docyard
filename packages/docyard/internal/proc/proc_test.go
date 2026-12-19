@@ -2,10 +2,12 @@ package proc_test
 
 import (
 	"fmt"
+	"go/token"
 	"net"
 	"os"
 	"os/exec"
 	"os/signal"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -29,6 +31,10 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	case "print":
 		fmt.Print("printed")
+		os.Exit(0)
+	case "print-both":
+		fmt.Print("printed")
+		fmt.Fprint(os.Stderr, " and warned")
 		os.Exit(0)
 	case "hang":
 		// Far longer than any deadline under test: the point is that the
@@ -179,6 +185,38 @@ func TestOutput(t *testing.T) {
 	}
 	if _, err := helper("exit1").Output("probe"); err == nil || !strings.HasPrefix(err.Error(), "probe: ") {
 		t.Errorf("Output: got %v, want a labelled error", err)
+	}
+}
+
+func TestCombinedOutput(t *testing.T) {
+	out, err := helper("print-both").CombinedOutput("printer")
+	if err != nil || string(out) != "printed and warned" {
+		t.Errorf("CombinedOutput: got %q, %v; want \"printed and warned\"", out, err)
+	}
+	if _, err := helper("exit1").CombinedOutput("probe"); err == nil || !strings.HasPrefix(err.Error(), "probe: ") {
+		t.Errorf("CombinedOutput: got %v, want a labelled error", err)
+	}
+}
+
+// The methods of exec.Cmd that would run a program without Run's deadline
+// and supervision cannot be called on a proc.Cmd: each takes a value of a
+// type no other package can make. CombinedOutput takes a label, as Run does.
+func TestCmdHidesUnsupervisedMethods(t *testing.T) {
+	cmd := reflect.TypeOf(&proc.Cmd{})
+	for _, name := range []string{"Start", "Wait", "StdinPipe", "StdoutPipe", "StderrPipe"} {
+		m, ok := cmd.MethodByName(name)
+		if !ok {
+			t.Errorf("proc.Cmd has no method %s", name)
+			continue
+		}
+		// In(0) is the receiver.
+		if m.Type.NumIn() != 2 || m.Type.In(1).PkgPath() == "" || token.IsExported(m.Type.In(1).Name()) {
+			t.Errorf("%s %s can be called from another package", name, m.Type)
+		}
+	}
+	m, ok := cmd.MethodByName("CombinedOutput")
+	if !ok || m.Type.NumIn() != 2 || m.Type.In(1).Kind() != reflect.String {
+		t.Errorf("CombinedOutput takes no label")
 	}
 }
 
