@@ -372,6 +372,7 @@ func TestValidateRejects(t *testing.T) {
 		{"bad version filter", "[versions]\nfilter = \"(\"", "versions.filter"},
 		{"port out of range", "[dev]\nport = 70000", "dev.port"},
 		{"url without scheme", "[site]\nurl = \"example.com/docs\"", "site.url"},
+		{"url with user information", "[site]\nurl = \"https://me@example.org/docs/\"", "site.url: \"https://me@example.org/docs/\" holds user information; write the site's address without it"},
 		{"url with a query", "[site]\nurl = \"https://example.org/docs/?q=1\"", "site.url: \"https://example.org/docs/?q=1\" holds a query or a fragment"},
 		{"url with an empty query", "[site]\nurl = \"https://example.org/docs/?\"", "site.url: \"https://example.org/docs/?\" holds a query or a fragment"},
 		{"url with a fragment", "[site]\nurl = \"https://example.org/docs/#top\"", "site.url: \"https://example.org/docs/#top\" holds a query or a fragment"},
@@ -398,7 +399,7 @@ func TestValidateRejects(t *testing.T) {
 		{"root that does not parse", familySite + "[family]\nroot = \"git+\"", "family.root"},
 		{"switcher of a root without sites", familySite + "[family]\nswitcher = true\n[family.bar]\nmark = \"X\"", "family.switcher: the menu needs [[family.sites]]"},
 		{"switcher turned on by a member", familySite + familyMember + "switcher = true", "family.switcher: a member can only turn the inherited menu off (switcher = false)"},
-		{"member with an empty bar", familySite + familyMember + "[family.bar]\nsites = true", "family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links"},
+		{"member with an empty bar", familySite + familyMember + "[family.bar]\nlinks = []", "family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links"},
 		{"member with a bare bar table", familySite + familyMember + "[family.bar]\n", "family.bar: a member's bar replaces"},
 		{"member without site.url", "[family]\nroot = \"git+https://github.com/o/o.github.io\"", "site.url: a family site needs its address"},
 		{"root without site.url", "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"", "site.url: a family site needs its address"},
@@ -437,6 +438,17 @@ func TestValidateRejects(t *testing.T) {
 		{"site icon without the prefix", familySite + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://docs.khws.io/a/\"\nicon = \"lucide-braces\"", "family.sites[0].icon"},
 		{"bar link without a label", familySite + "[family.bar]\nlinks = [{ to = \"https://khws.io/\" }]", "family.bar.links[0].label: required"},
 		{"bar link without a target", familySite + "[family.bar]\nlinks = [{ label = \"Profile\" }]", "family.bar.links[0].to: required"},
+		// A member's browser refuses a sites.json whose bar breaks these
+		// rules, and a relative link would resolve below each member's path.
+		{"bar link that is relative", familySite + "[family.bar]\nlinks = [{ label = \"About\", to = \"/about/\" }]", "family.bar.links[0].to: \"/about/\" is not an absolute http or https address; write the full address, such as https://docs.khws.io/about/"},
+		{"bar link without a scheme", familySite + "[family.bar]\nlinks = [{ label = \"About\", to = \"//docs.khws.io/about/\" }]", "family.bar.links[0].to: \"//docs.khws.io/about/\" is not an absolute http or https address"},
+		{"bar link to a mail address", familySite + "[family.bar]\nlinks = [{ label = \"Mail\", to = \"mailto:a@khws.io\" }]", "family.bar.links[0].to: \"mailto:a@khws.io\" is not an absolute http or https address"},
+		{"bar link with a script scheme", familySite + "[family.bar]\nlinks = [{ label = \"X\", to = \"JavaScript:alert(1)\" }]", "family.bar.links[0].to: \"JavaScript:alert(1)\" runs script; write the full http or https address of a page"},
+		{"bar link with a data address", familySite + "[family.bar]\nlinks = [{ label = \"X\", to = \"data:text/html,x\" }]", "family.bar.links[0].to: \"data:text/html,x\" runs script"},
+		{"bar link twice", familySite + "[family.bar]\nlinks = [{ label = \"Home\", to = \"https://khws.io/\" }, { label = \"Docs\", to = \"https://khws.io/\" }]", "family.bar.links[1].to: \"https://khws.io/\" is the address of family.bar.links[0] too; give each link its own address"},
+		{"bar link to a member the bar lists", familySite + "[family.bar]\nsites = true\nlinks = [{ label = \"Laco\", to = \"https://docs.khws.io/laco/\" }]\n[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"", "family.bar.links[0].to: \"https://docs.khws.io/laco/\" is the address of family.sites[0], which family.bar.sites = true lists in the bar too; remove the link or set sites = false"},
+		{"member that lists the sites in its bar", familySite + familyMember + "[family.bar]\nmark = \"X\"\nsites = true", "family.bar.sites: the root (git+https://github.com/o/o.github.io) decides whether the bar lists the members; remove the key"},
+		{"member that sets the bar's sites to false", familySite + familyMember + "[family.bar]\nmark = \"X\"\nsites = false", "family.bar.sites: the root (git+https://github.com/o/o.github.io) decides"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -739,6 +751,17 @@ func TestFamilyIsRead(t *testing.T) {
 	}
 	if !f.Sites[0].PublishesLLMs() || f.Sites[1].PublishesLLMs() {
 		t.Errorf("llms flags: %+v", f.Sites)
+	}
+}
+
+// A bar link may name a member's address when the bar does not list the
+// members itself, and may point to any http or https address.
+func TestFamilyBarLinksThatABrowserAccepts(t *testing.T) {
+	_, err := load(t, "[site]\nurl = \"https://docs.khws.io\"\n"+
+		"[family.bar]\nlinks = [{ label = \"Laco\", to = \"https://docs.khws.io/laco/\" }, { label = \"Code\", to = \"http://github.com/khwstolle\" }]\n"+
+		"[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"\n")
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

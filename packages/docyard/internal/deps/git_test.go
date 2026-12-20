@@ -387,8 +387,8 @@ func TestLockedModeRefusesAShortCommit(t *testing.T) {
 	})
 	log := gittest.Failing(t)
 	_, err := Resolve(load(), gitOptions(path, Locked, t.TempDir()))
-	wantError(t, err, `site.design: docyard.lock gives design the commit "`+r.Head()[:12]+
-		`", which is not 40 hex digits; run docyard update design`)
+	wantError(t, err, `docyard.lock: design is out of date (commit "`+r.Head()[:12]+
+		`" is not 40 hex digits); run docyard lock`)
 	noCalls(t, log)
 }
 
@@ -584,9 +584,10 @@ func TestLockOnlyReadsNoTree(t *testing.T) {
 	_, err := Resolve(load(), o)
 	wantContains(t, err, "design is out of date")
 
-	o.Sources = map[string]string{"design": t.TempDir()}
+	dir := t.TempDir()
+	o.Sources = map[string]string{"design": dir}
 	_, err = Resolve(load(), o)
-	wantContains(t, err, "--source design=", "nothing to replace")
+	wantError(t, err, "--source design="+dir+": docyard deploy --no-build reads no source's tree, so there is nothing to replace")
 }
 
 // A git design's DESIGN.md, and the extra.css the theme reads beside it,
@@ -644,5 +645,35 @@ func TestAFetchOfACommitGoneUpstreamNamesTheUpdate(t *testing.T) {
 		!strings.HasSuffix(err.Error(), "; run docyard lock with network access, or pass --source design=<dir>, "+
 			"or, if the commit no longer exists upstream, run docyard update design") {
 		t.Errorf("got error %v, want the fetch's failure and every remedy", err)
+	}
+}
+
+// A lock whose url names another repository than src is out of date, as the
+// Nix module fetches the url: Locked and Offline modes refuse it, and
+// docyard lock writes the url of src again.
+func TestLockedModeRefusesAHandEditedURL(t *testing.T) {
+	r := designRepo(t)
+	load, path := designProject(t, r.Src()+"@design-v1#brand/DESIGN.md")
+	cache := t.TempDir()
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	f := readLock(t, path)
+	e := f.Sources["design"]
+	want := e.URL
+	e.URL = "https://example.invalid/other"
+	f.Sources["design"] = e
+	if err := lock.Write(path, f); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []Mode{Locked, Offline} {
+		_, err := Resolve(load(), gitOptions(path, mode, cache))
+		wantError(t, err, "docyard.lock: design is out of date (url changed from https://example.invalid/other to "+want+"); run docyard lock")
+	}
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readLock(t, path).Sources["design"]; got.URL != want || got.Commit != e.Commit {
+		t.Errorf("docyard lock left %+v, want url %s at %s", got, want, e.Commit)
 	}
 }

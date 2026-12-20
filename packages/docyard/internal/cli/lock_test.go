@@ -13,6 +13,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
 	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
+	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source"
 	"github.com/docyard-project/docyard/packages/docyard/internal/source/sourcetest"
 )
@@ -68,13 +69,15 @@ func TestLockWritesTheFile(t *testing.T) {
 	}
 }
 
-// docyard lock and docyard update write the file even when a build would be locked.
+// docyard lock and docyard update write the file even when CI would make a
+// build locked; they refuse an explicit --locked (see
+// TestCommandsRefuseLockFlagsTheyDoNotUse).
 func TestLockAndUpdateIgnoreLockedMode(t *testing.T) {
 	t.Setenv("CI", "true")
 	for _, command := range []string{"lock", "update"} {
 		t.Run(command, func(t *testing.T) {
 			root := checkedProject(t)
-			code, _, errOut := docyard(t, command, "--root", root, "--locked")
+			code, _, errOut := docyard(t, command, "--root", root)
 			if code != 0 {
 				t.Fatalf("exit %d: %s", code, errOut)
 			}
@@ -296,6 +299,30 @@ func TestInitWithCIWritesAMissingLock(t *testing.T) {
 	}
 	if !bytes.Equal(readFile(t, path), before) {
 		t.Fatal("init --ci changed an existing lock")
+	}
+}
+
+// extract all reads past a missing or out-of-date lock, but fails on one it
+// cannot read, as the Python and Rust packages do (run.ExtractAll).
+func TestExtractAllFailsOnALockItCannotRead(t *testing.T) {
+	for _, tt := range []struct{ name, body, want string }{
+		{"garbled", "{", "docyard.lock cannot be read: "},
+		{"newer", `{"lockVersion": 99, "sources": {}}`, "; upgrade Docyard to read it"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			put(t, root, "pets.yaml", spec)
+			put(t, root, "docyard.toml", "[[api]]\nlanguage = \"openapi\"\nname = \"pets\"\nsrc = \"pets.yaml\"\n")
+			put(t, root, "docyard.lock", tt.body)
+			code, _, errOut := docyard(t, "extract", "all", "--root", root, "--out", t.TempDir())
+			if code != 1 || !strings.Contains(errOut, tt.want) {
+				t.Fatalf("exit %d, want 1 and %q:\n%s", code, tt.want, errOut)
+			}
+			cfg := filepath.Join(root, "docyard.toml")
+			if _, err := run.ExtractAll(cfg); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("run.ExtractAll: %v, want %q like the command", err, tt.want)
+			}
+		})
 	}
 }
 
@@ -671,7 +698,11 @@ func TestCommandsRefuseLockFlagsTheyDoNotUse(t *testing.T) {
 	}{
 		{[]string{"preview", "--source", "design=" + dir}, "docyard preview does not take --source; build, check, deploy, design preview, dev, lock, site export, and update do"},
 		{[]string{"preview", "--lock", "x.lock"}, "docyard preview does not take --lock; build, check, deploy, design preview, dev, extract all, init, lock, site export, and update do"},
-		{[]string{"preview", "--locked"}, "docyard preview does not take --locked; build, check, deploy, dev, lock, site export, and update do"},
+		{[]string{"preview", "--locked"}, "docyard preview does not take --locked; build, check, deploy, dev, and site export do"},
+		// lock and update write the lock, so --locked would contradict them.
+		{[]string{"lock", "--locked"}, "docyard lock does not take --locked; build, check, deploy, dev, and site export do"},
+		{[]string{"update", "--locked"}, "docyard update does not take --locked; "},
+		{[]string{"update", "family", "--locked"}, "docyard update does not take --locked; "},
 		{[]string{"extract", "all", "--locked"}, "docyard extract all does not take --locked; "},
 		{[]string{"design", "preview", "--locked"}, "docyard design preview does not take --locked"},
 		{[]string{"extract", "python", "--lock", "x.lock"}, "docyard extract python does not take --lock"},

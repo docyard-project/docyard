@@ -644,16 +644,23 @@ func TestCurrentPins(t *testing.T) {
 		"api:c":  {Src: "git+https://x/c", Versions: []string{"v*.*.*"}},
 		"api:d":  {Src: "git+https://x/d", Versions: []string{"v*.*.*"}},
 		"design": {Src: "git+https://x/design#DESIGN.md"},
+		// A commit edited by hand to a branch pins nothing.
+		"api:e": {Src: "git+https://x/e@v1", URL: "https://x/e", Commit: "main"},
+		"api:f": {Src: "git+https://x/f@v1", URL: "https://x/f", Commit: strings.Repeat("f", 40)},
+		"api:g": {Src: "git+https://x/g", Versions: []string{"v*"}, Selected: []lock.Selected{{Commit: "v1.0.0"}}},
 	}
 	apis := []config.API{
 		{Language: "python", Src: "pypi:a@1.0"},
 		{Language: "python", Src: "pypi:b@2.0"},
 		{Language: "openapi", Name: "c", Src: "git+https://x/c", Versions: []string{"v*.*"}},
 		{Language: "openapi", Name: "d", Src: "git+https://x/d", Versions: []string{"v*.*.*"}},
+		{Language: "openapi", Name: "e", Src: "git+https://x/e@v1"},
+		{Language: "openapi", Name: "f", Src: "git+https://x/f@v1"},
+		{Language: "openapi", Name: "g", Src: "git+https://x/g", Versions: []string{"v*"}},
 		petsAPI("local"),
 	}
 	got := CurrentPins(f, apis)
-	want := map[string]lock.Entry{"api:a": f.Sources["api:a"], "api:d": f.Sources["api:d"]}
+	want := map[string]lock.Entry{"api:a": f.Sources["api:a"], "api:d": f.Sources["api:d"], "api:f": f.Sources["api:f"]}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

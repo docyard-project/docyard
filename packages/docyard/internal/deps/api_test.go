@@ -241,3 +241,26 @@ func TestWriteModeRepinsAShortAPICommit(t *testing.T) {
 		})
 	}
 }
+
+// Locked mode refuses a git API entry whose commit is not 40 hex digits,
+// such as a branch name written by hand, which the fetch would resolve to
+// whatever the branch holds at build time.
+func TestLockedModeRefusesAShortAPICommit(t *testing.T) {
+	lib := libRepo(t)
+	load, path := apiProject(t, "[site]\n\n[[api]]\nlanguage = \"openapi\"\nname = \"lib\"\nsrc = \""+lib.Src()+"@v1#lib.yaml\"\n")
+	cache := t.TempDir()
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	f := readLock(t, path)
+	e := f.Sources["api:lib"]
+	e.Commit = "main"
+	f.Sources["api:lib"] = e
+	if err := lock.Write(path, f); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []Mode{Locked, Offline} {
+		_, err := Resolve(load(), gitOptions(path, mode, cache))
+		wantError(t, err, `docyard.lock: api:lib is out of date (commit "main" is not 40 hex digits); run docyard lock`)
+	}
+}

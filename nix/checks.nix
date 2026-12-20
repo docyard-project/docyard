@@ -44,7 +44,12 @@
   projectOf = cfg:
     import ./project.nix {
       inherit lib pkgs;
-      cfg = {sources = {};} // cfg;
+      cfg =
+        {
+          sources = {};
+          settings = null;
+        }
+        // cfg;
       toml = pkgs.formats.toml {};
     };
 
@@ -186,41 +191,62 @@ in {
 
   # A lock whose entry names another source than the configuration does is
   # not fetched, so a source that is gone cannot stop the evaluation; the
-  # command reports the entry as out of date instead.
+  # command reports the entry as out of date instead. So is an entry whose
+  # url, edited by hand, is not the repository its src names.
   lock-stale = let
+    member = {
+      title = "Moved root";
+      url = "https://example.org/member";
+    };
     stale = {
-      family = projectOf {
-        root = lockOf ./fixture-member;
-        settings = {
-          site = {
-            title = "Moved root";
-            url = "https://example.org/member";
+      family = {
+        role = "family";
+        reason = "src changed";
+        project = projectOf {
+          root = lockOf ./fixture-member;
+          settings = {
+            site = member;
+            family.root = "git+https://example.invalid/moved-root";
           };
-          family.root = "git+https://example.invalid/moved-root";
         };
       };
-      design = projectOf {
-        root = lockOf ./fixture-design;
-        settings.site = {
-          title = "Moved design";
-          design = "git+https://example.invalid/moved-brand#brand/DESIGN.md";
+      design = {
+        role = "design";
+        reason = "src changed";
+        project = projectOf {
+          root = lockOf ./fixture-design;
+          settings.site = {
+            title = "Moved design";
+            design = "git+https://example.invalid/moved-brand#brand/DESIGN.md";
+          };
+        };
+      };
+      family-url = {
+        role = "family";
+        reason = "url changed from https://example.invalid/elsewhere to https://example.invalid/fixture-root";
+        project = projectOf {
+          root = lockOf ./fixture-locks/other-url;
+          settings = {
+            site = member;
+            family.root = "git+https://example.invalid/fixture-root";
+          };
         };
       };
     };
-    fetched = lib.filterAttrs (_: project: project.sourceFlags != "") stale;
+    fetched = lib.filterAttrs (_: case: case.project.sourceFlags != "") stale;
   in
     lib.throwIf (fetched != {})
     "docyard: a stale lock entry is fetched for ${toString (lib.attrNames fetched)}"
     (pkgs.runCommand "docyard-lock-stale" {nativeBuildInputs = [inputs.self.packages.${system}.docyard];} ''
       export HOME=$TMPDIR
-      ${lib.concatStrings (lib.mapAttrsToList (role: project: ''
-          if docyard site export "$TMPDIR/${role}" --config ${project.configFile} --lock ${project.lockStore} \
-            ${project.sourceFlags} --root ${project.siteSource} 2> "$TMPDIR/${role}.err"; then
-            echo "site export accepted a stale ${role} entry"
+      ${lib.concatStrings (lib.mapAttrsToList (name: case: ''
+          if docyard site export "$TMPDIR/${name}" --config ${case.project.configFile} --lock ${case.project.lockStore} \
+            ${case.project.sourceFlags} --root ${case.project.siteSource} 2> "$TMPDIR/${name}.err"; then
+            echo "site export accepted a stale ${name} entry"
             exit 1
           fi
-          cat "$TMPDIR/${role}.err"
-          grep -q 'docyard.lock: ${role} is out of date (src changed' "$TMPDIR/${role}.err"
+          cat "$TMPDIR/${name}.err"
+          grep -qF 'docyard.lock: ${case.role} is out of date (${case.reason}' "$TMPDIR/${name}.err"
         '')
         stale)}
       touch $out
@@ -260,8 +286,17 @@ in {
     settings.site.title = "From Nix settings";
   };
 
-  site-refusals =
+  # Each refused configuration is refused, and a refusal of the lock's
+  # Docyard version tells a member to move the version in its root.
+  site-refusals = let
+    siteFix = (projectOf {root = ./fixture;}).versionFix "with that release";
+    memberFix = (projectOf {root = ./fixture-member;}).versionFix "with that release";
+  in
     lib.throwIf (accepted != [])
     "docyard: the module accepted configurations it must refuse: ${toString accepted}"
-    (pkgs.runCommand "docyard-refusals" {} "touch $out");
+    (lib.throwIf (siteFix != "run docyard update docyard with that release")
+      "docyard: the version refusal of a site says: ${siteFix}"
+      (lib.throwIf (memberFix != "run docyard update docyard with that release in the family root, push it, and run docyard update family")
+        "docyard: the version refusal of a member says: ${memberFix}"
+        (pkgs.runCommand "docyard-refusals" {} "touch $out")));
 }

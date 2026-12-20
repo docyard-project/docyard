@@ -52,7 +52,9 @@
           (family, design), as `--source` does; for trying a member against
           a working copy of its root. Each is a path, such as ./root, or a
           flake input; a string is refused, since Nix does not copy it into
-          the store.
+          the store. Only `packages.docs` reads it: the docs-dev, docs-check,
+          and docs-deploy apps run in the checkout with the locked sources,
+          and take `--source` on their command line instead.
         '';
       };
 

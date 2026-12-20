@@ -187,8 +187,10 @@ jobs:
           if [ -n "$DOCYARD_GIT_TOKEN" ]; then
             git config --global --remove-section url."https://x-access-token:${DOCYARD_GIT_TOKEN}@github.com/"
           fi
-      # The checkout keeps no credential, so the install and the build cannot
-      # write to the repository; only the push gets the token.
+      # The checkout keeps no credential, and no step that installs, updates,
+      # or builds has the token in its environment; this step and the next
+      # one do. The job's permission to write still applies to every step,
+      # and the setup actions take the token as a default input.
       - name: Commit docyard.lock to the branch docyard-update
         if: %[1]s
         env:

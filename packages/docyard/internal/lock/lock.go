@@ -192,6 +192,11 @@ func Write(path string, f *File) error {
 type Want struct {
 	Src      string
 	Versions []string
+	// URL is the repository src names, for a Git source whose entry
+	// records it (one without versions); the entry's url must equal it.
+	URL string
+	// Git marks a Git source, whose entry's commits must be 40 hex digits.
+	Git bool
 }
 
 // NoLongerUsed is the Reason of a Problem whose entry the project does not want.
@@ -204,7 +209,9 @@ type Problem struct {
 
 // Problems compares the lock with what the project wants and lists every
 // difference in key order. The reasons are "missing",
-// "src changed from <old> to <new>", "versions changed", and "no longer used".
+// "src changed from <old> to <new>", "versions changed", "no longer used",
+// and, for a Git source, "url changed from <old> to <new>" and
+// "commit <commit> is not 40 hex digits", which only a hand edit writes.
 func (f *File) Problems(want map[string]Want) []Problem {
 	keys := make([]string, 0, len(want)+len(f.Sources))
 	for k := range want {
@@ -230,9 +237,36 @@ func (f *File) Problems(want map[string]Want) []Problem {
 			out = append(out, Problem{k, "src changed from " + e.Src + " to " + w.Src})
 		case !slices.Equal(e.Versions, w.Versions):
 			out = append(out, Problem{k, "versions changed"})
+		case w.URL != "" && e.URL != w.URL:
+			out = append(out, Problem{k, "url changed from " + e.URL + " to " + w.URL})
+		case w.Git:
+			if c, ok := shortCommit(e, w.Versions != nil); ok {
+				out = append(out, Problem{k, fmt.Sprintf("commit %q is not 40 hex digits", c)})
+			}
 		}
 	}
 	return out
+}
+
+// fullCommit is a commit as a lock records it.
+var fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// IsCommit reports whether c is a commit as a lock records it: 40 hex
+// digits, never a branch, a tag, or an abbreviation.
+func IsCommit(c string) bool { return fullCommit.MatchString(c) }
+
+// shortCommit gives the first commit of a Git entry that is not 40 hex
+// digits: the entry's own, or for a versions list each selected version's.
+func shortCommit(e Entry, versioned bool) (string, bool) {
+	if !versioned {
+		return e.Commit, !IsCommit(e.Commit)
+	}
+	for _, sel := range e.Selected {
+		if !IsCommit(sel.Commit) {
+			return sel.Commit, true
+		}
+	}
+	return "", false
 }
 
 var releasePattern = regexp.MustCompile(`^\d+\.\d+\.\d+$`)

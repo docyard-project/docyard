@@ -462,11 +462,11 @@ func TestPeekModeReadsTheLock(t *testing.T) {
 	}
 }
 
-func TestPeekModeNeverFailsOnTheLock(t *testing.T) {
+// Peek mode reads past a missing lock or one that names another version,
+// as extract all needs no lock to extract.
+func TestPeekModeNeverFailsOnAReadableLock(t *testing.T) {
 	for name, content := range map[string]string{
 		"missing":       "",
-		"broken":        `{"lockVersion": 1,`,
-		"newer format":  `{"lockVersion": 2, "sources": {}}`,
 		"no version":    `{"lockVersion": 1, "sources": {}}`,
 		"other version": `{"docyard": "9.0.0", "lockVersion": 1, "sources": {}}`,
 	} {
@@ -496,22 +496,30 @@ func TestPeekModeNeverFailsOnTheLock(t *testing.T) {
 	}
 }
 
-func TestPeekModeWarnsAboutAnUnreadableLock(t *testing.T) {
-	p, path := project(t)
-	if err := os.WriteFile(path, []byte(`{"lockVersion": 2, "sources": {}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	o, log := options(path, Peek, "1.1.0")
-	res, err := Resolve(p, o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Lock != nil {
-		t.Errorf("Lock is %+v, want nil", res.Lock)
-	}
-	if got := log.String(); !strings.HasPrefix(got, "docyard: warning: ") || !strings.Contains(got, "lockVersion 2") ||
-		strings.Count(got, "\n") != 1 {
-		t.Fatalf("log %q", got)
+// Peek mode fails on a lock that exists but cannot be read, as run.ExtractAll
+// does for the Python and Rust packages, and leaves it as it is.
+func TestPeekModeFailsOnAnUnreadableLock(t *testing.T) {
+	for name, tt := range map[string]struct{ content, want string }{
+		"broken":       {`{"lockVersion": 1,`, "docyard.lock cannot be read: "},
+		"newer format": {`{"lockVersion": 2, "sources": {}}`, "lockVersion 2"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, path := project(t)
+			if err := os.WriteFile(path, []byte(tt.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			o, log := options(path, Peek, "1.1.0")
+			_, err := Resolve(p, o)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err %v, want %q", err, tt.want)
+			}
+			if got := string(read(t, path)); got != tt.content {
+				t.Fatalf("the lock was written: %q", got)
+			}
+			if log.Len() != 0 {
+				t.Errorf("log %q, want nothing besides the error", log)
+			}
+		})
 	}
 }
 

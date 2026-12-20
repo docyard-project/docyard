@@ -11,8 +11,9 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/version"
 )
 
-// docyard lock and docyard update write the lock whatever --locked and CI say:
-// they are how a locked build gets a current lock.
+// docyard lock and docyard update write the lock also when CI is set: they
+// are how a locked build gets a current lock. They refuse --locked, which
+// says never to write it.
 
 func newLockCmd(opts *options) *cobra.Command {
 	return &cobra.Command{

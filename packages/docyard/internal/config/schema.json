@@ -538,7 +538,7 @@
             },
             "links": {
               "type": "array",
-              "description": "Links shown after the name, which links to the root. They may point anywhere.",
+              "description": "Links shown after the name, which links to the root. Each to is a full http or https address on any origin, such as https://example.org/about/, since members show the bar below their own paths; no two links, and with sites = true no link and member, share an address.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
@@ -551,7 +551,7 @@
             "sites": {
               "type": "boolean",
               "default": false,
-              "description": "List the family's members after the links."
+              "description": "List the family's members after the links. A root key: a member cannot set it."
             }
           }
         },

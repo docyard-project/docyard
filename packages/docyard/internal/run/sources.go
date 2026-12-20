@@ -413,10 +413,25 @@ func CurrentPins(f *lock.File, apis []config.API) map[string]lock.Entry {
 	return pins
 }
 
-// pinMatches reports whether e pins the remote api as written.
+// pinMatches reports whether e pins the remote api as written. A git entry
+// pins only with full commits: a branch written in by hand would move.
 func pinMatches(api config.API, e lock.Entry) bool {
 	spec, err := source.Parse(api.Src)
-	return err == nil && spec.Remote() && e.Src == api.Src && slices.Equal(e.Versions, api.Versions)
+	if err != nil || !spec.Remote() || e.Src != api.Src || !slices.Equal(e.Versions, api.Versions) {
+		return false
+	}
+	if spec.Kind != source.KindGit {
+		return true
+	}
+	if api.Versions == nil {
+		return lock.IsCommit(e.Commit)
+	}
+	for _, sel := range e.Selected {
+		if !lock.IsCommit(sel.Commit) {
+			return false
+		}
+	}
+	return true
 }
 
 // latestSlug is the version a reader sees first: the newest release that is

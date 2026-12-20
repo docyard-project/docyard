@@ -278,7 +278,10 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 		if err := refuseSources(o); err != nil {
 			return nil, err
 		}
-		res := peek(newTarget(p, o), want)
+		res, err := peek(newTarget(p, o), want)
+		if err != nil {
+			return nil, err
+		}
 		res.APIPins = run.CurrentPins(res.Lock, p.Config.APIs)
 		return res, nil
 	}
@@ -286,10 +289,15 @@ func resolve(p *config.Project, o Options, want map[string]lock.Want) (*Result, 
 }
 
 // refuseSources fails on a --source directory, for a call that reads no tree.
+// With LockOnly, that is because of deploy's --no-build, which the error names.
 func refuseSources(o Options) error {
+	reader := "this command"
+	if o.LockOnly {
+		reader = "docyard deploy --no-build"
+	}
 	for _, role := range gitRoles {
 		if dir, ok := o.Sources[role]; ok {
-			return fmt.Errorf("--source %s=%s: this command reads no source's tree, so there is nothing to replace", role, dir)
+			return fmt.Errorf("--source %s=%s: %s reads no source's tree, so there is nothing to replace", role, dir, reader)
 		}
 	}
 	return nil
@@ -343,12 +351,14 @@ func markerProblem(f *lock.File, member bool) string {
 	return ""
 }
 
-// peek reads the lock without writing it or failing on it,
-// and warns about each remote API the lock does not pin.
-func peek(r target, want map[string]lock.Want) *Result {
+// peek reads the lock without writing it, and warns about each remote API
+// the lock does not pin. A missing or out-of-date lock is no error; one that
+// exists but cannot be read is, as in run.ExtractAll, which the Python and
+// Rust packages call.
+func peek(r target, want map[string]lock.Want) (*Result, error) {
 	f, err := r.read()
 	if err != nil {
-		r.warn("%v; reading no pins from it", err)
+		return nil, r.unreadable(err)
 	}
 	pins := f
 	if pins == nil {
@@ -359,7 +369,7 @@ func peek(r target, want map[string]lock.Want) *Result {
 			r.warn("%s does not pin %s; extracting from the source as written", r.name, pr.Key)
 		}
 	}
-	return &Result{Lock: f}
+	return &Result{Lock: f}, nil
 }
 
 // lockFile reads the lock, or starts a new one, and completes it.

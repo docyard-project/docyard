@@ -131,7 +131,24 @@
     family = settings.family.root or "";
     design = design;
   };
-  current = name: (lock.sources.${name}.src or "") == configured.${name};
+  # Whether an entry's url is the repository its src names, as the command
+  # reads src: git+<url>, then @<revision> and #<dir> when given, with no
+  # "@" or "#" in the url's path. A url edited by hand is not fetched, and
+  # the command reports the entry as out of date.
+  urlOfSrc = e: let
+    url = e.url or "";
+    src = e.src or "";
+    rest = lib.removePrefix "git+${url}" src;
+  in
+    url
+    != ""
+    && lib.hasPrefix "git+${url}" src
+    && (rest == "" || lib.hasPrefix "@" rest || lib.hasPrefix "#" rest)
+    && builtins.match "[^:/]+://[^/]*(/[^@#]*)?" url != null;
+  current = name: let
+    e = lock.sources.${name} or {};
+  in
+    (e.src or "") == configured.${name} && urlOfSrc e;
   # A directory from docyard.sources, as a store path the build can read.
   # A plain string has none, so the sandbox would not see the directory.
   sourceDir = name: dir: let
@@ -171,8 +188,15 @@
     path = lockFile;
     name = "docyard.lock";
   };
+  # How to move the Docyard version of the lock. A member's lock copies its
+  # root's, so the version moves in the root first.
+  member = (settings.family.root or "") != "";
+  versionFix = release:
+    if member
+    then "run docyard update docyard ${release} in the family root, push it, and run docyard update family"
+    else "run docyard update docyard ${release}";
   lockedDocyard =
-    lock.docyard or (throw "docyard: docyard.lock names no Docyard version; run docyard update docyard with a release");
+    lock.docyard or (throw "docyard: docyard.lock names no Docyard version; ${versionFix "with a release"}");
   # nix/package.nix sets the version to "<release>-<revision>".
   packageVersion =
     cfg.package.version or (throw "docyard: docyard.package has no version, so docyard.lock cannot be checked against it; use the docyard package of the Docyard flake, or a package that sets version");
@@ -181,7 +205,7 @@
   # Settings a pure build cannot honor. Each is refused rather than dropped.
   hermetic =
     lib.throwIfNot (packageVersion == lockedDocyard || lib.hasPrefix "${lockedDocyard}-" packageVersion)
-    "docyard: docyard.lock names Docyard ${lockedDocyard}, and docyard.package is ${packageRelease}; run docyard update docyard with that release, or pin the docyard input to ${lockedDocyard}"
+    "docyard: docyard.lock names Docyard ${lockedDocyard}, and docyard.package is ${packageRelease}; ${versionFix "with that release"}, or pin the docyard input to ${lockedDocyard}"
     (lib.throwIf (remoteApis != []) ''
         docyard: an API source that is fetched (${(lib.head remoteApis).src}) needs the network,
         which the build sandbox does not have. Pass the code as a flake input or a derivation
@@ -213,7 +237,7 @@
                   ''
                   true)))))));
 in {
-  inherit settings configFile siteSource apiSource apiTools lockFile lock lockStore hermetic fetchArgs sources;
+  inherit settings configFile siteSource apiSource apiTools lockFile lock lockStore hermetic fetchArgs sources versionFix;
   # For site export and build; extract all reads no source's tree.
   sourceFlags = lib.concatStringsSep " " (lib.mapAttrsToList (name: dir: "--source ${lib.escapeShellArg "${name}=${dir}"}") sources);
   hasApis = apis != [];

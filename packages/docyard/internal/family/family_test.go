@@ -226,6 +226,19 @@ func TestReadRootValidatesTheFamily(t *testing.T) {
 	wantError(t, err, "family.sites[1].url: \"https://khws.io/ptwm\" is not on the origin of site.url")
 }
 
+// A member refuses a root whose bar its browser would refuse in sites.json,
+// so no member builds from a root that every member's refresh rejects.
+func TestReadRootValidatesTheBar(t *testing.T) {
+	for _, tt := range []struct{ links, want string }{
+		{`[{ label = "About", to = "/about/" }]`, `family.bar.links[0].to: "/about/" is not an absolute http or https address`},
+		{`[{ label = "DeformOps", to = "https://tue-p8n.github.io/deformops/" }]`, `family.bar.links[0].to: "https://tue-p8n.github.io/deformops/" is the address of family.sites[0]`},
+	} {
+		body := strings.Replace(rootSite+rootFamily, "sites = true\n", "sites = true\nlinks = "+tt.links+"\n", 1)
+		_, err := readRootFile(t, body, nil)
+		wantError(t, err, tt.want)
+	}
+}
+
 // A pinned root's site.url reaches every member (the root's menu entry), so
 // ReadRoot holds it to the rules the root's own build applies.
 func TestReadRootValidatesItsSiteURL(t *testing.T) {

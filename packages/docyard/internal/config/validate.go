@@ -354,6 +354,10 @@ func (c *Config) validateSiteURL(fail failer) {
 		fail("site.url: %q is not an http or https address", address)
 	case !isASCII(u.Hostname()):
 		fail("site.url: %s", nonASCIIHost(address, u))
+	case u.User != nil:
+		// A member's address in [[family.sites]] may not hold it either,
+		// and the comparison of the two drops it.
+		fail("site.url: %q holds user information; write the site's address without it", address)
 	case strings.ContainsAny(address, "?#"):
 		// The address is joined with file names (sitemap.xml, robots.txt),
 		// and an empty query or fragment leaves no other trace.
@@ -484,6 +488,9 @@ func (c *Config) validateFamily(fail failer) {
 		if b := f.Bar; b != nil && b.Mark == "" && b.Label == "" && len(b.Links) == 0 {
 			fail("family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links")
 		}
+		if b := f.Bar; b != nil && (b.Sites || c.IsSet("family.bar.sites")) {
+			fail("family.bar.sites: the root (%s) decides whether the bar lists the members; remove the key", f.Root)
+		}
 	} else {
 		if f.Switcher != nil && *f.Switcher && len(f.Sites) == 0 {
 			fail("family.switcher: the menu needs [[family.sites]]")
@@ -494,14 +501,7 @@ func (c *Config) validateFamily(fail failer) {
 	}
 
 	if f.Bar != nil {
-		for i, link := range f.Bar.Links {
-			if link.Label == "" {
-				fail("family.bar.links[%d].label: required", i)
-			}
-			if link.To == "" {
-				fail("family.bar.links[%d].to: required", i)
-			}
-		}
+		c.validateFamilyBar(fail)
 	}
 
 	own := siteAddress(c.Site.URL)
@@ -556,6 +556,86 @@ func (c *Config) validateFamily(fail failer) {
 			fail("%s: %q must lie below the path of site.url (%s)", key("url"), site.URL, c.Site.URL)
 		}
 	}
+}
+
+// validateFamilyBar checks the links of [family.bar] by the rules a
+// member's browser applies to the bar of the root's sites.json, so a bar the
+// build accepts is one every member's refresh accepts: each address is an
+// absolute http or https address, since a relative one would resolve below
+// each member's own path, and no address repeats among the links and the
+// members that sites = true lists after them.
+func (c *Config) validateFamilyBar(fail failer) {
+	b := c.Family.Bar
+	seen := map[string]string{}
+	for i, link := range b.Links {
+		key := fmt.Sprintf("family.bar.links[%d]", i)
+		if link.Label == "" {
+			fail("%s.label: required", key)
+		}
+		if link.To == "" {
+			fail("%s.to: required", key)
+			continue
+		}
+		u, err := url.Parse(link.To)
+		switch {
+		case scriptScheme(link.To):
+			fail("%s.to: %q runs script; write the full http or https address of a page", key, link.To)
+			continue
+		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+			fail("%s.to: %q is not an absolute http or https address; write the full address, such as %s",
+				key, link.To, barExample(c.Site.URL, link.To))
+			continue
+		}
+		if first, ok := seen[link.To]; ok {
+			fail("%s.to: %q is the address of %s too; give each link its own address", key, link.To, first)
+			continue
+		}
+		seen[link.To] = key
+	}
+	if !b.Sites {
+		return
+	}
+	for i, site := range c.Family.Sites {
+		if first, ok := seen[site.URL]; ok {
+			fail("%s.to: %q is the address of family.sites[%d], which family.bar.sites = true lists in the bar too; remove the link or set sites = false",
+				first, site.URL, i)
+		}
+	}
+}
+
+// scriptScheme reports whether an address uses a scheme that runs script or
+// embeds a document (javascript:, data:, vbscript:), read as a browser reads
+// it: leading spaces and control characters dropped, tabs and line breaks
+// dropped anywhere, and case ignored.
+func scriptScheme(address string) bool {
+	text := strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' {
+			return -1
+		}
+		return r
+	}, address)
+	text = strings.TrimLeftFunc(text, func(r rune) bool { return r <= 0x20 })
+	lower := strings.ToLower(text)
+	for _, scheme := range []string{"javascript:", "data:", "vbscript:"} {
+		if strings.HasPrefix(lower, scheme) {
+			return true
+		}
+	}
+	return false
+}
+
+// barExample is the address a relative bar link most likely means: the link
+// resolved against site.url, or against https://example.org/ without one.
+func barExample(site, to string) string {
+	base, err := url.Parse(site)
+	if err != nil || base.Scheme == "" || base.Host == "" {
+		base, _ = url.Parse("https://example.org/")
+	}
+	ref, err := url.Parse(to)
+	if err != nil || (ref.Scheme != "" && ref.Scheme != "http" && ref.Scheme != "https") {
+		return base.Scheme + "://" + base.Host + "/"
+	}
+	return base.ResolveReference(ref).String()
 }
 
 // nonASCIIHost says that an address has a host outside ASCII, written or

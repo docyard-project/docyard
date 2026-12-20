@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -27,8 +26,6 @@ var gitRoles = []string{"family", "design"}
 // takenFromFamily are the keys a member always takes from its root,
 // besides those family.Inherit returns.
 var takenFromFamily = []string{"family.bar", "family.switcher", "family.sites"}
-
-var fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // ParseSources reads --source values, role=dir, into a map from role to
 // the absolute directory. A value without "=", a role other than those of
@@ -62,11 +59,22 @@ func ParseSources(values []string) (map[string]string, error) {
 // gitWants adds the project's git sources to want, by role.
 func gitWants(p *config.Project, want map[string]lock.Want) {
 	if f := p.Config.Family; f.IsMember() {
-		want["family"] = lock.Want{Src: f.Root}
+		want["family"] = gitWant(f.Root)
 	}
 	if design := p.Config.Site.Design; strings.HasPrefix(design, "git+") {
-		want["design"] = lock.Want{Src: design}
+		want["design"] = gitWant(design)
 	}
+}
+
+// gitWant is what a git source asks of its entry: src as written, a full
+// commit, and the url of the repository src names, which the Nix module
+// fetches. A src that does not parse is reported where it is read.
+func gitWant(src string) lock.Want {
+	w := lock.Want{Src: src, Git: true}
+	if spec, err := source.Parse(src); err == nil {
+		w.URL = spec.URL
+	}
+	return w
 }
 
 // gitEntry resolves spec, as it is now, to a lock entry.
@@ -86,11 +94,6 @@ func pin(f *lock.File, want map[string]lock.Want, move func(role string) bool) (
 	stale := map[string]bool{}
 	for _, pr := range f.Problems(want) {
 		stale[pr.Key] = pr.Reason != lock.NoLongerUsed
-	}
-	for _, role := range gitRoles {
-		if e, ok := f.Sources[role]; ok && !fullCommit.MatchString(e.Commit) {
-			stale[role] = true
-		}
 	}
 	changed := false
 	for _, role := range gitRoles {
@@ -169,7 +172,7 @@ func (r *resolver) pinned(role string, spec source.Spec, e lock.Entry) (string, 
 
 func (r *resolver) makeLocal(role string, spec source.Spec, e lock.Entry) (string, error) {
 	key := gitKeys[role]
-	if !fullCommit.MatchString(e.Commit) {
+	if !lock.IsCommit(e.Commit) {
 		return "", fmt.Errorf("%s: %s gives %s the commit %q, which is not 40 hex digits; run docyard update %s",
 			key, r.lockName, role, e.Commit, role)
 	}

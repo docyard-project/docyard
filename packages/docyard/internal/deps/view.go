@@ -41,7 +41,7 @@ func FamilyView(p *config.Project, o Options) (*config.FamilyView, error) {
 	if f == nil {
 		return nil, fmt.Errorf("%s is missing; run docyard lock", t.name)
 	}
-	w := lock.Want{Src: fam.Root}
+	w := gitWant(fam.Root)
 	// With only the family wanted, every other entry reads as no longer used.
 	for _, pr := range f.Problems(map[string]lock.Want{"family": w}) {
 		if pr.Key == "family" {
