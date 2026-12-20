@@ -224,7 +224,7 @@ and uses its section as the GitHub release notes.
   each only when its own `docyard.toml` leaves the key out,
   and the design only when it has no `DESIGN.md` of its own.
   It also takes the bar and the menu;
-  its own `[family.bar]` replaces the bar's mark, label, and links,
+  its own `[family.bar]` replaces the bar's contents,
   and `switcher = false` turns the menu off.
   The files a member reads from the root,
   its `docyard.toml` among them,
@@ -248,9 +248,8 @@ and uses its section as the GitHub release notes.
   are errors that name the link,
   and a member refuses a root whose bar has one.
   `sites` in `[family.bar]` is a key of the root:
-  a member's own bar lists the members when the root's does,
-  a member that sets `sites` fails with an error that names its root,
-  and a member's link to a member that the bar lists is an error.
+  a member's own bar shows only its own links,
+  and a member that sets `sites` fails with an error that names its root.
 - A member's `docyard.lock` pins the root's commit in a `family` entry,
   and its Docyard version follows the root:
   the lock holds a copy of the version in the root's `docyard.lock` at that commit,
@@ -319,8 +318,9 @@ and uses its section as the GitHub release notes.
   The browser also refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
   a bar link is not an absolute `http` or `https` address,
   or a list names an address twice:
-  the rules the build applies to `[[family.sites]]` and `[family.bar]`,
-  so the browser accepts every file a root's build writes.
+  the same rules the build applies to `[[family.sites]]` and `[family.bar]`,
+  except for a host that the build's parser accepts and a browser refuses,
+  such as malformed punycode.
   A file without a bar puts back the built bar links,
   also over the links of a stored file.
   A design preview fetches nothing.
@@ -433,7 +433,9 @@ and uses its section as the GitHub release notes.
   A Git entry whose `url` is not the repository its `src` names,
   or whose commit is not 40 hex digits, such as a branch name written in by hand,
   is out of date:
-  a locked build fails, and `docyard lock` pins it again.
+  a locked build fails.
+  `docyard lock` restores the `url` of the repository `src` names and keeps the commit,
+  and resolves a short commit again from `src`, which moves it to the current head of a branch.
   An OpenAPI document at an `https://` address is read as it is at build time.
   `docyard extract all` and the Python and Rust packages extract at the same pins.
   Two remote `[[api]]` tables that would share an entry,

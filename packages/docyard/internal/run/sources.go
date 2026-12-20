@@ -414,7 +414,9 @@ func CurrentPins(f *lock.File, apis []config.API) map[string]lock.Entry {
 }
 
 // pinMatches reports whether e pins the remote api as written. A git entry
-// pins only with full commits: a branch written in by hand would move.
+// pins only with full commits, since a branch written in by hand would
+// move, and without versions only with the url of src's repository: the
+// entries lock.Problems reports as out of date pin nothing.
 func pinMatches(api config.API, e lock.Entry) bool {
 	spec, err := source.Parse(api.Src)
 	if err != nil || !spec.Remote() || e.Src != api.Src || !slices.Equal(e.Versions, api.Versions) {
@@ -424,7 +426,7 @@ func pinMatches(api config.API, e lock.Entry) bool {
 		return true
 	}
 	if api.Versions == nil {
-		return lock.IsCommit(e.Commit)
+		return e.URL == spec.URL && lock.IsCommit(e.Commit)
 	}
 	for _, sel := range e.Selected {
 		if !lock.IsCommit(sel.Commit) {

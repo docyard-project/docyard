@@ -223,7 +223,7 @@ in {
       };
       family-url = {
         role = "family";
-        reason = "url changed from https://example.invalid/elsewhere to https://example.invalid/fixture-root";
+        reason = ''url changed from "https://example.invalid/elsewhere" to "https://example.invalid/fixture-root"'';
         project = projectOf {
           root = lockOf ./fixture-locks/other-url;
           settings = {

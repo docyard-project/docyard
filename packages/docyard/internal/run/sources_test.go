@@ -648,6 +648,8 @@ func TestCurrentPins(t *testing.T) {
 		"api:e": {Src: "git+https://x/e@v1", URL: "https://x/e", Commit: "main"},
 		"api:f": {Src: "git+https://x/f@v1", URL: "https://x/f", Commit: strings.Repeat("f", 40)},
 		"api:g": {Src: "git+https://x/g", Versions: []string{"v*"}, Selected: []lock.Selected{{Commit: "v1.0.0"}}},
+		// A url edited by hand pins nothing either, as lock.Problems says.
+		"api:h": {Src: "git+https://x/h@v1", URL: "https://x/elsewhere", Commit: strings.Repeat("f", 40)},
 	}
 	apis := []config.API{
 		{Language: "python", Src: "pypi:a@1.0"},
@@ -657,6 +659,7 @@ func TestCurrentPins(t *testing.T) {
 		{Language: "openapi", Name: "e", Src: "git+https://x/e@v1"},
 		{Language: "openapi", Name: "f", Src: "git+https://x/f@v1"},
 		{Language: "openapi", Name: "g", Src: "git+https://x/g", Versions: []string{"v*"}},
+		{Language: "openapi", Name: "h", Src: "git+https://x/h@v1"},
 		petsAPI("local"),
 	}
 	got := CurrentPins(f, apis)

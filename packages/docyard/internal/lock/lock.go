@@ -210,7 +210,8 @@ type Problem struct {
 // Problems compares the lock with what the project wants and lists every
 // difference in key order. The reasons are "missing",
 // "src changed from <old> to <new>", "versions changed", "no longer used",
-// and, for a Git source, "url changed from <old> to <new>" and
+// and, for a Git source, "url missing, want <url>",
+// "url changed from <old> to <new>", and
 // "commit <commit> is not 40 hex digits", which only a hand edit writes.
 func (f *File) Problems(want map[string]Want) []Problem {
 	keys := make([]string, 0, len(want)+len(f.Sources))
@@ -237,8 +238,10 @@ func (f *File) Problems(want map[string]Want) []Problem {
 			out = append(out, Problem{k, "src changed from " + e.Src + " to " + w.Src})
 		case !slices.Equal(e.Versions, w.Versions):
 			out = append(out, Problem{k, "versions changed"})
+		case w.URL != "" && e.URL == "":
+			out = append(out, Problem{k, fmt.Sprintf("url missing, want %q", w.URL)})
 		case w.URL != "" && e.URL != w.URL:
-			out = append(out, Problem{k, "url changed from " + e.URL + " to " + w.URL})
+			out = append(out, Problem{k, fmt.Sprintf("url changed from %q to %q", e.URL, w.URL)})
 		case w.Git:
 			if c, ok := shortCommit(e, w.Versions != nil); ok {
 				out = append(out, Problem{k, fmt.Sprintf("commit %q is not 40 hex digits", c)})

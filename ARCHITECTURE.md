@@ -96,8 +96,10 @@ which the command writes and the theme reads.
 - In the browser, `app/plugins/family-refresh.client.ts` fetches the root's `/sites.json`,
   which the root's command writes,
   and `app/utils/familySites.ts` reads it by the rules
-  the command's validation applies to `[[family.sites]]` and `[family.bar]`,
-  so every file a root's build writes is accepted.
+  the command's validation applies to `[[family.sites]]` and `[family.bar]`.
+  The two sides apply the same rules;
+  the one gap is a host that Go's URL parser accepts and a browser's refuses,
+  such as malformed punycode.
   A change to either side changes both.
 
 The command copies the theme into the application without a `node_modules` of its own.

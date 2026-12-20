@@ -264,3 +264,29 @@ func TestLockedModeRefusesAShortAPICommit(t *testing.T) {
 		wantError(t, err, `docyard.lock: api:lib is out of date (commit "main" is not 40 hex digits); run docyard lock`)
 	}
 }
+
+// docyard lock repairs the url of a git API entry edited by hand without
+// resolving the source again, so the commit stays after the branch moved.
+func TestLockRepairsAnAPIURLAndKeepsTheCommit(t *testing.T) {
+	lib := libRepo(t)
+	load, path := apiProject(t, "[site]\n\n[[api]]\nlanguage = \"openapi\"\nname = \"lib\"\nsrc = \""+lib.Src()+"@main#lib.yaml\"\n")
+	cache := t.TempDir()
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	f := readLock(t, path)
+	locked := f.Sources["api:lib"]
+	lib.Commit(t, map[string]string{"lib.yaml": "openapi: 3.0.1\n"})
+	e := locked
+	e.URL = "https://example.invalid/other"
+	f.Sources["api:lib"] = e
+	if err := lock.Write(path, f); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readLock(t, path).Sources["api:lib"]; !reflect.DeepEqual(got, locked) {
+		t.Errorf("after a url repair the entry is %+v, want %+v", got, locked)
+	}
+}

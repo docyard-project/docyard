@@ -359,10 +359,7 @@ func Own(c *config.Config) *config.FamilyView {
 // fixed order. A key the member's file sets is the member's own and is left
 // alone, and so is the design of a member with a DESIGN.md at its root.
 // It fails, changing nothing, when the member's site.url is not among the
-// root's sites, when the member replaces a bar the root does not have, or
-// when a link of the member's bar names a member the root's bar lists.
-// A member's own bar replaces the mark, the label, and the links; whether
-// it lists the members is the root's sites.
+// root's sites, or when the member replaces a bar the root does not have.
 func Inherit(p *config.Project, r *Root) ([]string, error) {
 	c := p.Config
 	if !c.Family.IsMember() {
@@ -378,16 +375,6 @@ func Inherit(p *config.Project, r *Root) ([]string, error) {
 	}
 	if c.Family.Bar != nil && r.Family.Bar == nil {
 		return nil, fmt.Errorf("family.bar: %s has no bar to replace", src)
-	}
-	// A member's own bar lists the members when the root's does (sites is
-	// the root's key), so a link of its own to a member would show it twice.
-	if own := c.Family.Bar; own != nil && r.Family.Bar.Sites {
-		for i, link := range own.Links {
-			if slices.ContainsFunc(r.Family.Sites, func(s config.FamilySite) bool { return s.URL == link.To }) {
-				return nil, fmt.Errorf("family.bar.links[%d].to: %q is the address of a member that the bar of %s lists (sites = true); remove the link",
-					i, link.To, src)
-			}
-		}
 	}
 
 	design := ""
@@ -405,10 +392,7 @@ func Inherit(p *config.Project, r *Root) ([]string, error) {
 		Member:    true,
 	}
 	if c.Family.Bar != nil {
-		bar := *c.Family.Bar
-		bar.Links = slices.Clone(bar.Links)
-		bar.Sites = r.Family.Bar.Sites
-		view.Bar = &bar
+		view.Bar = c.Family.Bar
 	} else if r.Family.Bar != nil {
 		bar := *r.Family.Bar
 		bar.Links = slices.Clone(bar.Links)

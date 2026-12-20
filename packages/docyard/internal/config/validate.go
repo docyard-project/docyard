@@ -490,7 +490,7 @@ func (c *Config) validateFamily(fail failer) {
 			fail("family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links")
 		}
 		if b := f.Bar; b != nil && (b.Sites || c.IsSet("family.bar.sites")) {
-			fail("family.bar.sites: the root (%s) decides whether the bar lists the members; remove the key", f.Root)
+			fail("family.bar.sites: a key of the root (%s), whose bar lists the members; a member's own bar shows only its own links, so remove the key", f.Root)
 		}
 	} else {
 		if f.Switcher != nil && *f.Switcher && len(f.Sites) == 0 {
@@ -560,11 +560,11 @@ func (c *Config) validateFamily(fail failer) {
 }
 
 // validateFamilyBar checks the links of [family.bar] by the rules a
-// member's browser applies to the bar of the root's sites.json, so a bar the
-// build accepts is one every member's refresh accepts: each address is an
-// absolute http or https address, since a relative one would resolve below
-// each member's own path, and no address repeats among the links and the
-// members that sites = true lists after them.
+// member's browser applies to the bar of the root's sites.json: each address
+// is an absolute http or https address, since a relative one would resolve
+// below each member's own path, and no address repeats among the links and
+// the members that sites = true lists after them. The one gap is a host
+// that url.Parse accepts and a browser refuses, such as malformed punycode.
 func (c *Config) validateFamilyBar(fail failer) {
 	b := c.Family.Bar
 	seen := map[string]string{}

@@ -785,27 +785,21 @@ func TestReadRootChecksTheCookiePolicy(t *testing.T) {
 	wantError(t, err, "legal.cookies.contact: required with policy = true")
 }
 
-// A member's own [family.bar] replaces the mark, the label, and the links;
-// sites is the root's key, so the bar lists the members when the root's does.
-func TestMemberBarListsTheMembersWhenTheRootsDoes(t *testing.T) {
+// Decision 12: a member's own [family.bar] replaces the inherited bar's
+// contents, the list of members included, also under a root whose bar lists
+// them (sites = true); a link to a sibling is the member's own choice.
+func TestMemberBarReplacesTheListOfMembers(t *testing.T) {
 	r := root(t, "", "", nil)
 	if !r.Family.Bar.Sites {
 		t.Fatal("the root's bar does not list its members")
 	}
-	p := member(t, "", "[family.bar]\nmark = \"DO\"\nlinks = [{ label = \"Code\", to = \"https://github.com/tue-p8n/deformops\" }]\n", nil)
+	own := []config.FooterLink{{Label: "DeformOps", To: "https://tue-p8n.github.io/deformops/"}}
+	p := member(t, "", "[family.bar]\nmark = \"DO\"\nlinks = [{ label = \"DeformOps\", to = \"https://tue-p8n.github.io/deformops/\" }]\n", nil)
 	inherit(t, p, r)
-	if b := p.Family.Bar; b == nil || b.Mark != "DO" || !b.Sites || p.Family.BarInherited {
-		t.Errorf("bar %+v, inherited %v; want the member's, listing the members", b, p.Family.BarInherited)
+	b := p.Family.Bar
+	if b == nil || b.Mark != "DO" || b.Sites || p.Family.BarInherited || !slices.Equal(b.Links, own) {
+		t.Errorf("bar %+v, inherited %v; want the member's own, with its links only", b, p.Family.BarInherited)
 	}
-	if r.Family.Bar.Mark != "P8N" {
-		t.Errorf("the root's bar changed: %+v", r.Family.Bar)
-	}
-
-	// A link to a member the bar lists would show that member twice.
-	p = member(t, "", "[family.bar]\nlinks = [{ label = \"DeformOps\", to = \"https://tue-p8n.github.io/deformops/\" }]\n", nil)
-	_, err := family.Inherit(p, r)
-	wantError(t, err, "family.bar.links[0].to: \"https://tue-p8n.github.io/deformops/\" is the address of a member that the bar of "+rootSrc+
-		" lists (sites = true); remove the link")
 }
 
 func TestInheritedBarIsACopy(t *testing.T) {

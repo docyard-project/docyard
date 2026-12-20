@@ -64,6 +64,10 @@ func pinAPIs(p *config.Project, f *lock.File, want map[string]lock.Want, move fu
 		if !stale[key] && !move(key) {
 			continue
 		}
+		if !move(key) && repairURL(f, key, want[key]) {
+			changed = true
+			continue
+		}
 		cache, err := r.cacheDir()
 		if err != nil {
 			return false, fmt.Errorf("api[%d]: %w", i, err)

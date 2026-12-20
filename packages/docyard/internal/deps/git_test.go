@@ -668,12 +668,52 @@ func TestLockedModeRefusesAHandEditedURL(t *testing.T) {
 	}
 	for _, mode := range []Mode{Locked, Offline} {
 		_, err := Resolve(load(), gitOptions(path, mode, cache))
-		wantError(t, err, "docyard.lock: design is out of date (url changed from https://example.invalid/other to "+want+"); run docyard lock")
+		wantError(t, err, "docyard.lock: design is out of date (url changed from \"https://example.invalid/other\" to \""+want+"\"); run docyard lock")
 	}
 	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
 		t.Fatal(err)
 	}
 	if got := readLock(t, path).Sources["design"]; got.URL != want || got.Commit != e.Commit {
 		t.Errorf("docyard lock left %+v, want url %s at %s", got, want, e.Commit)
+	}
+}
+
+// docyard lock repairs a url edited by hand without resolving the source
+// again, so the commit stays where it was even when the branch has moved;
+// a short commit is resolved again, to the branch's head.
+func TestLockRepairsAURLAndKeepsTheCommit(t *testing.T) {
+	r := designRepo(t)
+	load, path := designProject(t, r.Src()+"#brand/DESIGN.md")
+	cache := t.TempDir()
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	locked := readLock(t, path).Sources["design"]
+	moved := r.Commit(t, map[string]string{"brand/extra.css": "a { color: blue }\n"})
+
+	edit := func(change func(e *lock.Entry)) {
+		t.Helper()
+		f := readLock(t, path)
+		e := f.Sources["design"]
+		change(&e)
+		f.Sources["design"] = e
+		if err := lock.Write(path, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit(func(e *lock.Entry) { e.URL = "https://example.invalid/other" })
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readLock(t, path).Sources["design"]; !reflect.DeepEqual(got, locked) {
+		t.Errorf("after a url repair the entry is %+v, want %+v", got, locked)
+	}
+
+	edit(func(e *lock.Entry) { e.Commit = e.Commit[:12] })
+	if _, err := Lock(load(), gitOptions(path, Write, cache)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readLock(t, path).Sources["design"]; got.Commit != moved || got.URL != locked.URL {
+		t.Errorf("after a short commit the entry is %+v, want %s at %s", got, locked.URL, moved)
 	}
 }

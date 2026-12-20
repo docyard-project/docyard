@@ -101,10 +101,10 @@ function readNetwork(value: unknown): NetworkBar | null {
  * Every site needs a string label and a to that is an absolute http or
  * https address on the origin of sitesJson (the root's); a bar link needs a
  * string label and a to that is an absolute http or https address on any
- * origin; the to values of each list differ. These are the rules the build
- * applies to [[family.sites]] and [family.bar], so every file a root's build
- * writes is accepted. A field present with the wrong type rejects the whole
- * file.
+ * origin; the to values of each list differ. These are the same rules the
+ * build applies to [[family.sites]] and [family.bar]; the one gap is a host
+ * that Go's URL parser accepts and the browser's refuses, such as malformed
+ * punycode. A field present with the wrong type rejects the whole file.
  */
 export function readSitesFile(
   data: unknown,

@@ -448,8 +448,8 @@ func TestValidateRejects(t *testing.T) {
 		{"bar link with a data address", familySite + "[family.bar]\nlinks = [{ label = \"X\", to = \"data:text/html,x\" }]", "family.bar.links[0].to: \"data:text/html,x\" runs script"},
 		{"bar link twice", familySite + "[family.bar]\nlinks = [{ label = \"Home\", to = \"https://khws.io/\" }, { label = \"Docs\", to = \"https://khws.io/\" }]", "family.bar.links[1].to: \"https://khws.io/\" is the address of family.bar.links[0] too; give each link its own address"},
 		{"bar link to a member the bar lists", familySite + "[family.bar]\nsites = true\nlinks = [{ label = \"Laco\", to = \"https://docs.khws.io/laco/\" }]\n[[family.sites]]\nlabel = \"Laco\"\nurl = \"https://docs.khws.io/laco/\"", "family.bar.links[0].to: \"https://docs.khws.io/laco/\" is the address of family.sites[0], which family.bar.sites = true lists in the bar too; remove the link or set sites = false"},
-		{"member that lists the sites in its bar", familySite + familyMember + "[family.bar]\nmark = \"X\"\nsites = true", "family.bar.sites: the root (git+https://github.com/o/o.github.io) decides whether the bar lists the members; remove the key"},
-		{"member that sets the bar's sites to false", familySite + familyMember + "[family.bar]\nmark = \"X\"\nsites = false", "family.bar.sites: the root (git+https://github.com/o/o.github.io) decides"},
+		{"member that lists the sites in its bar", familySite + familyMember + "[family.bar]\nmark = \"X\"\nsites = true", "family.bar.sites: a key of the root (git+https://github.com/o/o.github.io), whose bar lists the members; a member's own bar shows only its own links, so remove the key"},
+		{"member that sets the bar's sites to false", familySite + familyMember + "[family.bar]\nmark = \"X\"\nsites = false", "family.bar.sites: a key of the root (git+https://github.com/o/o.github.io)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

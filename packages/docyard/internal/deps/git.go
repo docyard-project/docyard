@@ -88,7 +88,8 @@ func gitEntry(spec source.Spec) (lock.Entry, error) {
 
 // pin resolves each git source in want whose entry is missing, stale,
 // names a commit that is not 40 hex digits (edited by hand), or is named
-// by move, and reports whether an entry changed.
+// by move, and reports whether an entry changed. An entry whose only
+// problem is its url keeps its commit (see repairURL).
 // It contacts each such repository (git ls-remote), and fetches nothing.
 func pin(f *lock.File, want map[string]lock.Want, move func(role string) bool) (bool, error) {
 	stale := map[string]bool{}
@@ -99,6 +100,10 @@ func pin(f *lock.File, want map[string]lock.Want, move func(role string) bool) (
 	for _, role := range gitRoles {
 		w, ok := want[role]
 		if !ok || !stale[role] && !move(role) {
+			continue
+		}
+		if !move(role) && repairURL(f, role, w) {
+			changed = true
 			continue
 		}
 		spec, err := source.Parse(w.Src)
@@ -115,6 +120,23 @@ func pin(f *lock.File, want map[string]lock.Want, move func(role string) bool) (
 		}
 	}
 	return changed, nil
+}
+
+// repairURL gives an entry whose only problem is a url edited by hand the
+// url of the repository src names, keeping its commit, and reports whether
+// it did. An entry with another problem, such as a commit that is not 40
+// hex digits, is resolved again instead.
+func repairURL(f *lock.File, key string, w lock.Want) bool {
+	e, ok := f.Sources[key]
+	if !ok || w.URL == "" || e.URL == w.URL {
+		return false
+	}
+	e.URL = w.URL
+	if len((&lock.File{Sources: map[string]lock.Entry{key: e}}).Problems(map[string]lock.Want{key: w})) > 0 {
+		return false
+	}
+	f.Sources[key] = e
+	return true
 }
 
 // resolver makes the trees of a project's git sources local.
