@@ -80,6 +80,26 @@ on Windows it needs Git Bash, MSYS2, or WSL.
   (`DocyardCite`, `DocyardCallout`, `DocyardCrossRef`).
   A single-word tag such as `cite` renders the native HTML element, not the component.
 
+A family reaches the theme through four channels,
+which the command writes and the theme reads.
+
+- The generated `app.config.ts` carries `header.network` (the bar),
+  `header.sites` (the menu),
+  `docyard.family.sites` (the landing page's cards),
+  and, on a member that is not a design preview,
+  `docyard.family.sitesJson` (the address of the root's `sites.json`)
+  and `docyard.family.refresh` (whether the bar's links and the menu came from the root).
+- `DOCYARD_SITEMAP_INDEX`, set on a root,
+  is a JSON list of the sitemaps that `nitro/sitemap.ts` writes into `sitemap_index.xml`.
+- `DOCYARD_FAMILY_LLMS`, set on a root,
+  is a JSON list of `{label, url}` that `llms.txt` links under "Family sites".
+- In the browser, `app/plugins/family-refresh.client.ts` fetches the root's `/sites.json`,
+  which the root's command writes,
+  and `app/utils/familySites.ts` reads it by the rules
+  the command's validation applies to `[[family.sites]]` and `[family.bar]`,
+  so every file a root's build writes is accepted.
+  A change to either side changes both.
+
 The command copies the theme into the application without a `node_modules` of its own.
 Module resolution walks up from the importing file,
 so its npm dependencies come from the application's `node_modules`.
@@ -105,6 +125,12 @@ A family member's root and a Git design come from `builtins.fetchGit`
 at the commit the lock pins,
 or from a directory that `docyard.sources` gives in their place;
 the module passes them to `site export` and `build` with `--source`.
+Only `packages.docs` reads `docyard.sources`:
+the `docs-dev`, `docs-check`, and `docs-deploy` apps run the command in the checkout,
+with the locked sources or a `--source` on their command line.
+An entry is fetched only when its `src` is the one `docyard.toml` names
+and its `url` is the repository that `src` names;
+otherwise the command reports it as out of date.
 
 Inputs that only development needs are locked in `nix/dev`,
 so projects using the module do not lock them.

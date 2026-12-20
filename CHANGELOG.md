@@ -131,12 +131,12 @@ and uses its section as the GitHub release notes.
   `DOCYARD_SUBPROCESS_TIMEOUT` sets another limit, in seconds.
   The version queries that `docyard check` and the extraction cache run,
   such as `node --version`, end with Docyard too.
-- Fetching the tree of a Git source, of an `[[api]]` table or of `site.design`,
-  has no time limit,
+- Fetching the tree of a Git `[[api]]` source has no time limit,
   since it takes as long as the repository is large,
   as fetching the published branch of a Pages deploy has none.
   The other git commands such a source needs, such as `git ls-remote` and `git archive`,
   keep the limit that `DOCYARD_SUBPROCESS_TIMEOUT` sets.
+  A Git `site.design` and a family root, both below, are fetched the same way.
 - A `hybrid` or `ssr` site on the `node` target gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.
@@ -189,6 +189,8 @@ and uses its section as the GitHub release notes.
   a lock that names another Docyard release than `docyard.package`,
   a lock that names no Docyard version,
   and a `docyard.package` without a version.
+  On a family member, the refusals of the lock's version say to run `docyard update docyard` in the root,
+  push it, and run `docyard update family`.
   The starters in `templates/` come with a lock.
   `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
 - `site.design` may name a DESIGN.md in a Git repository
@@ -204,9 +206,11 @@ and uses its section as the GitHub release notes.
   to pass `--source design=<dir>` (`--source family=<dir>` for a family root),
   or, for a commit that no longer exists upstream, to run `docyard update design` (`docyard update family`).
   `docyard check` prints the commit of the design, or the directory `--source` gave,
-  and the settings it supplies.
+  and the settings it supplies,
+  and reports a `--source` that does not fit together with the other problems it finds.
   `docyard deploy --no-build` checks the lock but reads no design,
-  so a job that only publishes needs no access to the design's repository.
+  so a job that only publishes needs no access to the design's repository;
+  a `--source` given with `--no-build` is an error that names `--no-build`.
 - Sites can form a family:
   a root site and member sites below its address,
   such as the project sites of a GitHub organization below its Pages site.
@@ -234,6 +238,17 @@ and uses its section as the GitHub release notes.
   Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
   without user information, a query, a fragment, a backslash,
   an encoded slash, or a dot segment written with an encoded dot.
+  Each `[family.bar]` link's `to` is a full `http` or `https` address,
+  such as `https://example.org/about/`, on any origin,
+  since a member shows the root's bar below its own path,
+  where a relative link would resolve below the member's path and break.
+  A relative link, a `javascript:`, `data:`, or `vbscript:` address,
+  and an address that two links share,
+  or that a link shares with a member that `sites = true` lists in the bar,
+  are errors that name the link,
+  and a member refuses a root whose bar has one.
+  `sites` in `[family.bar]` is a key of the root:
+  a member that sets it fails with an error that names its root.
 - A member's `docyard.lock` pins the root's commit in a `family` entry,
   and its Docyard version follows the root:
   the lock holds a copy of the version in the root's `docyard.lock` at that commit,
@@ -265,9 +280,13 @@ and uses its section as the GitHub release notes.
   at the commit `docyard.lock` pins, with `builtins.fetchGit`,
   so a member and a site with a Git design build in the sandbox.
   An entry that pins another source than `docyard.toml` names is not fetched,
-  and the build fails with the command's message that the lock is out of date.
+  and neither is one whose `url` is not the repository its `src` names;
+  the build fails with the command's message that the lock is out of date.
   `docyard.sources` replaces a locked source with a directory, as `--source` does,
   for example to build a member against a working copy of its root.
+  Only `packages.docs` reads it;
+  the `docs-dev`, `docs-check`, and `docs-deploy` apps run in the checkout with the locked sources
+  and take `--source` on their command line.
   It takes a path or a flake input; a directory given as a string is an error,
   as is naming a source the lock does not pin.
   A fetched `[[api]]` source stays refused, also when the lock pins it;
@@ -296,8 +315,12 @@ and uses its section as the GitHub release notes.
   when the origin allows it, the final address is on another origin,
   which counts as a definite answer, and the page shows the built menu and links.
   The browser also refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
-  a bar link uses a `javascript:`, `data:`, or `vbscript:` address,
-  or a list names an address twice.
+  a bar link is not an absolute `http` or `https` address,
+  or a list names an address twice:
+  the rules the build applies to `[[family.sites]]` and `[family.bar]`,
+  so the browser accepts every file a root's build writes.
+  A file without a bar puts back the built bar links,
+  also over the links of a stored file.
   A design preview fetches nothing.
   The bar's links and the menu link to each address as the root's `docyard.toml` writes it;
   only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,
@@ -314,7 +337,8 @@ and uses its section as the GitHub release notes.
   It writes `/sites.json`, which holds its bar and its list of sites with a `version` field,
   for the members' pages and for pages not built with Docyard.
   With `site.url` and a sitemap it writes `sitemap_index.xml` at the top of the site, at any base path,
-  naming the root's `sitemap.xml` first and then that of each member;
+  naming the root's `sitemap.xml` first and then that of each member,
+  with each address percent-encoded as in `llms.txt`;
   a `[[family.sites]]` entry with `sitemap = false` leaves its member out,
   for a site that publishes no sitemap.
   At the root of its host, a root without a `robots.txt` in `site.assets`
@@ -333,10 +357,11 @@ and uses its section as the GitHub release notes.
   each with the site's label, description, and icon, in the order `[[family.sites]]` lists them,
   and shows nothing on a site without a family.
   A root places it on its landing page.
-  On a member's pages it lists the same sites as on the root's, the member among them.
+  On a member's pages it lists the sites of the root at the commit its lock pins, the member among them;
+  unlike the menu, the cards do not follow the root's `sites.json` in the browser.
   The page's `.md` lists the same sites as `- [label](address): description`, without the colon when a site has no description,
   with the address percent-encoded as in `llms.txt`.
-- A `site.url` with a query, a fragment, a backslash (written or `%5C`),
+- A `site.url` with user information, a query, a fragment, a backslash (written or `%5C`),
   an encoded slash (`%2F`), or a `.` or `..` segment written with encoded dots is an error for any site,
   and a member refuses a root whose `site.url` is one of these.
   A `site.url` or a `[[family.sites]]` `url` whose host has a non-ASCII character,
@@ -378,7 +403,11 @@ and uses its section as the GitHub release notes.
   `docyard init --lock <path>` writes the new project's lock there;
   `init` ignores `DOCYARD_LOCK`, which names the lock of another project.
   `docyard extract all` takes `--lock` but not `--locked`,
-  since it never writes the lock or fails on it.
+  since it never writes the lock and reads past a missing or out-of-date one;
+  a lock it cannot read, or one that a newer Docyard wrote, is an error,
+  as it is for the Python and Rust packages.
+  `docyard lock` and `docyard update` take `--lock` and `--source` but not `--locked`,
+  since they write the lock, also when `CI` is set.
 - The tree of a git source, or of a local source read at a tag,
   no longer depends on the machine's git settings:
   the user's and the system's attributes files (`core.attributesFile`, `~/.config/git/attributes`),
@@ -399,6 +428,10 @@ and uses its section as the GitHub release notes.
   a Git source's commit, a registry release's version and checksum,
   and the versions a `versions` list selected.
   Builds extract exactly those; `docyard update api:<name>` moves one.
+  A Git entry whose `url` is not the repository its `src` names,
+  or whose commit is not 40 hex digits, such as a branch name written in by hand,
+  is out of date:
+  a locked build fails, and `docyard lock` pins it again.
   An OpenAPI document at an `https://` address is read as it is at build time.
   `docyard extract all` and the Python and Rust packages extract at the same pins.
   Two remote `[[api]]` tables that would share an entry,
@@ -441,7 +474,11 @@ and uses its section as the GitHub release notes.
   On a runner without `iconv`, a failed build opens no pull request,
   and the step fails with a message that names `iconv`.
   The checkout keeps no credential,
-  and only the push and the pull request steps get the token that can write to the repository.
+  and of the steps the workflow runs itself,
+  only the push and the pull request steps have the token in their environment.
+  The job's permission to write to the repository applies to every step,
+  and the setup actions, such as `actions/setup-node`, take the token as a default input,
+  as GitHub gives it to every action.
   The workflow needs the repository setting
   "Allow GitHub Actions to create and approve pull requests",
   which its comments name.
@@ -607,9 +644,6 @@ and uses its section as the GitHub release notes.
   while the server of a `hybrid` or `ssr` site reads the name as escaped
   and serves it at `/a%20b.md`, the address of `a b.md`.
   A `%` without two hex digits after it failed the build of a `hybrid` or `ssr` site.
-- When a `--source` does not fit,
-  `docyard check` reports it with the other problems it finds;
-  before, it reported only that one.
 
 ## 1.0.7
 
