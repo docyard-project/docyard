@@ -1,7 +1,9 @@
 package run
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/openapi"
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/python"
@@ -25,12 +28,30 @@ import (
 // in the version each records. Every API is attempted; when any fails the error
 // names each failed API and its cause, and the files of the others are still
 // returned.
+//
+// A remote API is extracted at the commits and releases docyard.lock beside
+// the file records for it, when the entry matches the table as written.
+// Without a lock nothing is pinned; a lock that cannot be read, or that a
+// newer Docyard wrote, is an error, as it is for the command line, and so
+// are two remote tables that would share an entry (see CheckPinKeys).
 func ExtractAll(configPath string) ([]schema.File, error) {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
-	report := ExtractAPIs(cfg.APIs, filepath.Dir(configPath), Options{})
+	if err := CheckPinKeys(cfg.APIs); err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(configPath)
+	var opts Options
+	f, err := lock.Read(filepath.Join(dir, lock.FileName))
+	switch {
+	case err == nil:
+		opts.Pins = CurrentPins(f, cfg.APIs)
+	case !errors.Is(err, fs.ErrNotExist):
+		return nil, unreadableLock(err)
+	}
+	report := ExtractAPIs(cfg.APIs, dir, opts)
 	return report.Files(), report.Err()
 }
 
@@ -222,4 +243,21 @@ func resolveName(api config.API, root string) string {
 		}
 	}
 	return api.EffectiveName()
+}
+
+// unreadableLock describes a docyard.lock that exists but cannot be read,
+// and how to get a readable one, in the words of the command line.
+func unreadableLock(err error) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return fmt.Errorf("%s cannot be read: %s; make it a file that this user can read", lock.FileName, pathErr.Err)
+	}
+	msg := err.Error()
+	if _, rest, ok := strings.Cut(msg, lock.FileName+": "); ok {
+		msg = rest
+	}
+	if errors.Is(err, lock.ErrNewerFormat) {
+		return fmt.Errorf("%s cannot be read: %s; upgrade Docyard to read it", lock.FileName, msg)
+	}
+	return fmt.Errorf("%s cannot be read: %s; repair it, or delete it and run docyard lock", lock.FileName, msg)
 }

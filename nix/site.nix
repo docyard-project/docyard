@@ -8,7 +8,9 @@
   project,
   bun2nix,
 }: let
-  flags = "--config ${project.configFile}";
+  flags = "--config ${project.configFile} --lock ${project.lockStore}";
+  # The locked Git sources, which extract all refuses since it reads no tree.
+  treeFlags = "${flags} ${project.sourceFlags}";
 
   apiFiles = pkgs.stdenv.mkDerivation {
     name = "docyard-api";
@@ -26,7 +28,7 @@
   };
 
   application = pkgs.runCommand "docyard-application" {nativeBuildInputs = [cfg.package];} ''
-    docyard site export "$out" ${flags} --root ${project.siteSource}
+    docyard site export "$out" ${treeFlags} --root ${project.siteSource}
   '';
 
   package = assert project.hermetic;
@@ -45,7 +47,7 @@
         runHook preBuild
         cp -r ${project.siteSource} "$TMPDIR/project"
         chmod -R u+w "$TMPDIR/project"
-        docyard build ${flags} --root "$TMPDIR/project" --workspace "$PWD" \
+        docyard build ${treeFlags} --root "$TMPDIR/project" --workspace "$PWD" \
           --no-install --no-hooks ${lib.optionalString project.hasApis "--api-dir ${apiFiles}"}
         runHook postBuild
       '';

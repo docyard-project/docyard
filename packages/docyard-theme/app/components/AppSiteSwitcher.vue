@@ -1,8 +1,11 @@
 <script setup lang="ts">
-// The site title in the header as a menu of the sites of the design's family
-// (layout.sites): the title is the field that opens it, and choosing a site
-// goes there. The entry whose path is this site's base URL is marked as the
-// current one; a site missing from the list is added first and links home.
+// The site title in the header as a menu of the sites of the family
+// ([[family.sites]] in the root's docyard.toml).
+// The title is the field that opens it, and choosing a site goes there.
+// The entry at this site's base path is the current one;
+// a site missing from the list is added first and links home.
+import { switcherItems } from "../utils/siteSwitcher";
+
 const appConfig = useAppConfig();
 const appBaseURL = useRuntimeConfig().app.baseURL || "/";
 
@@ -10,39 +13,12 @@ const title = computed(
   () => appConfig.header?.title || appConfig.docyard?.name || "Docs",
 );
 
-function withTrailingSlash(path: string): string {
-  return path.endsWith("/") ? path : `${path}/`;
-}
-function pathOf(to: string): string {
-  try {
-    return withTrailingSlash(new URL(to, "https://site.invalid").pathname);
-  } catch {
-    return withTrailingSlash(to);
-  }
-}
-
-const items = computed(() => {
-  const here = withTrailingSlash(appBaseURL);
-  const sites = (appConfig.header?.sites ?? []).map((site) => ({
-    ...site,
-    current: pathOf(site.to) === here,
-  }));
-  if (!sites.some((site) => site.current)) {
-    sites.unshift({
-      label: title.value,
-      to: appConfig.header?.to || "/",
-      description: undefined,
-      current: true,
-    });
-  }
-  return sites.map((site) => ({
-    label: site.label,
-    description: site.description,
-    to: site.to,
-    current: site.current,
-    "aria-current": site.current ? ("true" as const) : undefined,
-  }));
-});
+const items = computed(() =>
+  switcherItems(appConfig.header?.sites ?? [], appBaseURL, {
+    label: title.value,
+    to: appConfig.header?.to || "/",
+  }),
+);
 
 function isCurrent(item: unknown): boolean {
   return (item as { current?: boolean }).current === true;
@@ -79,7 +55,7 @@ function isCurrent(item: unknown): boolean {
   gap: var(--dy-switcher-gap, 0.6rem);
   max-width: var(--dy-switcher-max-width, 16rem);
   min-width: 0;
-  padding: var(--dy-switcher-pad, 0.3rem 0.5rem 0.3rem 0.75rem);
+  padding: var(--dy-switcher-pad);
   border: var(--dy-switcher-border, 1px solid var(--ui-border-accented));
   border-radius: var(--dy-switcher-radius, var(--ui-radius));
   background: var(--dy-switcher-bg, transparent);

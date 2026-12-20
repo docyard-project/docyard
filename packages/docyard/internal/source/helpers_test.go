@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -136,6 +137,88 @@ func (s *server) count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.requests)
+}
+
+// since lists the paths requested after the first n requests.
+func (s *server) since(n int) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.requests[n:])
+}
+
+// wantChecksum checks the checksum a registry fetch reports, and the entry
+// the cache keeps: the tree in <version>/tree and the checksum in
+// <version>/checksum.
+func wantChecksum(t *testing.T, f Fetched, want string) {
+	t.Helper()
+	if f.Checksum != want {
+		t.Errorf("Checksum %q, want %q", f.Checksum, want)
+	}
+	if filepath.Base(f.Top) != "tree" || f.Root != f.Top {
+		t.Errorf("Root %s, Top %s; want both the tree directory of the version", f.Root, f.Top)
+	}
+	if got := strings.TrimSpace(read(t, filepath.Join(filepath.Dir(f.Top), "checksum"))); got != want {
+		t.Errorf("the cache keeps the checksum %q, want %q", got, want)
+	}
+}
+
+// redownloadsWithoutTheChecksum checks that a cached release without a
+// checksum it can read is a miss: an entry whose checksum file is missing,
+// empty, or garbled, a tree kept directly in <version>/ as Docyard 1.0.7 and
+// earlier kept it, and one with its checksum in a <version>.checksum file
+// beside it. Each is downloaded again from archive, replaces the old entry,
+// and is a hit on the next fetch. fetch fetches the release.
+func redownloadsWithoutTheChecksum(t *testing.T, s *server, fetch func() (Fetched, error), want, archive string) {
+	t.Helper()
+	first, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := filepath.Dir(first.Top)
+	checksum := filepath.Join(version, "checksum")
+	// oldTree replaces the entry with a tree in <version>/ itself.
+	oldTree := func() {
+		if err := os.RemoveAll(version); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(version, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(version, "old.txt"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		damage func()
+	}{
+		{"missing checksum file", func() { os.Remove(checksum) }},
+		{"garbled checksum file", func() { os.WriteFile(checksum, []byte("sha256:xyz\n"), 0o644) }},
+		{"empty checksum file", func() { os.WriteFile(checksum, nil, 0o644) }},
+		{"tree of Docyard 1.0.7", oldTree},
+		{"checksum beside the version", func() {
+			oldTree()
+			os.WriteFile(version+".checksum", []byte(want+"\n"), 0o644)
+		}},
+	} {
+		tc.damage()
+		before := s.count()
+		f, err := fetch()
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := s.since(before); !slices.Contains(got, archive) {
+			t.Errorf("%s: requested %q, want the release downloaded again from %s", tc.name, got, archive)
+		}
+		wantChecksum(t, f, want)
+		if _, err := os.Stat(filepath.Join(version, "old.txt")); err == nil {
+			t.Errorf("%s: the old entry was not replaced", tc.name)
+		}
+		before = s.count()
+		if f, err = fetch(); err != nil || f.Checksum != want || s.count() != before {
+			t.Errorf("%s, after it was downloaded again: Checksum %q, %v, %d requests", tc.name, f.Checksum, err, s.count()-before)
+		}
+	}
 }
 
 // setVar replaces a package variable for the duration of a test.

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The version of Docyard lives in several files because each registry reads
 // its own: eight npm packages, the Python package, the Rust crate, and the
-// lockfiles that record them. This script sets them all to one number and
-// checks that they agree.
+// lockfiles that record them. The docyard.lock of each project the
+// repository builds or ships names it too. This script sets them all to one
+// number and checks that they agree.
 //
 //   node scripts/version.mjs set 0.3.0     set every file to 0.3.0
 //   node scripts/version.mjs check         fail unless every file agrees
@@ -28,6 +29,21 @@ const NPM_PACKAGES = [
   "docyard-js-darwin-x64",
   "docyard-js-darwin-arm64",
   "docyard-js-win32-x64",
+];
+
+const DOCYARD_LOCKS = [
+  "demo/docyard.lock",
+  "nix/fixture/docyard.lock",
+  "nix/fixture-design/docyard.lock",
+  "nix/fixture-locks/other-url/docyard.lock",
+  "nix/fixture-locks/pinned-git-api/docyard.lock",
+  "nix/fixture-member/docyard.lock",
+  "nix/fixture-root/docyard.lock",
+  "templates/combined/docyard.lock",
+  "templates/nix/docyard.lock",
+  "templates/node/docyard.lock",
+  "templates/python/docyard.lock",
+  "templates/rust/docyard.lock",
 ];
 
 // Each place is a file, a pattern whose first group is the text before the
@@ -68,6 +84,13 @@ const PLACES = [
     pattern: /^(name = "docyard"\nversion = ")[^"]+(")$/m,
     label: "Cargo.lock",
   },
+  // The Docyard each project the repository builds or ships is locked to.
+  // nix/fixture-locks/other-version names another release on purpose.
+  ...DOCYARD_LOCKS.map((file) => ({
+    file,
+    pattern: /^(  "docyard": ")[^"]+(",)$/m,
+    label: file,
+  })),
 ];
 
 function read(place) {

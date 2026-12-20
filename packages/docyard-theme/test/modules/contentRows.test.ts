@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readContentRows } from "../../modules/lib/contentRows";
@@ -54,6 +56,28 @@ describe("readContentRows", () => {
       { path: "/a", meta: {} },
       { path: "/b", meta: {} },
       { path: "/c", meta: {} },
+    ]);
+  });
+});
+
+// The Nix build runs Nuxt under Bun, which has no node:sqlite.
+const bun = spawnSync("bun", ["--version"]).status === 0;
+
+describe.skipIf(!bun)("readContentRows under Bun", () => {
+  it("reads every content row", () => {
+    const file = database(`
+      CREATE TABLE _content_content (id TEXT, path TEXT, meta TEXT);
+      INSERT INTO _content_content VALUES ('a', '/guide', '{"unlisted":true}');
+    `);
+    const module = fileURLToPath(
+      new URL("../../modules/lib/contentRows.ts", import.meta.url),
+    );
+    const script = `import { readContentRows } from ${JSON.stringify(module)};
+console.log(JSON.stringify(readContentRows(${JSON.stringify(file)})));`;
+    const run = spawnSync("bun", ["--eval", script], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual([
+      { path: "/guide", meta: { unlisted: true } },
     ]);
   });
 });

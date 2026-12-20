@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -157,7 +158,12 @@ func TestMaterializeRefusesAForeignDirectory(t *testing.T) {
 
 func appConfig(t *testing.T, toml string) map[string]map[string]any {
 	t.Helper()
-	src := AppConfig(project(t, toml).Config)
+	return appConfigFor(t, toml, nil)
+}
+
+func appConfigFor(t *testing.T, toml string, f *config.FamilyView) map[string]map[string]any {
+	t.Helper()
+	src := AppConfig(project(t, toml).Config, f, false)
 	_, body, ok := strings.Cut(src, "defineAppConfig(")
 	if !ok {
 		t.Fatalf("not an app config:\n%s", src)
@@ -476,5 +482,76 @@ func TestEnvTurnsOnTheSitemap(t *testing.T) {
 				t.Errorf("DOCYARD_SITEMAP = %q, want %q", got["DOCYARD_SITEMAP"], c.want)
 			}
 		})
+	}
+}
+
+// A member names the root's sites.json and what of its family the browser
+// may refresh from it: the bar when it came from the root, the menu when it
+// is on. The root, a site outside a family, and a preview name neither.
+func TestAppConfigRefreshOnAMember(t *testing.T) {
+	member := func(rootURL string, inheritBar bool) *config.FamilyView {
+		f := &config.FamilyView{
+			RootTitle: "KHWS", RootURL: rootURL, Switcher: true,
+			Bar:    &config.FamilyBar{Mark: "KHWS"},
+			Sites:  []config.FamilySite{{Label: "Laco", URL: "https://docs.khws.io/laco/"}},
+			Member: true, BarInherited: inheritBar, MenuInherited: true,
+		}
+		return f
+	}
+	family := func(f *config.FamilyView, preview bool) map[string]any {
+		t.Helper()
+		src := AppConfig(project(t, "").Config, f, preview)
+		_, body, _ := strings.Cut(src, "defineAppConfig(")
+		var out map[string]map[string]any
+		if err := json.Unmarshal([]byte(strings.TrimSuffix(strings.TrimSpace(body), ");")), &out); err != nil {
+			t.Fatalf("%v\n%s", err, src)
+		}
+		got, _ := out["docyard"]["family"].(map[string]any)
+		return got
+	}
+	refresh := func(bar, menu bool) map[string]any { return map[string]any{"bar": bar, "menu": menu} }
+
+	for _, tc := range []struct {
+		name    string
+		view    *config.FamilyView
+		refresh map[string]any
+	}{
+		{"inherited bar and menu", member("https://docs.khws.io/", true), refresh(true, true)},
+		// The root's address as written without its slash gets one before sites.json.
+		{"a root address without its slash", member("https://docs.khws.io", true), refresh(true, true)},
+		// The member's own [family.bar] is not the root's to change.
+		{"its own bar", member("https://docs.khws.io/", false), refresh(false, true)},
+	} {
+		got := family(tc.view, false)
+		if got["sitesJson"] != "https://docs.khws.io/sites.json" {
+			t.Errorf("%s: sitesJson = %v, want https://docs.khws.io/sites.json", tc.name, got["sitesJson"])
+		}
+		if !reflect.DeepEqual(got["refresh"], tc.refresh) {
+			t.Errorf("%s: refresh = %v, want %v", tc.name, got["refresh"], tc.refresh)
+		}
+	}
+
+	// The menu turned off is nothing to refresh.
+	off := member("https://docs.khws.io/", true)
+	off.Switcher, off.MenuInherited = false, false
+	if got := family(off, false)["refresh"]; !reflect.DeepEqual(got, refresh(true, false)) {
+		t.Errorf("menu off: refresh = %v", got)
+	}
+
+	root := member("https://docs.khws.io/", false)
+	root.Member, root.MenuInherited = false, false
+	for name, got := range map[string]map[string]any{
+		"the root":          family(root, false),
+		"a member, preview": family(member("https://docs.khws.io/", true), true),
+		"a root, preview":   family(root, true),
+	} {
+		if got == nil {
+			t.Fatalf("%s: no docyard.family", name)
+		}
+		for _, key := range []string{"sitesJson", "refresh"} {
+			if v, ok := got[key]; ok {
+				t.Errorf("%s: docyard.family.%s = %v, want none", name, key, v)
+			}
+		}
 	}
 }

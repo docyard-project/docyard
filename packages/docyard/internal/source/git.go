@@ -22,23 +22,47 @@ var (
 // git wrote to stderr. Git never asks for credentials on the terminal, and
 // ssh runs in batch mode unless the user chose how git runs ssh (in the
 // environment or with core.sshCommand), so a private repository fails instead
-// of waiting for input.
+// of waiting for input. The command is quick whatever the size of the
+// repository, so it has proc's deadline.
 func git(dir string, args ...string) (string, error) {
-	cmd := proc.Command(tools.Path("git"), args...)
+	return gitWith(proc.Command, dir, nil, args...)
+}
+
+// gitTransfer runs git as git does, for a command that downloads a tree.
+// It takes as long as the tree is large, so it has no deadline,
+// as the fetch and push of a Pages deploy have none.
+//
+// It is a variable so that a test can make the transfer fail in ways git does not.
+var gitTransfer = func(dir string, args ...string) (string, error) {
+	return gitWith(proc.Untimed, dir, nil, args...)
+}
+
+// gitWith runs git as git does, built by command, with env added to its
+// environment.
+func gitWith(command func(string, ...string) *proc.Cmd, dir string, env []string, args ...string) (string, error) {
+	cmd := command(tools.Path("git"), args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	if !userChoosesSSH(dir) {
 		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run("git " + args[0]); err != nil {
+	if err := cmd.Run("git " + subcommand(args)); err != nil {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			return "", fmt.Errorf("%w: %s", err, msg)
 		}
 		return "", err
 	}
 	return strings.TrimSpace(stdout.String()), nil
+}
+
+// subcommand is the git command args run, after any -c options.
+func subcommand(args []string) string {
+	for len(args) > 2 && args[0] == "-c" {
+		args = args[2:]
+	}
+	return args[0]
 }
 
 // userChoosesSSH reports whether the environment or git's configuration for
@@ -117,29 +141,74 @@ func parseRefs(out, sep string, fields func([]string) (name, object, peeled stri
 	return refs, nil
 }
 
-// resolveRemote finds the commit version names in the repository at url: a
-// full commit as is, otherwise a tag, then a branch. tag reports whether
-// version is a tag.
-func resolveRemote(s Spec, version string) (commit string, tag bool, err error) {
+// ResolveGit finds the commit s names now and the ref that names it:
+// "refs/heads/<default branch>" without a version, "refs/tags/<tag>" or
+// "refs/heads/<branch>" for a name, and "" for a full commit, which it
+// returns without contacting the repository.
+func ResolveGit(s Spec) (commit, ref string, err error) {
+	if s.Kind != KindGit {
+		return "", "", fmt.Errorf("%s is not a git source", s)
+	}
+	if s.Version == "" {
+		return defaultBranch(s)
+	}
+	return resolveRemote(s, s.Version)
+}
+
+// defaultBranch finds the branch the repository's HEAD names, and its commit.
+func defaultBranch(s Spec) (commit, ref string, err error) {
+	out, err := git("", "ls-remote", "--symref", "--end-of-options", s.URL, "HEAD")
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %w", at(s), err)
+	}
+	// "ref: refs/heads/main\tHEAD", then "<commit>\tHEAD".
+	for _, line := range strings.Split(out, "\n") {
+		object, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || name != "HEAD" {
+			continue
+		}
+		if target, ok := strings.CutPrefix(object, "ref: "); ok {
+			ref = target
+		} else if fullCommit.MatchString(object) {
+			commit = object
+		}
+	}
+	if !strings.HasPrefix(ref, "refs/heads/") || commit == "" {
+		return "", "", fmt.Errorf("%s: the repository has no default branch; name a tag, branch, or commit after @", at(s))
+	}
+	return commit, ref, nil
+}
+
+// resolveRemote finds the commit version names in the repository at url,
+// and the ref that names it: a full commit as is with no ref, otherwise a
+// tag ("refs/tags/<version>"), then a branch ("refs/heads/<version>").
+func resolveRemote(s Spec, version string) (commit, ref string, err error) {
 	if fullCommit.MatchString(version) {
-		return version, false, nil
+		return version, "", nil
 	}
 	refs, err := remoteRefs(s.URL)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	for _, branch := range []bool{false, true} {
 		for _, r := range refs {
 			if r.Name == version && r.Branch == branch {
-				return r.Commit, !branch, nil
+				if branch {
+					return r.Commit, "refs/heads/" + version, nil
+				}
+				return r.Commit, "refs/tags/" + version, nil
 			}
 		}
 	}
 	if shortCommit.MatchString(version) {
-		return "", false, fmt.Errorf("%s: the repository has no tag or branch %q; a commit is written with all 40 hex digits", label(s, version), version)
+		return "", "", fmt.Errorf("%s: the repository has no tag or branch %q; a commit is written with all 40 hex digits", label(s, version), version)
 	}
-	return "", false, fmt.Errorf("%s: the repository has no tag or branch %q", label(s, version), version)
+	return "", "", fmt.Errorf("%s: the repository has no tag or branch %q", label(s, version), version)
 }
+
+// gitBase is the directory in cacheDir that holds the trees fetched from the
+// repository at url, one directory per commit.
+func gitBase(cacheDir, url string) string { return filepath.Join(cacheDir, "git", shortHash(url)) }
 
 // tagRecord is the file, beside the cached trees of a repository in base,
 // that records the commit a tag named when it was fetched.
@@ -187,22 +256,31 @@ func writeTagRecord(base, tag, commit string) {
 // recorded, so a pinned tag whose tree is cached builds without the
 // repository; a branch is looked up on every call.
 func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
-	base := filepath.Join(cacheDir, "git", shortHash(s.URL))
+	base := gitBase(cacheDir, s.URL)
 	commit, ok := readTagRecord(base, version)
 	tag := false
 	if !ok || !dirExists(filepath.Join(base, commit)) {
+		var ref string
 		var err error
-		if commit, tag, err = resolveRemote(s, version); err != nil {
+		if commit, ref, err = resolveRemote(s, version); err != nil {
 			return Fetched{}, err
 		}
+		tag = strings.HasPrefix(ref, "refs/tags/")
 	}
 	dir := filepath.Join(base, commit)
 	err := cached(dir, func(tmp string) error {
 		return withWorkDir(filepath.Dir(dir), func(work string) error {
-			if _, err := git(work, "init", "-q", "--bare"); err != nil {
+			// No template: one the user names could give the repository
+			// an info/attributes file, which git archive reads.
+			if _, err := git(work, "init", "-q", "--bare", "--template="); err != nil {
 				return err
 			}
-			if _, err := git(work, "fetch", "-q", "--depth", "1", "--no-tags", "--end-of-options", s.URL, commit); err != nil {
+			// The fetch has no deadline, so it can outlast staleAge;
+			// fresh directories are not another run's leftovers.
+			stop := keepFresh(work, tmp)
+			defer stop()
+			_, err := gitTransfer(work, "fetch", "-q", "--depth", "1", "--no-tags", "--end-of-options", s.URL, commit)
+			if err != nil {
 				return fmt.Errorf("%s: fetch %s: %w", label(s, version), commit, err)
 			}
 			if err := archiveTree(work, commit, work, tmp); err != nil {
@@ -218,6 +296,21 @@ func fetchGit(s Spec, version, cacheDir string) (Fetched, error) {
 		writeTagRecord(base, version, commit)
 	}
 	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Rev: commit, Top: dir}, nil
+}
+
+// CachedGit returns the tree of commit when the cache holds it, and never
+// contacts the repository. The tree is the one fetchGit wrote, and Path is
+// the spec's #path in it, which the caller checks. A commit that is not 40
+// hex digits is never cached.
+func CachedGit(s Spec, commit, cacheDir string) (Fetched, bool) {
+	if s.Kind != KindGit || !fullCommit.MatchString(commit) {
+		return Fetched{}, false
+	}
+	dir := filepath.Join(gitBase(cacheDir, s.URL), commit)
+	if !dirExists(dir) {
+		return Fetched{}, false
+	}
+	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Rev: commit, Top: dir}, true
 }
 
 // fetchLocal writes out the tree of the repository holding repo at version.
@@ -290,7 +383,12 @@ func withWorkDir(parent string, fn func(work string) error) error {
 // tar file is written in scratch.
 func archiveTree(repo, commit, scratch, dir string) error {
 	tarFile := filepath.Join(scratch, "tree.tar")
-	if _, err := git(repo, "archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
+	// The user's and the system's attributes files, and their line-ending
+	// settings, could drop or rewrite files in the archive; the tree's own
+	// .gitattributes still apply, with LF line endings.
+	if _, err := gitWith(proc.Command, repo, []string{"GIT_ATTR_NOSYSTEM=1"},
+		"-c", "core.attributesFile=/dev/null", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+		"archive", "--format=tar", "-o", tarFile, "--end-of-options", commit); err != nil {
 		return err
 	}
 	defer os.Remove(tarFile)

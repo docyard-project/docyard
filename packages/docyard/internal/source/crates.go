@@ -77,45 +77,64 @@ func cratesRefs(s Spec) ([]Ref, error) {
 
 // fetchCrate unpacks a .crate archive, checked against the index's sha256.
 // The crate's directory is both Root and, without a #path, Path.
-func fetchCrate(s Spec, version, cacheDir string) (Fetched, error) {
+func fetchCrate(s Spec, version, cacheDir, want string) (Fetched, error) {
 	name := label(s, version)
 	dir := filepath.Join(cacheDir, "crates", strings.ToLower(s.Name), version)
-	err := cached(dir, func(tmp string) error {
-		versions, err := crateIndex(s, name)
+	fill := func(tmp string) (string, error) {
+		found, published, err := crateRelease(s, version, name)
 		if err != nil {
-			return err
+			return "", err
 		}
-		var found *crateVersion
-		for i := range versions {
-			if versions[i].Vers == version {
-				found = &versions[i]
-			}
-		}
-		if found == nil {
-			return fmt.Errorf("%s: not found on crates.io", name)
+		if err := changed(name, published, want); err != nil {
+			return "", err
 		}
 		b, err := get(CratesIndexURL + "/config.json")
 		if err != nil {
-			return fmt.Errorf("%s: the crates.io index configuration: %w", name, err)
+			return "", fmt.Errorf("%s: the crates.io index configuration: %w", name, err)
 		}
 		var config struct {
 			DL string `json:"dl"`
 		}
 		if err := json.Unmarshal(b, &config); err != nil || config.DL == "" {
-			return fmt.Errorf("%s: the crates.io index configuration names no download address", name)
+			return "", fmt.Errorf("%s: the crates.io index configuration names no download address", name)
 		}
-		if err := fetchArchive(name, crateURL(config.DL, found), found.Cksum, tmp, extractTarGzFile); err != nil {
-			return err
+		sum, err := fetchArchive(name, crateURL(config.DL, found), published, tmp, extractTarGzFile)
+		if err != nil {
+			return "", err
 		}
 		if _, err := os.Stat(filepath.Join(tmp, "Cargo.toml")); err != nil {
-			return fmt.Errorf("%s: the crate archive has no Cargo.toml at its top", name)
+			return "", fmt.Errorf("%s: the crate archive has no Cargo.toml at its top", name)
 		}
-		return nil
-	})
+		return sum, nil
+	}
+	tree, sum, err := cachedRelease(dir, want, fill)
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Root: dir, Path: subPath(dir, s.Sub), Top: dir}, nil
+	return Fetched{Root: tree, Path: subPath(tree, s.Sub), Top: tree, Checksum: sum}, nil
+}
+
+// crateRelease is a version's line in the crates.io index, and the checksum
+// the index publishes for it.
+func crateRelease(s Spec, version, name string) (*crateVersion, string, error) {
+	versions, err := crateIndex(s, name)
+	if err != nil {
+		return nil, "", err
+	}
+	var found *crateVersion
+	for i := range versions {
+		if versions[i].Vers == version {
+			found = &versions[i]
+		}
+	}
+	if found == nil {
+		return nil, "", fmt.Errorf("%s: not found on crates.io", name)
+	}
+	sum, err := sha256Checksum(name, "crates.io", found.Cksum)
+	if err != nil {
+		return nil, "", err
+	}
+	return found, sum, nil
 }
 
 // crateURL is the download address of a version: the index's dl template

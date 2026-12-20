@@ -294,6 +294,7 @@ export async function buildPageContext(
     csl: docyard.csl ?? null,
     bibliographyPath: docyard.bibliographyPath ?? "",
     link: site.link,
+    familySites: docyard.family?.sites ?? [],
     pages: docyard.pages,
     siteName: docyard.name ?? "",
     repoUrl: docyard.repoUrl ?? "",

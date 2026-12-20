@@ -26,9 +26,9 @@ func TestRedirectAwayFromHTTPSIsRefused(t *testing.T) {
 	}))
 	t.Cleanup(secure.Close)
 	// The test server's certificate is trusted, and the redirect policy kept.
-	c := *httpClient
+	c := *HTTPClient
 	c.Transport = secure.Client().Transport
-	setVar(t, &httpClient, &c)
+	setVar(t, &HTTPClient, &c)
 
 	_, err := get(secure.URL + "/away")
 	wantErr(t, err, plain.URL+"/doc.json", "not https")
@@ -44,7 +44,7 @@ func TestDownloadsAreLimited(t *testing.T) {
 	s := newServer(t)
 	s.handle("/big", []byte(strings.Repeat("x", 100)))
 	s.handle("/small", []byte("tiny"))
-	setVar(t, &httpClient, s.Client())
+	setVar(t, &HTTPClient, s.Client())
 	setVar(t, &maxDownload, 64)
 	setVar(t, &maxDocument, 32)
 	dir := t.TempDir()
@@ -134,4 +134,38 @@ func TestLimitErrorsNameTheSource(t *testing.T) {
 	_, err = Fetch(Spec{Kind: KindCrates, Name: "demo"}, "1.0.0", "rust", "", cache)
 	wantErr(t, err, "crates:demo@1.0.0", "larger than 20 bytes")
 	noTemp(t, cache)
+}
+
+// When another run publishes the release between this run's check and its
+// moving the old entry aside, the other run's entry stays where its reader
+// found it.
+func TestPublishKeepsAnEntryAnotherRunPublished(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "1.0")
+	sum := "sha256:" + sha256hex([]byte("release"))
+	entry := func(path, marker string) {
+		if err := os.MkdirAll(filepath.Join(path, "tree"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(path, "tree", marker), nil, 0o644)
+		os.WriteFile(filepath.Join(path, "checksum"), []byte(sum+"\n"), 0o644)
+	}
+	// A tree kept by Docyard 1.0.7 is in the way.
+	if err := os.MkdirAll(filepath.Join(dir, "old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ours := filepath.Join(parent, "ours")
+	entry(ours, "ours")
+	setVar(t, &moveAside, func(from, to string) error {
+		os.RemoveAll(from)
+		entry(from, "theirs")
+		return os.Rename(from, to)
+	})
+	if err := publish(ours, dir, sum); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "tree", "theirs")); err != nil {
+		t.Errorf("the entry another run published was replaced: %v", err)
+	}
+	noTemp(t, parent)
 }

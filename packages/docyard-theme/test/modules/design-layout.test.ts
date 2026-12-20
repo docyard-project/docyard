@@ -40,55 +40,27 @@ describe("validateLayout", () => {
     ).not.toThrow();
   });
 
-  it("accepts a network bar with a list of links", () => {
+  it("rejects layout.network and names [family.bar]", () => {
+    expect(() => validateLayout({ network: {} })).toThrow(
+      "[docyard:theme] layout.network moved to docyard.toml: set [family.bar] in the family root's docyard.toml",
+    );
     expect(() =>
       validateLayout({
-        network: {
-          mark: "P8N",
-          label: "docs",
-          url: "https://example.org/",
-          links: [{ label: "One", to: "https://example.org/one/" }],
-        },
+        network: { label: "docs", links: [{ label: "One", to: "/" }] },
       }),
-    ).not.toThrow();
+    ).toThrow(/layout\.network moved to docyard\.toml/);
   });
 
-  it("rejects network links that are not a list of labeled targets", () => {
-    expect(() => validateLayout({ network: { links: "one" } })).toThrow(
-      /layout\.network\.links must be a list/,
+  it("rejects layout.sites and names [[family.sites]]", () => {
+    expect(() => validateLayout({ sites: [] })).toThrow(
+      "[docyard:theme] layout.sites moved to docyard.toml: list the sites as [[family.sites]] in the family root's docyard.toml",
     );
-    expect(() => validateLayout({ network: { links: ["one"] } })).toThrow(
-      /layout\.network\.links\[0\] must be an object/,
-    );
-    expect(() =>
-      validateLayout({ network: { links: [{ label: "One" }] } }),
-    ).toThrow(/layout\.network\.links\[0\] needs a "to"/);
-    expect(() =>
-      validateLayout({ network: { links: [{ label: "One", to: "/", x: 1 }] } }),
-    ).toThrow(/Unknown design layout key "layout\.network\.links\[0\]\.x"/);
-  });
-
-  it("accepts a list of sites", () => {
     expect(() =>
       validateLayout({
-        sites: [
-          { label: "One", to: "https://example.org/one/" },
-          { label: "Two", to: "/two/", description: "The second" },
-        ],
+        navigation: "tabs",
+        sites: [{ label: "One", to: "/" }],
       }),
-    ).not.toThrow();
-  });
-
-  it("rejects sites that are not a list of labeled targets", () => {
-    expect(() => validateLayout({ sites: "one" })).toThrow(
-      /layout\.sites must be a list/,
-    );
-    expect(() => validateLayout({ sites: [{ label: "One" }] })).toThrow(
-      /layout\.sites\[0\] needs a "to"/,
-    );
-    expect(() =>
-      validateLayout({ sites: [{ label: "One", to: "/", x: 1 }] }),
-    ).toThrow(/Unknown design layout key "layout\.sites\[0\]\.x"/);
+    ).toThrow(/layout\.sites moved to docyard\.toml/);
   });
 
   it("rejects a non-object block", () => {
@@ -172,21 +144,11 @@ describe("designLayoutToAppConfig", () => {
     });
   });
 
-  it("maps the network bar onto the header config", () => {
-    const network = {
-      mark: "P8N",
-      label: "docs",
-      url: "https://example.org/",
-      links: [{ label: "One", to: "https://example.org/one/" }],
-    };
-    expect(designLayoutToAppConfig({ network })).toEqual({
-      header: { network },
-    });
-  });
-
-  it("maps the sites onto the header config", () => {
-    const sites = [{ label: "One", to: "https://example.org/one/" }];
-    expect(designLayoutToAppConfig({ sites })).toEqual({ header: { sites } });
+  it("maps nothing to header.network or header.sites", () => {
+    const out = designLayoutToAppConfig({ navigation: "tabs" });
+    expect(out).toEqual({ header: { navigation: "tabs" } });
+    expect(out.header).not.toHaveProperty("network");
+    expect(out.header).not.toHaveProperty("sites");
   });
 
   it("keeps false flags", () => {
@@ -239,20 +201,12 @@ describe("designLayoutToAppConfig", () => {
       toc: { placement: "sidebar", bottomPlacement: "header", title: "T" },
       header: { toggleSide: "left", menuDropdowns: false },
       colorMode: "light",
-      network: { label: "docs", links: [{ label: "One", to: "/one" }] },
-      sites: [{ label: "One", to: "/one" }],
     });
     const leaves: string[] = [];
     const walk = (obj: Record<string, unknown>, prefix: string) => {
       for (const [k, v] of Object.entries(obj)) {
         const path = prefix ? `${prefix}.${k}` : k;
-        // The network bar and the sites are set and restored as one value.
-        if (
-          v &&
-          typeof v === "object" &&
-          path !== "header.network" &&
-          path !== "header.sites"
-        )
+        if (v && typeof v === "object")
           walk(v as Record<string, unknown>, path);
         else leaves.push(path);
       }

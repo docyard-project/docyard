@@ -21,6 +21,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 	"github.com/docyard-project/docyard/packages/docyard/internal/landing"
 	"github.com/docyard-project/docyard/packages/docyard/internal/legal"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/pypi"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
@@ -37,6 +38,9 @@ type Options struct {
 	NoHooks   bool
 	Strict    bool // an API that reports warnings or errors fails the build
 	NoCache   bool // extract every API even when it is unchanged
+	// Pins holds the docyard.lock entries of remote APIs
+	// (deps.Result.APIPins); each API with one is extracted at what it pins.
+	Pins map[string]lock.Entry
 
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
@@ -83,6 +87,9 @@ func Build(p *config.Project, o Options) error {
 	if !p.Preview && c.Site.WantsSitemap() && c.Site.URL == "" {
 		fmt.Fprintln(o.Stderr, "docyard: warning: site.url is not set, so the site has no sitemap.xml; set site.url, or site.sitemap = false")
 	}
+	if index, misses := robotsMissesTheIndex(p); misses {
+		fmt.Fprintf(o.Stderr, "docyard: warning: site.assets/robots.txt does not name the family's sitemap index; add \"Sitemap: %s\"\n", index)
+	}
 	if c.RendersSocialImagesOnRequest() && os.Getenv(imageSecretEnv) == "" {
 		fmt.Fprintln(o.Stderr, "docyard: warning: "+imageSecretEnv+" is not set, so the addresses of social images rendered on request are signed with a secret made for this build, and those of an earlier build answer 403; set it to a fixed secret for every build")
 	}
@@ -122,6 +129,33 @@ func Build(p *config.Project, o Options) error {
 	return nil
 }
 
+// robotsMissesTheIndex reports whether a family root at the root of its host
+// publishes a sitemap index, index, and ships a robots.txt of its own in
+// site.assets without a Sitemap line naming it. Crawlers read robots.txt
+// only at the root of a host, so a root below a path has none to check.
+func robotsMissesTheIndex(p *config.Project) (index string, misses bool) {
+	c := p.Config
+	if !site.PublishesSitemapIndex(p) || c.Site.BasePath() != "/" || c.Site.Assets == "" {
+		return "", false
+	}
+	b, err := os.ReadFile(filepath.Join(p.Root, c.Site.Assets, "robots.txt"))
+	if err != nil {
+		return "", false
+	}
+	index = c.Site.Origin() + "/sitemap_index.xml"
+	want := config.NormalizeSiteURL(index)
+	for _, line := range strings.Split(string(b), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		// Field names are case-insensitive, and a value may follow the
+		// colon without a space.
+		key, value, ok := strings.Cut(line, ":")
+		if ok && strings.EqualFold(strings.TrimSpace(key), "sitemap") && config.NormalizeSiteURL(strings.TrimSpace(value)) == want {
+			return index, false
+		}
+	}
+	return index, true
+}
+
 func writeWrangler(c *config.Config, output string) error {
 	if err := fsutil.WriteFile(filepath.Join(output, "wrangler.toml"), strings.NewReader(site.WranglerConfig(c))); err != nil {
 		return err
@@ -150,27 +184,7 @@ func Dev(p *config.Project, o Options, args []string) error {
 // application while the development server runs. Content needs no copying: the
 // application reads it where it is.
 func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
-	var mirrors []*fsutil.Mirror
-	add := func(src, dst string, reject func(string, fs.FileInfo) error) {
-		if src != "" {
-			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst), reject))
-		}
-	}
-	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
-	// A static file added while the server runs gets the check the build
-	// gives it (site.CheckNames); one that fails it is reported, not copied.
-	assets := p.Config.Site.Assets
-	add(assets, "public", func(rel string, info fs.FileInfo) error {
-		return site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir())
-	})
-
-	sync := func() {
-		for _, m := range mirrors {
-			if err := m.Sync(); err != nil {
-				fmt.Fprintln(warn, "docyard:", err)
-			}
-		}
-	}
+	sync := mirrorPass(p, dir, warn)
 	sync()
 	done := make(chan struct{})
 	finished := make(chan struct{})
@@ -188,6 +202,44 @@ func mirror(p *config.Project, dir string, warn io.Writer) (stop func()) {
 		}
 	}()
 	return func() { close(done); <-finished }
+}
+
+// mirrorPass returns the function that brings the application up to date
+// with the files mirror watches, reporting what it leaves out to warn.
+func mirrorPass(p *config.Project, dir string, warn io.Writer) (sync func()) {
+	var mirrors []*fsutil.Mirror
+	add := func(src, dst string, reject func(string, fs.FileInfo) error) {
+		if src != "" {
+			mirrors = append(mirrors, fsutil.NewMirror(filepath.Join(p.Root, src), filepath.Join(dir, dst), reject))
+		}
+	}
+	add(p.Config.Site.Components, filepath.Join("app", "components", "content"), nil)
+	// A static file added while the server runs gets the checks the build
+	// gives it (site.CheckNames, and the files the family owns); one that
+	// fails them is reported, not copied.
+	assets := p.Config.Site.Assets
+	add(assets, "public", func(rel string, info fs.FileInfo) error {
+		if err := site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir()); err != nil {
+			return err
+		}
+		if err := site.FamilyFileError(p.Family, assets, filepath.ToSlash(rel), filepath.Join(p.Root, assets, rel), info.IsDir()); err != nil {
+			return err
+		}
+		// The favicon is in the application with the family's bytes, which
+		// this file repeats, so the mirror neither copies nor removes it.
+		if site.IsFamilyFavicon(p.Family, filepath.ToSlash(rel)) {
+			return fsutil.ErrSkip
+		}
+		return nil
+	})
+
+	return func() {
+		for _, m := range mirrors {
+			if err := m.Sync(); err != nil {
+				fmt.Fprintln(warn, "docyard:", err)
+			}
+		}
+	}
 }
 
 // prepare brings the application to the point where Nuxt can run.
@@ -312,7 +364,7 @@ func extract(p *config.Project, o Options, dest string) error {
 // extractNamed is extract that also returns the name each [[api]] table was
 // written under, in configuration order.
 func extractNamed(p *config.Project, o Options, dest string) ([]string, error) {
-	runOpts := run.Options{Strict: o.Strict || p.Config.Extract.Strict, Log: o.Stderr}
+	runOpts := run.Options{Strict: o.Strict || p.Config.Extract.Strict, Log: o.Stderr, Pins: o.Pins}
 	if !o.NoCache {
 		dir, err := run.OpenCache(p.Root)
 		if err != nil {

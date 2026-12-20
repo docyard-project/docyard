@@ -1,0 +1,11 @@
+{
+  "docyard": "1.0.7",
+  "lockVersion": 1,
+  "sources": {
+    "api:lib": {
+      "commit": "2222222222222222222222222222222222222222",
+      "src": "git+https://example.invalid/lib@2222222222222222222222222222222222222222",
+      "url": "https://example.invalid/lib"
+    }
+  }
+}

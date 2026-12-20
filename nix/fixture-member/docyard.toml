@@ -1,0 +1,8 @@
+# A family member whose docyard.lock pins its root at a commit that does not
+# exist, so the Nix check must pass the root with docyard.sources.family.
+[site]
+title = "Fixture member"
+url = "https://example.org/member"
+
+[family]
+root = "git+https://example.invalid/fixture-root"

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/lock"
 	"github.com/docyard-project/docyard/packages/docyard/internal/schema"
 )
 
@@ -40,6 +41,11 @@ type Options struct {
 	// tree in the source cache): a TypeScript API without a tsconfig looks for
 	// one only up to it. Empty searches above root as usual.
 	Top string
+	// Pins holds the docyard.lock entries of remote APIs by PinKey, as
+	// CurrentPins keeps them. An API with an entry is extracted at the commits
+	// and registry releases it records, without listing versions or resolving
+	// tags; one without is resolved from its source. Nil resolves every source.
+	Pins map[string]lock.Entry
 }
 
 // Result is the outcome of extracting one API.
@@ -271,7 +277,11 @@ func ExtractAPIs(apis []config.API, root string, opts Options) *Report {
 	// are not known, so none is pruned in this run.
 	complete := true
 	for _, api := range apis {
-		jobs, list, err := plan(api, root, opts.SourceDir, opts.Rev)
+		var pin *lock.Entry
+		if e, ok := opts.Pins[PinKey(api)]; ok && pinMatches(api, e) {
+			pin = &e
+		}
+		jobs, list, err := plan(api, root, opts.SourceDir, opts.Rev, pin)
 		if err == nil && opts.Top != "" {
 			err = limitTsconfigSearch(jobs, opts.Top)
 		}
@@ -313,6 +323,9 @@ func ExtractAPIs(apis []config.API, root string, opts Options) *Report {
 	return report
 }
 
+// extractJob extracts the API of a job. Tests replace it.
+var extractJob = extractAPI
+
 // runJob extracts one API or one version of it, from the cache when its
 // inputs are unchanged.
 func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result {
@@ -347,8 +360,11 @@ func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result
 		if opts.CacheDir != "" {
 			buildDir = filepath.Join(opts.CacheDir, "build")
 		}
-		f, err := extractAPI(j.api, j.root, buildDir, j.rev)
+		f, err := extractJob(j.api, j.root, buildDir, j.rev)
 		if err != nil {
+			if j.pinned != "" {
+				err = fmt.Errorf("%w; %s", err, j.pinned)
+			}
 			return fail(err)
 		}
 		f.Name = j.name
@@ -361,6 +377,11 @@ func runJob(j job, store *cache, opts Options, logf func(string, ...any)) Result
 	}
 
 	if cause := diagnosticFailure(res, opts.Strict); cause != "" {
+		// Errors are problems the extractor found in the pinned tree, which
+		// another pin may fix; warnings that fail only in strict mode get no hint.
+		if j.pinned != "" && res.Count(schema.LevelError) > 0 {
+			cause += "; " + j.pinned
+		}
 		res.Err = fmt.Errorf("%s: %s", failurePrefix(label, j.api.Language), cause)
 	}
 	switch {

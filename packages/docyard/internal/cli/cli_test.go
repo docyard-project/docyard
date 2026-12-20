@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,6 +19,25 @@ paths:
   /pets:
     get: { summary: List pets, responses: { "200": { description: ok } } }
 `
+
+// TestMain runs the tests the same under GitHub Actions as elsewhere:
+// CI there would make every build command locked.
+// HOME and XDG_CACHE_HOME point at a directory of the run,
+// so no test reads or writes the user's caches.
+func TestMain(m *testing.M) {
+	os.Unsetenv("CI")
+	os.Unsetenv("DOCYARD_LOCK")
+	home, err := os.MkdirTemp("", "docyard-cli-home-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Setenv("HOME", home)
+	os.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	code := m.Run()
+	os.RemoveAll(home)
+	os.Exit(code)
+}
 
 func put(t *testing.T, root, name, body string) {
 	t.Helper()
@@ -43,8 +63,10 @@ func TestHelpListsTheCommands(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
-	for _, name := range []string{"build", "check", "deploy", "dev", "diff", "extract", "init", "preview", "pypi", "schema", "site", "versions"} {
-		if !strings.Contains(out, name) {
+	for _, name := range []string{"build", "check", "deploy", "dev", "diff", "extract", "init", "lock", "preview", "pypi", "schema", "site", "update", "versions"} {
+		// Cobra lists each command on its own line, indented by two spaces;
+		// "lock" alone would also match the --lock flag.
+		if !strings.Contains(out, "\n  "+name+" ") {
 			t.Errorf("help does not list %q:\n%s", name, out)
 		}
 	}
@@ -198,6 +220,7 @@ func TestSiteExportWritesTheApplication(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "docyard.toml", "[site]\ntitle = \"Exported\"\n")
 	put(t, root, "docs/index.md", "# Hi\n")
+	putLock(t, root)
 	dir := filepath.Join(t.TempDir(), "app")
 
 	code, _, errOut := docyard(t, "site", "export", dir, "--root", root)

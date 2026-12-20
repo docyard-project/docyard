@@ -38,8 +38,10 @@ import {
   formatInlineCite,
   isNumberedCslStyle,
 } from "../../app/utils/csl";
+import { familyCards, type FamilySite } from "../../app/utils/familyCards";
 import { webLink } from "../../app/utils/licenseCard";
 import type { ConvertContext } from "./content";
+import { linkTarget } from "./llms";
 
 export type FlowContent = BlockContent | FootnoteDefinition;
 export type LinkFn = (href: string) => string;
@@ -315,6 +317,20 @@ export function teamList(members: unknown, linkFn: LinkFn): List[] {
         line.push(text(")"));
       }
       return [line];
+    }),
+  );
+}
+
+// "- [Label](address): Description" for each site of the family that the
+// cards show, in the order the root lists them. The address, as the root's
+// docyard.toml writes it, is escaped as a link target of llms.txt is; the
+// label and description are escaped when the list is written.
+export function familySitesList(sites: readonly FamilySite[]): List[] {
+  return lineList(
+    familyCards(sites).map((site) => {
+      const line: PhrasingContent[] = [link(linkTarget(site.to), site.label)];
+      if (site.description) line.push(text(`: ${site.description}`));
+      return line;
     }),
   );
 }
@@ -883,6 +899,10 @@ export function markdownHandlers(
 
     "docyard-team-grid"(_state, node) {
       return teamList(objectProp(node, "members"), ctx.link);
+    },
+
+    "docyard-family-sites"() {
+      return familySitesList(ctx.familySites);
     },
 
     "docyard-timeline"(_state, node) {

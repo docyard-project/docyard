@@ -175,6 +175,22 @@ export default defineAppConfig({
     // Color mode. "auto" follows the reader's preference and shows the
     // toggle; "light" or "dark" forces that mode and hides the toggle.
     colorMode: "auto" as "auto" | "light" | "dark",
+    // The family this site belongs to, written by docyard from the family
+    // root's docyard.toml: the sites it lists. Null: the site has no family.
+    // On a member (not a design preview), sitesJson is the root's
+    // /sites.json and refresh says what the browser replaces from it after
+    // the page has hydrated: the bar links (bar) and the menu of sites (menu)
+    // (see plugins/family-refresh.client.ts).
+    family: null as {
+      sites: Array<{
+        label: string;
+        to: string;
+        description?: string;
+        icon?: string;
+      }>;
+      sitesJson?: string;
+      refresh?: { bar: boolean; menu: boolean };
+    } | null,
   },
   seo: {
     siteName: "",
@@ -182,21 +198,22 @@ export default defineAppConfig({
   header: {
     to: "/",
     title: "",
-    // A bar above the header, set by a design's layout.network (see
-    // AppNetworkBar.vue). Null: no bar.
+    // A bar above the header, set by [family.bar] in the family root's
+    // docyard.toml (see AppNetworkBar.vue). Null: no bar.
     network: null as {
       mark?: string;
       label?: string;
       url?: string;
       links?: Array<{ label: string; to: string }>;
     } | null,
-    // The sites of the design's family, set by its layout.sites (see
-    // AppSiteSwitcher.vue). The site title in the header becomes a menu of
-    // them. Null: the title is plain.
+    // The sites of the family, set by [[family.sites]] and the switcher in the
+    // family root's docyard.toml (see AppSiteSwitcher.vue). The site title in
+    // the header becomes a menu of them. Null: the title is plain.
     sites: null as Array<{
       label: string;
       to: string;
       description?: string;
+      icon?: string;
     }> | null,
     search: true,
     colorMode: true,

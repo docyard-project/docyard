@@ -155,3 +155,56 @@ func TestMirrorReportsRejectedNamesWhenTheWalkFails(t *testing.T) {
 		t.Errorf("second Sync: want the walk error alone, got %v", err)
 	}
 }
+
+// A path the mirror copied and later rejects keeps what the destination has
+// there, as it does not remove a path the source still holds.
+func TestMirrorKeepsWhatARejectedPathLeftInTheDestination(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	put(t, filepath.Join(src, "icon.svg"), "same")
+	put(t, filepath.Join(src, "other.txt"), "x")
+	bad := false
+	reject := func(rel string, info fs.FileInfo) error {
+		if bad && rel == "icon.svg" {
+			return errors.New("rejected icon.svg")
+		}
+		return nil
+	}
+	m := NewMirror(src, dst, reject)
+	if err := m.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	bad = true
+	if err := m.Sync(); err == nil || !strings.Contains(err.Error(), "rejected icon.svg") {
+		t.Fatalf("Sync = %v, want the rejection", err)
+	}
+	if got := content(filepath.Join(dst, "icon.svg")); got != "same" {
+		t.Errorf("the rejected path's file in the destination = %q, want it left", got)
+	}
+}
+
+// A reject function that returns ErrSkip leaves the path alone and says
+// nothing; deleting the source file later does not remove the destination's.
+func TestMirrorSkipsWithoutCopyingOrRemoving(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	put(t, filepath.Join(src, "icon.svg"), "same")
+	put(t, filepath.Join(dst, "icon.svg"), "same")
+	reject := func(rel string, info fs.FileInfo) error {
+		if rel == "icon.svg" {
+			return ErrSkip
+		}
+		return nil
+	}
+	m := NewMirror(src, dst, reject)
+	if err := m.Sync(); err != nil {
+		t.Fatalf("Sync reported a skipped path: %v", err)
+	}
+	if err := os.Remove(filepath.Join(src, "icon.svg")); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if got := content(filepath.Join(dst, "icon.svg")); got != "same" {
+		t.Errorf("the skipped path's file in the destination = %q, want it left", got)
+	}
+}

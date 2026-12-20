@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -41,19 +42,146 @@ func IgnoreWorkspace(root string) error {
 
 // Config is a parsed docyard.toml with its defaults applied.
 type Config struct {
-	Site     Site              `toml:"site"`
-	Footer   Footer            `toml:"footer"`
-	Search   Search            `toml:"search"`
-	Extract  Extract           `toml:"extract"`
-	APIs     []API             `toml:"api"`
-	Python   Python            `toml:"python"`
-	Versions *Versions         `toml:"versions"`
-	Render   Render            `toml:"render"`
-	Deploy   Deploy            `toml:"deploy"`
-	Dev      Dev               `toml:"dev"`
-	Hooks    Hooks             `toml:"hooks"`
-	Legal    Legal             `toml:"legal"`
-	Env      map[string]string `toml:"env"`
+	Site     Site      `toml:"site"`
+	Footer   Footer    `toml:"footer"`
+	Search   Search    `toml:"search"`
+	Extract  Extract   `toml:"extract"`
+	APIs     []API     `toml:"api"`
+	Python   Python    `toml:"python"`
+	Versions *Versions `toml:"versions"`
+	Render   Render    `toml:"render"`
+	Deploy   Deploy    `toml:"deploy"`
+	Dev      Dev       `toml:"dev"`
+	Hooks    Hooks     `toml:"hooks"`
+	Legal    Legal     `toml:"legal"`
+	// Family makes the site the root of a family of sites, or a member of one.
+	Family *Family           `toml:"family"`
+	Env    map[string]string `toml:"env"`
+
+	// set holds every dotted key the file sets, and each table above one.
+	set map[string]bool
+}
+
+// IsSet reports whether the file the configuration was loaded from sets key,
+// such as "site.design", as opposed to a default applying: a table is set when
+// any key below it is, so "legal.cookies" is set by [legal.cookies] and by
+// legal.cookies.policy alike. A configuration not made by Load sets nothing.
+func (c *Config) IsSet(key string) bool { return c.set[key] }
+
+// recordKeys fills the set IsSet reads from the keys the decoder found.
+func (c *Config) recordKeys(keys []toml.Key) {
+	c.set = map[string]bool{}
+	for _, k := range keys {
+		for i := range k {
+			c.set[strings.Join(k[:i+1], ".")] = true
+		}
+	}
+}
+
+// Family is the [family] table. A root lists the sites of the family and
+// gives its bar; a member names its root, and takes the root's design, bar,
+// and menu from the root's repository at the commit docyard.lock pins.
+type Family struct {
+	// Root is a member's root: the root's repository, in the [[api]] src
+	// form, with #dir naming the directory of the root's docyard.toml.
+	Root string `toml:"root"`
+	// Switcher makes the site title open a menu of the family's sites. A
+	// root without it set has no menu; a member without it set keeps the
+	// root's, and switcher = false turns the inherited menu off.
+	Switcher *bool      `toml:"switcher"`
+	Bar      *FamilyBar `toml:"bar"`
+	// Sites are the members of a root, in the order the menu lists them.
+	Sites []FamilySite `toml:"sites"`
+}
+
+// FamilyBar is [family.bar], the bar above the header.
+type FamilyBar struct {
+	Mark  string       `toml:"mark"`
+	Label string       `toml:"label"`
+	Links []FooterLink `toml:"links"`
+	// Sites lists the members after the links.
+	Sites bool `toml:"sites"`
+}
+
+// FamilySite is one [[family.sites]] table: a member of the family.
+type FamilySite struct {
+	Label string `toml:"label"`
+	// URL is the member's address, on the root's origin and below the
+	// root's path.
+	URL         string `toml:"url"`
+	Description string `toml:"description"`
+	// Icon is an icon name, such as i-lucide-braces.
+	Icon string `toml:"icon"`
+	// Sitemap, unset or true, lists the member's sitemap.xml in the root's
+	// sitemap index. Set it to false for a site that publishes none.
+	Sitemap *bool `toml:"sitemap"`
+	// LLMs, unset or true, links the member's llms.txt in the root's
+	// llms.txt. Set it to false for a site that publishes none.
+	LLMs *bool `toml:"llms"`
+}
+
+// PublishesSitemap reports whether the member publishes a sitemap.xml for
+// the root's sitemap index to list.
+func (s FamilySite) PublishesSitemap() bool { return s.Sitemap == nil || *s.Sitemap }
+
+// PublishesLLMs reports whether the member publishes an llms.txt for the
+// root's llms.txt to link.
+func (s FamilySite) PublishesLLMs() bool { return s.LLMs == nil || *s.LLMs }
+
+// IsMember reports whether the site names a root.
+func (f *Family) IsMember() bool { return f != nil && f.Root != "" }
+
+// IsRoot reports whether the site has a [family] table and names no root.
+func (f *Family) IsRoot() bool { return f != nil && f.Root == "" }
+
+// NormalizeSiteURL gives the form in which site addresses are compared: the
+// scheme and host in lower case, without the scheme's default port (443 for
+// https, 80 for http), and the path with its "." and ".." segments resolved,
+// repeated slashes joined, and a trailing "/", without any user information,
+// query, or fragment. An address that does not parse is returned as it is.
+func NormalizeSiteURL(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return address
+	}
+	scheme, host := strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+	switch port := u.Port(); {
+	case port == "" && strings.HasSuffix(host, ":"),
+		scheme == "https" && port == "443",
+		scheme == "http" && port == "80":
+		host = strings.TrimSuffix(host, ":"+port)
+	}
+	clean := path.Clean("/" + u.Path)
+	if clean != "/" {
+		clean += "/"
+	}
+	resolved := url.URL{Path: clean}
+	return scheme + "://" + host + resolved.EscapedPath()
+}
+
+// FamilyView is what a site shows of its family, for app.config.ts, the
+// sitemap index, and sites.json. A root builds it from its own table; a
+// member from its root's at the locked commit.
+type FamilyView struct {
+	// The addresses are as the root's docyard.toml writes them; only the
+	// comparison of site.url with the members' addresses normalizes them
+	// (NormalizeSiteURL).
+	RootTitle, RootURL string
+	Switcher           bool
+	Bar                *FamilyBar
+	Sites              []FamilySite // the members, in file order
+	Member             bool
+	BarInherited       bool // a member's bar came from the root, so the browser may refresh it
+	MenuInherited      bool
+	Favicon            *InheritedFile
+}
+
+// InheritedFile is a file a member takes from its root's tree.
+type InheritedFile struct {
+	// Public is the address the member serves it at, such as "/favicon.svg".
+	Public string
+	// Source is the absolute file in the root's tree.
+	Source string
 }
 
 // Legal is the [legal] table: the license page and the cookie policy the
@@ -109,8 +237,13 @@ type Site struct {
 	CSS    []string `toml:"css"`
 	Output string   `toml:"output"`
 
-	// Design is a built-in preset name, a path to a DESIGN.md file, "none",
+	// Design is a built-in preset name, a path to a DESIGN.md file,
+	// a DESIGN.md in a git repository (git+https://...@<tag>#brand/DESIGN.md,
+	// whose commit docyard.lock pins), "none",
 	// or empty: the project's DESIGN.md if it has one, else the default preset.
+	// deps.Resolve replaces a git design with the absolute path of that file
+	// in the fetched tree, and family.Inherit gives a member that sets none
+	// its root's design.
 	Design string `toml:"design"`
 	// Navigation is "sidebar", "tabs", "header", or empty: the design chooses.
 	Navigation string `toml:"navigation"`
@@ -418,6 +551,7 @@ type Hooks struct {
 // that control them are used instead.
 var ReservedEnv = []string{
 	"DOCYARD_CONTENT_DIR",
+	"DOCYARD_FAMILY_LLMS",
 	"DOCYARD_FILE_NAMES",
 	"DOCYARD_LLMS",
 	"DOCYARD_MARKDOWN_PAGES",
@@ -426,6 +560,7 @@ var ReservedEnv = []string{
 	"DOCYARD_RENDER_MODE",
 	"DOCYARD_RENDER_TARGET",
 	"DOCYARD_SITEMAP",
+	"DOCYARD_SITEMAP_INDEX",
 	"DOCYARD_SKIP",
 	"DOCYARD_THEME_PATH",
 	"DOCYARD_UNLISTED",
@@ -433,10 +568,13 @@ var ReservedEnv = []string{
 	"NUXT_APP_BASE_URL",
 }
 
+// DefaultTitle is the site title of a file that sets none.
+const DefaultTitle = "Docs"
+
 func defaults() Config {
 	return Config{
 		Site: Site{
-			Title:   "Docs",
+			Title:   DefaultTitle,
 			Content: "docs",
 			Output:  "dist",
 			OGImage: OGImage{Template: "DocyardCard"},
@@ -521,6 +659,7 @@ func Load(path string) (*Config, error) {
 			v.Filter = DefaultVersionFilter
 		}
 	}
+	cfg.recordKeys(meta.Keys())
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("%s:\n%w", path, err)
 	}
@@ -541,6 +680,9 @@ type Project struct {
 	Config     *Config
 	ConfigPath string
 	Root       string
+	// Family is what the site shows of its family; nil without one. The
+	// command fills it, after the lock is read.
+	Family *FamilyView
 	// Preview marks a project that `docyard design preview` builds to show a
 	// design: every page is unlisted and the site has no sitemap. The command
 	// sets it; docyard.toml cannot.
@@ -566,7 +708,7 @@ func Resolve(src Source) (*Project, error) {
 	case src.ConfigPath != "":
 		path = abs(src.ConfigPath)
 	case root != "":
-		found, err := inDir(root)
+		found, err := FileIn(root)
 		if err != nil {
 			return nil, err
 		}
@@ -606,7 +748,7 @@ func Find(dir string) (string, error) {
 		return "", err
 	}
 	for current := start; ; current = filepath.Dir(current) {
-		found, err := inDir(current)
+		found, err := FileIn(current)
 		if err != nil || found != "" {
 			return found, err
 		}
@@ -616,7 +758,9 @@ func Find(dir string) (string, error) {
 	}
 }
 
-func inDir(dir string) (string, error) {
+// FileIn returns the configuration file in dir, or "" when dir has none.
+// A directory holding more than one of Filenames is an error.
+func FileIn(dir string) (string, error) {
 	var found []string
 	for _, name := range Filenames {
 		path := filepath.Join(dir, name)

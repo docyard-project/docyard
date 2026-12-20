@@ -131,6 +131,12 @@ and uses its section as the GitHub release notes.
   `DOCYARD_SUBPROCESS_TIMEOUT` sets another limit, in seconds.
   The version queries that `docyard check` and the extraction cache run,
   such as `node --version`, end with Docyard too.
+- Fetching the tree of a Git `[[api]]` source has no time limit,
+  since it takes as long as the repository is large,
+  as fetching the published branch of a Pages deploy has none.
+  The other git commands such a source needs, such as `git ls-remote` and `git archive`,
+  keep the limit that `DOCYARD_SUBPROCESS_TIMEOUT` sets.
+  A Git `site.design` and a family root, both below, are fetched the same way.
 - A `hybrid` or `ssr` site on the `node` target gives every page it serves a social image (`og:image`),
   including the pages its server renders on request,
   which had none.
@@ -165,6 +171,322 @@ and uses its section as the GitHub release notes.
   and, for a site below a path, every file past those 95, such as the API's `.docs.json` file;
   without `content_runtime = "d1"` the server answered a content page with 404.
   The same holds for the pages an `ssr` site lists in `render.prerender`.
+- `docyard.lock`, beside `docyard.toml`, records the Docyard version a site builds with.
+  `docyard lock` writes it, `docyard update docyard` moves it,
+  and `docyard init` creates it.
+  Commit it: in CI (when `CI` is set) and with `--locked`,
+  `build`, `dev`, `deploy`, and `check` fail without it,
+  when it is out of date,
+  when it names a source the project no longer uses,
+  or when the running Docyard is another version.
+  Outside CI they write a missing or out-of-date lock themselves.
+  `CI=false` and `CI=0` turn locked mode off.
+  `docyard site export` never writes the lock and fails without a current one.
+  `docyard check` reports a problem with the lock together with the other problems it finds.
+  Every site built in CI or with the Nix module needs one;
+  run `docyard lock` once after upgrading.
+  The Nix module refuses, when it evaluates, a project without `docyard.lock`,
+  a lock that names another Docyard release than `docyard.package`,
+  a lock that names no Docyard version,
+  and a `docyard.package` without a version.
+  On a family member, the refusals of the lock's version say to run `docyard update docyard` in the root,
+  push it, and run `docyard update family`.
+  The starters in `templates/` come with a lock.
+  `--lock <path>` or `DOCYARD_LOCK` names a lock elsewhere.
+- `site.design` may name a DESIGN.md in a Git repository
+  (`git+https://…@<tag>#path/DESIGN.md`).
+  `docyard.lock` pins its commit;
+  `docyard update design` moves it.
+  The DESIGN.md and the `extra.css` beside it must lie inside that repository,
+  also through a symbolic link.
+  `--source design=<dir>` uses a working copy instead,
+  and `docyard site export` reads it from the source cache or `--source` without network access.
+  A locked commit that cannot be fetched, such as without network access,
+  fails with an error that says to run `docyard lock` with network access,
+  to pass `--source design=<dir>` (`--source family=<dir>` for a family root),
+  or, for a commit that no longer exists upstream, to run `docyard update design` (`docyard update family`).
+  `docyard check` prints the commit of the design, or the directory `--source` gave,
+  and the settings it supplies,
+  and reports a `--source` that does not fit together with the other problems it finds.
+  `docyard deploy --no-build` checks the lock but reads no design,
+  so a job that only publishes needs no access to the design's repository;
+  a `--source` given with `--no-build` is an error that names `--no-build`.
+- Sites can form a family:
+  a root site and member sites below its address,
+  such as the project sites of a GitHub organization below its Pages site.
+  The root's `[family]` table lists the members in `[[family.sites]]`,
+  sets the bar above the header in `[family.bar]`,
+  and turns on the menu of sites with `switcher = true`;
+  a member names the root's Git repository in `family.root`.
+  A member takes from the root's `docyard.toml`
+  `site.design` (with the `extra.css` beside it), `site.favicon`, `legal.cookies`,
+  `site.sitemap`, `site.markdown_pages`, `site.llms`, and `site.page_actions`,
+  each only when its own `docyard.toml` leaves the key out,
+  and the design only when it has no `DESIGN.md` of its own.
+  It also takes the bar and the menu;
+  its own `[family.bar]` replaces the bar's contents,
+  and `switcher = false` turns the menu off.
+  The files a member reads from the root,
+  its `docyard.toml` among them,
+  must lie inside the root's repository,
+  also through a symbolic link.
+  A member reads no other key of the root's file,
+  so a root on a newer Docyard does not break it,
+  but an unknown key in the root's `[family]` is an error.
+  A member whose `site.url` is not among the root's sites fails
+  and says to add it to the root.
+  Each `[[family.sites]]` address must lie on the root's origin, below the root's path,
+  without user information, a query, a fragment, a backslash,
+  an encoded slash, or a dot segment written with an encoded dot.
+  Each `[family.bar]` link's `to` is a full `http` or `https` address,
+  such as `https://example.org/about/`, on any origin,
+  since a member shows the root's bar below its own path,
+  where a relative link would resolve below the member's path and break.
+  A relative link, a `javascript:`, `data:`, or `vbscript:` address,
+  and an address that two links share,
+  or that a link shares with a member that `sites = true` lists in the bar,
+  are errors that name the link,
+  and a member refuses a root whose bar has one.
+  `sites` in `[family.bar]` is a key of the root:
+  a member's own bar shows only its own links,
+  and a member that sets `sites` fails with an error that names its root.
+- A member's `docyard.lock` pins the root's commit in a `family` entry,
+  and its Docyard version follows the root:
+  the lock holds a copy of the version in the root's `docyard.lock` at that commit,
+  marked `"docyardFollows": "family"`.
+  `docyard check` prints that commit and the settings the root supplies,
+  such as `site.design`, `site.favicon`, and `family.bar`.
+  `docyard lock` writes the copy and refreshes one that differs,
+  `docyard update family` moves the commit and the version together,
+  also to an older version,
+  and `docyard update docyard` refuses on a member.
+  To move a member to another Docyard,
+  run `docyard update docyard` in the root, push it, and run `docyard update family`.
+  `docyard lock` and `docyard update` read only the root's `docyard.lock`,
+  so a member can move to a root commit whose `[family]` only a newer Docyard reads.
+  A root without a `docyard.lock` is an error,
+  and so is a root lock from a newer Docyard,
+  which the error says to upgrade Docyard to read.
+  In locked mode a member also fails when its copy differs from the root's lock
+  or the running Docyard is another version.
+  A site that is no longer a member loses the marker when it writes its lock.
+  `--source family=<dir>` takes the settings from a working copy of the root instead;
+  the lock still copies the version at the locked commit,
+  and a locked build fails when the working copy's lock names another version,
+  which `docyard lock` repairs when the directory is the locked commit.
+  `docyard deploy --no-build` on a member checks only the member's own lock in CI,
+  and outside CI fetches the root only to complete a missing or out-of-date `family` entry
+  or a missing `docyardFollows` marker.
+- The Nix module fetches a family root or a Git design
+  at the commit `docyard.lock` pins, with `builtins.fetchGit`,
+  so a member and a site with a Git design build in the sandbox.
+  An entry that pins another source than `docyard.toml` names is not fetched,
+  and neither is one whose `url` is not the repository its `src` names;
+  the build fails with the command's message that the lock is out of date.
+  `docyard.sources` replaces a locked source with a directory, as `--source` does,
+  for example to build a member against a working copy of its root.
+  Only `packages.docs` reads it;
+  the `docs-dev`, `docs-check`, and `docs-deploy` apps run in the checkout with the locked sources
+  and take `--source` on their command line.
+  It takes a path or a flake input; a directory given as a string is an error,
+  as is naming a source the lock does not pin.
+  A fetched `[[api]]` source stays refused, also when the lock pins it;
+  pass the code as a flake input.
+- The site export and the build show the family:
+  the bar above the header, with the members as links when `sites` is set,
+  and the menu of sites in the header when the root sets `switcher`.
+  The bar's links stay on one line and scroll sideways when they do not fit,
+  and the bar fades out at a side with more links past it;
+  `--dy-network-fade` sets the width of the fade.
+  Once a member's page has loaded,
+  the browser fetches the root's `/sites.json` when it lies on the page's origin
+  and replaces the menu of sites and the bar's links with the file's,
+  so a site added to the root shows on the members without a member deploy.
+  Pages work without JavaScript; the built menu stays until the file arrives.
+  The bar's mark, label, and address, a member's own `[family.bar]`,
+  and every other setting change only through the lock.
+  The browser stores the last file it read and shows it on the next page before fetching again.
+  When the fetch fails on the network, or the server answers with an error other than 404 or 410,
+  the page keeps what it shows, the stored file included.
+  When the root answers 404 or 410
+  or serves something other than a version 1 file it accepts,
+  the browser drops the stored file and the page shows the built menu and links.
+  When a redirect sends the request to another origin,
+  the browser rejects it unless that origin allows it, which counts as a network error;
+  when the origin allows it, the final address is on another origin,
+  which counts as a definite answer, and the page shows the built menu and links.
+  The browser also refuses a file when a menu address is not an absolute `http` or `https` address on the root's origin,
+  a bar link is not an absolute `http` or `https` address,
+  or a list names an address twice:
+  the same rules the build applies to `[[family.sites]]` and `[family.bar]`,
+  except for a host that the build's parser accepts and a browser refuses,
+  such as malformed punycode.
+  A file without a bar puts back the built bar links,
+  also over the links of a stored file.
+  A design preview fetches nothing.
+  The bar's links and the menu link to each address as the root's `docyard.toml` writes it;
+  only the check of a member's `site.url` against `[[family.sites]]` ignores a trailing slash,
+  the case of the host, and a default port.
+  A member serves the root's favicon file at the root's `site.favicon` address,
+  unless it sets its own `site.favicon`.
+  A file in the member's `site.assets` at that address with other contents is an error
+  that names both;
+  the root's favicon file may not have a `%` in its name.
+  `docyard dev` leaves such a file, and on a root a `sites.json` or `sitemap_index.xml`,
+  out of the served files and reports it,
+  and keeps the family's favicon in the served files when the member's identical file is removed.
+- A family root publishes files that describe the family.
+  It writes `/sites.json`, which holds its bar and its list of sites with a `version` field,
+  for the members' pages and for pages not built with Docyard.
+  With `site.url` and a sitemap it writes `sitemap_index.xml` at the top of the site, at any base path,
+  naming the root's `sitemap.xml` first and then that of each member,
+  with each address percent-encoded as in `llms.txt`;
+  a `[[family.sites]]` entry with `sitemap = false` leaves its member out,
+  for a site that publishes no sitemap.
+  At the root of its host, a root without a `robots.txt` in `site.assets`
+  gets one that names the index instead of `sitemap.xml`,
+  and the build warns when the `robots.txt` in `site.assets` has no `Sitemap:` line naming the index.
+  `docyard build` and `docyard site export` refuse a `sites.json` or `sitemap_index.xml`
+  at the top of a root's `site.assets` with an error that names it.
+  With `site.llms` on, the root's `llms.txt` links the `llms.txt` of each member under the heading "Family sites";
+  `llms = false` in a `[[family.sites]]` entry leaves its member out,
+  for a site that publishes no `llms.txt`.
+  A character in a member's address that a Markdown link cannot hold
+  (a space, a parenthesis, an angle bracket, a backslash, a backtick, a quote, or a non-ASCII character)
+  is percent-encoded in that link, and an escape already there is kept.
+  The root's `llms-full.txt` holds its own pages only.
+- `::docyard-family-sites` in a page lists the members of the family as a grid of cards,
+  each with the site's label, description, and icon, in the order `[[family.sites]]` lists them,
+  and shows nothing on a site without a family.
+  A root places it on its landing page.
+  On a member's pages it lists the sites of the root at the commit its lock pins, the member among them;
+  unlike the menu, the cards do not follow the root's `sites.json` in the browser.
+  The page's `.md` lists the same sites as `- [label](address): description`, without the colon when a site has no description,
+  with the address percent-encoded as in `llms.txt`.
+- A `site.url` with user information, a query, a fragment, a backslash (written or `%5C`),
+  an encoded slash (`%2F`), or a `.` or `..` segment written with encoded dots is an error for any site,
+  and a member refuses a root whose `site.url` is one of these.
+  A `site.url` or a `[[family.sites]]` `url` whose host has a non-ASCII character,
+  written or percent-encoded, is also an error.
+  The error names the host's ASCII form, such as `xn--exmple-cua.org` for `exämple.org`,
+  unless the host holds a combining mark,
+  where it only says to write the host in its ASCII form.
+- Every built-in design styles the family bar and the site menu,
+  and `docyard design preview` shows both on its specimens.
+  Outside a family it shows a sample family of the specimen's own pages,
+  which links only to the specimen.
+  Run inside a family, it shows that family's bar and menu:
+  a root's own, without reading its lock,
+  and a member's from the root at the commit in the member's `docyard.lock`,
+  taken from `--source family=<dir>`, the source cache, or a fetch of that commit.
+  It reads the lock for that commit only and never writes it, also in CI,
+  so it takes `--lock` and `--source` but not `--locked`.
+  A family it cannot show, such as that of a member without a lock, is a warning,
+  and so is a `docyard.toml` found from the working directory that cannot be read;
+  the specimen then shows the sample family.
+  A preview publishes nothing of a family.
+  A `--source` with no tree to replace, such as `--source design=<dir>`,
+  and a `--root` or `--config` that names no configuration,
+  or one that cannot be read, are errors.
+  Without a design argument,
+  the design is the `DESIGN.md` in the project directory
+  that `--root`, `--config`, `DOCYARD_ROOT`, or `DOCYARD_CONFIG` names,
+  else the one in the working directory.
+  `--check` also fails when the specimen's home page has no element with the family bar's class,
+  or none with the site menu button's class when the family has a menu.
+- The theme reads a family's bar and menu from the application only.
+  A `DESIGN.md` that sets `layout.network` or `layout.sites` fails with an error
+  that names the replacement:
+  `[family.bar]` and `[[family.sites]]` in the family root's `docyard.toml`.
+  A menu entry's `icon` shows in the menu of sites.
+- Only the commands that use `--lock`, `--locked`, and `--source` take them;
+  the others, such as `docyard preview` and `docyard extract python`, refuse them
+  and name the commands that take them.
+  `docyard init --lock <path>` writes the new project's lock there;
+  `init` ignores `DOCYARD_LOCK`, which names the lock of another project.
+  `docyard extract all` takes `--lock` but not `--locked`,
+  since it never writes the lock and reads past a missing or out-of-date one;
+  a lock it cannot read, or one that a newer Docyard wrote, is an error,
+  as it is for the Python and Rust packages.
+  `docyard lock` and `docyard update` take `--lock` and `--source` but not `--locked`,
+  since they write the lock, also when `CI` is set.
+- The tree of a git source, or of a local source read at a tag,
+  no longer depends on the machine's git settings:
+  the user's and the system's attributes files (`core.attributesFile`, `~/.config/git/attributes`),
+  the attributes of a git template (`init.templateDir`),
+  and `core.autocrlf` and `core.eol`
+  no longer drop files from it or change their contents or line endings.
+  The repository's own `.gitattributes` still apply, with LF line endings,
+  as does `.git/info/attributes` of the project's own repository for a local source.
+- The source cache keeps the checksum of each PyPI, npm, and crates.io release with its files.
+  A release cached by Docyard 1.0.7 or earlier has none,
+  so its first use downloads it again,
+  which needs network access once;
+  without it the fetch fails and says so.
+- Extraction through the Python and Rust packages reads `docyard.lock` beside `docyard.toml`
+  and fails on a lock it cannot read or that a newer Docyard wrote,
+  as the command line does.
+- `docyard.lock` pins remote `[[api]]` sources:
+  a Git source's commit, a registry release's version and checksum,
+  and the versions a `versions` list selected.
+  Builds extract exactly those; `docyard update api:<name>` moves one.
+  A Git entry whose `url` is not the repository its `src` names,
+  or whose commit is not 40 hex digits, such as a branch name written in by hand,
+  is out of date:
+  a locked build fails.
+  `docyard lock` restores the `url` of the repository `src` names and keeps the commit,
+  and resolves a short commit again from `src`, which moves it to the current head of a branch.
+  An OpenAPI document at an `https://` address is read as it is at build time.
+  `docyard extract all` and the Python and Rust packages extract at the same pins.
+  Two remote `[[api]]` tables that would share an entry,
+  such as two unnamed Rust tables of one crate,
+  fail until one of them sets `name`.
+- The workflow `docyard init --ci` writes installs the Docyard version
+  that `docyard.lock` names, read with `jq` when the workflow runs,
+  instead of the version of the Docyard that wrote it.
+  A missing lock, or one that is not JSON, fails the step with an error that names `docyard.lock`
+  and says to run `docyard lock`.
+  A lock that names no version fails the step and says what to run:
+  `docyard update docyard` for a site,
+  and for a member of a family, `docyard update docyard` in the root,
+  then `docyard update family`.
+- The workflow `docyard init --ci` writes gives Git a read-only token
+  from the repository secret `DOCYARD_GIT_TOKEN` when the secret exists,
+  for a private family root, Git design, or Git API source on GitHub.
+  Only the step that configures Git, and the update workflow's step that removes the token again,
+  have the secret in their environment.
+  That step writes the token into Git's global configuration on the runner,
+  where the later steps of the job can read it
+  until the update workflow below removes it before its push,
+  or until the job ends and the runner is discarded.
+  A fine-grained token with read access to the contents of those repositories will do;
+  a site whose sources are public needs no secret.
+- `docyard init --ci <provider> --update-schedule` also writes `.github/workflows/docyard-update.yml`,
+  a weekly workflow that runs `docyard update`, builds the site,
+  and opens a pull request from the branch `docyard-update` when the lock moved.
+  The workflow replaces the branch `docyard-update` on every run; do not commit to it.
+  It runs on the default branch only.
+  On a family root or a site without a family it runs the latest Docyard release,
+  so the pull request also moves the Docyard version;
+  on a member it runs the version the lock names,
+  and the update moves the root's commit and the version together.
+  The pull request says whether the build passed.
+  When it failed, the pull request shows the last 50 lines of the build log,
+  each cut to 1000 characters, without bytes that are not UTF-8,
+  and with the credentials in addresses replaced by `***`,
+  and the workflow run fails.
+  On a runner without `iconv`, a failed build opens no pull request,
+  and the step fails with a message that names `iconv`.
+  The checkout keeps no credential,
+  and of the steps the workflow runs itself,
+  only the push and the pull request steps have the token in their environment.
+  The job's permission to write to the repository applies to every step,
+  and the setup actions, such as `actions/setup-node`, take the token as a default input,
+  as GitHub gives it to every action.
+  The workflow needs the repository setting
+  "Allow GitHub Actions to create and approve pull requests",
+  which its comments name.
+  `--update-schedule` without `--ci` is an error.
 - A bibliography in the IEEE or Vancouver style shows each entry's number once.
   It showed it twice,
   as `[1] [1] J. Smith, …` in IEEE and `[1] 1. Smith J. …` in Vancouver.

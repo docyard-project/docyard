@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { robotsTxt } from "../../nitro/sitemap";
+import { robotsTxt, sitemapIndexXml } from "../../nitro/sitemap";
 
 // The module's calls into Nuxt, recorded.
 const kit = vi.hoisted(() => ({
@@ -41,6 +41,7 @@ beforeEach(() => {
     "DOCYARD_UNLISTED",
     "DOCYARD_RENDER_MODE",
     "NUXT_PUBLIC_SITE_URL",
+    "DOCYARD_SITEMAP_INDEX",
   ]) {
     vi.stubEnv(name, undefined);
   }
@@ -102,6 +103,80 @@ describe("robots.txt", () => {
     expect(hookNames()).not.toContain("nitro:build:public-assets");
     await buildPublicAssets();
     expect(existsSync(robots())).toBe(false);
+  });
+});
+
+describe("a family root's sitemap index", () => {
+  const sitemaps = [
+    "https://example.org/sitemap.xml",
+    "https://example.org/a/sitemap.xml",
+  ];
+  const index = () => join(publicDir, "sitemap_index.xml");
+
+  beforeEach(() => {
+    vi.stubEnv("DOCYARD_SITEMAP", "1");
+    vi.stubEnv("NUXT_PUBLIC_SITE_URL", "https://example.org");
+    vi.stubEnv("DOCYARD_SITEMAP_INDEX", JSON.stringify(sitemaps));
+  });
+
+  it("writes the family's index and names it in robots.txt", async () => {
+    setup("/");
+    await buildPublicAssets();
+    expect(readFileSync(index(), "utf8")).toBe(sitemapIndexXml(sitemaps));
+    expect(readFileSync(robots(), "utf8")).toBe(
+      robotsTxt("https://example.org", "/sitemap_index.xml"),
+    );
+  });
+
+  // A crawler reads robots.txt only at the root of the host, but the index is
+  // a file of the site like its sitemap.
+  it("writes the index below a path", async () => {
+    setup("/docs/");
+    expect(hookNames()).toContain("nitro:build:public-assets");
+    await buildPublicAssets();
+    expect(readFileSync(index(), "utf8")).toBe(sitemapIndexXml(sitemaps));
+    expect(existsSync(robots())).toBe(false);
+  });
+
+  it("keeps the project's own robots.txt next to the index", async () => {
+    const own = "User-agent: *\nDisallow: /private/\n";
+    writeFileSync(robots(), own);
+    setup("/");
+    await buildPublicAssets();
+    expect(readFileSync(robots(), "utf8")).toBe(own);
+    expect(readFileSync(index(), "utf8")).toBe(sitemapIndexXml(sitemaps));
+  });
+
+  it("writes the index of a site without an origin, and no robots.txt", async () => {
+    vi.stubEnv("NUXT_PUBLIC_SITE_URL", undefined);
+    setup("/");
+    await buildPublicAssets();
+    expect(existsSync(index())).toBe(true);
+    expect(existsSync(robots())).toBe(false);
+  });
+
+  it("writes no index for a malformed list", async () => {
+    vi.stubEnv("DOCYARD_SITEMAP_INDEX", "not json");
+    setup("/");
+    await buildPublicAssets();
+    expect(existsSync(index())).toBe(false);
+    expect(readFileSync(robots(), "utf8")).toBe(
+      robotsTxt("https://example.org"),
+    );
+  });
+
+  it("writes no index for a design preview", async () => {
+    vi.stubEnv("DOCYARD_UNLISTED", "1");
+    setup("/");
+    await buildPublicAssets();
+    expect(existsSync(index())).toBe(false);
+  });
+
+  it("writes no index for a site without a sitemap", async () => {
+    vi.stubEnv("DOCYARD_SITEMAP", undefined);
+    setup("/");
+    await buildPublicAssets();
+    expect(existsSync(index())).toBe(false);
   });
 });
 

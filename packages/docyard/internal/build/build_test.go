@@ -152,6 +152,51 @@ func TestBuildWarnsWithoutASiteURL(t *testing.T) {
 	}
 }
 
+// A family root at the root of its host publishes a sitemap index, so a
+// robots.txt it ships itself should name it.
+func TestBuildWarnsWhenOwnRobotsMissesTheIndex(t *testing.T) {
+	const warning = `docyard: warning: site.assets/robots.txt does not name the family's sitemap index; add "Sitemap: https://example.org/sitemap_index.xml"`
+	const at = "[site]\nurl = \"https://example.org\"\nassets = \"assets\"\n"
+	plain := "User-agent: *\nAllow: /\n"
+	for _, c := range []struct {
+		name, toml, robots string
+		member, preview    bool
+		want               int
+	}{
+		{"plain robots.txt", at, plain, false, false, 1},
+		{"names the site's own sitemap only", at, plain + "Sitemap: https://example.org/sitemap.xml\n", false, false, 1},
+		{"names the index", at, plain + "Sitemap: https://example.org/sitemap_index.xml\n", false, false, 0},
+		{"names the index in other case and spacing", at, plain + "sitemap:https://Example.org:443/sitemap_index.xml # the family\n", false, false, 0},
+		{"names the index in a comment only", at, plain + "# Sitemap: https://example.org/sitemap_index.xml\n", false, false, 1},
+		{"a site.url with a trailing slash", "[site]\nurl = \"https://example.org/\"\nassets = \"assets\"\n", plain, false, false, 1},
+		{"no robots.txt", at, "", false, false, 0},
+		{"below a path", "[site]\nurl = \"https://example.org/docs\"\nassets = \"assets\"\n", plain, false, false, 0},
+		{"no sitemap", at + "sitemap = false\n", plain, false, false, 0},
+		{"a member", at, plain, true, false, 0},
+		{"a preview", at, plain, false, true, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := []string{"assets/logo.svg", "<svg/>"}
+			if c.robots != "" {
+				files = append(files, "assets/robots.txt", c.robots)
+			}
+			f := newFixture(t, c.toml, files...)
+			f.p.Family = &config.FamilyView{
+				RootURL: f.p.Config.Site.URL,
+				Sites:   []config.FamilySite{{Label: "A", URL: "https://example.org/a"}},
+				Member:  c.member,
+			}
+			f.p.Preview = c.preview
+			if err := Build(f.p, f.options()); err != nil {
+				t.Fatalf("Build: %v\n%s", err, f.out.String())
+			}
+			if got := strings.Count(f.out.String(), warning); got != c.want {
+				t.Errorf("warning count = %d, want %d\n%s", got, c.want, f.out.String())
+			}
+		})
+	}
+}
+
 func TestBuildWarnsWithoutAnImageSigningSecret(t *testing.T) {
 	for _, c := range []struct {
 		name, toml string
@@ -377,6 +422,116 @@ func TestDevMirrorLeavesOutAPercentInAnAssetName(t *testing.T) {
 	want := `site.assets: the file assets/100%.txt has "%" in its name, which addresses read as the start of a percent escape; rename it without "%"`
 	if !strings.Contains(warn.String(), want) {
 		t.Errorf("output lacks %q:\n%s", want, warn.String())
+	}
+}
+
+// docyard dev refuses the files the family owns the address of with the
+// messages the build gives, so the server serves what the build would.
+func TestDevMirrorRefusesTheFamilysFiles(t *testing.T) {
+	root := &config.FamilyView{}
+	member := func(t *testing.T) *config.FamilyView {
+		source := filepath.Join(t.TempDir(), "favicon.svg")
+		if err := os.WriteFile(source, []byte("<svg id=\"root\"/>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return &config.FamilyView{Member: true, Favicon: &config.InheritedFile{Public: "/favicon.svg", Source: source}}
+	}
+	for _, c := range []struct {
+		name   string
+		family func(t *testing.T) *config.FamilyView
+		files  []string
+		copied []string
+		left   []string // not copied
+		want   []string
+	}{
+		{"a favicon with other bytes", member, []string{"assets/favicon.svg", "<svg id=\"own\"/>", "assets/ok.txt", "ok"},
+			[]string{"ok.txt"}, []string{"favicon.svg"},
+			[]string{"site.favicon: the family's favicon /favicon.svg and site.assets/favicon.svg differ; set site.favicon to use your own, or remove the file"}},
+		// The application already has the family's favicon, so the mirror
+		// leaves the same file alone, and says nothing.
+		{"the favicon's own bytes", member, []string{"assets/favicon.svg", "<svg id=\"root\"/>"},
+			nil, []string{"favicon.svg"}, nil},
+		{"the root's files", func(*testing.T) *config.FamilyView { return root },
+			[]string{"assets/sites.json", "{}", "assets/sitemap_index.xml", "<x/>", "assets/docs/sites.json", "{}", "assets/ok.txt", "ok"},
+			[]string{"docs/sites.json", "ok.txt"}, []string{"sites.json", "sitemap_index.xml"},
+			[]string{"site.assets: assets/sites.json is written by the family root; remove it",
+				"site.assets: assets/sitemap_index.xml is written by the family root; remove it"}},
+		{"a member's sites.json", member, []string{"assets/sites.json", "{}"}, []string{"sites.json"}, nil, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, "[site]\nassets = \"assets\"\n", c.files...)
+			f.p.Family = c.family(t)
+			dir := t.TempDir()
+			var warn strings.Builder
+			stop := mirror(f.p, dir, &warn)
+			stop()
+			for _, name := range c.copied {
+				if _, err := os.Stat(filepath.Join(dir, "public", filepath.FromSlash(name))); err != nil {
+					t.Errorf("%s was not copied: %v", name, err)
+				}
+			}
+			for _, name := range c.left {
+				if _, err := os.Stat(filepath.Join(dir, "public", name)); err == nil {
+					t.Errorf("%s was copied", name)
+				}
+			}
+			for _, want := range c.want {
+				if !strings.Contains(warn.String(), want) {
+					t.Errorf("output lacks %q:\n%s", want, warn.String())
+				}
+			}
+			if len(c.want) == 0 && warn.Len() > 0 {
+				t.Errorf("output %q, want none", warn.String())
+			}
+		})
+	}
+}
+
+// The favicon a member takes from its root stays in the application while
+// the member's own file at its address is removed, or edited to other bytes
+// (which is reported, as the build would).
+func TestDevMirrorKeepsTheFamilysFavicon(t *testing.T) {
+	const root = "<svg id=\"root\"/>"
+	source := filepath.Join(t.TempDir(), "favicon.svg")
+	if err := os.WriteFile(source, []byte(root), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := newFixture(t, "[site]\nassets = \"assets\"\n", "assets/favicon.svg", root, "assets/ok.txt", "ok")
+	f.p.Family = &config.FamilyView{Member: true, Favicon: &config.InheritedFile{Public: "/favicon.svg", Source: source}}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "public"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Export wrote the family's favicon into the application.
+	if err := os.WriteFile(filepath.Join(dir, "public", "favicon.svg"), []byte(root), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asset := filepath.Join(f.p.Root, "assets", "favicon.svg")
+	check := func(step string) {
+		t.Helper()
+		if got, err := os.ReadFile(filepath.Join(dir, "public", "favicon.svg")); err != nil || string(got) != root {
+			t.Errorf("%s: public/favicon.svg = %q, %v; want the family's favicon", step, got, err)
+		}
+	}
+
+	var warn strings.Builder
+	sync := mirrorPass(f.p, dir, &warn)
+	sync()
+	check("with the identical file")
+
+	if err := os.Remove(asset); err != nil {
+		t.Fatal(err)
+	}
+	sync()
+	check("after the identical file was removed")
+
+	if err := os.WriteFile(asset, []byte("<svg id=\"own\"/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sync()
+	check("after the file was edited to other bytes")
+	if !strings.Contains(warn.String(), "site.favicon: the family's favicon /favicon.svg and site.assets/favicon.svg differ") {
+		t.Errorf("the edit to other bytes was not reported:\n%s", warn.String())
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/apiversion"
@@ -40,6 +41,7 @@ func (c *Config) Validate() error {
 	oneOf("deploy.provider", c.Deploy.Provider, "none", "github-pages", "cloudflare-pages", "cloudflare-workers")
 
 	c.validateSite(fail)
+	c.validateFamily(fail)
 	c.validateLegal(fail)
 	c.validateRender(fail)
 	c.validateDeploy(fail)
@@ -284,9 +286,23 @@ func (c *Config) validateLegal(fail failer) {
 			fail("%s: %v", key, err)
 		}
 	}
-	if contact := c.Legal.Cookies.Contact; strings.ContainsAny(contact, "\r\n") || len([]rune(contact)) > 200 {
+	c.Legal.Cookies.validate(fail)
+}
+
+// Validate reports the problems of a [legal.cookies] table alone. It serves
+// a member, which takes the table from its root's file.
+func (l LegalCookies) Validate() error {
+	var problems []error
+	l.validate(func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(format, args...))
+	})
+	return errors.Join(problems...)
+}
+
+func (l LegalCookies) validate(fail failer) {
+	if contact := l.Contact; strings.ContainsAny(contact, "\r\n") || len([]rune(contact)) > 200 {
 		fail("legal.cookies.contact: must be one line of at most 200 characters")
-	} else if c.Legal.Cookies.Policy && strings.TrimSpace(contact) == "" {
+	} else if l.Policy && strings.TrimSpace(contact) == "" {
 		fail("legal.cookies.contact: required with policy = true, so readers know whom to ask about the policy")
 	}
 }
@@ -316,14 +332,48 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+// ValidateSiteURL reports the problems of site.url alone. It serves a
+// member, which reads only some keys of its root's file.
+func (c *Config) ValidateSiteURL() error {
+	var problems []error
+	c.validateSiteURL(func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(format, args...))
+	})
+	return errors.Join(problems...)
+}
+
+// validateSiteURL checks the address of the site, which is also the address
+// of a family member in its root's [[family.sites]].
+func (c *Config) validateSiteURL(fail failer) {
+	address := c.Site.URL
+	if address == "" {
+		return
+	}
+	u, err := url.Parse(address)
+	switch {
+	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+		fail("site.url: %q is not an http or https address", address)
+	case !isASCII(u.Hostname()):
+		fail("site.url: %s", nonASCIIHost(address, u))
+	case u.User != nil:
+		// A member's address in [[family.sites]] may not hold it either,
+		// and the comparison of the two drops it.
+		fail("site.url: %q holds user information; write the site's address without it", address)
+	case strings.ContainsAny(address, "?#"):
+		// The address is joined with file names (sitemap.xml, robots.txt),
+		// and an empty query or fragment leaves no other trace.
+		fail("site.url: %q holds a query or a fragment; write the site's address alone", address)
+	case hasHiddenSegment(address):
+		// The base path is the decoded path, so "%2F" would read as a
+		// separator there and as part of a segment in the address; a
+		// browser reads "\" as "/"; and an encoded dot segment climbs.
+		fail("site.url: %q holds a backslash, an encoded slash, or an encoded dot segment; write the path with \"/\" and plain segments", address)
+	}
+}
+
 func (c *Config) validateSite(fail failer) {
 	s := c.Site
-	if s.URL != "" {
-		u, err := url.Parse(s.URL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			fail("site.url: %q is not an http or https address", s.URL)
-		}
-	}
+	c.validateSiteURL(fail)
 
 	for _, file := range s.CSS {
 		switch {
@@ -331,6 +381,14 @@ func (c *Config) validateSite(fail failer) {
 			fail("site.css: %q must be a file inside the project", file)
 		case !strings.HasSuffix(file, ".css"):
 			fail("site.css: %q must be a .css file", file)
+		}
+	}
+
+	if strings.HasPrefix(s.Design, "git+") {
+		if spec, err := source.Parse(s.Design); err != nil {
+			fail("site.design: %v", err)
+		} else if !strings.HasSuffix(spec.Sub, ".md") {
+			fail("site.design: a git design names its DESIGN.md with #path, such as git+https://github.com/org/site@design-v1#brand/DESIGN.md")
 		}
 	}
 
@@ -383,6 +441,270 @@ func (c *Config) validateSite(fail failer) {
 			fail("site.output: %q overlaps %q, where Nitro builds the application; choose another directory", s.Output, tree)
 		}
 	}
+}
+
+// ValidateFamily reports the problems of the [family] table alone, with the
+// keys of [site] it is checked against. It serves a member, which reads only
+// these keys of its root's file.
+func (c *Config) ValidateFamily() error {
+	var problems []error
+	c.validateFamily(func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(format, args...))
+	})
+	return errors.Join(problems...)
+}
+
+// validateFamily checks the [family] table. A member names its root and
+// lists no sites; a root lists the members' addresses, which must lie below its
+// own. The command checks a member against its root's table when it reads it.
+func (c *Config) validateFamily(fail failer) {
+	f := c.Family
+	if f == nil {
+		return
+	}
+	if f.Root == "" && len(f.Sites) == 0 && f.Bar == nil {
+		fail("family: set root (a member) or [[family.sites]] or [family.bar] (a root)")
+	}
+	if f.Root != "" && len(f.Sites) > 0 {
+		fail("family.root and family.sites: a member lists no sites; its root does")
+	}
+	if c.Site.URL == "" {
+		fail("site.url: a family site needs its address")
+	}
+	if c.Site.NuxtProject != "" {
+		fail("family: needs the managed application; an application of the project's own sets its header itself")
+	}
+
+	if f.IsMember() {
+		spec, err := source.Parse(f.Root)
+		switch {
+		case err != nil:
+			fail("family.root: %v", err)
+		case spec.Kind != source.KindGit:
+			fail("family.root: %q is not a Git repository; write it as git+https://github.com/org/site", f.Root)
+		}
+		if f.Switcher != nil && *f.Switcher {
+			fail("family.switcher: a member can only turn the inherited menu off (switcher = false)")
+		}
+		if b := f.Bar; b != nil && b.Mark == "" && b.Label == "" && len(b.Links) == 0 {
+			fail("family.bar: a member's bar replaces the contents of the inherited one, which cannot be removed; give it a mark, a label, or links")
+		}
+		if b := f.Bar; b != nil && (b.Sites || c.IsSet("family.bar.sites")) {
+			fail("family.bar.sites: a key of the root (%s), whose bar lists the members; a member's own bar shows only its own links, so remove the key", f.Root)
+		}
+	} else {
+		if f.Switcher != nil && *f.Switcher && len(f.Sites) == 0 {
+			fail("family.switcher: the menu needs [[family.sites]]")
+		}
+		if strings.HasPrefix(c.Site.Design, "git+") {
+			fail("site.design: a family root keeps its design in its own repository")
+		}
+	}
+
+	if f.Bar != nil {
+		c.validateFamilyBar(fail)
+	}
+
+	own := siteAddress(c.Site.URL)
+	seen := map[string]int{}
+	for i, site := range f.Sites {
+		key := func(name string) string { return fmt.Sprintf("family.sites[%d].%s", i, name) }
+		if site.Label == "" {
+			fail("%s: required", key("label"))
+		}
+		if site.Icon != "" && !strings.HasPrefix(site.Icon, "i-") {
+			fail("%s: %q is not an icon name; icon names start with i-, as in i-lucide-braces", key("icon"), site.Icon)
+		}
+		if site.URL == "" {
+			fail("%s: required", key("url"))
+			continue
+		}
+		u, err := url.Parse(site.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			fail("%s: %q is not an absolute http or https address", key("url"), site.URL)
+			continue
+		}
+		if !isASCII(u.Hostname()) {
+			fail("%s: %s", key("url"), nonASCIIHost(site.URL, u))
+			continue
+		}
+		// A "?" or "#" cannot stand in a URL unescaped for anything else, and
+		// an empty query or fragment leaves no other trace.
+		if u.User != nil || strings.ContainsAny(site.URL, "?#") {
+			fail("%s: %q holds user information, a query, or a fragment; write the site's address alone", key("url"), site.URL)
+			continue
+		}
+		// Browsers read "\" as "/", so "..\" climbs out of the root's path
+		// where the comparison below sees one segment.
+		if hasHiddenSegment(site.URL) {
+			fail("%s: %q holds a backslash, an encoded slash, or an encoded dot segment; write the path with \"/\" and plain segments", key("url"), site.URL)
+			continue
+		}
+		address := NormalizeSiteURL(site.URL)
+		if first, ok := seen[address]; ok {
+			fail("%s: %q is the address of family.sites[%d] too", key("url"), site.URL, first)
+		} else {
+			seen[address] = i
+		}
+		if own == "" {
+			// site.url is missing or malformed, which is reported above.
+			continue
+		}
+		switch {
+		case !sameOrigin(address, own):
+			fail("%s: %q is not on the origin of site.url (%s)", key("url"), site.URL, c.Site.URL)
+		case address == own || !strings.HasPrefix(address, own):
+			fail("%s: %q must lie below the path of site.url (%s)", key("url"), site.URL, c.Site.URL)
+		}
+	}
+}
+
+// validateFamilyBar checks the links of [family.bar] by the rules a
+// member's browser applies to the bar of the root's sites.json: each address
+// is an absolute http or https address, since a relative one would resolve
+// below each member's own path, and no address repeats among the links and
+// the members that sites = true lists after them. The one gap is a host
+// that url.Parse accepts and a browser refuses, such as malformed punycode.
+func (c *Config) validateFamilyBar(fail failer) {
+	b := c.Family.Bar
+	seen := map[string]string{}
+	for i, link := range b.Links {
+		key := fmt.Sprintf("family.bar.links[%d]", i)
+		if link.Label == "" {
+			fail("%s.label: required", key)
+		}
+		if link.To == "" {
+			fail("%s.to: required", key)
+			continue
+		}
+		u, err := url.Parse(link.To)
+		switch {
+		case scriptScheme(link.To):
+			fail("%s.to: %q runs script; write the full http or https address of a page", key, link.To)
+			continue
+		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || !validPort(u.Port()):
+			fail("%s.to: %q is not an absolute http or https address; write the full address, such as %s",
+				key, link.To, barExample(c.Site.URL, link.To))
+			continue
+		}
+		if first, ok := seen[link.To]; ok {
+			fail("%s.to: %q is the address of %s too; give each link its own address", key, link.To, first)
+			continue
+		}
+		seen[link.To] = key
+	}
+	if !b.Sites {
+		return
+	}
+	for i, site := range c.Family.Sites {
+		if first, ok := seen[site.URL]; ok {
+			fail("%s.to: %q is the address of family.sites[%d], which family.bar.sites = true lists in the bar too; remove the link or set sites = false",
+				first, site.URL, i)
+		}
+	}
+}
+
+// validPort reports whether a URL's port, "" when it has none, is one a
+// browser accepts: at most 65535.
+func validPort(port string) bool {
+	if port == "" {
+		return true
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n <= 65535
+}
+
+// scriptScheme reports whether an address uses a scheme that runs script or
+// embeds a document (javascript:, data:, vbscript:), read as a browser reads
+// it: leading spaces and control characters dropped, tabs and line breaks
+// dropped anywhere, and case ignored.
+func scriptScheme(address string) bool {
+	text := strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' {
+			return -1
+		}
+		return r
+	}, address)
+	text = strings.TrimLeftFunc(text, func(r rune) bool { return r <= 0x20 })
+	lower := strings.ToLower(text)
+	for _, scheme := range []string{"javascript:", "data:", "vbscript:"} {
+		if strings.HasPrefix(lower, scheme) {
+			return true
+		}
+	}
+	return false
+}
+
+// barExample is the address a relative bar link most likely means: the link
+// resolved against site.url, or against https://example.org/ without one.
+func barExample(site, to string) string {
+	base, err := url.Parse(site)
+	if err != nil || base.Scheme == "" || base.Host == "" {
+		base, _ = url.Parse("https://example.org/")
+	}
+	ref, err := url.Parse(to)
+	if err != nil || (ref.Scheme != "" && ref.Scheme != "http" && ref.Scheme != "https") {
+		return base.Scheme + "://" + base.Host + "/"
+	}
+	return base.ResolveReference(ref).String()
+}
+
+// nonASCIIHost says that an address has a host outside ASCII, written or
+// percent-encoded, and names the host's ASCII form when asciiHost can give
+// it. The sitemap, the robots file, and the links of llms.txt need one
+// written form of each address, and hosts and browsers compare the ASCII one.
+func nonASCIIHost(address string, u *url.URL) string {
+	msg := fmt.Sprintf("%q has a host with non-ASCII characters; write the host in its ASCII form", address)
+	if ascii, ok := asciiHost(u.Hostname()); ok {
+		msg += ", " + ascii
+	}
+	return msg
+}
+
+// hasEncodedSlash reports whether an address holds "%2F" in either case.
+func hasEncodedSlash(address string) bool {
+	return strings.Contains(strings.ToLower(address), "%2f")
+}
+
+// hasHiddenSegment reports whether an address holds a backslash, written or
+// encoded, an encoded slash, or a "." or ".." segment written with an encoded
+// dot: forms read as a path separator or a dot segment, by a browser or by
+// the base path, which is the decoded path.
+func hasHiddenSegment(address string) bool {
+	lower := strings.ToLower(address)
+	if strings.Contains(lower, `\`) || strings.Contains(lower, "%5c") || hasEncodedSlash(address) {
+		return true
+	}
+	for _, segment := range strings.Split(lower, "/") {
+		if strings.Contains(segment, "%2e") {
+			if dots := strings.ReplaceAll(segment, "%2e", "."); dots == "." || dots == ".." {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// siteAddress is the normalized address of the site, or empty when it is not
+// an absolute http or https address.
+func siteAddress(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return NormalizeSiteURL(address)
+}
+
+// sameOrigin reports whether two normalized addresses have one scheme and host.
+func sameOrigin(a, b string) bool {
+	origin := func(address string) string {
+		u, err := url.Parse(address)
+		if err != nil {
+			return ""
+		}
+		return u.Scheme + "://" + u.Host
+	}
+	return origin(a) == origin(b)
 }
 
 func (c *Config) validateRender(fail failer) {

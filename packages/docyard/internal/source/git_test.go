@@ -2,11 +2,16 @@ package source
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/docyard-project/docyard/packages/docyard/internal/gittest"
+	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
 
@@ -89,8 +94,8 @@ func TestFetchGit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tc.version, err)
 		}
-		if f.Rev != tc.commit {
-			t.Errorf("%s: Rev %s, want %s", tc.version, f.Rev, tc.commit)
+		if f.Rev != tc.commit || f.Checksum != "" {
+			t.Errorf("%s: Rev %s and Checksum %q, want %s and none", tc.version, f.Rev, f.Checksum, tc.commit)
 		}
 		if f.Path != filepath.Join(f.Root, "lib") {
 			t.Errorf("%s: Path %s, want Root/lib", tc.version, f.Path)
@@ -272,5 +277,402 @@ func TestTagRecordIsTrustedOnlyForACachedCommit(t *testing.T) {
 	writeTagRecord(base, "v1.0.0", "../../escape")
 	if c, ok := readTagRecord(base, "v1.0.0"); ok {
 		t.Errorf("a record of %q was trusted", c)
+	}
+}
+
+// mustParse parses a src string the test wrote.
+func mustParse(t *testing.T, src string) Spec {
+	t.Helper()
+	s, err := Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func resolveGit(t *testing.T, src string) (string, string) {
+	t.Helper()
+	commit, ref, err := ResolveGit(mustParse(t, src))
+	if err != nil {
+		t.Fatalf("%s: %v", src, err)
+	}
+	return commit, ref
+}
+
+func TestResolveGitDefaultBranch(t *testing.T) {
+	// The machine's default for new repositories must not decide.
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[init]\n\tdefaultBranch = trunk\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+
+	r := gittest.New(t, map[string]string{"a.txt": "one"})
+	if commit, ref := resolveGit(t, r.Src()); commit != r.Head() || ref != "refs/heads/main" {
+		t.Errorf("main: got %s %q, want %s refs/heads/main", commit, ref, r.Head())
+	}
+	m := gittest.NewOnBranch(t, "master", map[string]string{"a.txt": "one"})
+	if commit, ref := resolveGit(t, m.Src()+"#a.txt"); commit != m.Head() || ref != "refs/heads/master" {
+		t.Errorf("master: got %s %q, want %s refs/heads/master", commit, ref, m.Head())
+	}
+}
+
+func TestResolveGitWithoutADefaultBranch(t *testing.T) {
+	needGit(t)
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "-q", "--bare")
+	_, _, err := ResolveGit(mustParse(t, "git+file://"+dir))
+	wantErr(t, err, "file://"+dir, "no default branch")
+}
+
+func TestResolveGitTagAndBranch(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "one"})
+	first := r.Head()
+	r.Tag(t, "v1")
+	r.Branch(t, "feature/x")
+	second := r.Commit(t, map[string]string{"a.txt": "two"})
+	// A branch with a tag's name: the tag wins.
+	r.Branch(t, "v1")
+	for _, tc := range []struct{ version, commit, ref string }{
+		{"v1", first, "refs/tags/v1"},
+		{"feature/x", first, "refs/heads/feature/x"},
+		{"main", second, "refs/heads/main"},
+	} {
+		if commit, ref := resolveGit(t, r.Src()+"@"+tc.version); commit != tc.commit || ref != tc.ref {
+			t.Errorf("@%s: got %s %q, want %s %q", tc.version, commit, ref, tc.commit, tc.ref)
+		}
+	}
+}
+
+func TestResolveGitFullCommit(t *testing.T) {
+	log := gittest.Failing(t)
+	commit := strings.Repeat("0f", 20)
+	got, ref, err := ResolveGit(mustParse(t, "git+file:///nowhere/repo.git@"+commit))
+	if err != nil || got != commit || ref != "" {
+		t.Errorf("got %s %q, %v; want %s and no ref", got, ref, err, commit)
+	}
+	if calls := gittest.Calls(t, log); len(calls) != 0 {
+		t.Errorf("git ran for a full commit: %q", calls)
+	}
+}
+
+func TestResolveGitLightweightTag(t *testing.T) {
+	dir, c1, _, _ := upstream(t)
+	if commit, ref := resolveGit(t, "git+file://"+dir+"@v1.0.0"); commit != c1 || ref != "refs/tags/v1.0.0" {
+		t.Errorf("got %s %q, want %s refs/tags/v1.0.0", commit, ref, c1)
+	}
+}
+
+// A repository whose HEAD is detached names no default branch.
+func TestResolveGitDetachedHead(t *testing.T) {
+	dir, _, _, _ := upstream(t)
+	gitRun(t, dir, "checkout", "-q", "--detach")
+	_, _, err := ResolveGit(mustParse(t, "git+file://"+dir))
+	wantErr(t, err, "file://"+dir, "no default branch", "name a tag, branch, or commit after @")
+}
+
+func TestResolveGitMissingRef(t *testing.T) {
+	r := gittest.New(t, nil)
+	_, _, err := ResolveGit(mustParse(t, r.Src()+"@nope"))
+	wantErr(t, err, r.URL(), `has no tag or branch "nope"`)
+}
+
+func TestCachedGit(t *testing.T) {
+	r := gittest.New(t, map[string]string{"lib/a.py": "one"})
+	spec := mustParse(t, r.Src()+"#lib")
+	commit := r.Head()
+	cache := t.TempDir()
+	if f, ok := CachedGit(spec, commit, cache); ok {
+		t.Fatalf("an empty cache holds %+v", f)
+	}
+	f, err := Fetch(spec, commit, "", "", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	log := gittest.Failing(t)
+	got, ok := CachedGit(spec, commit, cache)
+	if !ok || got != f {
+		t.Errorf("got %+v, %v; want %+v", got, ok, f)
+	}
+	if read(t, filepath.Join(got.Path, "a.py")) != "one" {
+		t.Errorf("Path %s does not hold the tree's lib", got.Path)
+	}
+	if calls := gittest.Calls(t, log); len(calls) != 0 {
+		t.Errorf("git ran for a cached tree: %q", calls)
+	}
+
+	// The #path is joined, not checked: Fetch and the callers name a
+	// missing one.
+	if got, ok := CachedGit(mustParse(t, r.Src()+"#docs"), commit, cache); !ok || got.Path != filepath.Join(f.Root, "docs") {
+		t.Errorf("another #path: got %+v, %v; want Root/docs", got, ok)
+	}
+
+	// Another commit, another repository, and a commit that is not 40 hex
+	// digits are not cached.
+	for _, tc := range []struct {
+		name   string
+		spec   Spec
+		commit string
+	}{
+		{"another commit", spec, strings.Repeat("0f", 20)},
+		{"another repository", mustParse(t, r.Src()+"-other#lib"), commit},
+		{"a short commit", spec, commit[:12]},
+		{"a path for a commit", spec, "../" + filepath.Base(filepath.Dir(f.Top)) + "/" + commit},
+	} {
+		if f, ok := CachedGit(tc.spec, tc.commit, cache); ok {
+			t.Errorf("%s: cached as %+v", tc.name, f)
+		}
+	}
+}
+
+// The user's attributes file, which git reads from XDG_CONFIG_HOME, does not
+// change a fetched tree.
+func TestFetchGitIgnoresTheUsersAttributes(t *testing.T) {
+	r := gittest.New(t, map[string]string{"id.txt": "$Id$\n", "extra.css": "a {}\n"})
+	config := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(config, "git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(config, "git", "attributes"), []byte("* ident\n*.css export-ignore\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "id.txt")); got != "$Id$\n" {
+		t.Errorf("id.txt holds %q, want %q", got, "$Id$\n")
+	}
+	if _, err := os.Stat(filepath.Join(f.Top, "extra.css")); err != nil {
+		t.Errorf("extra.css: %v", err)
+	}
+}
+
+// An error of git run with -c options names the git command, not the option.
+func TestGitErrorNamesTheCommand(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	dir := t.TempDir()
+	err := archiveTree(strings.TrimPrefix(r.URL(), "file://"), strings.Repeat("0", 40), dir, filepath.Join(dir, "out"))
+	wantErr(t, err, "git archive: ")
+}
+
+// writeConfig writes a git configuration file holding body, and returns it.
+func writeConfig(t *testing.T, body string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// The user's and the system's line-ending settings do not change a fetched tree.
+func TestFetchGitIgnoresLineEndingSettings(t *testing.T) {
+	r := gittest.New(t, map[string]string{".gitattributes": "marked.txt text\n", "plain.txt": "a\nb\n", "marked.txt": "a\nb\n"})
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "0")
+	for _, tt := range []struct{ name, global, system string }{
+		{"global autocrlf", "[core]\n\tautocrlf = true\n", ""},
+		{"system eol", "", "[core]\n\teol = crlf\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GIT_CONFIG_GLOBAL", writeConfig(t, tt.global))
+			t.Setenv("GIT_CONFIG_SYSTEM", writeConfig(t, tt.system))
+			f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"plain.txt", "marked.txt"} {
+				if got := read(t, filepath.Join(f.Top, name)); got != "a\nb\n" {
+					t.Errorf("%s holds %q, want %q", name, got, "a\nb\n")
+				}
+			}
+		})
+	}
+}
+
+// A template directory the user's configuration names gives the cache's
+// repository no attributes.
+func TestFetchGitIgnoresTheUsersTemplate(t *testing.T) {
+	r := gittest.New(t, map[string]string{"id.txt": "$Id$\n"})
+	template := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(template, "info"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(template, "info", "attributes"), []byte("* ident\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", writeConfig(t, "[init]\n\ttemplateDir = "+template+"\n"))
+	t.Setenv("GIT_TEMPLATE_DIR", template)
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "id.txt")); got != "$Id$\n" {
+		t.Errorf("id.txt holds %q, want %q", got, "$Id$\n")
+	}
+}
+
+// git archive runs without the system's attributes file, whose place is
+// fixed when git is built, so the test looks at the environment git gets.
+func TestArchiveSkipsTheSystemAttributes(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not in PATH")
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	script := filepath.Join(dir, "git")
+	body := "#!/bin/sh\nprintf '%s|%s\\n' \"${GIT_ATTR_NOSYSTEM-unset}\" \"$*\" >> '" + log + "'\nexec '" + real + "' \"$@\"\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH"))
+	if err := tools.Use("git", script); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tools.Reset)
+	if _, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, line := range strings.Split(read(t, log), "\n") {
+		env, args, _ := strings.Cut(line, "|")
+		if slices.Contains(strings.Fields(args), "archive") {
+			found = true
+			if env != "1" {
+				t.Errorf("git archive ran with GIT_ATTR_NOSYSTEM=%s: %s", env, args)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no git archive call:\n%s", read(t, log))
+	}
+}
+
+// Fetching a tree takes as long as the repository is large, so the fetch has
+// no deadline, as the fetch of a Pages deploy has none. Here it takes a
+// second longer than the deadline.
+func TestFetchGitFetchesWithoutADeadline(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	gittest.Slow(t, 3, "fetch")
+	t.Setenv(proc.TimeoutEnv, "2")
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "a.txt")); got != "a\n" {
+		t.Errorf("a.txt holds %q", got)
+	}
+}
+
+// The other git commands of a fetch are quick whatever the repository, and
+// keep the deadline.
+func TestFetchGitStopsAStuckLocalCommand(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	for _, command := range []string{"init", "archive"} {
+		t.Run(command, func(t *testing.T) {
+			gittest.Slow(t, 0, command)
+			t.Setenv(proc.TimeoutEnv, "1")
+			_, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+			wantErr(t, err, "git "+command+": timed out after 1s")
+		})
+	}
+}
+
+// A fetch without a deadline can outlast staleAge, so it keeps its temporary
+// directories fresh: another run that cleans the cache meanwhile does not
+// take them for a killed run's leftovers.
+//
+// The test does not wait for time to pass: while the transfer runs, it ages
+// the directories past staleAge and waits, as long as the machine needs, for
+// keepFresh to touch them, and only then cleans as another run would.
+func TestFetchGitKeepsItsDirectoriesFresh(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	cache := t.TempDir()
+	base := gitBase(cache, r.URL())
+	every := freshEvery
+	freshEvery = 10 * time.Millisecond
+	t.Cleanup(func() { freshEvery = every })
+	transfer := gitTransfer
+	t.Cleanup(func() { gitTransfer = transfer })
+	kept := -1
+	gitTransfer = func(dir string, args ...string) (string, error) {
+		entries, _ := os.ReadDir(base)
+		old := time.Now().Add(-2 * staleAge())
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".tmp-") {
+				_ = os.Chtimes(filepath.Join(base, e.Name()), old, old)
+			}
+		}
+		// Fresh again means keepFresh ran after the directories aged.
+		deadline := time.Now().Add(time.Minute)
+		for stale(base, staleAge()) > 0 && time.Now().Before(deadline) {
+			time.Sleep(5 * time.Millisecond)
+		}
+		removeStale(base)
+		kept = 0
+		after, _ := os.ReadDir(base)
+		for _, e := range after {
+			if strings.HasPrefix(e.Name(), ".tmp-") {
+				kept++
+			}
+		}
+		return transfer(dir, args...)
+	}
+	f, err := Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", cache)
+	if kept < 2 {
+		t.Fatalf("%d temporary directories survived the cleaning, want the work and tree directories", kept)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(f.Top, "a.txt")); got != "a\n" {
+		t.Errorf("a.txt holds %q", got)
+	}
+}
+
+// stale counts the temporary entries of dir that removeStale would remove.
+func stale(dir string, age time.Duration) int {
+	entries, _ := os.ReadDir(dir)
+	n := 0
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && strings.HasPrefix(e.Name(), ".tmp-") && info.ModTime().Before(time.Now().Add(-age)) {
+			n++
+		}
+	}
+	return n
+}
+
+// A panic during the transfer must not leave the goroutine that keeps the
+// directories fresh running.
+func TestFetchGitStopsKeepingFreshWhenTheTransferPanics(t *testing.T) {
+	r := gittest.New(t, map[string]string{"a.txt": "a\n"})
+	transfer := gitTransfer
+	t.Cleanup(func() { gitTransfer = transfer })
+	gitTransfer = func(string, ...string) (string, error) { panic("transfer") }
+	func() {
+		defer func() {
+			if got := recover(); got != "transfer" {
+				t.Fatalf("recovered %v, want the transfer's panic", got)
+			}
+		}()
+		_, _ = Fetch(Spec{Kind: KindGit, URL: r.URL()}, r.Head(), "", "", t.TempDir())
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		buf := make([]byte, 1<<20)
+		buf = buf[:runtime.Stack(buf, true)]
+		if !strings.Contains(string(buf), "source.keepFresh") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("keepFresh still runs after the panic:\n%s", buf)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

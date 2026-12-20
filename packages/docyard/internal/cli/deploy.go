@@ -12,6 +12,7 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/build"
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
 	"github.com/docyard-project/docyard/packages/docyard/internal/deploy"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/proc"
 	"github.com/docyard-project/docyard/packages/docyard/internal/tools"
 )
@@ -35,6 +36,18 @@ uses git's own access, such as a deploy key.`,
 			if err := deployable(project.Config); err != nil {
 				return err
 			}
+			do, err := opts.depsOptions(cmd, opts.buildMode())
+			if err != nil {
+				return err
+			}
+			// Publishing reads no design, so a deploy-only job needs no
+			// access to the repositories the lock pins.
+			do.LockOnly = noBuild
+			res, err := deps.Resolve(project, do)
+			if err != nil {
+				return err
+			}
+			o.Pins = res.APIPins
 			if !noBuild {
 				if err := build.Build(project, streams(cmd, o)); err != nil {
 					return err

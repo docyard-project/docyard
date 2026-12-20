@@ -351,6 +351,15 @@ function project(toml, manyPages = 0, below = "", unlistedHome = false) {
   git("add", "-A");
   git("commit", "-qm", "project");
   git("tag", "v1.0.0");
+  // In CI the build is locked, so the project needs its lock.
+  const locked = spawnSync(DOCYARD, ["lock", "--root", root], {
+    encoding: "utf8",
+  });
+  if (locked.status !== 0) {
+    throw new Error(
+      `docyard lock failed (status=${locked.status}, signal=${locked.signal})\n${locked.stdout ?? ""}${locked.stderr ?? ""}${locked.error ?? ""}`,
+    );
+  }
   return root;
 }
 

@@ -23,6 +23,10 @@ const state = vi.hoisted(() => ({
   siteError: null as Error | null,
   // Whether the request comes from the prerenderer.
   prerendering: false,
+  // The links to the family's LLM files the settings hold.
+  familyLlms: [] as { label: string; url: string }[],
+  // Whether the site lists its pages (llms.txt) or lists none.
+  listsPages: true,
 }));
 
 vi.mock("#imports", () => ({
@@ -85,18 +89,20 @@ vi.mock("../../modules/runtime/server/markdown/data", () => ({
     if (state.siteError) throw state.siteError;
     return {
       site: {
-        settings: { origin: "" },
+        settings: { origin: "", familyLlms: state.familyLlms },
         base: "/",
         link: (href: string) => href,
       },
-      pages: [
-        { path: "/a", title: "A", body: { type: "minimark", value: [] } },
-        {
-          path: "/guide",
-          title: "Guide",
-          body: { type: "minimark", value: [] },
-        },
-      ],
+      pages: state.listsPages
+        ? [
+            { path: "/a", title: "A", body: { type: "minimark", value: [] } },
+            {
+              path: "/guide",
+              title: "Guide",
+              body: { type: "minimark", value: [] },
+            },
+          ]
+        : [],
       apis: [],
     };
   },
@@ -143,6 +149,8 @@ beforeEach(() => {
   state.prerendering = false;
   state.apiIndex = null;
   state.views = 0;
+  state.familyLlms = [];
+  state.listsPages = true;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -297,6 +305,35 @@ describe("Markdown middleware", () => {
         `the Markdown of ${name} cannot be written: no such table: _content_content\n`,
       );
     }
+  });
+
+  it("links the family's LLM files in llms.txt", async () => {
+    const answer = async () => {
+      const { event } = request("/llms.txt");
+      return (await (llmsTxt as unknown as (e: unknown) => unknown)(
+        event,
+      )) as string;
+    };
+    expect(await answer()).not.toContain("## Family sites");
+    state.familyLlms = [
+      { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+    ];
+    expect(await answer()).toContain(
+      "## Family sites\n\n- [Laco](https://docs.khws.io/laco/llms.txt)\n",
+    );
+  });
+
+  // The links to the members are a section of llms.txt, not a reason for
+  // the file: a root that lists no page and no API answers 404 for it.
+  it("answers 404 for the llms.txt of a family root that lists nothing", async () => {
+    state.listsPages = false;
+    state.familyLlms = [
+      { label: "Laco", url: "https://docs.khws.io/laco/llms.txt" },
+    ];
+    const { event, res } = request("/llms.txt");
+    const body = await (llmsTxt as unknown as (e: unknown) => unknown)(event);
+    expect(res.statusCode).toBe(404);
+    expect(body).toBe("Not found: /llms.txt\n");
   });
 
   it("lets a failing page of llms-full.txt through on a server", async () => {

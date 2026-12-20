@@ -28,6 +28,12 @@ func Materialize(p *config.Project, dir string) (string, error) {
 			return "", err
 		}
 	}
+	if err := CheckFamilyFavicon(p); err != nil {
+		return "", err
+	}
+	if err := checkFamilyFiles(p); err != nil {
+		return "", err
+	}
 	managed := dir == ""
 	if managed {
 		dir = DefaultWorkspace(p.Root)
@@ -50,7 +56,7 @@ func Materialize(p *config.Project, dir string) (string, error) {
 	}
 
 	c := p.Config
-	if err := fsutil.WriteFile(filepath.Join(dir, "app", "app.config.ts"), strings.NewReader(AppConfig(c))); err != nil {
+	if err := fsutil.WriteFile(filepath.Join(dir, "app", "app.config.ts"), strings.NewReader(AppConfig(c, p.Family, p.Preview))); err != nil {
 		return "", err
 	}
 	if err := appendSource(filepath.Join(dir, "app", "assets", "css", "site.css"), filepath.Join(p.Root, c.Site.Content)); err != nil {
@@ -66,6 +72,14 @@ func Materialize(p *config.Project, dir string) (string, error) {
 		if err := fsutil.CopyTree(filepath.Join(p.Root, c.Site.Assets), filepath.Join(dir, "public")); err != nil {
 			return "", fmt.Errorf("site.assets: %w", err)
 		}
+	}
+	// After site.assets, so the check above has seen what it would replace.
+	if err := copyFamilyFavicon(p, dir); err != nil {
+		return "", err
+	}
+	// A design preview publishes nothing of a family.
+	if err := writeSitesJSON(p, dir); err != nil {
+		return "", err
 	}
 	return dir, nil
 }

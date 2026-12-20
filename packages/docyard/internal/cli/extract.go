@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/config"
+	"github.com/docyard-project/docyard/packages/docyard/internal/deps"
 	"github.com/docyard-project/docyard/packages/docyard/internal/run"
 )
 
@@ -21,7 +22,10 @@ func newExtractCmd(opts *options) *cobra.Command {
 		Short: "Extract every [[api]] in docyard.toml",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			project, err := opts.project()
+			// Extraction reads the lock's pins when they are current,
+			// and never writes or fails on it,
+			// so it takes --lock but not --locked.
+			project, res, err := opts.load(cmd, deps.Peek)
 			if err != nil {
 				return err
 			}
@@ -32,7 +36,7 @@ func newExtractCmd(opts *options) *cobra.Command {
 			strict, _ := cmd.Flags().GetBool("strict")
 			noCache, _ := cmd.Flags().GetBool("no-cache")
 			strict = strict || project.Config.Extract.Strict
-			runOpts := run.Options{Strict: strict, Log: cmd.ErrOrStderr()}
+			runOpts := run.Options{Strict: strict, Log: cmd.ErrOrStderr(), Pins: res.APIPins}
 			if !noCache {
 				if runOpts.CacheDir, err = run.OpenCache(project.Root); err != nil {
 					return err
@@ -79,7 +83,7 @@ func newExtractCmd(opts *options) *cobra.Command {
 		c.Flags().Bool("strict", false, "Fail when the extraction reports warnings or errors")
 	}
 
-	extract.AddCommand(all, python, rustCmd, typescriptCmd, openapiCmd)
+	extract.AddCommand(takes(all, "lock"), python, rustCmd, typescriptCmd, openapiCmd)
 	return extract
 }
 

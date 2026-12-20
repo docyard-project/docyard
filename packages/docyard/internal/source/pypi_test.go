@@ -2,6 +2,10 @@ package source
 
 import (
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -83,15 +87,100 @@ func TestFetchPyPIPureWheel(t *testing.T) {
 	if f.Path != filepath.Join(f.Root, "demo") || read(t, filepath.Join(f.Path, "__init__.py")) != "x = 1" || f.Rev != "" {
 		t.Errorf("got %+v", f)
 	}
+	// The checksum is that of the file read: the pure wheel.
+	wantChecksum(t, f, "sha256:"+sha256hex(pure))
 	noTemp(t, cache)
 
-	// A second fetch reads the cache without asking the registry.
+	// A second fetch reads the cache, checksum included, without asking the registry.
 	before := s.count()
-	if _, err := Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", cache); err != nil {
+	f, err = Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", cache)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if s.count() != before {
 		t.Errorf("a cached release made %d requests", s.count()-before)
+	}
+	wantChecksum(t, f, "sha256:"+sha256hex(pure))
+}
+
+// The checksum is the digest of the download, in lowercase,
+// whatever case the registry writes it in.
+// A cached release without its checksum is downloaded again.
+func TestFetchPyPIChecksum(t *testing.T) {
+	s := newServer(t)
+	setVar(t, &PyPIURL, s.URL)
+	wheel := zipball(t, files(map[string]string{"demo/__init__.py": ""}))
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0-py3-none-any.whl": wheel},
+		map[string]string{"demo-1.0-py3-none-any.whl": strings.ToUpper(sha256hex(wheel))})
+	cache := t.TempDir()
+	fetch := func() (Fetched, error) { return Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", cache) }
+	f, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "sha256:" + sha256hex(wheel)
+	wantChecksum(t, f, want)
+	redownloadsWithoutTheChecksum(t, s, fetch, want, "/files/demo-1.0-py3-none-any.whl")
+	noTemp(t, cache)
+
+	// A digest that is not one fails, and nothing is kept.
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0-py3-none-any.whl": wheel},
+		map[string]string{"demo-1.0-py3-none-any.whl": "abc"})
+	fresh := t.TempDir()
+	_, err = Fetch(Spec{Kind: KindPyPI, Name: "demo"}, "1.0", "python", "", fresh)
+	wantErr(t, err, "pypi:demo@1.0", `"abc"`, "not a sha256 digest")
+	if _, statErr := os.Stat(filepath.Join(fresh, "pypi", "demo", "1.0")); statErr == nil {
+		t.Error("a release whose digest is not one was kept")
+	}
+}
+
+// Without network access, a release the cache does not hold with its
+// checksum fails, naming the fix: a release cached by Docyard 1.0.7 or
+// earlier, or none at all. A registry that answers is not offline.
+func TestFetchOfflineNamesTheFix(t *testing.T) {
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	for _, tc := range []struct {
+		spec              Spec
+		language, dir     string
+		addr              *string
+		registry, version string
+	}{
+		{Spec{Kind: KindPyPI, Name: "demo"}, "python", "pypi/demo", &PyPIURL, "PyPI", "1.0"},
+		{Spec{Kind: KindNPM, Name: "demo"}, "typescript", "npm/demo", &NPMURL, "npm", "1.0.0"},
+		{Spec{Kind: KindCrates, Name: "demo"}, "rust", "crates/demo", &CratesIndexURL, "crates.io", "1.0.0"},
+	} {
+		t.Run(tc.registry, func(t *testing.T) {
+			name := tc.spec.String() + "@" + tc.version
+			setVar(t, tc.addr, closed.URL)
+			old := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(old, filepath.FromSlash(tc.dir), tc.version, "demo"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Fetch(tc.spec, tc.version, tc.language, "", old)
+			wantErr(t, err, name, "run once with network access", "Docyard 1.0.7")
+			_, err = Fetch(tc.spec, tc.version, tc.language, "", t.TempDir())
+			wantErr(t, err, name, "run once with network access")
+			if strings.Contains(err.Error(), "1.0.7") {
+				t.Errorf("an empty cache is said to hold an old entry: %q", err)
+			}
+
+			// A registry that answers, or redirects to an address that is
+			// refused, is reachable.
+			redirect := httptest.NewServer(http.RedirectHandler("http://example.invalid/x", http.StatusFound))
+			t.Cleanup(redirect.Close)
+			for _, tr := range []struct{ url, want string }{
+				{newServer(t).URL, "not found on " + tc.registry},
+				{redirect.URL, "not https"},
+			} {
+				setVar(t, tc.addr, tr.url)
+				_, err := Fetch(tc.spec, tc.version, tc.language, "", old)
+				wantErr(t, err, name, tr.want)
+				if strings.Contains(err.Error(), "network access") {
+					t.Errorf("a registry that answers %q is called unreachable", err)
+				}
+			}
+		})
 	}
 }
 
@@ -154,7 +243,7 @@ func TestFetchPyPIErrors(t *testing.T) {
 		"bad-1.0-py3-none-any.whl": zipball(t, files(map[string]string{"bad/__init__.py": ""})),
 	}, map[string]string{"bad-1.0-py3-none-any.whl": sha256hex([]byte("other"))})
 	_, err := Fetch(Spec{Kind: KindPyPI, Name: "bad"}, "1.0", "python", "", cache)
-	wantErr(t, err, "pypi:bad@1.0", "sha256")
+	wantErr(t, err, "pypi:bad@1.0", "but the registry publishes", "sha256:"+sha256hex([]byte("other")))
 	noTemp(t, cache)
 	if entries, _ := filepath.Glob(filepath.Join(cache, "pypi", "bad", "*")); len(entries) != 0 {
 		t.Errorf("a failed download left %v in the cache", entries)
@@ -206,4 +295,64 @@ func TestFetchPyPIVendoredLibraries(t *testing.T) {
 	if _, err := Fetch(Spec{Kind: KindPyPI, Name: "fast"}, "1.0", "python", "", t.TempDir()); err != nil {
 		t.Error(err)
 	}
+}
+
+// A pinned fetch reads the release whose checksum it is given: a cached entry
+// with another checksum is a miss, and when PyPI publishes another checksum
+// for the file it would read now, the fetch fails before downloading it.
+func TestFetchPinnedPyPI(t *testing.T) {
+	s := newServer(t)
+	setVar(t, &PyPIURL, s.URL)
+	sdist := tarball(t, files(map[string]string{"demo-1.0/demo/__init__.py": "sdist"}))
+	wheel := zipball(t, files(map[string]string{"demo/__init__.py": "wheel"}))
+	compiled := zipball(t, files(map[string]string{"demo/__init__.py": "", "demo/_c.cpython-312-x86_64-linux-gnu.so": ""}))
+	sdistSum, wheelSum := "sha256:"+sha256hex(sdist), "sha256:"+sha256hex(wheel)
+	spec := Spec{Kind: KindPyPI, Name: "demo"}
+	cache := t.TempDir()
+
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0.tar.gz": sdist}, nil)
+	if got, err := Published(spec, "1.0"); err != nil || got != sdistSum {
+		t.Fatalf("Published %q, %v; want the sdist's %s", got, err, sdistSum)
+	}
+	if _, err := FetchPinned(spec, "1.0", sdistSum, "python", cache); err != nil {
+		t.Fatal(err)
+	}
+
+	// A wheel is added: PyPI now publishes it as the file to read.
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0.tar.gz": sdist, "demo-1.0-py3-none-any.whl": wheel}, nil)
+	before := s.count()
+	f, err := FetchPinned(spec, "1.0", sdistSum, "python", cache)
+	if err != nil || f.Checksum != sdistSum || s.count() != before {
+		t.Errorf("pinned to the cached sdist: %+v, %v, %d requests; want the cache", f, err, s.count()-before)
+	}
+	if got, err := Published(spec, "1.0"); err != nil || got != wheelSum {
+		t.Fatalf("Published %q, %v; want the wheel's %s", got, err, wheelSum)
+	}
+	f, err = FetchPinned(spec, "1.0", wheelSum, "python", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantChecksum(t, f, wheelSum)
+	if read(t, filepath.Join(f.Root, "demo", "__init__.py")) != "wheel" {
+		t.Error("the entry of the sdist was not replaced by the wheel's")
+	}
+
+	// Pinned to the sdist again, on a fresh cache, with a compiled wheel
+	// published first: the release changed, which is said before anything
+	// is downloaded or checked.
+	pypiRelease(t, s, "demo", "1.0", map[string][]byte{"demo-1.0.tar.gz": sdist, "demo-1.0-cp312-cp312-manylinux_2_17_x86_64.whl": compiled}, nil)
+	fresh := t.TempDir()
+	before = s.count()
+	_, err = FetchPinned(spec, "1.0", sdistSum, "python", fresh)
+	var changed *ChangedError
+	if !errors.As(err, &changed) || changed.Pinned != sdistSum || changed.Published != "sha256:"+sha256hex(compiled) {
+		t.Fatalf("got %v, want a ChangedError from %s to the compiled wheel's checksum", err, sdistSum)
+	}
+	if got := s.since(before); !slices.Equal(got, []string{"/pypi/demo/1.0/json"}) {
+		t.Errorf("requested %q, want the release's metadata alone", got)
+	}
+	if _, err := os.Stat(filepath.Join(fresh, "pypi", "demo", "1.0")); err == nil {
+		t.Error("a release that changed was kept in the cache")
+	}
+	noTemp(t, fresh)
 }

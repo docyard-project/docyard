@@ -4,7 +4,9 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -90,19 +92,67 @@ func TestFetchNPMTypes(t *testing.T) {
 func TestFetchNPMCached(t *testing.T) {
 	s := newServer(t)
 	setVar(t, &NPMURL, s.URL)
-	npmPackage(t, s, "@acme/widgets", map[string][]byte{
-		"2.1.0": npmTarball(t, `{"types": "index.d.ts"}`, map[string]string{"index.d.ts": ""}),
-	}, nil)
+	tgz := npmTarball(t, `{"types": "index.d.ts"}`, map[string]string{"index.d.ts": ""})
+	npmPackage(t, s, "@acme/widgets", map[string][]byte{"2.1.0": tgz}, nil)
 	cache := t.TempDir()
+	fetch := func() (Fetched, error) {
+		return Fetch(Spec{Kind: KindNPM, Name: "@acme/widgets"}, "2.1.0", "typescript", "", cache)
+	}
 	for range 2 {
-		if _, err := Fetch(Spec{Kind: KindNPM, Name: "@acme/widgets"}, "2.1.0", "typescript", "", cache); err != nil {
+		f, err := fetch()
+		if err != nil {
 			t.Fatal(err)
 		}
+		wantChecksum(t, f, integrity(tgz))
 	}
 	if s.count() != 2 {
 		t.Errorf("made %d requests (%v), want 2 for one download", s.count(), s.requests)
 	}
 	noTemp(t, cache)
+
+	// A cached release without its checksum is downloaded again.
+	redownloadsWithoutTheChecksum(t, s, fetch, integrity(tgz), "/tarballs/widgets-2.1.0.tgz")
+	noTemp(t, cache)
+
+	// npm publishes an integrity that is not sha512.
+	npmPackage(t, s, "@acme/widgets", map[string][]byte{"2.1.0": tgz}, map[string]string{"2.1.0": "sha512-abc"})
+	fresh := t.TempDir()
+	_, err := Fetch(Spec{Kind: KindNPM, Name: "@acme/widgets"}, "2.1.0", "typescript", "", fresh)
+	wantErr(t, err, "npm:@acme/widgets@2.1.0", `"sha512-abc"`, "not a sha512 integrity")
+	if _, statErr := os.Stat(filepath.Join(fresh, "npm", "@acme", "widgets", "2.1.0")); statErr == nil {
+		t.Error("a release whose integrity is not one was kept")
+	}
+}
+
+// A version may end in ".checksum"; it is a release of its own, kept apart
+// from the version before that suffix.
+func TestFetchNPMVersionNamedLikeAChecksum(t *testing.T) {
+	s := newServer(t)
+	setVar(t, &NPMURL, s.URL)
+	rc := npmTarball(t, `{"types": "index.d.ts", "version": "1.0.0-rc"}`, map[string]string{"index.d.ts": ""})
+	other := npmTarball(t, `{"types": "index.d.ts", "version": "1.0.0-rc.checksum"}`, map[string]string{"index.d.ts": ""})
+	npmPackage(t, s, "lib", map[string][]byte{"1.0.0-rc": rc, "1.0.0-rc.checksum": other}, nil)
+	cache := t.TempDir()
+	fetch := func(version string) Fetched {
+		t.Helper()
+		f, err := Fetch(Spec{Kind: KindNPM, Name: "lib"}, version, "typescript", "", cache)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	for range 2 {
+		for version, tgz := range map[string][]byte{"1.0.0-rc": rc, "1.0.0-rc.checksum": other} {
+			f := fetch(version)
+			wantChecksum(t, f, integrity(tgz))
+			if got := read(t, filepath.Join(f.Root, "package.json")); !strings.Contains(got, `"`+version+`"`) {
+				t.Errorf("%s: the tree holds %s", version, got)
+			}
+		}
+	}
+	if s.count() != 4 {
+		t.Errorf("made %d requests (%v), want the package document and the download of each version, once", s.count(), s.requests)
+	}
 }
 
 func TestFetchNPMErrors(t *testing.T) {
@@ -124,7 +174,7 @@ func TestFetchNPMErrors(t *testing.T) {
 	wantErr(t, fetch(`{"types": "../x.d.ts"}`, nil, nil),
 		"npm:lib@1.0.0", "outside")
 	wantErr(t, fetch(`{"types": "index.d.ts"}`, map[string]string{"index.d.ts": ""}, map[string]string{"1.0.0": integrity([]byte("other"))}),
-		"npm:lib@1.0.0", "integrity")
+		"npm:lib@1.0.0", "but the registry publishes", integrity([]byte("other")))
 	wantErr(t, fetch(`{"types": "index.d.ts"}`, map[string]string{"index.d.ts": ""}, map[string]string{"1.0.0": "sha1-AAAA"}),
 		"npm:lib@1.0.0", "sha512")
 

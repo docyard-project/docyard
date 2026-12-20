@@ -1,4 +1,5 @@
-// Package fsutil copies directory trees.
+// Package fsutil copies directory trees and tells whether a path stays
+// inside one.
 package fsutil
 
 import (
@@ -102,9 +103,15 @@ type Mirror struct {
 	reported map[string]bool // rejected paths already reported
 }
 
+// ErrSkip is what a reject function returns for a file or folder that is not
+// copied and not reported: the destination already has what it needs there.
+var ErrSkip = errors.New("not copied")
+
 // NewMirror mirrors src into dst. reject, if not nil, returns an error for
 // each file or folder (by its path below src) that must not be copied; Sync
-// leaves it and what is below it out and reports it once.
+// leaves it and what is below it out and reports it once. It never removes
+// a rejected path from dst, so what the destination holds there stays. A
+// reject that returns ErrSkip leaves the path out without reporting it.
 func NewMirror(src, dst string, reject func(rel string, info fs.FileInfo) error) *Mirror {
 	return &Mirror{src: src, dst: dst, copied: map[string]time.Time{}, reject: reject, reported: map[string]bool{}}
 }
@@ -129,10 +136,14 @@ func (m *Mirror) Sync() error {
 		}
 		if m.reject != nil {
 			if err := m.reject(rel, info); err != nil {
-				rejected[rel] = true
+				seen[rel] = true
 				if info.IsDir() {
 					rejectedDirs = append(rejectedDirs, rel)
 				}
+				if errors.Is(err, ErrSkip) {
+					return nil
+				}
+				rejected[rel] = true
 				if !m.reported[rel] {
 					problems = append(problems, err)
 				}
@@ -171,4 +182,40 @@ func (m *Mirror) Sync() error {
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// ErrOutside is the error Inside returns for a path outside the directory.
+var ErrOutside = errors.New("lies outside the directory")
+
+// Inside fails with ErrOutside when file lies outside top, before or after
+// following symbolic links, and reports whether it is a regular file that
+// exists. A file that does not exist, or a link to nothing, is inside when
+// its path is.
+func Inside(top, file string) (found bool, err error) {
+	within := func(top, file string) bool {
+		rel, err := filepath.Rel(top, file)
+		return err == nil && filepath.IsLocal(rel)
+	}
+	if !within(top, file) {
+		return false, ErrOutside
+	}
+	real, err := filepath.EvalSymlinks(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	realTop, err := filepath.EvalSymlinks(top)
+	if err != nil {
+		return false, err
+	}
+	if !within(realTop, real) {
+		return false, ErrOutside
+	}
+	info, err := os.Stat(real)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsRegular(), nil
 }

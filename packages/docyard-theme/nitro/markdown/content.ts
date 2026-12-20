@@ -13,6 +13,7 @@ import {
   listedCitationKeys,
   type CslStyle,
 } from "../../app/utils/csl";
+import type { FamilySite } from "../../app/utils/familyCards";
 import type { MinimarkChild } from "../../app/utils/leadParagraph";
 import { markdownHandlers, prepareHast } from "./handlers";
 import { citedKeys } from "./links";
@@ -32,6 +33,9 @@ export interface ConvertContext {
   bibliographyPath: string;
   // The address a site link or file gets in Markdown.
   link: (href: string) => string;
+  // appConfig.docyard.family.sites, for docyard-family-sites; empty on a
+  // site without a family.
+  familySites: readonly FamilySite[];
 }
 
 // The mdast of a body, for callers that put more nodes around it.

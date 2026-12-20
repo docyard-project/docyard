@@ -1,0 +1,15 @@
+# A family root, as the member in ../fixture-member names it. The Nix check
+# passes this directory with docyard.sources.family instead of fetching it.
+[site]
+title = "Fixture root"
+url = "https://example.org/"
+design = "brand/DESIGN.md"
+assets = "public"
+favicon = "/favicon.svg"
+
+[family.bar]
+mark = "FIXTURE-BAR"
+
+[[family.sites]]
+label = "Member"
+url = "https://example.org/member/"

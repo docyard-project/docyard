@@ -10,6 +10,7 @@ function context(overrides: Partial<PageContext> = {}): PageContext {
     csl: null,
     bibliographyPath: "",
     link: (href) => href,
+    familySites: [],
     pages: undefined,
     siteName: "Site",
     repoUrl: "",

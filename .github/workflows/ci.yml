@@ -243,7 +243,7 @@ jobs:
       # and the runner then reports a shutdown signal.
       - name: The module builds sites
         run: |
-          for check in site-example site-api site-settings site-refusals; do
+          for check in site-example site-api site-settings site-refusals lock-fetch-args lock-stale site-member site-git-design; do
             nix build --option sandbox true --no-link --print-build-logs \
               ".#checks.x86_64-linux.$check"
           done
@@ -376,3 +376,37 @@ jobs:
         env:
           ONLY: ${{ matrix.case }}
         run: DOCYARD_BIN="$RUNNER_TEMP/docyard" node packages/docyard/test/e2e/render-modes.mjs
+
+  # A family root and a member built together, as their CI would: the root is
+  # locked and committed, and the member locks against a clone of it. The
+  # check reads what the root publishes for the family (sites.json, the
+  # sitemap index, robots.txt, llms.txt, the landing cards) and what the
+  # member shows of it. A headless browser then loads the member's page to
+  # see its bar follow a change of the root's sites.json.
+  family:
+    name: Site family
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.24"
+          cache-dependency-path: packages/docyard/go.sum
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build docyard
+        working-directory: packages/docyard
+        run: |
+          go generate ./internal/site
+          go build -o "$RUNNER_TEMP/docyard" ./cmd/docyard
+      - name: Tests of the family script's helpers
+        run: node --test packages/docyard/test/e2e/family.test.mjs
+      - name: A family root and its member build together
+        env:
+          CHROME_BIN: google-chrome
+        run: DOCYARD_BIN="$RUNNER_TEMP/docyard" node packages/docyard/test/e2e/family.mjs

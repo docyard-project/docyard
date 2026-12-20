@@ -22,6 +22,7 @@ const MARKDOWN_COMPONENTS = [
   "DocyardCite",
   "DocyardCrossRef",
   "DocyardEquation",
+  "DocyardFamilySites",
   "DocyardFigure",
   "DocyardLicenseCard",
   "DocyardLicenseGrid",

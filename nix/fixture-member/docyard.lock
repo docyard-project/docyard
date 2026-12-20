@@ -1,0 +1,13 @@
+{
+  "docyard": "1.0.7",
+  "docyardFollows": "family",
+  "lockVersion": 1,
+  "sources": {
+    "family": {
+      "commit": "1111111111111111111111111111111111111111",
+      "ref": "refs/heads/main",
+      "src": "git+https://example.invalid/fixture-root",
+      "url": "https://example.invalid/fixture-root"
+    }
+  }
+}
