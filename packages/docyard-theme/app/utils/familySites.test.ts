@@ -146,6 +146,7 @@ describe("readSitesFile", () => {
       "//docs.khws.io/about/",
       "mailto:a@b.io",
       "ftp://docs.khws.io/",
+      "https://docs.khws.io:99999/",
       "#top",
       "",
     ]) {

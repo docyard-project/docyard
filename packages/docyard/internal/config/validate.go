@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/docyard-project/docyard/packages/docyard/internal/apiversion"
@@ -581,7 +582,7 @@ func (c *Config) validateFamilyBar(fail failer) {
 		case scriptScheme(link.To):
 			fail("%s.to: %q runs script; write the full http or https address of a page", key, link.To)
 			continue
-		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || !validPort(u.Port()):
 			fail("%s.to: %q is not an absolute http or https address; write the full address, such as %s",
 				key, link.To, barExample(c.Site.URL, link.To))
 			continue
@@ -601,6 +602,16 @@ func (c *Config) validateFamilyBar(fail failer) {
 				first, site.URL, i)
 		}
 	}
+}
+
+// validPort reports whether a URL's port, "" when it has none, is one a
+// browser accepts: at most 65535.
+func validPort(port string) bool {
+	if port == "" {
+		return true
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n <= 65535
 }
 
 // scriptScheme reports whether an address uses a scheme that runs script or
