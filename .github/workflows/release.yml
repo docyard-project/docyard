@@ -412,8 +412,13 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
+          # Each attempt gets an empty npm cache. npm skips an optional platform
+          # package the registry does not serve yet, and npx would then keep
+          # reusing that install, which has no binary.
           for _ in $(seq 1 20); do
-            if out=$(npx --yes "docyard@$VERSION" --version 2>&1); then echo "$out"; [[ "$out" == *"$VERSION"* ]] && exit 0; fi
+            out=$(npm_config_cache="$(mktemp -d)" npx --yes "docyard@$VERSION" --version 2>&1) || true
+            echo "$out"
+            [[ "$out" == *"docyard version $VERSION"* ]] && exit 0
             sleep 30
           done
           echo "::error::npx docyard@$VERSION did not work"; exit 1
@@ -422,7 +427,9 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           for _ in $(seq 1 20); do
-            if out=$(uvx --refresh --python 3.13 "docyard@$VERSION" --version 2>&1); then echo "$out"; [[ "$out" == *"$VERSION"* ]] && exit 0; fi
+            out=$(uvx --refresh --python 3.13 "docyard@$VERSION" --version 2>&1) || true
+            echo "$out"
+            [[ "$out" == *"docyard version $VERSION"* ]] && exit 0
             sleep 30
           done
           echo "::error::uvx docyard@$VERSION did not work"; exit 1
