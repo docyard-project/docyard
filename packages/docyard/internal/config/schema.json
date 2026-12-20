@@ -526,7 +526,7 @@
         "bar": {
           "type": "object",
           "additionalProperties": false,
-          "description": "The bar above the header. A member's bar replaces the contents of the inherited one, so it needs a mark, a label, or links.",
+          "description": "The bar above the header. A member's bar replaces the mark, the label, and the links of the inherited one, so it needs one of them; it lists the members when the root's bar does.",
           "properties": {
             "mark": {
               "type": "string",
@@ -551,7 +551,7 @@
             "sites": {
               "type": "boolean",
               "default": false,
-              "description": "List the family's members after the links. A root key: a member cannot set it."
+              "description": "List the family's members after the links. A key of the root: a member's own bar follows the root's, and a member cannot set it."
             }
           }
         },

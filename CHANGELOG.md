@@ -224,7 +224,7 @@ and uses its section as the GitHub release notes.
   each only when its own `docyard.toml` leaves the key out,
   and the design only when it has no `DESIGN.md` of its own.
   It also takes the bar and the menu;
-  its own `[family.bar]` replaces the bar's contents,
+  its own `[family.bar]` replaces the bar's mark, label, and links,
   and `switcher = false` turns the menu off.
   The files a member reads from the root,
   its `docyard.toml` among them,
@@ -248,7 +248,9 @@ and uses its section as the GitHub release notes.
   are errors that name the link,
   and a member refuses a root whose bar has one.
   `sites` in `[family.bar]` is a key of the root:
-  a member that sets it fails with an error that names its root.
+  a member's own bar lists the members when the root's does,
+  a member that sets `sites` fails with an error that names its root,
+  and a member's link to a member that the bar lists is an error.
 - A member's `docyard.lock` pins the root's commit in a `family` entry,
   and its Docyard version follows the root:
   the lock holds a copy of the version in the root's `docyard.lock` at that commit,

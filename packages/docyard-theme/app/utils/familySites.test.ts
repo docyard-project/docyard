@@ -177,6 +177,16 @@ describe("readSitesFile", () => {
       links.network as { links: Array<{ label: string; to: string }> }
     ).links.push({ label: "Again", to: "https://github.com/khwstolle" });
     expect(readSitesFile(links, ROOT)).toBeNull();
+    // A bar link that repeats a member which the root's sites = true
+    // appends to the bar: the build refuses this root too.
+    const member = copy();
+    (
+      member.network as { links: Array<{ label: string; to: string }> }
+    ).links.push(
+      { label: "Laco", to: "https://docs.khws.io/laco/" },
+      { label: "Laco", to: "https://docs.khws.io/laco/" },
+    );
+    expect(readSitesFile(member, ROOT)).toBeNull();
     // The same address in both lists is fine.
     const both = copy();
     (
