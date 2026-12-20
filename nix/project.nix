@@ -124,8 +124,35 @@
     ))
   (lib.filterAttrs (name: _: lib.elem name ["family" "design"]) (lock.sources or {}));
   unpinned = lib.attrNames (removeAttrs cfg.sources (lib.attrNames fetchArgs));
-  # Each locked source, fetched, or the directory docyard.sources gives
-  # in its place.
+  # The source each entry pins as the configuration writes it. An entry
+  # pinned for another source is out of date: it is not fetched, since its
+  # old repository may be gone, and the command reports it.
+  configured = {
+    family = settings.family.root or "";
+    design = design;
+  };
+  current = name: (lock.sources.${name}.src or "") == configured.${name};
+  # A directory from docyard.sources, as a store path the build can read.
+  # A plain string has none, so the sandbox would not see the directory.
+  sourceDir = name: dir: let
+    path =
+      if builtins.isPath dir
+      then
+        builtins.path {
+          path = dir;
+          name = "docyard-source-${name}";
+        }
+      else "${dir}";
+  in
+    if builtins.hasContext "${path}"
+    then path
+    else
+      throw ''
+        docyard: docyard.sources.${name} is the string "${path}", which is not copied into the store,
+        so the build cannot read it. Give a path, such as ./root, or a flake input.
+      '';
+  # Each current locked source, fetched, or the directory docyard.sources
+  # gives in its place.
   sources =
     lib.throwIf (unpinned != []) ''
       docyard: docyard.sources.${lib.head unpinned} replaces a source docyard.lock does not pin.
@@ -135,7 +162,11 @@
         else lib.concatStringsSep " and " (lib.attrNames fetchArgs)
       }; run docyard lock if the project names that source.
     ''
-    (lib.mapAttrs (name: args: cfg.sources.${name} or (builtins.fetchGit args)) fetchArgs);
+    (lib.mapAttrs (name: args:
+      if cfg.sources ? ${name}
+      then sourceDir name cfg.sources.${name}
+      else builtins.fetchGit args)
+    (lib.filterAttrs (name: _: cfg.sources ? ${name} || current name) fetchArgs));
   lockStore = builtins.path {
     path = lockFile;
     name = "docyard.lock";

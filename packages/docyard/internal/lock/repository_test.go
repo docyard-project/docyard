@@ -13,7 +13,9 @@ import (
 // The locks the repository commits for the projects it builds and the starters it ships.
 var committedLocks = []string{
 	"demo/docyard.lock",
+	"nix/fixture-design/docyard.lock",
 	"nix/fixture-locks/other-version/docyard.lock",
+	"nix/fixture-locks/pinned-git-api/docyard.lock",
 	"nix/fixture-member/docyard.lock",
 	"nix/fixture-root/docyard.lock",
 	"nix/fixture/docyard.lock",

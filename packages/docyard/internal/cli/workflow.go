@@ -220,7 +220,9 @@ jobs:
             # each line cut to 1000 characters (not bytes, in a UTF-8 locale),
             # so the body stays below GitHub's limit of 65536. The cut comes
             # last, so it cannot leave part of a credential that the scrub
-            # would no longer match.
+            # would no longer match. Without iconv the scrub could miss a
+            # credential, so a runner without it fails here.
+            command -v iconv > /dev/null || { echo "::error::iconv is not on the runner, so the build log cannot be cleaned for the pull request; install iconv"; exit 1; }
             tail -n 50 "$RUNNER_TEMP/build.log" | { iconv -c -f UTF-8 -t UTF-8 2>/dev/null || true; } | LC_ALL=C.UTF-8 sed -e 's/x-access-token:[^@[:space:]]*/x-access-token:***/g' -e 's#https://[^/@[:space:]]*@#https://***@#g' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/^\(.\{1000\}\).*/\1/' > "$RUNNER_TEMP/tail.log"
             # A fence longer than any run of backticks in the log.
             tick="$(printf '\140')"

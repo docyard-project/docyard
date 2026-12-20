@@ -264,9 +264,12 @@ and uses its section as the GitHub release notes.
 - The Nix module fetches a family root or a Git design
   at the commit `docyard.lock` pins, with `builtins.fetchGit`,
   so a member and a site with a Git design build in the sandbox.
+  An entry that pins another source than `docyard.toml` names is not fetched,
+  and the build fails with the command's message that the lock is out of date.
   `docyard.sources` replaces a locked source with a directory, as `--source` does,
-  for example to build a member against a working copy of its root;
-  naming a source the lock does not pin is an error.
+  for example to build a member against a working copy of its root.
+  It takes a path or a flake input; a directory given as a string is an error,
+  as is naming a source the lock does not pin.
   A fetched `[[api]]` source stays refused, also when the lock pins it;
   pass the code as a flake input.
 - The site export and the build show the family:
@@ -435,6 +438,8 @@ and uses its section as the GitHub release notes.
   each cut to 1000 characters, without bytes that are not UTF-8,
   and with the credentials in addresses replaced by `***`,
   and the workflow run fails.
+  On a runner without `iconv`, a failed build opens no pull request,
+  and the step fails with a message that names `iconv`.
   The checkout keeps no credential,
   and only the push and the pull request steps get the token that can write to the repository.
   The workflow needs the repository setting

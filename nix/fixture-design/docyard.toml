@@ -1,0 +1,6 @@
+# A site whose design is a file in a Git repository at a commit, so its
+# docyard.lock names no ref. The Nix check passes ../fixture-root with
+# docyard.sources.design instead of fetching it.
+[site]
+title = "Fixture design"
+design = "git+https://example.invalid/brand@3333333333333333333333333333333333333333#brand/DESIGN.md"

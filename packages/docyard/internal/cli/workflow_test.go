@@ -764,6 +764,66 @@ func TestUpdateWorkflowScrubsAndCutsTheLog(t *testing.T) {
 	}
 }
 
+// tailScript is the part of the pull request step that writes the log's
+// tail: the lines from the one after the build log is created to the one
+// that writes tail.log, without comments.
+func tailScript(t *testing.T) string {
+	t.Helper()
+	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
+	steps := updateSteps(t, s)
+	run, _ := steps[stepIndex(steps, runs("gh pr"))]["run"].(string)
+	var lines []string
+	in := false
+	for _, l := range strings.Split(run, "\n") {
+		l = strings.TrimSpace(l)
+		switch {
+		case l == `touch "$RUNNER_TEMP/build.log"`:
+			in = true
+		case in && !strings.HasPrefix(l, "#"):
+			lines = append(lines, l)
+		}
+		if in && strings.Contains(l, `> "$RUNNER_TEMP/tail.log"`) {
+			return strings.Join(lines, "\n")
+		}
+	}
+	t.Fatalf("the pull request step does not write the log's tail:\n%s", run)
+	return ""
+}
+
+// A runner without iconv fails with a message rather than write a tail
+// that the scrub could not clean.
+func TestUpdateWorkflowTailFailsWithoutIconv(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not in PATH")
+	}
+	bin := t.TempDir()
+	for _, tool := range []string{"tail", "sed"} {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skipf("%s not in PATH", tool)
+		}
+		if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	temp := t.TempDir()
+	log := "fatal: could not read from https://x-access-token:SEC\xffRET@github.com/o/root.git\n"
+	if err := os.WriteFile(filepath.Join(temp, "build.log"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bash, "-e", "-c", tailScript(t))
+	cmd.Env = []string{"PATH=" + bin, "RUNNER_TEMP=" + temp}
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		b, _ := os.ReadFile(filepath.Join(temp, "tail.log"))
+		t.Fatalf("the step went on without iconv, and wrote the tail %q", b)
+	}
+	if !strings.Contains(string(out), "::error::iconv is not on the runner") {
+		t.Errorf("the step fails without naming iconv: %v: %s", err, out)
+	}
+}
+
 // The scrub and the cut of the log's tail, run as the runner's bash runs
 // them: no credential is left in an address, whether it holds a user and a
 // password or a token alone, and every line is valid UTF-8 of at most 1000
@@ -778,18 +838,7 @@ func TestUpdateWorkflowScrubRunsOnALog(t *testing.T) {
 			t.Skipf("%s not in PATH", tool)
 		}
 	}
-	s := updateWorkflowFor(configOf(t, standalone), "github-pages")
-	steps := updateSteps(t, s)
-	run, _ := steps[stepIndex(steps, runs("gh pr"))]["run"].(string)
-	var line string
-	for _, l := range strings.Split(run, "\n") {
-		if strings.Contains(l, `tail -n 50 "$RUNNER_TEMP/build.log"`) {
-			line = strings.TrimSpace(l)
-		}
-	}
-	if line == "" {
-		t.Fatalf("the pull request step does not take the log's tail:\n%s", run)
-	}
+	script := tailScript(t)
 	temp := t.TempDir()
 	log := strings.Join([]string{
 		"fatal: could not read from https://x-access-token:SECRET1@github.com/o/root.git",
@@ -805,7 +854,7 @@ func TestUpdateWorkflowScrubRunsOnALog(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(temp, "build.log"), []byte(log), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(bash, "-e", "-c", line)
+	cmd := exec.Command(bash, "-e", "-c", script)
 	cmd.Env = append(os.Environ(), "RUNNER_TEMP="+temp)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)

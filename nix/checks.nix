@@ -32,6 +32,21 @@
     name = "docyard-unlocked";
     filter = path: _: baseNameOf path != "docyard.lock";
   };
+  # A fixture's docyard.lock alone, for the settings form.
+  lockOf = fixture:
+    builtins.path {
+      path = fixture;
+      name = "docyard-lock-only";
+      filter = path: _: baseNameOf path == "docyard.lock";
+    };
+
+  # What nix/project.nix makes of a configuration, outside the module.
+  projectOf = cfg:
+    import ./project.nix {
+      inherit lib pkgs;
+      cfg = {sources = {};} // cfg;
+      toml = pkgs.formats.toml {};
+    };
 
   refused = {
     both-file-and-settings = {
@@ -89,16 +104,23 @@
         }
       ];
     };
-    # docyard.lock pins a Git API source at a commit, as it pins a registry
-    # release; the sandbox fetches neither.
+    # docyard.lock pins this Git API source at a commit, as it pins a
+    # registry release; the sandbox fetches neither.
     remote-git-source = {
-      root = bare;
+      root = ./fixture-locks/pinned-git-api;
       settings.api = [
         {
           language = "python";
+          name = "lib";
           src = "git+https://example.invalid/lib@${lib.fixedWidthString 40 "2" ""}";
         }
       ];
+    };
+    # A directory given as a string has no store path, so the sandbox would
+    # not see it.
+    source-as-string = {
+      root = ./fixture-member;
+      sources.family = toString ./fixture-root;
     };
     # A replacement for a source the lock does not pin.
     source-not-in-lock = {
@@ -131,29 +153,92 @@ in {
     touch $out
   '';
 
-  # The Git sources the member's lock pins, as builtins.fetchGit takes them.
+  # The Git sources each lock pins, as builtins.fetchGit takes them: from
+  # the ref the lock resolved, or from every ref for a lock that names a
+  # commit alone.
   lock-fetch-args = let
-    project = import ./project.nix {
-      inherit lib pkgs;
-      cfg = {
-        root = ./fixture-member;
-        settings = null;
-        sources = {};
-      };
-      toml = pkgs.formats.toml {};
-    };
     want = {
-      family = {
-        url = "https://example.invalid/fixture-root";
-        rev = "1111111111111111111111111111111111111111";
-        ref = "refs/heads/main";
-        shallow = true;
+      fixture-member = {
+        family = {
+          url = "https://example.invalid/fixture-root";
+          rev = lib.fixedWidthString 40 "1" "";
+          ref = "refs/heads/main";
+          shallow = true;
+        };
       };
+      fixture-design = {
+        design = {
+          url = "https://example.invalid/brand";
+          rev = lib.fixedWidthString 40 "3" "";
+          allRefs = true;
+          shallow = true;
+        };
+      };
+    };
+    got = {
+      fixture-member = (projectOf {root = ./fixture-member;}).fetchArgs;
+      fixture-design = (projectOf {root = ./fixture-design;}).fetchArgs;
     };
   in
-    lib.throwIf (project.fetchArgs != want)
-    "docyard: fetchArgs of nix/fixture-member is ${builtins.toJSON project.fetchArgs}, not ${builtins.toJSON want}"
+    lib.throwIf (got != want)
+    "docyard: fetchArgs of the fixtures are ${builtins.toJSON got}, not ${builtins.toJSON want}"
     (pkgs.runCommand "docyard-lock-fetch-args" {} "touch $out");
+
+  # A lock whose entry names another source than the configuration does is
+  # not fetched, so a source that is gone cannot stop the evaluation; the
+  # command reports the entry as out of date instead.
+  lock-stale = let
+    stale = {
+      family = projectOf {
+        root = lockOf ./fixture-member;
+        settings = {
+          site = {
+            title = "Moved root";
+            url = "https://example.org/member";
+          };
+          family.root = "git+https://example.invalid/moved-root";
+        };
+      };
+      design = projectOf {
+        root = lockOf ./fixture-design;
+        settings.site = {
+          title = "Moved design";
+          design = "git+https://example.invalid/moved-brand#brand/DESIGN.md";
+        };
+      };
+    };
+    fetched = lib.filterAttrs (_: project: project.sourceFlags != "") stale;
+  in
+    lib.throwIf (fetched != {})
+    "docyard: a stale lock entry is fetched for ${toString (lib.attrNames fetched)}"
+    (pkgs.runCommand "docyard-lock-stale" {nativeBuildInputs = [inputs.self.packages.${system}.docyard];} ''
+      export HOME=$TMPDIR
+      ${lib.concatStrings (lib.mapAttrsToList (role: project: ''
+          if docyard site export "$TMPDIR/${role}" --config ${project.configFile} --lock ${project.lockStore} \
+            ${project.sourceFlags} --root ${project.siteSource} 2> "$TMPDIR/${role}.err"; then
+            echo "site export accepted a stale ${role} entry"
+            exit 1
+          fi
+          cat "$TMPDIR/${role}.err"
+          grep -q 'docyard.lock: ${role} is out of date (src changed' "$TMPDIR/${role}.err"
+        '')
+        stale)}
+      touch $out
+    '');
+
+  # A site whose design is a file in a Git repository, built from its lock,
+  # with the repository passed as docyard.sources: the design's extra.css
+  # reaches the site.
+  site-git-design =
+    pkgs.runCommand "docyard-site-git-design" {
+      site = docs {
+        root = ./fixture-design;
+        sources.design = ./fixture-root;
+      };
+    } ''
+      grep -q docyard-fixture-root-marker "$site"/_docyard/*.css
+      touch $out
+    '';
 
   # A member built from its lock, with its root passed as docyard.sources
   # instead of fetched: the root's bar, design, and favicon reach the site.

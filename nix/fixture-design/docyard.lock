@@ -1,0 +1,11 @@
+{
+  "docyard": "1.0.7",
+  "lockVersion": 1,
+  "sources": {
+    "design": {
+      "commit": "3333333333333333333333333333333333333333",
+      "src": "git+https://example.invalid/brand@3333333333333333333333333333333333333333#brand/DESIGN.md",
+      "url": "https://example.invalid/brand"
+    }
+  }
+}

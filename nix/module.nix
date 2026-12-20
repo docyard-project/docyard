@@ -50,7 +50,9 @@
         description = ''
           Directories that replace the sources docyard.lock pins, by name
           (family, design), as `--source` does; for trying a member against
-          a working copy of its root.
+          a working copy of its root. Each is a path, such as ./root, or a
+          flake input; a string is refused, since Nix does not copy it into
+          the store.
         '';
       };
 

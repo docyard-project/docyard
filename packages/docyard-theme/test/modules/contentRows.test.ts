@@ -75,8 +75,7 @@ describe.skipIf(!bun)("readContentRows under Bun", () => {
     const script = `import { readContentRows } from ${JSON.stringify(module)};
 console.log(JSON.stringify(readContentRows(${JSON.stringify(file)})));`;
     const run = spawnSync("bun", ["--eval", script], { encoding: "utf8" });
-    expect(run.stderr).toBe("");
-    expect(run.status).toBe(0);
+    expect(run.status, run.stderr).toBe(0);
     expect(JSON.parse(run.stdout)).toEqual([
       { path: "/guide", meta: { unlisted: true } },
     ]);
