@@ -56,7 +56,9 @@ const REQUIRE = {
     /class="[^"]*\bsteps\b/,
     /class="katex\b/,
   ],
-  "/quarto": [/class="[^"]*\bdocyard-callout\b/, /class="[^"]*\bcite-link\b/],
+  // The Quarto page has no bibliography and the demo names no references
+  // page, so its citation renders as a label without a link.
+  "/quarto": [/class="[^"]*\bdocyard-callout\b/, /class="[^"]*\bcite-label\b/],
   "/mdc": [/class="[^"]*\bdocyard-callout\b/],
   "/markdoc": [/class="[^"]*\bdocyard-callout\b/, /class="katex\b/],
   "/heroes": [/class="[^"]*\bdy-hero-title\b/],
