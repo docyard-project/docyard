@@ -47,9 +47,28 @@ describe("sitemapIndexXml", () => {
   });
 
   it("escapes the other characters XML reserves", () => {
+    // Angle brackets and quotes cannot stand in an address, so they are
+    // percent-encoded; the apostrophe can, and is escaped for XML.
     expect(sitemapIndexXml([`https://example.org/<a>"b"'c'`])).toContain(
-      "<loc>https://example.org/&lt;a&gt;&quot;b&quot;&apos;c&apos;</loc>",
+      "<loc>https://example.org/%3Ca%3E%22b%22&apos;c&apos;</loc>",
     );
+  });
+
+  // The sitemap protocol needs RFC 3986 addresses, which a member's
+  // address with a space or a non-ASCII character is not as written.
+  it("percent-encodes what an address cannot hold, once", () => {
+    const xml = sitemapIndexXml([
+      "https://example.org/my docs/sitemap.xml",
+      "https://example.org/dócs/sitemap.xml",
+      "https://example.org/a%20b/sitemap.xml",
+    ]);
+    expect(xml).toContain(
+      "<loc>https://example.org/my%20docs/sitemap.xml</loc>",
+    );
+    expect(xml).toContain(
+      "<loc>https://example.org/d%C3%B3cs/sitemap.xml</loc>",
+    );
+    expect(xml).toContain("<loc>https://example.org/a%20b/sitemap.xml</loc>");
   });
 });
 

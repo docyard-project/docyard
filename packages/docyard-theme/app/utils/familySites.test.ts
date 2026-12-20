@@ -121,9 +121,10 @@ describe("readSitesFile", () => {
     expect(readSitesFile(copy(), "not an address")).toBeNull();
   });
 
-  // Bar links may be relative or elsewhere, as the build allows, but not a
-  // script address.
-  it("refuses a bar link with a script address", () => {
+  // Bar links follow the build's rule for [family.bar] links: absolute
+  // http or https on any origin. A relative one would resolve below each
+  // member's own path.
+  it("refuses a bar link that is not an absolute http or https address", () => {
     for (const to of [
       "javascript:alert(1)",
       "JavaScript:alert(1)",
@@ -141,9 +142,21 @@ describe("readSitesFile", () => {
     for (const to of [
       "/about/",
       "../other/",
-      "https://github.com/khwstolle",
+      "about/",
+      "//docs.khws.io/about/",
       "mailto:a@b.io",
+      "ftp://docs.khws.io/",
       "#top",
+      "",
+    ]) {
+      const data = copy();
+      (data.network as { links: Array<{ to: string }> }).links[0]!.to = to;
+      expect(readSitesFile(data, ROOT), JSON.stringify(to)).toBeNull();
+    }
+    for (const to of [
+      "https://github.com/khwstolle",
+      "http://example.org/about/",
+      "https://docs.khws.io/laco/",
     ]) {
       const data = copy();
       (data.network as { links: Array<{ to: string }> }).links[0]!.to = to;
@@ -335,7 +348,9 @@ describe("refreshFamily", () => {
   // A stored copy that differs from the built values and from the file.
   const storedFile: SitesFile = {
     version: 1,
-    network: { links: [{ label: "Stored", to: "/stored/" }] },
+    network: {
+      links: [{ label: "Stored", to: "https://docs.khws.io/stored/" }],
+    },
     sites: [{ label: "Stored", to: "https://docs.khws.io/" }],
   };
   const answer = (
@@ -571,6 +586,22 @@ describe("refreshFamily", () => {
         { network: { links: file.network!.links }, sites: file.sites },
       ]);
     }
+  });
+
+  // A root that removed its bar: the stored copy's links give way to the
+  // built ones, as the menu gives way to the file's.
+  it("puts back the built links when the fetched file has no bar", async () => {
+    const { network: _, ...bare } = file;
+    const { ctx, store, applied } = context({
+      fetch: async () =>
+        answer(200, async () => JSON.parse(JSON.stringify(bare))),
+    });
+    store.set(key, JSON.stringify(storedFile));
+    expect(await refreshFamily(ctx)).toBe("refreshed");
+    expect(applied).toEqual([
+      { network: storedFile.network, sites: storedFile.sites },
+      { network: { links: built.links }, sites: file.sites },
+    ]);
   });
 
   it("applies nothing when the file has nothing the site refreshes", async () => {

@@ -1,3 +1,5 @@
+import { linkTarget } from "./linkTarget";
+
 type Env = Record<string, string | undefined>;
 
 export interface SitemapOptions {
@@ -118,11 +120,14 @@ const XML_ESCAPES: Record<string, string> = {
 };
 
 // The sitemap index of a family root: the sitemaps of the root and of its
-// members, which the root's command lists in DOCYARD_SITEMAP_INDEX.
+// members, which the root's command lists in DOCYARD_SITEMAP_INDEX as the
+// root's docyard.toml writes them. A <loc> holds an RFC 3986 address, so a
+// space or a character beyond ASCII is percent-encoded first, as in the
+// links of llms.txt; the XML escape comes after.
 export function sitemapIndexXml(sitemaps: readonly string[]): string {
   const entries = sitemaps.map(
     (sitemap) =>
-      `  <sitemap><loc>${sitemap.replace(/[&<>"']/g, (c) => XML_ESCAPES[c] ?? c)}</loc></sitemap>\n`,
+      `  <sitemap><loc>${linkTarget(sitemap).replace(/[&<>"']/g, (c) => XML_ESCAPES[c] ?? c)}</loc></sitemap>\n`,
   );
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

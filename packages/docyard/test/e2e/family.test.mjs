@@ -148,6 +148,44 @@ describe("serve", () => {
   });
 });
 
+// The script binds its port before the builds bake it into site.url, and
+// serves the built files on that server later, so no other process can take
+// the port in between.
+describe("serve before the build", () => {
+  const site = join(dir, "later");
+  mkdirSync(site, { recursive: true });
+  writeFileSync(join(site, "index.html"), "later");
+
+  it("holds its port until it is given a directory", async () => {
+    const server = await family.serve(null, 0);
+    const { port } = server.address();
+    const ask = (path) =>
+      new Promise((resolve, reject) =>
+        get({ host: "127.0.0.1", port, path }, (res) => {
+          let body = "";
+          res.on("data", (chunk) => (body += chunk));
+          res.on("end", () => resolve([res.statusCode, body]));
+        }).on("error", reject),
+      );
+    const other = createServer();
+    try {
+      await assert.rejects(
+        new Promise((resolve, reject) => {
+          other.once("error", reject);
+          other.listen(port, "127.0.0.1", resolve);
+        }),
+        { code: "EADDRINUSE" },
+      );
+      assert.deepEqual(await ask("/"), [503, "not built yet"]);
+      server.dir = site;
+      assert.deepEqual(await ask("/"), [200, "later"]);
+    } finally {
+      other.close();
+      server.close();
+    }
+  });
+});
+
 describe("dumpDom", () => {
   it("gives null when there is no such program", async () => {
     assert.equal(

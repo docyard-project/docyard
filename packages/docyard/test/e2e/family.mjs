@@ -36,7 +36,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -162,18 +161,6 @@ function git(cwd, ...args) {
       },
     },
   );
-}
-
-// A port nothing listens on now.
-export function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
 }
 
 // Writes, locks, and builds the root and the member for the origin
@@ -467,9 +454,15 @@ const CONTENT_TYPES = {
 
 // Serves a directory of built files: index.html for a directory,
 // <path>.html for a path without an extension, as the static hosts do.
-// A path that is not valid percent-encoding gets a 400.
+// A path that is not valid percent-encoding gets a 400. The directory is
+// server.dir, which may be set after the server listens: until then every
+// request gets a 503, so the port can be held before the builds bake it in.
 export function serve(dir, port) {
   const server = createHttpServer((req, res) => {
+    if (!server.dir) {
+      res.writeHead(503).end("not built yet");
+      return;
+    }
     let path;
     try {
       path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -477,7 +470,7 @@ export function serve(dir, port) {
       res.writeHead(400).end("bad request");
       return;
     }
-    const base = join(dir, normalize(path).replace(/^(\.\.[/\\])+/, ""));
+    const base = join(server.dir, normalize(path).replace(/^(\.\.[/\\])+/, ""));
     const file = [base, join(base, "index.html"), `${base}.html`].find(
       (f) => existsSync(f) && statSync(f).isFile(),
     );
@@ -491,6 +484,7 @@ export function serve(dir, port) {
     });
     res.end(readFileSync(file));
   });
+  server.dir = dir;
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => resolve(server));
@@ -774,9 +768,11 @@ export function shownByPage(url) {
 // headless browser loads the member's page. The built page does not hold
 // Four, so the bar in the dumped DOM, and the bar and the opened menu in a
 // browser session, show it only if the refresh read the file. The DOM is
-// kept in <dir>/dom.html. Returns {problems, browser}: the failed
-// conditions, and whether there was a browser to run.
-export async function checkRefresh({ origin, root, member, dir }) {
+// kept in <dir>/dom.html. server is the one serve started on the origin's
+// port before the builds; it serves the copy from here on. Returns
+// {problems, browser}: the failed conditions, and whether there was a
+// browser to run.
+export async function checkRefresh({ origin, root, member, dir }, server) {
   const problems = [];
   const fail = (message) => problems.push(message);
   const four = {
@@ -801,19 +797,14 @@ export async function checkRefresh({ origin, root, member, dir }) {
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 
   const url = `${origin}/one/`;
-  const server = await serve(site, Number(new URL(origin).port));
-  let html;
+  server.dir = site;
+  const html = await dumpDom(url, mkdtempSync(join(dir, "chrome-")));
   let shown;
-  try {
-    html = await dumpDom(url, mkdtempSync(join(dir, "chrome-")));
-    if (html !== null)
-      shown = await inBrowser(
-        mkdtempSync(join(dir, "chrome-")),
-        shownByPage(url),
-      );
-  } finally {
-    server.close();
-  }
+  if (html !== null)
+    shown = await inBrowser(
+      mkdtempSync(join(dir, "chrome-")),
+      shownByPage(url),
+    );
   if (html === null || shown === null) return { problems, browser: false };
   writeFileSync(join(dir, "dom.html"), html);
 
@@ -853,7 +844,10 @@ export async function checkRefresh({ origin, root, member, dir }) {
 }
 
 async function main() {
-  const port = Number(process.env.PORT) || (await freePort());
+  // The server holds the port from before the builds bake it into site.url
+  // until the browser check is done, so no other process can take it.
+  const server = await serve(null, Number(process.env.PORT) || 0);
+  const { port } = server.address();
   let family;
   try {
     family = buildFamily(port);
@@ -866,10 +860,9 @@ async function main() {
     `family: ${family.origin}; root ${family.root.dir}; member ${family.member.dir}`,
   );
   const problems = checkFamily(family);
-  const refresh = await checkRefresh(family).catch((err) => ({
-    problems: [err.message],
-    browser: true,
-  }));
+  const refresh = await checkRefresh(family, server)
+    .catch((err) => ({ problems: [err.message], browser: true }))
+    .finally(() => server.close());
   problems.push(...refresh.problems);
   if (!refresh.browser) {
     const decision = withoutBrowser(CHROME);

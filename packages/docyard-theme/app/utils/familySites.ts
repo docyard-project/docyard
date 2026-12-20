@@ -71,8 +71,10 @@ function readSite(value: unknown, root: string): SiteLink | null {
   return { label: value.label, to: value.to, ...optional };
 }
 
-// The bar: its links may be relative or on any origin, as the build allows
-// of [family.bar] links, but not a script address.
+// The bar: each link is an absolute http or https address on any origin, as
+// the build requires of [family.bar] links. A relative one would resolve
+// below each member's own path. A script address is not http or https, and
+// scriptAddress names it in case the rule widens.
 function readNetwork(value: unknown): NetworkBar | null {
   if (!isObject(value)) return null;
   const fields = strings(value, ["mark", "label", "url"] as const);
@@ -84,7 +86,7 @@ function readNetwork(value: unknown): NetworkBar | null {
     for (const link of value.links) {
       if (!isObject(link) || !isString(link.label) || !isString(link.to))
         return null;
-      if (scriptAddress(link.to)) return null;
+      if (scriptAddress(link.to) || origin(link.to) === null) return null;
       links.push({ label: link.label, to: link.to });
     }
     if (!distinct(links)) return null;
@@ -98,8 +100,11 @@ function readNetwork(value: unknown): NetworkBar | null {
  * as a new object holding only the keys the theme reads; null otherwise.
  * Every site needs a string label and a to that is an absolute http or
  * https address on the origin of sitesJson (the root's); a bar link needs a
- * string label and a to that is no script address; the to values of each
- * list differ. A field present with the wrong type rejects the whole file.
+ * string label and a to that is an absolute http or https address on any
+ * origin; the to values of each list differ. These are the rules the build
+ * applies to [[family.sites]] and [family.bar], so every file a root's build
+ * writes is accepted. A field present with the wrong type rejects the whole
+ * file.
  */
 export function readSitesFile(
   data: unknown,
@@ -243,6 +248,10 @@ export async function refreshFamily(
   const key = CACHE_PREFIX + sitesJson;
   const show = (file: SitesFile) => {
     const header = refreshedHeader(file, refresh);
+    // A file without a bar after a stored copy with one: the root removed
+    // its bar, so the stored links give way to the built ones.
+    if (refresh.bar && !header.network && stored?.network)
+      header.network = { links: context.built.links ?? [] };
     if (header.network || header.sites) context.apply(header);
   };
 
