@@ -4,7 +4,7 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
-## 1.0.8
+## 1.1.0
 
 - A site with `site.url` publishes `sitemap.xml` at its base path,
   listing every page of the current site version, API pages and blog posts included,
