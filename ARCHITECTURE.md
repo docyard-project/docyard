@@ -1,16 +1,19 @@
 # Architecture
 
-| Concern                        | Where it lives                     | Interface                          |
-| ------------------------------ | ---------------------------------- | ---------------------------------- |
-| Configuration                  | `packages/docyard/internal/config` | `docyard.toml`                     |
-| API extraction and diffing     | `packages/docyard`                 | `<name>.docs.json`                 |
-| Site generation and publishing | `packages/docyard`                 | the application in `.docyard/site` |
-| Rendering                      | `packages/docyard-theme`           | a Nuxt layer                       |
-| Nix                            | `nix/`                             | wraps the command                  |
+| Concern                          | Where it lives                                 | Interface                          |
+| -------------------------------- | ---------------------------------------------- | ---------------------------------- |
+| Configuration                    | `packages/docyard/internal/config`             | `docyard.toml`                     |
+| Locked dependencies and families | `packages/docyard/internal/{lock,deps,family}` | `docyard.lock`                     |
+| API extraction and diffing       | `packages/docyard`                             | `<name>.docs.json`                 |
+| Site generation and publishing   | `packages/docyard`                             | the application in `.docyard/site` |
+| Rendering                        | `packages/docyard-theme`                       | a Nuxt layer                       |
+| Nix                              | `nix/`                                         | wraps the command                  |
 
 ## The command
 
 `docyard build` runs, in order:
+resolving `docyard.lock`
+(with a Git design or a family member's root at the commit it pins),
 the `before_build` hook,
 writing the application (template, theme, generated `app.config.ts`, components, assets),
 API extraction into the application's `public/docyard/`,
@@ -98,6 +101,10 @@ It passes the project's committed `docyard.lock` to every command,
 which runs locked in the sandbox,
 and refuses a project without one
 or with one that names another Docyard release than the package it builds with.
+A family member's root and a Git design come from `builtins.fetchGit`
+at the commit the lock pins,
+or from a directory that `docyard.sources` gives in their place;
+the module passes them to `site export` and `build` with `--source`.
 
 Inputs that only development needs are locked in `nix/dev`,
 so projects using the module do not lock them.

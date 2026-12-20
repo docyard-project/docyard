@@ -28,6 +28,9 @@ bun run --filter '*' typecheck && bun run --filter '*' lint && bun run --filter 
 nix build .#checks.x86_64-linux.{treefmt,site-example,site-api,site-settings,site-refusals,lock-fetch-args,lock-stale,site-member,site-git-design}
 ```
 
+After a release bump, `node scripts/version.mjs set` also rewrites the fixture locks in `nix/`,
+all but `nix/fixture-locks/other-version`, which names another release on purpose.
+
 Run a single theme test with `bun run --filter @docyard/theme test -- -t '<name>'`.
 
 The demo site in `demo` is also the integration test;
