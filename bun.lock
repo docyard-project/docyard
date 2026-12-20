@@ -10,7 +10,7 @@
     },
     "packages/docyard-js": {
       "name": "@docyard/core",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "bin": {
         "docyard": "./bin.mjs",
       },
@@ -68,7 +68,7 @@
     },
     "packages/docyard-npm": {
       "name": "docyard",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "bin": {
         "docyard": "./bin.mjs",
       },
@@ -83,7 +83,7 @@
     },
     "packages/docyard-theme": {
       "name": "@docyard/theme",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "dependencies": {
         "@docsearch/css": "^3.8.0",
         "@docsearch/js": "^3.8.0",

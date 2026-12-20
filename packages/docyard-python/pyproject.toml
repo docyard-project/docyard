@@ -1,6 +1,6 @@
 [project]
 name = "docyard"
-version = "1.0.7"
+version = "1.1.0"
 description = "Documentation sites and API references: the docyard command, and Python bindings for its API extractor."
 readme = "README.md"
 license = { text = "Apache-2.0" }
