@@ -527,6 +527,13 @@ footer {
   color: var(--dy-footer-link-hover);
   text-decoration: var(--dy-footer-link-decoration-hover, underline);
 }
+/* The icon links and the color mode button in the bottom row. */
+:where(footer) :where(.dy-variant-ghost) {
+  color: var(--dy-footer-link-color);
+}
+:where(footer) :where(.dy-variant-ghost:hover) {
+  color: var(--dy-footer-link-hover);
+}
 
 /* =========================================================================
  * 8. Header controls, search, and keyboard hints
@@ -593,7 +600,7 @@ footer {
   --dy-search-radius: var(--dy-control-radius);
 }
 :where(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
-  :where([data-slot="right"] > button) {
+  :where([data-slot="right"] > :is(button, a)) {
   box-sizing: border-box;
   justify-content: center;
   min-width: var(--dy-control-min-width, var(--dy-control-height));
@@ -608,7 +615,7 @@ footer {
   box-shadow: var(--dy-control-shadow);
 }
 :where(header[data-slot="root"], [role="dialog"] > [data-slot="header"])
-  :where([data-slot="right"] > button:hover) {
+  :where([data-slot="right"] > :is(button, a):hover) {
   border-color: var(--dy-control-hover-border);
   background: var(--dy-control-hover-bg);
   color: var(--dy-control-hover-color);
@@ -707,7 +714,8 @@ footer .dy-logo .dy-logo-text {
  * width the menu folds its entries into, and --dy-header-nav-align places
  * the menu in that cell. The alignment is a site-level choice: presets do
  * not set it, so every preset starts the menu next to the logo. The
- * entry holding the current page is a[data-active][aria-current="page"].
+ * entry holding the current page is a[data-active][aria-current="page"];
+ * "More" and a section menu are buttons and carry .dy-nav-active instead.
  * Specificity (0,0,0) plus (0,1,0) per state; the label rule ties
  * main.css's "header nav [data-slot=linkTitle]" at (0,1,2).
  */
@@ -753,14 +761,25 @@ footer .dy-logo .dy-logo-text {
   & :where([data-slot="link"]:is(:hover, [data-state="open"]))::before {
     background: var(--dy-nav-hover-bg, revert-layer);
   }
-  & :where(a[data-slot="link"]:is([data-active], [aria-current="page"])) {
+  &
+    :where(
+      [data-slot="link"]:is(
+        [data-active],
+        [aria-current="page"],
+        .dy-nav-active
+      )
+    ) {
     color: var(--dy-nav-active-color, revert-layer);
     font-weight: var(--dy-nav-active-weight, revert-layer);
     box-shadow: var(--dy-nav-active-shadow, revert-layer);
   }
   &
     :where(
-      a[data-slot="link"]:is([data-active], [aria-current="page"])
+      [data-slot="link"]:is(
+        [data-active],
+        [aria-current="page"],
+        .dy-nav-active
+      )
     )::before {
     background: var(--dy-nav-active-bg, revert-layer);
   }
@@ -1769,7 +1788,13 @@ header nav [data-slot="linkLabel"] {
   color: var(--dy-xref-color);
 }
 
-/* Inline code. */
+/* Inline code. Nuxt UI makes it an inline block, so a flag such as --mode a
+ * stays in one piece. Code longer than the line breaks inside its frame
+ * instead of running out of the column. */
+:where(:not(pre) > code.inline-block) {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
 :where(:not(pre) > code) {
   padding: var(--dy-code-inline-pad);
   border: var(--dy-code-inline-border);
@@ -1936,6 +1961,7 @@ header nav [data-slot="linkLabel"] {
 .docs-prose :where(table) :where(th, td) {
   padding: var(--dy-table-pad);
   border-top: 0;
+  border-inline: 0;
   border-bottom: var(--dy-table-rule);
   border-radius: 0;
 }

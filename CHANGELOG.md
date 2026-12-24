@@ -4,6 +4,20 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.1
+
+- "More" in the header, and a section with a dropdown,
+  show the design's mark for the current page.
+  Under a design with a colored header they could turn white on white.
+- The links at the end of the header, such as the repository's,
+  take the color and frame of the buttons beside them,
+  and the icon links in the footer take the color of its text links.
+- The line under the site header no longer also crosses the cards of API pages,
+  or runs under page titles and landing sections.
+- Inline code longer than the line breaks inside its frame
+  and no longer runs off a phone's screen.
+- Tables on a landing page have no vertical lines, like tables on other pages.
+
 ## 1.1.0
 
 - A site with `site.url` publishes `sitemap.xml` at its base path,

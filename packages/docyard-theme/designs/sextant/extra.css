@@ -395,7 +395,7 @@ header [data-slot="center"] [data-slot="link"]:hover::after {
 }
 header
   [data-slot="center"]
-  [data-slot="link"]:is([data-active], [aria-current])::after {
+  [data-slot="link"]:is([data-active], [aria-current], .dy-nav-active)::after {
   background: var(--ui-primary);
 }
 

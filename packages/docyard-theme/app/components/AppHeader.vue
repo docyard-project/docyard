@@ -143,7 +143,13 @@ const allMenuLinks = computed<MenuLink[]>(() =>
       ? tabLinks.value
       : [],
 );
-const menuItems = computed(() => foldLinks(allMenuLinks.value));
+// An entry that opens a dropdown is a button, which Nuxt UI gives no
+// data-active or aria-current, so the active entry also carries a class.
+const menuItems = computed(() =>
+  foldLinks(allMenuLinks.value).map((link) =>
+    link.active ? { ...link, class: "dy-nav-active" } : link,
+  ),
+);
 
 // Measures the menu's entries and the room for them, then folds what does not
 // fit into "More". The entries are rendered once without folding to read
@@ -242,7 +248,8 @@ const searchAsField = computed(() => {
     <!-- Navigation "header": the top-level sections. Navigation "tabs":
          the sidebar's sections as tabs.
          .dy-header-nav is the stable hook for both; the entry holding the
-         current page has a[data-active][aria-current="page"]. -->
+         current page has a[data-active][aria-current="page"], and
+         .dy-nav-active, which "More" and a section menu have as well. -->
     <UNavigationMenu
       v-if="menuItems.length"
       aria-label="Main navigation"
@@ -372,7 +379,9 @@ const searchAsField = computed(() => {
 /* Same hairline treatment as the sidebar's right edge (see docs.vue) and the
  * footer's top edge (see AppFooter.vue), so header/sidebar/footer read as
  * one continuous border rather than three independently-styled edges. */
-header {
+/* Only the site header: page titles, API cards, and landing sections are
+ * <header> elements too. */
+:where(header[data-slot="root"]) {
   box-shadow: 0 1px 0 0 var(--ui-border);
 }
 
