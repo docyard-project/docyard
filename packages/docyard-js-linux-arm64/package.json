@@ -1,6 +1,6 @@
 {
   "name": "@docyard/core-linux-arm64",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publishConfig": {
     "access": "public"
   },
