@@ -4,6 +4,14 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.2
+
+- A link to a file of the site, such as `/references.bib`, opens the file.
+  A click on one showed "Page not found" until the page was reloaded.
+- On a site below a path, a link that opens in a new tab keeps the site's path.
+  A link marked `external` still keeps its address as written,
+  for another site on the same host.
+
 ## 1.1.1
 
 - "More" in the header, and a section with a dropdown,

@@ -263,6 +263,9 @@ export default defineNuxtConfig({
     // pipeline, serializing the result back to Markdown+MDC before @nuxt/content
     // parses it (see modules/markdoc.ts). No-ops if @markdoc/markdoc is absent.
     resolve("./modules/markdoc"),
+    // Puts the base path before links that open in a new tab
+    // (see modules/links.ts).
+    resolve("./modules/links"),
     // Builds the static Pagefind index after prerender when the Pagefind search
     // backend is selected (gated on DOCYARD_SEARCH_BACKEND inside the module).
     resolve("./modules/pagefind"),

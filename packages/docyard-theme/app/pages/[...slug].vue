@@ -10,7 +10,20 @@ import type { InlineAuthor } from "~/components/DocyardAuthorByline.vue";
 import { isAutoDerivedDescription } from "~/utils/leadParagraph";
 import { unlistedHead } from "~/utils/unlisted";
 
-definePageMeta({ layout: "docs" });
+definePageMeta({
+  layout: "docs",
+  // This route also catches the site's files, such as `/references.bib`. A
+  // link to one leaves the router: the browser opens or downloads it.
+  middleware: async (to) => {
+    if (import.meta.server || useNuxtApp().isHydrating) return;
+    if (!isFilePath(to.path)) return;
+    const href = useRouter().resolve(to.fullPath).href;
+    const page = await queryCollection("content").path(to.path).first();
+    if (page) return;
+    window.location.href = href;
+    return false;
+  },
+});
 
 const route = useRoute();
 const appConfig = useAppConfig();
