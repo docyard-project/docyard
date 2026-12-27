@@ -197,41 +197,6 @@ func TestPreviewDesignShowsTheFamilyBar(t *testing.T) {
 	}
 }
 
-// The sample family is the specimen's own: its root is the specimen's
-// address and its members are pages below it, so a hosted sample links
-// nowhere outside itself.
-func TestSampleFamily(t *testing.T) {
-	for _, tc := range []struct{ url, root string }{
-		{"https://example.org/themes/chart/specimen/", "https://example.org/themes/chart/specimen/"},
-		{"https://example.org/themes/chart/specimen", "https://example.org/themes/chart/specimen/"},
-		{"https://example.org", "https://example.org/"},
-		{"", "/"},
-	} {
-		c := &config.Config{}
-		c.Site.Title = "Sample"
-		c.Site.URL = tc.url
-		f := SampleFamily(c)
-		if f.RootURL != tc.root || f.RootTitle != "Sample" || !f.Switcher || f.Member || f.Favicon != nil {
-			t.Errorf("%q: root %q %q, switcher %v, member %v, favicon %v; want the root %q titled Sample, a menu, and nothing inherited",
-				tc.url, f.RootTitle, f.RootURL, f.Switcher, f.Member, f.Favicon, tc.root)
-		}
-		if f.Bar == nil || f.Bar.Mark != "Docyard" || f.Bar.Label != "sample family" || !f.Bar.Sites || len(f.Bar.Links) != 0 {
-			t.Errorf("%q: bar %+v", tc.url, f.Bar)
-		}
-		// The pages are written as guide.html and api.html, which a static
-		// host serves at /guide and /api, and not always at /guide/.
-		want := []struct{ label, url string }{{"Guide", tc.root + "guide"}, {"API reference", tc.root + "api"}}
-		if len(f.Sites) != len(want) {
-			t.Fatalf("%q: sites %+v", tc.url, f.Sites)
-		}
-		for i, s := range f.Sites {
-			if s.Label != want[i].label || s.URL != want[i].url || s.Description == "" || s.Icon == "" {
-				t.Errorf("%q: site %d is %+v, want %s at %s with a description and an icon", tc.url, i, s, want[i].label, want[i].url)
-			}
-		}
-	}
-}
-
 // specimenApp unpacks a specimen, configures it with s, and writes its
 // application, which it returns with the configured project.
 func specimenApp(t *testing.T, kind site.SpecimenKind, s Specimen) (*config.Project, string) {
@@ -273,20 +238,24 @@ func appConfig(t *testing.T, dir string) (text string, value map[string]any) {
 	return text, value
 }
 
-// Outside a family, both specimens show the sample family: its bar, and a
-// menu of the specimen and its two pages.
-func TestPreviewDesignShowsTheSampleFamily(t *testing.T) {
+// Outside a family, both specimens are standalone sites: no family bar, and
+// the site title links home instead of opening a menu.
+func TestPreviewDesignOutsideAFamilyIsStandalone(t *testing.T) {
 	for _, kind := range []site.SpecimenKind{site.SampleSpecimen, site.FullSpecimen} {
-		_, dir := specimenApp(t, kind, Specimen{Check: true, URL: "https://example.org/themes/chart/specimen/"})
+		p, dir := specimenApp(t, kind, Specimen{Check: true, URL: "https://example.org/themes/chart/specimen/"})
+		if p.Family != nil {
+			t.Errorf("%s: it has the family %+v, want none", kind, p.Family)
+		}
 		_, cfg := appConfig(t, dir)
 		header, _ := cfg["header"].(map[string]any)
-		network, _ := header["network"].(map[string]any)
-		if network["mark"] != "Docyard" || network["url"] != "https://example.org/themes/chart/specimen/" {
-			t.Errorf("%s: the bar is %v, want the sample family's", kind, network)
+		for _, key := range []string{"network", "sites"} {
+			if v, ok := header[key]; ok {
+				t.Errorf("%s: header.%s = %v, want it unset", kind, key, v)
+			}
 		}
-		sites, _ := header["sites"].([]any)
-		if len(sites) != 3 {
-			t.Errorf("%s: the menu is %v, want three sites", kind, sites)
+		docyard, _ := cfg["docyard"].(map[string]any)
+		if v, ok := docyard["family"]; ok {
+			t.Errorf("%s: docyard.family = %v, want it unset", kind, v)
 		}
 	}
 }
@@ -308,7 +277,7 @@ func TestPreviewPublishesNothingOfAFamily(t *testing.T) {
 	if text := site.AppConfig(&config.Config{}, member, false); !strings.Contains(text, `"sitesJson": "https://example.org/sites.json"`) || !strings.Contains(text, `"refresh"`) {
 		t.Fatalf("a member outside a preview: app.config.ts names no sitesJson or refresh:\n%s", text)
 	}
-	for name, view := range map[string]*config.FamilyView{"the sample": nil, "a root": &root, "a member": member} {
+	for name, view := range map[string]*config.FamilyView{"a root": &root, "a member": member} {
 		p, dir := specimenApp(t, site.SampleSpecimen, Specimen{Check: true, URL: "https://example.org/themes/chart/specimen/", Family: view})
 		if p.Family == nil {
 			t.Fatalf("%s: no family", name)
@@ -355,9 +324,9 @@ func TestPreviewOfAMemberKeepsTheRootsFavicon(t *testing.T) {
 }
 
 // The specimen's home page must show the bar and the menu of the family it
-// shows, and a design that leaves either out fails. A class name in a style
-// sheet is not the element.
-func TestCheckRoutesNeedsTheBar(t *testing.T) {
+// shows, and neither when it shows none. A class name in a style sheet is not
+// the element.
+func TestCheckRoutesComparesTheBarAndTheMenu(t *testing.T) {
 	routes, err := site.SpecimenRoutes(site.SampleSpecimen)
 	if err != nil {
 		t.Fatal(err)
@@ -373,7 +342,7 @@ func TestCheckRoutesNeedsTheBar(t *testing.T) {
 	style := `<style>.dy-network{color:red}.dy-switcher{color:red}</style>`
 	bar := `<div class="dy-network" data-v-1>`
 	button := `<button type="button" class="dy-switcher" aria-label="Switch site"><span class="dy-switcher-title">`
-	view := SampleFamily(&config.Config{})
+	view := &config.FamilyView{Switcher: true, Bar: &config.FamilyBar{Mark: "P8N"}}
 	for _, tc := range []struct {
 		name, home string
 		view       *config.FamilyView
@@ -385,7 +354,10 @@ func TestCheckRoutesNeedsTheBar(t *testing.T) {
 		{"the bar among other classes", `<div class="x dy-network y">` + `<button class="a dy-switcher">`, view, ""},
 		{"a bar and no menu to show", style + bar, &config.FamilyView{Bar: &config.FamilyBar{Mark: "P8N"}}, ""},
 		{"a menu and no bar to show", style + button, &config.FamilyView{Switcher: true}, ""},
-		{"no family", "", nil, ""},
+		{"no family", style, nil, ""},
+		{"no family and a bar", style + bar, nil, "the sample's home page has an element with the class dy-network, the family bar, without a family that has one"},
+		{"no family and a menu", style + button, nil, "the sample's home page has an element with the class dy-switcher, the site menu button, without a family that has one"},
+		{"a menu the family lacks", bar + button, &config.FamilyView{Bar: &config.FamilyBar{Mark: "P8N"}}, "the sample's home page has an element with the class dy-switcher, the site menu button, without a family that has one"},
 	} {
 		err := checkRoutes(site.SampleSpecimen, built(tc.home), tc.view)
 		switch {

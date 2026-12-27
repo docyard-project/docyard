@@ -39,7 +39,7 @@ type Specimen struct {
 	// Empty builds it for the root of a host.
 	URL string
 	// Family is the family whose bar and menu the specimen shows: that of
-	// the project the command runs in. Nil shows SampleFamily.
+	// the project the command runs in. Nil shows a standalone site.
 	Family *config.FamilyView
 }
 
@@ -131,7 +131,7 @@ func PreviewDesign(s Specimen, o Options) error {
 // configure applies the design and the command's options to the specimen's
 // project, which is built as a preview: unlisted and without a sitemap.
 // The specimen shows s.Family, the family of the project the command runs
-// in, or else the sample family at the specimen's own address.
+// in, if any; without one it is a standalone site.
 func (s Specimen) configure(p *config.Project, design string) error {
 	p.Preview = true
 	if s.URL != "" {
@@ -142,9 +142,6 @@ func (s Specimen) configure(p *config.Project, design string) error {
 		p.Config.Site.URL = s.URL
 	}
 	p.Family = s.Family
-	if p.Family == nil {
-		p.Family = SampleFamily(p.Config)
-	}
 	p.Config.Site.Design = design
 	p.Config.Site.Output = "dist"
 	if s.Port != 0 {
@@ -154,9 +151,10 @@ func (s Specimen) configure(p *config.Project, design string) error {
 }
 
 // checkRoutes fails when a page of the specimen is missing from the built
-// site, or its home page has no element with the class of the bar or of
-// the menu button of family, the family it shows, when it has one. A design
-// that hides an element with CSS still passes. Nuxt leaves out a page that
+// site, or its home page lacks the bar or the menu button of family, the
+// family it shows, or has one that family, or a site without a family, does
+// not. Each is found by its element's class, so a design that hides an
+// element with CSS still passes. Nuxt leaves out a page that
 // fails to render and still exits with status 0, which would let a broken
 // design pass.
 func checkRoutes(kind site.SpecimenKind, dir string, family *config.FamilyView) error {
@@ -173,19 +171,24 @@ func checkRoutes(kind site.SpecimenKind, dir string, family *config.FamilyView) 
 	if len(missing) > 0 {
 		return errors.New("the design left these specimen pages out of the build: " + strings.Join(missing, ", "))
 	}
-	if family == nil {
-		return nil
-	}
 	home, err := os.ReadFile(filepath.Join(dir, routeFile("/")))
 	if err != nil {
 		return err
 	}
 	classes := classNames(string(home))
-	switch {
-	case family.Bar != nil && !classes["dy-network"]:
-		return fmt.Errorf("the %s's home page has no element with the class dy-network, the family bar", kind)
-	case family.Switcher && !classes["dy-switcher"]:
-		return fmt.Errorf("the %s's home page has no element with the class dy-switcher, the site menu button", kind)
+	for _, part := range []struct {
+		class, name string
+		want        bool
+	}{
+		{"dy-network", "the family bar", family != nil && family.Bar != nil},
+		{"dy-switcher", "the site menu button", family != nil && family.Switcher},
+	} {
+		switch has := classes[part.class]; {
+		case part.want && !has:
+			return fmt.Errorf("the %s's home page has no element with the class %s, %s", kind, part.class, part.name)
+		case has && !part.want:
+			return fmt.Errorf("the %s's home page has an element with the class %s, %s, without a family that has one", kind, part.class, part.name)
+		}
 	}
 	return nil
 }

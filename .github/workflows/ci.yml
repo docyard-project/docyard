@@ -313,6 +313,13 @@ jobs:
         env:
           SKIP_BUILD: "1"
         run: node demo/test/e2e/file-list.mjs
+      # The demo has no [family], so no page may have its bar or site menu.
+      - name: A standalone site has no family bar or site menu
+        run: |
+          if grep -rlE --include='*.html' 'class="([^"]* )?dy-(network|switcher)[ "]' demo/dist; then
+            echo "::error::these pages of a site without a family have its bar or site menu"
+            exit 1
+          fi
       - name: Start the development server
         working-directory: demo
         run: |

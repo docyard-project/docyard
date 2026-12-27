@@ -4,6 +4,14 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.3
+
+- `docyard design preview` shows a standalone site unless it runs inside a family.
+  It used to add the bar and site menu of an invented sample family,
+  which made a preset's sample look as if every site had them.
+  With `--check` it also fails when the home page has a family bar or a site menu
+  that no family asks for.
+
 ## 1.1.2
 
 - A link to a file of the site, such as `/references.bib`, opens the file.
