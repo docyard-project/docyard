@@ -23,12 +23,6 @@ describe("robotsTxt", () => {
     expect(robotsTxt("https://example.org")).toBe(expected);
     expect(robotsTxt("https://example.org/")).toBe(expected);
   });
-
-  it("names the sitemap index of a family root", () => {
-    expect(robotsTxt("https://example.org", "/sitemap_index.xml")).toBe(
-      "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap_index.xml\n",
-    );
-  });
 });
 
 describe("sitemapIndexXml", () => {
@@ -231,6 +225,18 @@ describe("sitemapOptions", () => {
 
   it("is on when the command turns it on", () => {
     expect(sitemapOptions({ DOCYARD_SITEMAP: "1" }).enabled).toBe(true);
+  });
+
+  it("gives the pages of a family root a file next to its index", () => {
+    const root = JSON.stringify(["https://example.org/sitemap_pages.xml"]);
+    expect(sitemapOptions({}).sitemapName).toBe("sitemap.xml");
+    expect(sitemapOptions({ DOCYARD_SITEMAP_INDEX: root }).sitemapName).toBe(
+      "sitemap_pages.xml",
+    );
+    // Without a readable list no index is written, so the pages keep the name.
+    expect(
+      sitemapOptions({ DOCYARD_SITEMAP_INDEX: "not json" }).sitemapName,
+    ).toBe("sitemap.xml");
   });
 
   it("stays off for a design preview", () => {

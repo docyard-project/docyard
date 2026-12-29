@@ -294,22 +294,38 @@ func TestCheckFamilyFaviconIgnoresAFileAboveTheAddress(t *testing.T) {
 }
 
 func TestFamilyFileErrorRefusesTheFilesARootWrites(t *testing.T) {
-	root := &config.FamilyView{}
-	for _, name := range []string{"sites.json", "sitemap_index.xml"} {
+	root := project(t, "[site]\nurl = \"https://example.org\"\n")
+	root.Family = &config.FamilyView{}
+	member := project(t, "[site]\nurl = \"https://example.org/a\"\n")
+	member.Family = &config.FamilyView{Member: true}
+	for _, name := range []string{"sites.json", "sitemap.xml", "sitemap_pages.xml"} {
 		err := FamilyFileError(root, "assets", name, filepath.Join(t.TempDir(), name), false)
 		if want := "site.assets: assets/" + name + " is written by the family root; remove it"; err == nil || err.Error() != want {
 			t.Errorf("%s: error %v, want %q", name, err, want)
 		}
-		// A member writes neither, and a file below a folder is another address.
-		if err := FamilyFileError(&config.FamilyView{Member: true}, "assets", name, "", false); err != nil {
+		// A member writes none of them, and a file below a folder is another address.
+		if err := FamilyFileError(member, "assets", name, "", false); err != nil {
 			t.Errorf("%s on a member: %v", name, err)
 		}
 		if err := FamilyFileError(root, "assets", "docs/"+name, "", false); err != nil {
 			t.Errorf("docs/%s: %v", name, err)
 		}
 	}
-	if err := FamilyFileError(nil, "assets", "sites.json", "", false); err != nil {
+	if err := FamilyFileError(project(t, ""), "assets", "sites.json", "", false); err != nil {
 		t.Errorf("without a family: %v", err)
+	}
+	// A root without a sitemap writes no index, so it may ship its own.
+	for _, toml := range []string{"", "[site]\nurl = \"https://example.org\"\nsitemap = false\n"} {
+		p := project(t, toml)
+		p.Family = &config.FamilyView{}
+		for _, name := range []string{"sitemap.xml", "sitemap_pages.xml"} {
+			if err := FamilyFileError(p, "assets", name, "", false); err != nil {
+				t.Errorf("%q: %s: %v", toml, name, err)
+			}
+		}
+		if err := FamilyFileError(p, "assets", "sites.json", "", false); err == nil {
+			t.Errorf("%q: accepted sites.json", toml)
+		}
 	}
 }
 
@@ -395,12 +411,12 @@ func TestSitemapIndex(t *testing.T) {
 			{Label: "C", URL: "https://example.org/c"},
 		},
 	}
-	want := []string{"https://example.org/sitemap.xml", "https://example.org/a/sitemap.xml", "https://example.org/c/sitemap.xml"}
+	want := []string{"https://example.org/sitemap_pages.xml", "https://example.org/a/sitemap.xml", "https://example.org/c/sitemap.xml"}
 	if got := SitemapIndex(v); !reflect.DeepEqual(got, want) {
 		t.Errorf("SitemapIndex = %q, want %q", got, want)
 	}
 	v.RootURL = "https://example.org/docs/"
-	if got := SitemapIndex(v)[0]; got != "https://example.org/docs/sitemap.xml" {
+	if got := SitemapIndex(v)[0]; got != "https://example.org/docs/sitemap_pages.xml" {
 		t.Errorf("the root's sitemap is %q", got)
 	}
 }
@@ -410,10 +426,10 @@ func TestSitemapIndex(t *testing.T) {
 // path do not reach the list, and an escape stays one.
 func TestSitemapIndexNamesTheRootInOneForm(t *testing.T) {
 	for address, want := range map[string]string{
-		"https://example.org/docs//":    "https://example.org/docs/sitemap.xml",
-		"https://example.org//docs":     "https://example.org/docs/sitemap.xml",
-		"https://example.org//":         "https://example.org/sitemap.xml",
-		"https://example.org/my%20site": "https://example.org/my%20site/sitemap.xml",
+		"https://example.org/docs//":    "https://example.org/docs/sitemap_pages.xml",
+		"https://example.org//docs":     "https://example.org/docs/sitemap_pages.xml",
+		"https://example.org//":         "https://example.org/sitemap_pages.xml",
+		"https://example.org/my%20site": "https://example.org/my%20site/sitemap_pages.xml",
 	} {
 		got := SitemapIndex(&config.FamilyView{RootURL: address})[0]
 		if got != want {
@@ -463,7 +479,7 @@ func TestMaterializeWritesNoSitesJSONOnAMember(t *testing.T) {
 }
 
 func TestMaterializeRefusesFamilyFiles(t *testing.T) {
-	for _, name := range []string{"sites.json", "sitemap_index.xml"} {
+	for _, name := range []string{"sites.json", "sitemap.xml", "sitemap_pages.xml"} {
 		p := rootProject(t, "[site]\nurl = \"https://docs.khws.io\"\nassets = \"assets\"\n", "assets/"+name, "{}")
 		dir := filepath.Join(t.TempDir(), "app")
 		_, err := Materialize(p, dir)

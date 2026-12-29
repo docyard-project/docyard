@@ -61,7 +61,7 @@
         "sitemap": {
           "type": "boolean",
           "default": true,
-          "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url. A page with unlisted: true in its front matter is left out."
+          "description": "Publish sitemap.xml listing every prerendered page, and for a site at the root of its host a robots.txt naming it. Needs site.url. A page with unlisted: true in its front matter is left out. On a family root, sitemap.xml is an index of the family's sitemaps, and sitemap_pages.xml lists the root's own pages."
         },
         "markdown_pages": {
           "type": "boolean",
@@ -583,7 +583,7 @@
               "sitemap": {
                 "type": "boolean",
                 "default": true,
-                "description": "List the member's sitemap.xml in the root's sitemap index. Set false for a site that publishes none, such as a page not built with Docyard."
+                "description": "List the member's sitemap.xml in the root's sitemap.xml, the family's sitemap index. Set false for a site that publishes none, such as a page not built with Docyard."
               },
               "llms": {
                 "type": "boolean",

@@ -282,7 +282,7 @@ func TestPreviewPublishesNothingOfAFamily(t *testing.T) {
 		if p.Family == nil {
 			t.Fatalf("%s: no family", name)
 		}
-		for _, file := range []string{"sites.json", "sitemap_index.xml", "robots.txt"} {
+		for _, file := range []string{"sites.json", "sitemap.xml", "sitemap_pages.xml", "robots.txt"} {
 			if _, err := os.Stat(filepath.Join(dir, "public", file)); err == nil {
 				t.Errorf("%s: the preview has public/%s", name, file)
 			}

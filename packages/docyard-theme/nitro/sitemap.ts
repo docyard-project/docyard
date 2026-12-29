@@ -4,6 +4,7 @@ type Env = Record<string, string | undefined>;
 
 export interface SitemapOptions {
   enabled: boolean;
+  sitemapName: string;
   zeroRuntime: boolean;
   // The module types this field as `true | AppSourceContext[]`, and the
   // typecheck covers nuxt.config.ts, so a plain string[] does not compile.
@@ -66,6 +67,10 @@ export function sitemapOptions(env: Env): SitemapOptions {
   return {
     // A `docyard design preview` build (DOCYARD_UNLISTED) has no sitemap.
     enabled: env.DOCYARD_SITEMAP === "1" && env.DOCYARD_UNLISTED !== "1",
+    // A family root's sitemap.xml is the family's index, so its own pages
+    // have a file next to it, which the index names.
+    sitemapName:
+      familySitemaps(env).length > 0 ? "sitemap_pages.xml" : "sitemap.xml",
     // Static and hybrid sites prerender the sitemap. An ssr site, and a
     // hybrid one on Cloudflare with D1, which renders content pages on
     // request, builds it on request. Without D1 a hybrid site on Cloudflare
@@ -102,12 +107,9 @@ export function sitemapOptions(env: Env): SitemapOptions {
 }
 
 // The robots.txt of a site at the root of its host: everything allowed, the
-// sitemap named. A family root names its sitemap index instead.
-export function robotsTxt(
-  origin: string,
-  sitemapPath = "/sitemap.xml",
-): string {
-  const sitemap = new URL(sitemapPath, origin).href;
+// sitemap named, which on a family root is the family's index.
+export function robotsTxt(origin: string): string {
+  const sitemap = new URL("/sitemap.xml", origin).href;
   return `User-agent: *\nAllow: /\n\nSitemap: ${sitemap}\n`;
 }
 

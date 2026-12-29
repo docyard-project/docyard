@@ -90,7 +90,8 @@ which the command writes and the theme reads.
   `docyard.family.sitesJson` (the address of the root's `sites.json`)
   and `docyard.family.refresh` (whether the bar's links and the menu came from the root).
 - `DOCYARD_SITEMAP_INDEX`, set on a root,
-  is a JSON list of the sitemaps that `nitro/sitemap.ts` writes into `sitemap_index.xml`.
+  is a JSON list of the sitemaps that `nitro/sitemap.ts` writes into the root's `sitemap.xml`;
+  the root's own pages are then in `sitemap_pages.xml`.
 - `DOCYARD_FAMILY_LLMS`, set on a root,
   is a JSON list of `{label, url}` that `llms.txt` links under "Family sites".
 - In the browser, `app/plugins/family-refresh.client.ts` fetches the root's `/sites.json`,

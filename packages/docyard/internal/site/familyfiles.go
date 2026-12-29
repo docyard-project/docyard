@@ -17,9 +17,15 @@ import (
 	"github.com/docyard-project/docyard/packages/docyard/internal/fsutil"
 )
 
-// familyFiles are the files the root of a family writes at the top of the
-// site, so site.assets may not hold them.
-var familyFiles = []string{"sites.json", "sitemap_index.xml"}
+// familyFiles are the files the family root p writes at the top of the site,
+// so site.assets may not hold them: sites.json, and with a sitemap the
+// family's index and the root's own pages, which the index names.
+func familyFiles(p *config.Project) []string {
+	if PublishesSitemapIndex(p) {
+		return []string{"sites.json", "sitemap.xml", "sitemap_pages.xml"}
+	}
+	return []string{"sites.json"}
+}
 
 // faviconAddress is the favicon a member takes from its root, as a path
 // below the site's public files, or "" without one.
@@ -42,15 +48,16 @@ func IsFamilyFavicon(f *config.FamilyView, rel string) bool {
 	return address != "" && rel == address
 }
 
-// FamilyFileError is the error for a file of site.assets that the family
+// FamilyFileError is the error for a file of p's site.assets that the family
 // owns the address of, or nil. rel is the file's slash path below
 // site.assets, file where it is, assets the setting's value, and isDir
 // whether it is a folder.
 //
 // A member serves its root's favicon at the root's address, so a file
-// there must have the same contents. A root writes sites.json and
-// sitemap_index.xml, so it may not have them.
-func FamilyFileError(f *config.FamilyView, assets, rel, file string, isDir bool) error {
+// there must have the same contents. A root may not have the files it writes
+// itself (familyFiles).
+func FamilyFileError(p *config.Project, assets, rel, file string, isDir bool) error {
+	f := p.Family
 	if f == nil {
 		return nil
 	}
@@ -68,7 +75,7 @@ func FamilyFileError(f *config.FamilyView, assets, rel, file string, isDir bool)
 		}
 	}
 	if !f.Member {
-		for _, name := range familyFiles {
+		for _, name := range familyFiles(p) {
 			if rel == name {
 				return fmt.Errorf("site.assets: %s is written by the family root; remove it", path.Join(filepath.ToSlash(assets), rel))
 			}
@@ -101,7 +108,7 @@ func CheckFamilyFavicon(p *config.Project) error {
 	if err != nil {
 		return fmt.Errorf("site.assets: %w", err)
 	}
-	return FamilyFileError(p.Family, assets, address, file, info.IsDir())
+	return FamilyFileError(p, assets, address, file, info.IsDir())
 }
 
 // sameContents reports whether the files a and b hold the same bytes.
@@ -155,7 +162,7 @@ func SitesJSON(f *config.FamilyView) []byte {
 }
 
 // SitemapIndex lists the sitemaps the root's sitemap index names: the
-// root's own sitemap.xml, then that of each member that publishes one
+// root's own sitemap_pages.xml, then the sitemap.xml of each member that publishes one
 // (FamilySite.PublishesSitemap).
 // The forms differ on purpose. A member's address is the one its entry in
 // [[family.sites]] holds, as written (the same address its link in the bar
@@ -172,21 +179,21 @@ func SitemapIndex(f *config.FamilyView) []string {
 	return out
 }
 
-// rootSitemap is the address of the root's sitemap.xml: the origin of its
+// rootSitemap is the address of the root's sitemap_pages.xml: the origin of its
 // address, the path as written but without repeated slashes at its ends
 // (BasePath trims them, and decodes escapes, which a <loc> must keep), then
 // the file name.
 func rootSitemap(rootURL string) string {
 	u, err := url.Parse(rootURL)
 	if err != nil {
-		return withSlash(rootURL) + "sitemap.xml"
+		return withSlash(rootURL) + "sitemap_pages.xml"
 	}
 	site := config.Site{URL: rootURL}
 	dir := "/"
 	if trimmed := strings.Trim(u.EscapedPath(), "/"); trimmed != "" {
 		dir = "/" + trimmed + "/"
 	}
-	return site.Origin() + dir + "sitemap.xml"
+	return site.Origin() + dir + "sitemap_pages.xml"
 }
 
 // withSlash is a site's address with a trailing slash, so a file name can
@@ -218,7 +225,7 @@ func checkFamilyFiles(p *config.Project) error {
 	if p.Family == nil || p.Family.Member || assets == "" {
 		return nil
 	}
-	for _, name := range familyFiles {
+	for _, name := range familyFiles(p) {
 		file := filepath.Join(p.Root, assets, name)
 		info, err := os.Stat(file)
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
@@ -227,7 +234,7 @@ func checkFamilyFiles(p *config.Project) error {
 		if err != nil {
 			return fmt.Errorf("site.assets: %w", err)
 		}
-		if err := FamilyFileError(p.Family, assets, name, file, info.IsDir()); err != nil {
+		if err := FamilyFileError(p, assets, name, file, info.IsDir()); err != nil {
 			return err
 		}
 	}

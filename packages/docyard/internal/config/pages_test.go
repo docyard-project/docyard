@@ -369,11 +369,15 @@ func TestStaticBuildRejectsRulesForNamesThatChangeTheSegmentCount(t *testing.T) 
 // What the build writes besides pages counts as well.
 func TestStaticBuildRejectsRulesForGeneratedFiles(t *testing.T) {
 	site := "[site]\nurl = \"https://example.org\"\n"
+	root := site + "[[family.sites]]\nlabel = \"A\"\nurl = \"https://example.org/a/\"\n"
 	cases := []struct{ name, toml, pattern, file string }{
 		{"llms.txt", "", "/llms.txt", "/llms.txt"},
 		{"llms-full.txt", "", "/llms-*", ""},
 		{"the blog feed", "", "/blog/rss.xml", "/blog/rss.xml"},
 		{"the sitemap", site, "/sitemap.xml", "/sitemap.xml"},
+		{"a family root's own pages", root, "/sitemap_pages.xml", "/sitemap_pages.xml"},
+		{"a family root's sites.json", root, "/sites.json", "/sites.json"},
+		{"sites.json without a family", site, "/sites.json", ""},
 		{"robots.txt", site, "/robots.txt", "/robots.txt"},
 		{"a route to prerender", "[render]\nprerender = [\"/extra.json\"]\n", "/extra.json", "/extra.json"},
 	}

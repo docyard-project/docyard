@@ -4,6 +4,20 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.5
+
+- The `sitemap.xml` of a family root is the family's sitemap index,
+  so the address that crawlers and people try first leads to every site of the family.
+  It used to list the root's own pages only, which are now in `sitemap_pages.xml`,
+  and the index was in `sitemap_index.xml`, which is gone.
+  The generated `robots.txt` names `sitemap.xml`.
+  A root that ships its own `robots.txt` has to name it too; the build warns when it does not.
+  Submit `sitemap.xml` again where `sitemap_index.xml` was submitted, such as in a search console.
+- A family root with a sitemap refuses a `sitemap.xml` or `sitemap_pages.xml` in `site.assets`.
+  One without a sitemap may ship its own.
+- `render.route_rules` refuses `prerender = false` for a family root's `sites.json`,
+  as it does for the other files the build writes.
+
 ## 1.1.4
 
 - "Previous" and "Next" at the bottom of a page, and "Get started" on the home page,

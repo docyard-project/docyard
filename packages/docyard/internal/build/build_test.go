@@ -155,7 +155,7 @@ func TestBuildWarnsWithoutASiteURL(t *testing.T) {
 // A family root at the root of its host publishes a sitemap index, so a
 // robots.txt it ships itself should name it.
 func TestBuildWarnsWhenOwnRobotsMissesTheIndex(t *testing.T) {
-	const warning = `docyard: warning: site.assets/robots.txt does not name the family's sitemap index; add "Sitemap: https://example.org/sitemap_index.xml"`
+	const warning = `docyard: warning: site.assets/robots.txt does not name the family's sitemap index; add "Sitemap: https://example.org/sitemap.xml"`
 	const at = "[site]\nurl = \"https://example.org\"\nassets = \"assets\"\n"
 	plain := "User-agent: *\nAllow: /\n"
 	for _, c := range []struct {
@@ -164,10 +164,10 @@ func TestBuildWarnsWhenOwnRobotsMissesTheIndex(t *testing.T) {
 		want               int
 	}{
 		{"plain robots.txt", at, plain, false, false, 1},
-		{"names the site's own sitemap only", at, plain + "Sitemap: https://example.org/sitemap.xml\n", false, false, 1},
-		{"names the index", at, plain + "Sitemap: https://example.org/sitemap_index.xml\n", false, false, 0},
-		{"names the index in other case and spacing", at, plain + "sitemap:https://Example.org:443/sitemap_index.xml # the family\n", false, false, 0},
-		{"names the index in a comment only", at, plain + "# Sitemap: https://example.org/sitemap_index.xml\n", false, false, 1},
+		{"names the root's own pages only", at, plain + "Sitemap: https://example.org/sitemap_pages.xml\n", false, false, 1},
+		{"names the index", at, plain + "Sitemap: https://example.org/sitemap.xml\n", false, false, 0},
+		{"names the index in other case and spacing", at, plain + "sitemap:https://Example.org:443/sitemap.xml # the family\n", false, false, 0},
+		{"names the index in a comment only", at, plain + "# Sitemap: https://example.org/sitemap.xml\n", false, false, 1},
 		{"a site.url with a trailing slash", "[site]\nurl = \"https://example.org/\"\nassets = \"assets\"\n", plain, false, false, 1},
 		{"no robots.txt", at, "", false, false, 0},
 		{"below a path", "[site]\nurl = \"https://example.org/docs\"\nassets = \"assets\"\n", plain, false, false, 0},
@@ -452,14 +452,14 @@ func TestDevMirrorRefusesTheFamilysFiles(t *testing.T) {
 		{"the favicon's own bytes", member, []string{"assets/favicon.svg", "<svg id=\"root\"/>"},
 			nil, []string{"favicon.svg"}, nil},
 		{"the root's files", func(*testing.T) *config.FamilyView { return root },
-			[]string{"assets/sites.json", "{}", "assets/sitemap_index.xml", "<x/>", "assets/docs/sites.json", "{}", "assets/ok.txt", "ok"},
-			[]string{"docs/sites.json", "ok.txt"}, []string{"sites.json", "sitemap_index.xml"},
+			[]string{"assets/sites.json", "{}", "assets/sitemap.xml", "<x/>", "assets/docs/sites.json", "{}", "assets/ok.txt", "ok"},
+			[]string{"docs/sites.json", "ok.txt"}, []string{"sites.json", "sitemap.xml"},
 			[]string{"site.assets: assets/sites.json is written by the family root; remove it",
-				"site.assets: assets/sitemap_index.xml is written by the family root; remove it"}},
+				"site.assets: assets/sitemap.xml is written by the family root; remove it"}},
 		{"a member's sites.json", member, []string{"assets/sites.json", "{}"}, []string{"sites.json"}, nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := newFixture(t, "[site]\nassets = \"assets\"\n", c.files...)
+			f := newFixture(t, "[site]\nurl = \"https://example.org\"\nassets = \"assets\"\n", c.files...)
 			f.p.Family = c.family(t)
 			dir := t.TempDir()
 			var warn strings.Builder

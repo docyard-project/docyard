@@ -43,12 +43,13 @@ export default defineNuxtModule({
       });
     }
 
-    // The index of a family root is a file of the site, written at any base
-    // path like its sitemap.xml.
+    // The sitemap.xml of a family root is the family's index, a file written
+    // at any base path; the root's own pages are in the file the index names
+    // first (see sitemapOptions).
     const sitemaps = familySitemaps(process.env);
     // A crawler reads robots.txt only at the root of a host, so a site below
     // a path gets none. A project's own public/robots.txt, copied before this
-    // hook runs, stays as it is. A family root's names the index.
+    // hook runs, stays as it is.
     const origin = process.env.NUXT_PUBLIC_SITE_URL;
     const robots = nuxt.options.app.baseURL === "/" && origin ? origin : "";
     if (sitemaps.length === 0 && !robots) return;
@@ -57,19 +58,13 @@ export default defineNuxtModule({
       mkdirSync(publicDir, { recursive: true });
       if (sitemaps.length > 0) {
         writeFileSync(
-          join(publicDir, "sitemap_index.xml"),
+          join(publicDir, "sitemap.xml"),
           sitemapIndexXml(sitemaps),
         );
       }
       const file = join(publicDir, "robots.txt");
       if (robots && !existsSync(file)) {
-        writeFileSync(
-          file,
-          robotsTxt(
-            robots,
-            sitemaps.length > 0 ? "/sitemap_index.xml" : undefined,
-          ),
-        );
+        writeFileSync(file, robotsTxt(robots));
       }
     });
   },

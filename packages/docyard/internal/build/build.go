@@ -142,7 +142,7 @@ func robotsMissesTheIndex(p *config.Project) (index string, misses bool) {
 	if err != nil {
 		return "", false
 	}
-	index = c.Site.Origin() + "/sitemap_index.xml"
+	index = c.Site.Origin() + "/sitemap.xml"
 	want := config.NormalizeSiteURL(index)
 	for _, line := range strings.Split(string(b), "\n") {
 		line, _, _ = strings.Cut(line, "#")
@@ -222,7 +222,7 @@ func mirrorPass(p *config.Project, dir string, warn io.Writer) (sync func()) {
 		if err := site.NameError("site.assets", filepath.ToSlash(filepath.Join(assets, rel)), info.IsDir()); err != nil {
 			return err
 		}
-		if err := site.FamilyFileError(p.Family, assets, filepath.ToSlash(rel), filepath.Join(p.Root, assets, rel), info.IsDir()); err != nil {
+		if err := site.FamilyFileError(p, assets, filepath.ToSlash(rel), filepath.Join(p.Root, assets, rel), info.IsDir()); err != nil {
 			return err
 		}
 		// The favicon is in the application with the family's bytes, which

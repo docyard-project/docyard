@@ -108,10 +108,10 @@ describe("robots.txt", () => {
 
 describe("a family root's sitemap index", () => {
   const sitemaps = [
-    "https://example.org/sitemap.xml",
+    "https://example.org/sitemap_pages.xml",
     "https://example.org/a/sitemap.xml",
   ];
-  const index = () => join(publicDir, "sitemap_index.xml");
+  const index = () => join(publicDir, "sitemap.xml");
 
   beforeEach(() => {
     vi.stubEnv("DOCYARD_SITEMAP", "1");
@@ -124,7 +124,7 @@ describe("a family root's sitemap index", () => {
     await buildPublicAssets();
     expect(readFileSync(index(), "utf8")).toBe(sitemapIndexXml(sitemaps));
     expect(readFileSync(robots(), "utf8")).toBe(
-      robotsTxt("https://example.org", "/sitemap_index.xml"),
+      robotsTxt("https://example.org"),
     );
   });
 

@@ -287,20 +287,18 @@ export function checkFamily({ origin, root, member }) {
 
   // The sitemap index: the root's sitemap, then each member that publishes
   // one, with a slash added to an address written without it.
-  const index = locs(read(root.dist, "sitemap_index.xml"));
+  const index = locs(read(root.dist, "sitemap.xml"));
   const wantIndex = [
-    `${origin}/sitemap.xml`,
+    `${origin}/sitemap_pages.xml`,
     ...published("sitemap").map((m) => `${withSlash(m.url)}sitemap.xml`),
   ];
   if (JSON.stringify(index) !== JSON.stringify(wantIndex)) {
     fail(
-      `root sitemap_index.xml names ${JSON.stringify(index)}, want ${JSON.stringify(wantIndex)}`,
+      `root sitemap.xml names ${JSON.stringify(index)}, want ${JSON.stringify(wantIndex)}`,
     );
   }
   if (index.some((loc) => loc.includes("/two/"))) {
-    fail(
-      "root sitemap_index.xml names /two/, whose entry sets sitemap = false",
-    );
+    fail("root sitemap.xml names /two/, whose entry sets sitemap = false");
   }
 
   const robots = read(root.dist, "robots.txt");
@@ -308,19 +306,17 @@ export function checkFamily({ origin, root, member }) {
     robots &&
     !robots
       .split("\n")
-      .some((l) => l.trim() === `Sitemap: ${origin}/sitemap_index.xml`)
+      .some((l) => l.trim() === `Sitemap: ${origin}/sitemap.xml`)
   ) {
-    fail(
-      `root robots.txt does not name ${origin}/sitemap_index.xml:\n${robots}`,
-    );
+    fail(`root robots.txt does not name ${origin}/sitemap.xml:\n${robots}`);
   }
 
   // The root's own sitemap lists its own pages only.
-  const rootLocs = locs(read(root.dist, "sitemap.xml"));
-  if (rootLocs.length === 0) fail("root sitemap.xml lists no page");
+  const rootLocs = locs(read(root.dist, "sitemap_pages.xml"));
+  if (rootLocs.length === 0) fail("root sitemap_pages.xml lists no page");
   for (const loc of rootLocs) {
     if (sites.some((m) => loc.startsWith(withSlash(m.url)))) {
-      fail(`root sitemap.xml lists ${loc}, a member's page`);
+      fail(`root sitemap_pages.xml lists ${loc}, a member's page`);
     }
   }
 
@@ -332,7 +328,7 @@ export function checkFamily({ origin, root, member }) {
       fail(`member sitemap.xml lists ${loc}, not below ${origin}/one/`);
     }
   }
-  for (const name of ["sites.json", "sitemap_index.xml"]) {
+  for (const name of ["sites.json", "sitemap_pages.xml"]) {
     if (existsSync(join(member.dist, name)))
       fail(`member writes ${name}, which only a root writes`);
   }

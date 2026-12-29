@@ -176,9 +176,17 @@ func (p *Project) addresses() (siteAddresses, bool, error) {
 	// root of a host; a project's own robots.txt is copied as it is.
 	if c.Site.WantsSitemap() && c.Site.URL != "" {
 		set.files = append(set.files, "/sitemap.xml")
+		// A family root's sitemap.xml is the family's index, and this file
+		// lists the root's own pages.
+		if c.Family.IsRoot() {
+			set.files = append(set.files, "/sitemap_pages.xml")
+		}
 		if c.Site.BasePath() == "/" {
 			set.files = append(set.files, "/robots.txt")
 		}
+	}
+	if c.Family.IsRoot() {
+		set.files = append(set.files, "/sites.json")
 	}
 	if c.Site.Assets != "" {
 		if _, err := os.Stat(filepath.Join(p.Root, c.Site.Assets, "robots.txt")); err == nil {
