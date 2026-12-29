@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CONTENT_ROBOTS_ROUTES,
+  LISTING_ROUTES,
   pageEntries,
   pageRoutes,
   familySitemaps,
@@ -348,20 +349,18 @@ describe("pageEntries", () => {
     ]);
   });
 
-  // A static build prerenders every page route of the app without a
-  // parameter, the blog and papers listings among them, whether or not they
-  // have entries; the on-request sitemap lists the same ones.
-  it("lists each page route of the app, with or without entries", () => {
+  it("lists each page route of the app, a listing once it has entries", () => {
     const entries = pageEntries(
-      pages("/", "/guide"),
+      pages("/", "/guide", "/blog/first"),
       [],
-      ["/", "/blog", "/papers"],
+      ["/", "/blog", "/papers", "/about"],
     );
     expect(entries).toEqual([
       { loc: "/" },
       { loc: "/guide" },
+      { loc: "/blog/first" },
       { loc: "/blog" },
-      { loc: "/papers" },
+      { loc: "/about" },
     ]);
 
     const own = pageEntries(pages("/blog", "/blog/first"), [], ["/blog"]);
@@ -420,13 +419,9 @@ describe("pageEntries", () => {
         { path: "/guide", meta: {} },
       ],
       [],
-      ["/", "/blog", "/papers"],
+      ["/"],
     );
-    expect(entries).toEqual([
-      { loc: "/guide" },
-      { loc: "/blog" },
-      { loc: "/papers" },
-    ]);
+    expect(entries).toEqual([{ loc: "/guide" }]);
   });
 
   // The blog and papers listings are pages of their own, without the robots
@@ -437,17 +432,41 @@ describe("pageEntries", () => {
       [
         { path: "/blog", meta: { unlisted: true } },
         { path: "/papers", meta: { unlisted: true } },
-        { path: "/guide", meta: {} },
+        { path: "/blog/first", meta: {} },
+        { path: "/papers/first", meta: {} },
       ],
       [],
       ["/", "/blog", "/papers"],
     );
     expect(entries).toEqual([
-      { loc: "/guide" },
+      { loc: "/blog/first" },
+      { loc: "/papers/first" },
       { loc: "/" },
       { loc: "/blog" },
       { loc: "/papers" },
     ]);
+  });
+
+  // A listing without entries carries a robots noindex tag, so a static
+  // build leaves it out as well, whatever content page lies at its address.
+  it("leaves out a listing without entries", () => {
+    expect(
+      pageEntries(pages("/guide", "/blogs/first"), [], ["/blog", "/papers"]),
+    ).toEqual([{ loc: "/guide" }, { loc: "/blogs/first" }]);
+    expect(
+      pageEntries([{ path: "/blog", meta: { unlisted: true } }], [], ["/blog"]),
+    ).toEqual([]);
+  });
+
+  it("knows each listing page, and each asks not to be indexed when empty", () => {
+    for (const listing of LISTING_ROUTES) {
+      const src = readFileSync(
+        join(__dirname, `../app/pages${listing}/index.vue`),
+        "utf8",
+      );
+      expect(src).toContain("emptyListingHead(");
+    }
+    expect([...LISTING_ROUTES].sort()).toEqual(["/blog", "/papers"]);
   });
 
   // The pages of the app without a parameter that apply a content page's

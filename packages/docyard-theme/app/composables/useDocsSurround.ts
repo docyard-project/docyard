@@ -2,6 +2,7 @@ import type { ContentNavigationItem } from "@nuxt/content";
 import type { ContentSurroundLink } from "@nuxt/ui";
 import { apiMountOfPath } from "../utils/apiFile";
 import { restrictToApi } from "../utils/apiNav";
+import { withoutLegalSection } from "../utils/legalNav";
 import {
   flattenSidebarSections,
   type FlatNavLink,
@@ -26,6 +27,9 @@ export type SurroundLink = FlatNavLink | null;
  * follow the sidebar from top to bottom, Home entry included. Without
  * sections the grouping returns the tree unchanged.
  *
+ * The legal pages are left out, as they are in the sidebar: the footer links
+ * them (see withoutLegalSection).
+ *
  * Inside a generated API the neighbors are limited to the pages of that API
  * and version, so a page never links into another API, another version, or
  * a hand-written page.
@@ -34,7 +38,7 @@ export function useDocsSurround(
   navigation: Ref<ContentNavigationItem[]> | undefined,
   path: Ref<string> | ComputedRef<string>,
 ) {
-  const tree = computed(() => navigation?.value ?? []);
+  const tree = computed(() => withoutLegalSection(navigation?.value ?? []));
   const sections = useSidebarSections(tree);
   const { manifest } = useApiManifest();
   return computed<ContentSurroundLink[]>(() => {

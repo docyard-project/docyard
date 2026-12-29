@@ -51,4 +51,14 @@ describe("firstNavigationPath", () => {
   it("gives null for an empty navigation", () => {
     expect(firstNavigationPath([])).toBeNull();
   });
+
+  it("skips the legal pages", () => {
+    const legal = {
+      path: "/legal",
+      page: false,
+      children: [{ path: "/legal/license" }],
+    };
+    expect(firstNavigationPath([legal, { path: "/usage" }])).toBe("/usage");
+    expect(firstNavigationPath([legal])).toBeNull();
+  });
 });

@@ -2,6 +2,8 @@
 // page's "Get started" link leads to. The app (useSiteNavigation, index.vue)
 // and the Markdown of the landing page share these.
 
+import { withoutLegalSection } from "./legalNav";
+
 interface NavigationEntry {
   path?: string;
   page?: unknown;
@@ -29,12 +31,13 @@ export function currentSiteNavigation<T extends NavigationEntry>(
 
 /**
  * The page of the first navigation entry. A group without a page of its own
- * (`page: false`) leads to its first child, so the link lands on a page.
+ * (`page: false`) leads to its first child, so the link lands on a page. The
+ * legal pages are skipped: the footer links them (see withoutLegalSection).
  */
 export function firstNavigationPath(
   items: readonly NavigationEntry[],
 ): string | null {
-  const first = items[0];
+  const first = withoutLegalSection([...items])[0];
   if (!first) return null;
   const path =
     first.page === false

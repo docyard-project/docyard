@@ -4,6 +4,18 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.4
+
+- "Previous" and "Next" at the bottom of a page, and "Get started" on the home page,
+  skip the legal pages, which only the footer links.
+  On a site whose pages carry no numbers,
+  the generated license page showed up between them.
+- A blog or papers listing without entries carries a `noindex` tag
+  and is left out of the sitemap.
+  Every site listed both, also one without a blog or papers.
+- Under the Pontoon preset, a code block without a highlighted language, such as `text`,
+  no longer starts at the edge of its frame.
+
 ## 1.1.3
 
 - `docyard design preview` shows a standalone site unless it runs inside a family.

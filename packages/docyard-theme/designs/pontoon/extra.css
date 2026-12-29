@@ -833,6 +833,12 @@ input.dy-sidebar-filter:focus-visible {
   margin-inline-end: 14px;
   color: var(--pt-code-gutter);
 }
+/* A listing without a highlighted language has no line numbers, whose column
+ * stands in for the inline padding; its text lines up with the title bar's. */
+.docs-prose .docyard-code-block > pre > code:not(:has(.line)) {
+  display: block;
+  padding-inline-start: 10px;
+}
 /* Notebook cells: the code card joins the output box below it. */
 .docs-prose .docyard-code-block:has(+ .docyard-nb-output-wrap) {
   border-bottom-left-radius: 0;

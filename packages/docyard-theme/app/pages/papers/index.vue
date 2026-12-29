@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Paper } from "~/components/DocyardTemplatePaper.vue";
 import { newestFirst } from "~/utils/newestFirst";
+import { emptyListingHead } from "~/utils/unlisted";
 
 interface PaperEntry {
   path: string;
@@ -30,6 +31,7 @@ const papers = computed<PaperEntry[]>(() =>
 );
 
 useSeoMeta({ title: "Papers" });
+useHead(() => emptyListingHead(docs.value));
 
 const showRail = useTocRail();
 

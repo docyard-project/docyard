@@ -60,14 +60,18 @@ beforeEach(() => {
 
 describe("sitemap-pages plugin", () => {
   it("adds the content, API, and app pages to the sitemap", async () => {
-    state.docs = [{ path: "/guide", meta: {} }];
+    state.docs = [
+      { path: "/guide", meta: {} },
+      { path: "/blog/first", meta: {} },
+    ];
     state.apiPages = ["/api/pkg/f"];
-    state.appRoutes = ["/", "/blog"];
+    state.appRoutes = ["/", "/blog", "/papers"];
     const urls: unknown[] = [{ loc: "/prerendered" }];
     await inputHook()({ event: {}, urls });
     expect(urls).toEqual([
       { loc: "/prerendered" },
       { loc: "/guide" },
+      { loc: "/blog/first" },
       { loc: "/" },
       { loc: "/blog" },
       { loc: "/api/pkg/f", _encoded: true },
@@ -83,11 +87,7 @@ describe("sitemap-pages plugin", () => {
     state.appRoutes = ["/", "/blog", "/papers"];
     const urls: unknown[] = [];
     await inputHook()({ event: {}, urls });
-    expect(urls).toEqual([
-      { loc: "/guide" },
-      { loc: "/blog" },
-      { loc: "/papers" },
-    ]);
+    expect(urls).toEqual([{ loc: "/guide" }]);
   });
 
   // The sitemap module caches a sitemap only when building it succeeds, so a

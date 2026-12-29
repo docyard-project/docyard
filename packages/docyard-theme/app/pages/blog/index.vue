@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BlogPostMeta } from "~/components/DocyardBlogCard.vue";
 import { newestFirst } from "~/utils/newestFirst";
+import { emptyListingHead } from "~/utils/unlisted";
 
 const route = useRoute();
 const appConfig = useAppConfig();
@@ -50,6 +51,7 @@ const pagedPosts = computed(() => {
 });
 
 useSeoMeta({ title: "Blog" });
+useHead(() => emptyListingHead(docs.value));
 useHead({
   link: [
     {

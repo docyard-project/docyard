@@ -259,7 +259,7 @@ const OPTIONAL_PARAM = /^\/?:.*(?:\?|\(\.\*\)\*)$/;
 // prerender plugin hands the prerenderer every route without a parameter,
 // and the parent path of an optional or catch-all route without children.
 // Those include the blog and papers listings of a site without posts or
-// papers. This follows that plugin's own walk over the routes.
+// papers, which pageEntries leaves out. This follows that plugin's own walk over the routes.
 export function pageRoutes(
   pages: readonly PageRoute[],
   parent = "/",
@@ -308,14 +308,22 @@ export interface ContentPage {
 // listings, is a page of its own without that tag.
 export const CONTENT_ROBOTS_ROUTES: ReadonlySet<string> = new Set(["/"]);
 
+// The app routes that list the content pages below them. One without entries
+// carries a robots noindex tag (emptyListingHead).
+export const LISTING_ROUTES: ReadonlySet<string> = new Set([
+  "/blog",
+  "/papers",
+]);
+
 // The pages a site that renders on request serves beyond its prerendered
 // routes: each content page but those with `unlisted: true` in their front
 // matter, which carry a robots noindex tag, each API page, and each of
 // `appRoutes` (see pageRoutes), which a static build of the same project
 // prerenders and lists. An app route at the address of an unlisted content
 // page is left out only if it takes that page's robots tag
-// (CONTENT_ROBOTS_ROUTES). A listing such as the blog's is listed even when a
-// content page at its address, or each of its entries, is unlisted.
+// (CONTENT_ROBOTS_ROUTES). A listing (LISTING_ROUTES) is left out only when it
+// has no entries; it is listed even when a content page at its address, or each
+// of its entries, is unlisted.
 export function pageEntries(
   contentPages: readonly ContentPage[],
   apiPages: readonly string[],
@@ -327,6 +335,12 @@ export function pageEntries(
     (page.meta?.unlisted === true ? unlisted : content).add(page.path);
   }
   for (const route of appRoutes) {
+    if (
+      LISTING_ROUTES.has(route) &&
+      !contentPages.some((page) => page.path.startsWith(`${route}/`))
+    ) {
+      continue;
+    }
     if (!(unlisted.has(route) && CONTENT_ROBOTS_ROUTES.has(route))) {
       content.add(route);
     }
