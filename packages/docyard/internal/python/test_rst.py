@@ -91,6 +91,51 @@ class LeadingDots(unittest.TestCase):
         self.assertEqual(r.inline("a `.env` file", resolve), "a `.env` file")
 
 
+def table(*lines):
+    return r.convert("\n".join(lines), resolve).markdown
+
+
+class Tables(unittest.TestCase):
+    def test_simple_table_with_a_header(self):
+        self.assertEqual(
+            table("=====  ========", "Form   Meaning", "=====  ========", "``a``  set", "=====  ========", "", "After."),
+            "| Form | Meaning |\n| --- | --- |\n| `a` | set |\n\nAfter.",
+        )
+
+    def test_simple_table_without_a_header(self):
+        self.assertEqual(table("==  ==", "a   b", "==  =="), "|  |  |\n| --- | --- |\n| a | b |")
+
+    def test_a_row_without_a_first_cell_continues_the_row_above(self):
+        out = table("=====  ======", "A      B", "=====  ======", "one    first", "       second", "", "two    third", "=====  ======")
+        self.assertEqual(out.split("\n")[2:], ["| one | first second |", "| two | third |"])
+
+    def test_text_over_the_margin_ends_its_cell_at_the_next_gap(self):
+        out = table("====  =====", "longer name  value", "====  =====")
+        self.assertEqual(out.split("\n")[2], "| longer name | value |")
+
+    def test_the_last_column_may_run_on(self):
+        out = table("==  ==", "a   a long last cell", "==  ==")
+        self.assertEqual(out.split("\n")[2], "| a | a long last cell |")
+
+    def test_cells_hold_links_and_pipes(self):
+        out = table("===============================  =====", ":class:`~pkg.queue.JobQueue`     a | b", "===============================  =====")
+        self.assertEqual(out.split("\n")[2], "| [`JobQueue`](docyard:pkg.queue.JobQueue) | a \\| b |")
+
+    def test_indented_table_stays_a_table(self):
+        self.assertEqual(table("Intro:", "", "  ==  ==", "  a   b", "  ==  ==").split("\n")[-1], "> | a | b |")
+
+    def test_a_border_without_an_end_is_text(self):
+        self.assertEqual(table("==  ==", "a   b"), "==  ==\na   b")
+
+    def test_grid_table(self):
+        out = table("+-----+------+", "| A   | B    |", "+=====+======+", "| one | two  |", "|     | more |", "+-----+------+")
+        self.assertEqual(out, "| A | B |\n| --- | --- |\n| one | two more |")
+
+    def test_grid_table_with_merged_cells_keeps_its_layout(self):
+        grid = ["+-----+------+", "| A over both|", "+-----+------+", "| one | two  |", "+-----+------+"]
+        self.assertEqual(table(*grid), "```text\n" + "\n".join(grid) + "\n```")
+
+
 class Blocks(unittest.TestCase):
     def test_paragraphs_and_lists(self):
         text = "One.\n\n- a\n- b\n  more\n\n1. x\n2. y"

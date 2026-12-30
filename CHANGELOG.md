@@ -4,6 +4,14 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.11
+
+- reST tables in Python docstrings, simple and grid tables, render as tables.
+  They showed as run-together text. A grid table with merged cells keeps its layout as preformatted text.
+- A Python docstring that opens with an underlined title uses the title as its summary,
+  also when the underline is shorter than the title but at least four characters long.
+  The underline showed as text after it, for example on module pages and in lists of modules.
+
 ## 1.1.10
 
 - Bold and italic text of more than one word in a Python docstring renders as such.

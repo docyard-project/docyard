@@ -188,6 +188,23 @@ class Summary(unittest.TestCase):
     def test_directive_has_no_summary(self):
         self.assertEqual(d.split_summary(".. note::\n   Hi")[0], "")
 
+    def test_underlined_title_is_the_summary(self):
+        self.assertEqual(d.split_summary("A title.\n========\n\nRest."), ("A title.", "Rest."))
+        self.assertEqual(d.split_summary("A title\n-------\nRest."), ("A title", "Rest."))
+
+    def test_overlined_title_is_the_summary(self):
+        self.assertEqual(d.split_summary("=====\nTitle\n=====\n\nRest."), ("Title", "Rest."))
+
+    def test_four_marks_underline_a_longer_title(self):
+        self.assertEqual(d.split_summary("Visuals.\n=======\n\nRest."), ("Visuals.", "Rest."))
+
+    def test_a_table_at_the_top_is_no_summary(self):
+        self.assertEqual(d.split_summary("==  ==\na   b\n==  ==")[0], "")
+        self.assertEqual(d.split_summary("+---+\n| a |\n+---+")[0], "")
+
+    def test_a_short_rule_is_not_an_underline(self):
+        self.assertEqual(d.split_summary("Two words\n---\n")[0], "Two words ---")
+
 
 if __name__ == "__main__":
     unittest.main()

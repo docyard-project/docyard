@@ -58,6 +58,16 @@ CODE_ROLES = {"code", "kbd", "samp", "file", "command", "program", "math", "envv
 PLAIN_ROLES = {"ref", "doc", "term", "abbr", "emphasis", "sub", "sup", "numref", "download", "any"}
 
 
+def is_title(title: str, line: str) -> bool:
+    """Report whether line underlines title as a section title."""
+    title, line = title.strip(), line.strip()
+    return bool(
+        _UNDERLINE.match(line)
+        and (len(line) >= len(title) or len(line) >= 4)
+        and (title[:1].isalnum() or title.startswith(("`", ":")))
+    )
+
+
 def code_span(text: str) -> str:
     """Return text as a Markdown code span, whatever backticks it holds."""
     text = " ".join(text.split("\n"))
@@ -187,6 +197,87 @@ _FOOTNOTE = re.compile(r"^\.\.\s+\[([^\]]+)\]\s*(.*)$")
 _FENCE = re.compile(r"^(`{3,}|~{3,})\s*(\S*)\s*$")
 _UNDERLINE = re.compile(r"^([=\-~^\"'`#*+_.:])\1{2,}\s*$")
 _OPTION = re.compile(r"^:[\w-]+:(\s|$)")
+_SIMPLE_BORDER = re.compile(r"^=+(?: +=+)+\s*$")
+_GRID_BORDER = re.compile(r"^\+(?:-+\+)+\s*$")
+_GRID_RULE = re.compile(r"^\+(?:(?:-+|=+)\+)+$")
+
+
+def is_table(line: str) -> bool:
+    """Report whether line is the top border of a reST table."""
+    return bool(_SIMPLE_BORDER.match(line) or _GRID_BORDER.match(line))
+
+
+def _split_row(line: str, starts: list[int]) -> list[str]:
+    """Split a row of a simple table at the columns of its top border."""
+    cells: list[str] = []
+    pos = 0
+    for start in starts[1:]:
+        cut = max(start, pos)
+        if line[cut - 1 : cut].strip():
+            # The text runs over the margin, so the cell ends at the next gap.
+            gap = line.find("  ", cut)
+            cut = len(line) if gap < 0 else gap
+        cells.append(line[pos:cut].strip())
+        pos = cut
+    cells.append(line[pos:].strip())
+    return cells
+
+
+def _merge(row: list[str], more: list[str]) -> list[str]:
+    return [" ".join(filter(None, pair)) for pair in zip(row, more)]
+
+
+def _simple_table(lines: list[str], i: int) -> tuple[_Node, int] | None:
+    """Parse the simple table whose top border is lines[i], if it ends."""
+    starts = [m.start() for m in re.finditer("=+", lines[i])]
+    rows: list[list[str]] = []
+    header = 0
+    for j in range(i + 1, len(lines)):
+        line = lines[j].rstrip()
+        if _SIMPLE_BORDER.match(line):
+            if j + 1 == len(lines) or not lines[j + 1].strip():
+                return _Node("table", rows=rows, level=header), j + 1
+            header = len(rows)
+        # A line of dashes underlines a heading that spans columns.
+        elif line.strip("- "):
+            cells = _split_row(line, starts)
+            if cells[0] or not rows:
+                rows.append(cells)
+            else:
+                rows[-1] = _merge(rows[-1], cells)
+    return None
+
+
+def _grid_table(lines: list[str], i: int) -> tuple[_Node, int]:
+    """Parse the grid table whose top border is lines[i].
+
+    A table with merged cells has no Markdown form, so it keeps its layout
+    as preformatted text.
+    """
+    j = i
+    while j < len(lines) and lines[j].startswith(("+", "|")):
+        j += 1
+    block = [ln.rstrip() for ln in lines[i:j]]
+    edges = [m.start() for m in re.finditer(r"\+", block[0])]
+    rows: list[list[str]] = []
+    header = 0
+    row: list[str] | None = None
+    for line in block[1:]:
+        ruled = bool(_GRID_RULE.match(line))
+        marks = "+" if ruled else "|"
+        if len(line) != edges[-1] + 1 or any(line[e] != marks for e in edges) or (ruled and [m.start() for m in re.finditer(r"\+", line)] != edges):
+            return _Node("literal", lines=block), j
+        if not ruled:
+            cells = [line[a + 1 : b].strip() for a, b in zip(edges, edges[1:])]
+            row = cells if row is None else _merge(row, cells)
+        elif row is not None:
+            rows.append(row)
+            row = None
+            if "=" in line:
+                header = len(rows)
+    if row is not None or not rows:
+        return _Node("literal", lines=block), j
+    return _Node("table", rows=rows, level=header), j
 
 ADMONITIONS = {
     "note": "Note", "warning": "Warning", "tip": "Tip", "hint": "Hint",
@@ -235,6 +326,7 @@ class _Node:
     name: str = ""
     arg: str = ""
     level: int = 0
+    rows: list[list[str]] = field(default_factory=list)
 
 
 def _collect_indented(lines: list[str], start: int) -> tuple[list[str], int]:
@@ -308,7 +400,16 @@ def _parse(lines: list[str]) -> list[_Node]:
             i = _parse_list(lines, i, bullet is None, nodes)
             continue
 
-        if i + 1 < n and _UNDERLINE.match(lines[i + 1]) and len(lines[i + 1].strip()) >= len(line.strip()) and line.strip()[0].isalnum():
+        if _SIMPLE_BORDER.match(line) and (table := _simple_table(lines, i)):
+            node, i = table
+            nodes.append(node)
+            continue
+        if _GRID_BORDER.match(line):
+            node, i = _grid_table(lines, i)
+            nodes.append(node)
+            continue
+
+        if i + 1 < n and is_title(line, lines[i + 1]):
             style = lines[i + 1].strip()[0]
             if style not in underline_styles:
                 underline_styles.append(style)
@@ -444,6 +545,8 @@ class _Renderer:
         if k == "quote":
             inner = "\n\n".join(self.blocks(_parse(node.lines), False))
             return "\n".join(("> " + ln) if ln else ">" for ln in inner.split("\n"))
+        if k == "table":
+            return self.table(node)
         if k == "list":
             return self.list(node)
         if k == "definitions":
@@ -451,6 +554,24 @@ class _Renderer:
         if k == "directive":
             return self.directive(node, top)
         return ""
+
+    def table(self, node: _Node) -> str:
+        if not node.rows:
+            return ""
+
+        def row(cells: list[str]) -> str:
+            return "| " + " | ".join(cells) + " |"
+
+        def convert(cells: list[str]) -> list[str]:
+            return [inline(c, self.resolve).replace("|", "\\|") for c in cells]
+
+        columns = len(node.rows[0])
+        # Markdown has exactly one heading row, which may be empty.
+        head = [""] * columns
+        for cells in node.rows[: node.level]:
+            head = _merge(head, cells)
+        body = [row(convert(cells)) for cells in node.rows[node.level :]]
+        return "\n".join([row(convert(head)), row(["---"] * columns), *body])
 
     def list(self, node: _Node) -> str:
         rendered: list[str] = []

@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+import docyard_rst as rst
+
 STYLES = ("auto", "google", "numpy", "sphinx")
 
 
@@ -411,12 +413,19 @@ def _parse_sphinx(lines: list[str]) -> Doc:
 
 
 def split_summary(body: str) -> tuple[str, str]:
-    """Split description prose into its first paragraph and the rest."""
+    """Split description prose into its first paragraph and the rest.
+
+    A section title at the top is the first paragraph, without the lines
+    that mark it as a title.
+    """
     lines = body.split("\n")
     if not lines or not lines[0].strip():
         return "", body
+    over = 1 if len(lines) > 2 and lines[0].strip() == lines[2].strip() else 0
+    if len(lines) > over + 1 and rst.is_title(lines[over], lines[over + 1]):
+        return lines[over].strip(), "\n".join(lines[2 * over + 2 :]).strip("\n")
     first = lines[0].lstrip()
-    if first.startswith(("..", ">>>", "- ", "* ", "```")) or (first.startswith(":") and not _ROLE_START.match(first)):
+    if rst.is_table(first) or first.startswith(("..", ">>>", "- ", "* ", "```")) or (first.startswith(":") and not _ROLE_START.match(first)):
         return "", body
     end = 1
     while end < len(lines) and lines[end].strip():
