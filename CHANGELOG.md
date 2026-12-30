@@ -4,6 +4,12 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.7
+
+- A build waits for the icons of each page.
+  On a busy machine or a large site, a page could be written without some of them,
+  and the reader's browser then fetched those from `api.iconify.design`.
+
 ## 1.1.6
 
 - A site published below a path, such as a GitHub project site,
