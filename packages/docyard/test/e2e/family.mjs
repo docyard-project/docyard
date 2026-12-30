@@ -30,6 +30,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -244,6 +245,20 @@ export function renderedTwice(log, base) {
   );
 }
 
+// The icons a page shows without the CSS that draws them, which a reader's
+// browser would have to fetch.
+export function iconsWithoutCss(html) {
+  const drawn = new Set(
+    [...html.matchAll(/\.i-([a-z0-9-]+\\:[a-z0-9-]+)\)?\{/g)].map((m) =>
+      m[1].replace("\\", ""),
+    ),
+  );
+  const shown = [
+    ...html.matchAll(/class="iconify i-([a-z0-9-]+:[a-z0-9-]+)/g),
+  ].map((m) => m[1]);
+  return [...new Set(shown)].filter((name) => !drawn.has(name));
+}
+
 // The text between the first match of start and the next match of end
 // after it, or "" when either is missing.
 function slice(text, start, end) {
@@ -347,6 +362,16 @@ export function checkFamily({ origin, root, member }) {
   if (twice === null) fail("the member's build log lists no page");
   else if (twice.length)
     fail(`the member's build renders pages twice: ${twice.join(", ")}`);
+
+  // Every page carries its icons.
+  for (const [name, { dist }] of Object.entries({ root, member })) {
+    for (const file of readdirSync(dist, { recursive: true })) {
+      if (!file.endsWith(".html")) continue;
+      const missing = iconsWithoutCss(read(dist, file));
+      if (missing.length)
+        fail(`${name} ${file} lacks the CSS of ${missing.join(", ")}`);
+    }
+  }
 
   // The member's sitemap lists its own pages, below its address.
   const memberLocs = locs(read(member.dist, "sitemap.xml"));

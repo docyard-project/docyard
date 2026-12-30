@@ -436,3 +436,14 @@ describe("renderedTwice", () => {
     assert.equal(family.renderedTwice("built", "/one/"), null);
   });
 });
+
+describe("iconsWithoutCss", () => {
+  const span = '<span class="iconify i-lucide:link size-5"></span>';
+  it("lists an icon whose CSS the page lacks", () => {
+    assert.deepEqual(family.iconsWithoutCss(span + span), ["lucide:link"]);
+  });
+  it("accepts an icon whose CSS the page carries", () => {
+    const css = "<style>:where(.i-lucide\\:link){width:1em}</style>";
+    assert.deepEqual(family.iconsWithoutCss(css + span), []);
+  });
+});
