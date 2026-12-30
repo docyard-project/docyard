@@ -21,6 +21,8 @@ export type SidebarSection<T extends SidebarNavItem> = {
   label?: string;
   /** True when the label is a code symbol, set as inline code. */
   code?: boolean;
+  /** Address of the page the section belongs to, on a code symbol's section. */
+  path?: string;
   items: T[];
 };
 
@@ -318,11 +320,54 @@ export function deriveSidebarSections<T extends SidebarNavItem>(
     block.kind === "section"
       ? {
           label: block.item.title || undefined,
-          ...(block.item.code === true && { code: true }),
+          ...(block.item.code === true && {
+            code: true,
+            path: block.item.path,
+          }),
           items: block.children,
         }
       : { items: block.items },
   );
+}
+
+/**
+ * Turn the sections of code symbols (the modules of an API) into collapsible
+ * groups, except the one that holds the route. An API can have dozens of
+ * modules, and a section always lists its entries, so every page of the API
+ * would carry the entries of all of them. Consecutive groups share one
+ * unlabeled section; other sections are returned unchanged.
+ */
+export function foldCodeSections<T extends SidebarNavItem>(
+  sections: SidebarSection<T>[],
+  routePath: string,
+  hash = "",
+): SidebarSection<T>[] {
+  const out: SidebarSection<T>[] = [];
+  let folded: T[] | null = null;
+  for (const section of sections) {
+    if (
+      !section.code ||
+      section.items.some((item) => navItemContainsRoute(item, routePath, hash))
+    ) {
+      out.push(section);
+      folded = null;
+      continue;
+    }
+    const group = {
+      title: section.label,
+      path: section.path,
+      code: true,
+      page: false,
+      children: section.items,
+    } as unknown as T;
+    if (folded) {
+      folded.push(group);
+    } else {
+      folded = [group];
+      out.push({ items: folded });
+    }
+  }
+  return out;
 }
 
 /**

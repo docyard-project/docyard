@@ -12,6 +12,7 @@ import {
   deriveSidebarSections,
   flattenNavigation,
   flattenSidebarSections,
+  foldCodeSections,
   groupSidebarSections,
   markOpenGroups,
   navItemContainsRoute,
@@ -350,6 +351,63 @@ describe("deriveSidebarSections", () => {
       },
     ]);
     expect(sections.map((s) => s.code)).toEqual([true, undefined]);
+  });
+});
+
+describe("foldCodeSections", () => {
+  const module = (name: string): SidebarNavItem => ({
+    title: name,
+    path: `/api/pkg/${name}`,
+    code: true,
+    children: [{ title: "f", path: `/api/pkg/${name}/f`, code: true }],
+  });
+  const sections = deriveSidebarSections([
+    { title: "Overview", path: "/api/pkg" },
+    module("a"),
+    module("b"),
+    module("c"),
+    {
+      title: "Guide",
+      path: "/guide",
+      children: [{ title: "Install", path: "/guide/install" }],
+    },
+    module("d"),
+  ]);
+  const shape = (route: string) =>
+    foldCodeSections(sections, route).map((section) => [
+      section.label,
+      section.items.map((item) => item.title),
+    ]);
+
+  it("keeps the section of the current module and folds the others", () => {
+    expect(shape("/api/pkg/b/f")).toEqual([
+      [undefined, ["Overview"]],
+      [undefined, ["a"]],
+      ["b", ["f"]],
+      [undefined, ["c"]],
+      ["Guide", ["Install"]],
+      [undefined, ["d"]],
+    ]);
+  });
+
+  it("folds every module on a page outside them", () => {
+    expect(shape("/api/pkg")).toEqual([
+      [undefined, ["Overview"]],
+      [undefined, ["a", "b", "c"]],
+      ["Guide", ["Install"]],
+      [undefined, ["d"]],
+    ]);
+  });
+
+  it("makes a folded section a group with its entries and address", () => {
+    const [, folded] = foldCodeSections(sections, "/api/pkg");
+    expect(folded!.items[0]).toEqual({
+      title: "a",
+      path: "/api/pkg/a",
+      code: true,
+      page: false,
+      children: sections[1]!.items,
+    });
   });
 });
 

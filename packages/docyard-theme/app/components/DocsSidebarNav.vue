@@ -2,6 +2,7 @@
 import type { ContentNavigationItem } from "@nuxt/content";
 import {
   filterNavigation,
+  foldCodeSections,
   markActiveLink,
   markOpenGroups,
   openAllGroups,
@@ -60,8 +61,15 @@ const navigation = computed(() =>
   filterNavigation(props.navigation, query.value),
 );
 const siteSections = useSidebarSections(navigation);
-const sections = computed<SidebarSection<ContentNavigationItem>[]>(() =>
+const allSections = computed<SidebarSection<ContentNavigationItem>[]>(() =>
   props.scoped ? [{ items: navigation.value }] : siteSections.value,
+);
+// The modules of an API are groups like any other but for the current one,
+// which stays a section; a filtered list shows the matches of all of them.
+const sections = computed(() =>
+  query.value
+    ? allSections.value
+    : foldCodeSections(allSections.value, route.path, route.hash),
 );
 const grouped = computed(
   () => sections.value.length > 1 || !!sections.value[0]?.label,
@@ -74,10 +82,14 @@ function prepare(items: ContentNavigationItem[]) {
   return markActiveLink(opened, route.path, route.hash);
 }
 // Remount a list when its open groups change, and on every change of the
-// filter text, since the accordion reads defaultOpen only on mount.
+// filter text, since the accordion reads defaultOpen only on mount. It knows
+// its groups by their position, so a list whose groups change (the modules
+// around the current one, see foldCodeSections) is remounted as well.
 function listKey(items: ContentNavigationItem[]) {
   const open = openGroupSignature(items, route.path, route.hash);
-  return query.value ? `${open}?${query.value}` : open;
+  const groups = items.filter((item) => item.children?.length);
+  const key = [open, ...groups.map((item) => item.path)].join("|");
+  return query.value ? `${key}?${query.value}` : key;
 }
 
 // Sections are filtered again after grouping: configured sections can add
