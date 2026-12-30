@@ -367,6 +367,79 @@ func TestExtractBareDeprecation(t *testing.T) {
 	}
 }
 
+// TestExtractNewAsConstructor checks a class built through __new__, such as a
+// subclass of str: its __new__ is the constructor, and takes the parameters the
+// class docstring documents. An __init__ comes first, and the __new__ of an
+// enum builds its members, not a value a reader constructs.
+func TestExtractNewAsConstructor(t *testing.T) {
+	dir := writePackage(t, map[string]string{
+		"made/__init__.py": `from enum import Enum
+
+
+class Ref(str):
+    """A key.
+
+    Parameters
+    ----------
+    target
+        The key to point at.
+    """
+
+    def __new__(cls, target: str) -> "Ref":
+        return super().__new__(cls, target)
+
+
+class Both:
+    def __new__(cls, *args, **kwargs):
+        return super().__new__(cls)
+
+    def __init__(self, width: int):
+        self.width = width
+
+
+class One:
+    def __new__(cls):
+        return super().__new__(cls)
+
+
+class Color(Enum):
+    RED = 1, "red"
+
+    def __new__(cls, value, label):
+        obj = object.__new__(cls)
+        obj._value_ = value
+        return obj
+`,
+	})
+	items := byID(extract(t, python.Options{Name: "made", Src: dir, Entry: "made", Root: dir}))
+
+	ctor := mustItem(t, items, "made.Ref.__new__")
+	if ctor.Kind != schema.KindConstructor {
+		t.Errorf("Ref.__new__: kind %q, want a constructor", ctor.Kind)
+	}
+	if want := "def __new__(cls, target: str) -> Ref"; ctor.Signature != want {
+		t.Errorf("Ref.__new__: signature %q, want %q", ctor.Signature, want)
+	}
+	if len(ctor.Params) != 1 || ctor.Params[0].Name != "target" || !strings.Contains(ctor.Params[0].Doc, "point at") {
+		t.Errorf("Ref.__new__: parameters %+v, want target with its documentation", ctor.Params)
+	}
+
+	if _, ok := items["made.Both.__init__"]; !ok {
+		t.Error("Both: __init__ should be the constructor")
+	}
+	if it := items["made.Both.__new__"]; it.Kind == schema.KindConstructor {
+		t.Error("Both: __new__ should stay a method beside __init__")
+	}
+	// Without parameters or documentation there is no constructor to show,
+	// and the method stays listed.
+	if it, ok := items["made.One.__new__"]; !ok || it.Kind == schema.KindConstructor {
+		t.Errorf("One.__new__ should stay a method, got %+v", it.Kind)
+	}
+	if it, ok := items["made.Color.__new__"]; !ok || it.Kind == schema.KindConstructor {
+		t.Errorf("Color.__new__ should stay a method, got %+v", it.Kind)
+	}
+}
+
 // TestDocstringStyleOption checks that a configured style replaces detection:
 // a NumPy docstring read as Google yields no structured parameters.
 func TestDocstringStyleOption(t *testing.T) {

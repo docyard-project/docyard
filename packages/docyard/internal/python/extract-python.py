@@ -377,8 +377,9 @@ class Extractor:
         self.register(node)
         cls = node.obj
         children: list[Node] = []
+        ctor = self.constructor_node(node)
         for name, member in cls.members.items():
-            if member.is_alias or name == "__init__":
+            if member.is_alias or name == "__init__" or (ctor is not None and name == ctor.name):
                 continue
             if is_dunder(name):
                 if not member.is_function:
@@ -389,7 +390,6 @@ class Extractor:
             child = Node(f"{node.key}.{name}", name, member, role, parent=node, sort=(member.lineno or HUGE, name))
             child.kind, child.subkind = self.kind_of(member)
             children.append(child)
-        ctor = self.constructor_node(node)
         if ctor is not None:
             children.append(ctor)
         children.sort(key=lambda n: n.sort)
@@ -508,17 +508,20 @@ class Extractor:
 
     def constructor_node(self, cls_node: Node) -> Node | None:
         cls = cls_node.obj
-        init = cls.members.get("__init__")
-        if init is not None and init.is_function:
-            synthesized = not self.declares_init(cls)
+        init = self.constructor_of(cls)
+        # The __new__ of an enum builds its members; no reader calls it.
+        if init is not None and init.name == "__new__" and "enum" in self.class_flags(cls):
+            init = None
+        if init is not None:
+            synthesized = init.name == "__init__" and not self.declares_init(cls)
             params = [p for p in list(init.parameters)[1:]]
             documented = bool(init.docstring and init.docstring.value.strip())
             if not synthesized and not params and not documented:
                 return None
             if synthesized and not params:
                 return None
-            node = Node(f"{cls_node.key}.__init__", "__init__", init, "constructor", parent=cls_node,
-                        sort=(-1, "") if synthesized else (init.lineno or HUGE, "__init__"))
+            node = Node(f"{cls_node.key}.{init.name}", init.name, init, "constructor", parent=cls_node,
+                        sort=(-1, "") if synthesized else (init.lineno or HUGE, init.name))
             node.kind, node.synthesized = "constructor", synthesized
             return node
         if "namedtuple" in self.class_flags(cls):
@@ -527,6 +530,16 @@ class Extractor:
                 node = Node(f"{cls_node.key}.__init__", "__init__", cls, "constructor", parent=cls_node, sort=(-1, ""))
                 node.kind, node.synthesized = "constructor", True
                 return node
+        return None
+
+    @staticmethod
+    def constructor_of(cls: Any) -> Any | None:
+        """The function a call of the class passes its arguments to: __init__,
+        else __new__, as in a subclass of str or tuple."""
+        for name in ("__init__", "__new__"):
+            member = cls.members.get(name)
+            if member is not None and member.is_function:
+                return member
         return None
 
     def declares_init(self, cls: Any) -> bool:
@@ -666,7 +679,7 @@ class Extractor:
         the constructor of a class."""
         fn = obj
         if getattr(obj, "is_class", False):
-            fn = obj.members.get("__init__")
+            fn = Extractor.constructor_of(obj)
         params = getattr(fn, "parameters", None) if fn is not None and getattr(fn, "is_function", False) else None
         return {p.name for p in params} if params else set()
 
@@ -1413,7 +1426,10 @@ class Extractor:
             params = self.param_dicts(init, True, defaults)
         entries = own_doc.params + own_doc.other_params + class_doc.params + class_doc.other_params
         recv = init.parameters[0].name if init is not cls and len(init.parameters) else "self"
-        item["signature"] = self.build_signature("__init__", params, recv, "None", False, [])
+        name, returns = "__init__", "None"
+        if init is not cls and init.name == "__new__":
+            name, returns = "__new__", self.text(init.returns)
+        item["signature"] = self.build_signature(name, params, recv, returns, False, [])
         self.merge_params(params, entries, scope, cls if synthesized or init is cls else init, f"`{cls_node.key}`")
         for p in params:
             if p.get("doc"):

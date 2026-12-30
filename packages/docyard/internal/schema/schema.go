@@ -253,7 +253,7 @@ type Item struct {
 //	typealias  type alias, Rust associated type, Python TypeVar (subkind "typevar")
 //	function   free function
 //	method     function with a receiver or in a class, trait, or impl
-//	constructor  Python __init__ made visible, TypeScript constructor
+//	constructor  Python __init__ or __new__ made visible, TypeScript constructor
 //	property   accessor-backed member (Python @property, TypeScript get/set)
 //	field      stored data member, including enum payload and schema properties
 //	variable   module-level variable or static

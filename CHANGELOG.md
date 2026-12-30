@@ -4,6 +4,12 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.8
+
+- The Python reference shows the constructor of a class that defines `__new__` and no `__init__`,
+  such as a subclass of `str` or `tuple`.
+  Its parameters were missing, and the documentation of them in the class docstring was dropped.
+
 ## 1.1.7
 
 - A build waits for the icons of each page.
