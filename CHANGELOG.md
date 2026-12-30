@@ -4,6 +4,14 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.9
+
+- The Python reference keeps the parameters a class docstring documents when the class does not spell them out:
+  those of a constructor inherited from a class of the package,
+  the fields of a pydantic model,
+  and arguments that `**kwargs` passes on to a parent's constructor.
+  They were dropped with a warning.
+
 ## 1.1.8
 
 - The Python reference shows the constructor of a class that defines `__new__` and no `__init__`,

@@ -30,7 +30,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import griffe  # type: ignore[reportMissingTypeStubs]
 
@@ -45,6 +45,10 @@ PARAM_KINDS = {
     "var_keyword": "var-keyword",
 }
 
+MODEL_BASES = {
+    "pydantic.BaseModel", "pydantic.main.BaseModel",
+    "pydantic_settings.BaseSettings", "pydantic_settings.main.BaseSettings",
+}
 ENUM_BASES = {
     "enum.Enum", "enum.IntEnum", "enum.StrEnum", "enum.Flag", "enum.IntFlag", "enum.ReprEnum",
 }
@@ -144,6 +148,7 @@ class Node:
     subkind: str = ""
     alias_of: "Node | None" = None
     synthesized: bool = False
+    inherited: bool = False  # a constructor that a parent class defines
     exposed: Any = None  # the alias object that re-exports the target
     children: list["Node"] = field(default_factory=list)
     sort: tuple[int, str] = (0, "")
@@ -329,7 +334,7 @@ class Extractor:
         if node.role != "constructor":
             self.by_name.setdefault(node.name, []).append(node)
         canonical = getattr(node.obj, "canonical_path", None)
-        if canonical and node.role != "alias":
+        if canonical and node.role != "alias" and not node.inherited:
             self.by_path.setdefault(canonical, node)
 
     def populate(self, node: Node) -> None:
@@ -508,9 +513,10 @@ class Extractor:
 
     def constructor_node(self, cls_node: Node) -> Node | None:
         cls = cls_node.obj
+        is_enum = "enum" in self.class_flags(cls)
         init = self.constructor_of(cls)
         # The __new__ of an enum builds its members; no reader calls it.
-        if init is not None and init.name == "__new__" and "enum" in self.class_flags(cls):
+        if init is not None and init.name == "__new__" and is_enum:
             init = None
         if init is not None:
             synthesized = init.name == "__init__" and not self.declares_init(cls)
@@ -530,7 +536,108 @@ class Extractor:
                 node = Node(f"{cls_node.key}.__init__", "__init__", cls, "constructor", parent=cls_node, sort=(-1, ""))
                 node.kind, node.synthesized = "constructor", True
                 return node
+        if is_enum or not self.doc_of(cls, cls_node.key).params:
+            return None
+        return self.unwritten_constructor_node(cls_node)
+
+    def unwritten_constructor_node(self, cls_node: Node) -> Node | None:
+        """The constructor of a class that documents parameters without
+        spelling one out: the fields of a pydantic model, or a parent's."""
+        cls = cls_node.obj
+        if self.is_model(cls) and self.model_fields(cls):
+            node = Node(f"{cls_node.key}.__init__", "__init__", cls, "constructor", parent=cls_node, sort=(-1, ""))
+            node.kind, node.synthesized = "constructor", True
+            return node
+        for base in self.ancestors(cls):
+            init = self.constructor_of(base)
+            if init is None:
+                continue
+            node = Node(f"{cls_node.key}.{init.name}", init.name, init, "constructor", parent=cls_node, sort=(-1, ""))
+            node.kind, node.inherited = "constructor", True
+            node.synthesized = init.name == "__init__" and not self.declares_init(base)
+            return node
         return None
+
+    def base_classes(self, cls: Any) -> Iterator[Any]:
+        """The parents of cls that the package defines."""
+        for path in self.base_paths(cls):
+            try:
+                base = cls.modules_collection.get_member(path)
+                if base.is_alias:
+                    base = base.final_target
+                if base.is_class:
+                    yield base
+            except Exception:  # a base outside the package is not loaded
+                continue
+
+    def ancestors(self, cls: Any, _seen: set[str] | None = None) -> Iterator[Any]:
+        """Every parent of cls that the package defines, depth first."""
+        seen = {cls.canonical_path} if _seen is None else _seen
+        for base in self.base_classes(cls):
+            if base.canonical_path not in seen:
+                seen.add(base.canonical_path)
+                yield base
+                yield from self.ancestors(base, seen)
+
+    def is_model(self, cls: Any) -> bool:
+        return any(path in MODEL_BASES for c in (cls, *self.ancestors(cls)) for path in self.base_paths(c))
+
+    def model_fields(self, cls: Any) -> list[Any]:
+        """The fields of a pydantic model, those of its parents first."""
+        fields: dict[str, Any] = {}
+        for c in reversed([cls, *self.ancestors(cls)]):
+            # The class body is read: griffe drops ClassVar from an annotation.
+            body = getattr(self.node_ast(c), "body", [])
+            for stmt in body:
+                if not isinstance(stmt, ast.AnnAssign) or not isinstance(stmt.target, ast.Name):
+                    continue
+                name = stmt.target.id
+                annotation = ast.unparse(stmt.annotation).strip("'\"")
+                if name.startswith("_") or name == "model_config" or re.match(r"(\w+\.)*ClassVar\b", annotation):
+                    continue
+                m = c.members.get(name)
+                if m is not None and not m.is_alias and m.is_attribute:
+                    fields[name] = m
+        return list(fields.values())
+
+    def model_default(self, attr: Any) -> str:
+        """The written default of a model field, "" for a required one."""
+        value = attr.value
+        if value is None:
+            return ""
+        if isinstance(value, griffe.ExprCall) and str(value.function).split(".")[-1] == "Field":
+            for arg in value.arguments:
+                if not isinstance(arg, griffe.ExprKeyword):
+                    return "" if str(arg) == "..." else str(arg)
+                if arg.name == "default_factory":
+                    return self.factory_text(arg.value)
+                if arg.name == "default":
+                    return "" if str(arg.value) == "..." else str(arg.value)
+            return ""
+        return str(value)
+
+    def forward_params(self, cls: Any, params: list[dict[str, Any]],
+                       entries: list[docstrings.Entry]) -> list[Any]:
+        """Add the documented parameters that **kwargs passes on to a parent's
+        constructor. Returns their expressions, for the type links."""
+        at = next((i for i, p in enumerate(params) if p["kind"] == "var-keyword"), None)
+        if at is None:
+            return []
+        wanted = {n.strip() for e in entries for n in e.name.split(",")}
+        have = {p["name"] for p in params}
+        exprs: list[Any] = []
+        for base in self.ancestors(cls):
+            fn = self.constructor_of(base)
+            if fn is None:
+                continue
+            for p in self.param_dicts(fn, True):
+                if p["name"] not in wanted - have or p["kind"] in ("var-positional", "var-keyword"):
+                    continue
+                params.insert(at, {**p, "kind": "keyword-only"})
+                at += 1
+                have.add(p["name"])
+                exprs += [x for q in fn.parameters if q.name == p["name"] for x in (q.annotation, q.default)]
+        return exprs
 
     @staticmethod
     def constructor_of(cls: Any) -> Any | None:
@@ -1400,13 +1507,20 @@ class Extractor:
         synthesized = node.synthesized
         class_doc = self.doc_of(cls, cls_node.key)
         defaults: dict[str, str] = {}
-        if init is cls:  # NamedTuple: parameters come from the fields
-            fields = self.namedtuple_fields(cls)
+        fields: list[Any] = []
+        forwarded: list[Any] = []
+        if init is cls:  # NamedTuple or pydantic model: parameters come from the fields
+            model = self.is_model(cls)
+            fields = self.model_fields(cls) if model else self.namedtuple_fields(cls)
             params = []
             for f in fields:
-                default = self.text(f.value) if f.value is not None else ""
+                if model:
+                    default = self.model_default(f)
+                else:
+                    default = self.text(f.value) if f.value is not None else ""
                 params.append({
-                    "name": f.name, "kind": "positional", "type": self.unwrap(f.annotation)[0] or self.text(f.annotation),
+                    "name": f.name, "kind": "keyword-only" if model else "positional",
+                    "type": self.unwrap(f.annotation)[0] or self.text(f.annotation),
                     "default": default, "optional": bool(default),
                 })
             fn_for_refs = None
@@ -1425,6 +1539,8 @@ class Extractor:
                             defaults[name] = d
             params = self.param_dicts(init, True, defaults)
         entries = own_doc.params + own_doc.other_params + class_doc.params + class_doc.other_params
+        if init is not cls:
+            forwarded = self.forward_params(cls, params, entries)
         recv = init.parameters[0].name if init is not cls and len(init.parameters) else "self"
         name, returns = "__init__", "None"
         if init is not cls and init.name == "__new__":
@@ -1449,9 +1565,11 @@ class Extractor:
                 self.collect_refs(p.annotation, refs)
                 self.collect_refs(p.default, refs)
         else:
-            for f in self.namedtuple_fields(cls):
+            for f in fields:
                 self.collect_refs(f.annotation, refs)
                 self.collect_refs(f.value, refs)
+        for expr in forwarded:
+            self.collect_refs(expr, refs)
         item["refs"] = list(refs.values())
         if synthesized:
             item["source"] = self.source(cls)

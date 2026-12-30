@@ -440,6 +440,133 @@ class Color(Enum):
 	}
 }
 
+// TestExtractInheritedConstructors checks the parameters a class docstring
+// documents when the class itself does not spell them out: they are those of
+// an inherited constructor, of the fields of a pydantic model, or of a parent
+// that *args and **kwargs forward to.
+func TestExtractInheritedConstructors(t *testing.T) {
+	dir := writePackage(t, map[string]string{
+		"heirs/__init__.py": `from typing import ClassVar, Generic, TypeVar
+
+from pydantic import BaseModel, Field
+
+T = TypeVar("T")
+
+
+class _Base(Generic[T]):
+    def __init__(self, size: int, unit: str = "px"):
+        pass
+
+
+class Child(_Base[int]):
+    """A child.
+
+    Parameters
+    ----------
+    size
+        The size of it.
+    """
+
+
+class Quiet(_Base[int]):
+    """A child that documents no parameter."""
+
+
+class _Model(BaseModel):
+    name: str
+
+
+class Spec(_Model):
+    """A model.
+
+    Parameters
+    ----------
+    name
+        The name of it.
+    count
+        How many.
+    """
+
+    count: int = 3
+    tags: list[str] = Field(default_factory=list)
+    limit: int = Field(..., gt=0)
+    kind: ClassVar[str] = "spec"
+    registry: ClassVar[dict]
+    model_config = {"frozen": True}
+    _cache: int = 0
+
+
+class Assign:
+    def __init__(self, threshold: float = 1.0):
+        pass
+
+
+class Solver(Assign):
+    """A solver.
+
+    Parameters
+    ----------
+    threshold
+        Cost limit.
+    missing
+        A parameter that no class takes.
+    """
+
+    def __init__(self, *args, backend: str = "a", **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class Outside(Exception):
+    """Its parent is not part of the package.
+
+    Parameters
+    ----------
+    code
+        A code.
+    """
+`,
+	})
+	f := extract(t, python.Options{Name: "heirs", Src: dir, Entry: "heirs", Root: dir})
+	items := byID(f)
+
+	child := mustItem(t, items, "heirs.Child.__init__")
+	if want := `def __init__(self, size: int, unit: str = 'px') -> None`; child.Signature != want {
+		t.Errorf("Child: signature %q, want %q", child.Signature, want)
+	}
+	if len(child.Params) != 2 || !strings.Contains(child.Params[0].Doc, "size of it") {
+		t.Errorf("Child: parameters %+v", child.Params)
+	}
+	if _, ok := items["heirs.Quiet.__init__"]; ok {
+		t.Error("Quiet documents no parameter, so it repeats no constructor")
+	}
+
+	spec := mustItem(t, items, "heirs.Spec.__init__")
+	if want := `def __init__(self, *, name: str, count: int = 3, tags: list[str] = <factory: list>, limit: int) -> None`; spec.Signature != want {
+		t.Errorf("Spec: signature %q, want %q", spec.Signature, want)
+	}
+	if len(spec.Params) != 4 || !strings.Contains(spec.Params[0].Doc, "name of it") || !strings.Contains(spec.Params[1].Doc, "How many") {
+		t.Errorf("Spec: parameters %+v", spec.Params)
+	}
+
+	solver := mustItem(t, items, "heirs.Solver.__init__")
+	if want := `def __init__(self, *args, backend: str = 'a', threshold: float = 1.0, **kwargs) -> None`; solver.Signature != want {
+		t.Errorf("Solver: signature %q, want %q", solver.Signature, want)
+	}
+	if got := paramNames(solver); strings.Join(got, ",") != "args,backend,threshold,kwargs" {
+		t.Errorf("Solver: parameters %v", got)
+	}
+
+	var warned []string
+	for _, d := range f.Diagnostics {
+		if strings.Contains(d.Message, "documents") {
+			warned = append(warned, d.Message)
+		}
+	}
+	if len(warned) != 2 {
+		t.Errorf("want warnings for Solver's missing parameter and for Outside, got %q", warned)
+	}
+}
+
 // TestDocstringStyleOption checks that a configured style replaces detection:
 // a NumPy docstring read as Google yields no structured parameters.
 func TestDocstringStyleOption(t *testing.T) {
