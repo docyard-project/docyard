@@ -10,8 +10,8 @@ func TestParseRustdocFormatVersion(t *testing.T) {
 		name, in string
 		want     []string
 	}{
-		{"older", `{"format_version": 35, "index": {}}`, []string{"format version 35", "reads format version 61"}},
-		{"newer", `{"format_version": 99, "index": {}}`, []string{"format version 99", "reads format version 61", "toolchain"}},
+		{"older", `{"format_version": 35, "index": {}}`, []string{"format version 35", "reads format version 61, 62"}},
+		{"newer", `{"format_version": 99, "index": {}}`, []string{"format version 99", "reads format version 61, 62", "toolchain"}},
 		{"missing", `{"index": {}}`, []string{"no format_version"}},
 		{"not json", `nope`, []string{"not rustdoc JSON"}},
 	} {

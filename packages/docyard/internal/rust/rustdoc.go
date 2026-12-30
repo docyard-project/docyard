@@ -11,7 +11,9 @@ import (
 // SupportedFormatVersions lists the rustdoc JSON format versions the
 // normalizer decodes. rustdoc JSON is unstable and each toolchain release
 // emits its own version, so the decoder is written against exactly these.
-var SupportedFormatVersions = []int{61}
+// Version 62 adds the ABI of foreign statics and types, which the normalizer
+// does not read, and gives a foreign static a null expression.
+var SupportedFormatVersions = []int{61, 62}
 
 // RustdocFile is the top-level structure of rustdoc JSON output.
 type RustdocFile struct {
@@ -95,18 +97,36 @@ type rdPathInfo struct {
 
 // rdItem is one entry of the rustdoc index.
 type rdItem struct {
-	ID          int                        `json:"id"`
-	CrateID     int                        `json:"crate_id"`
-	Name        string                     `json:"name"`
-	Span        *rdSpan                    `json:"span"`
-	Visibility  json.RawMessage            `json:"visibility"`
-	Docs        string                     `json:"docs"`
-	Links       map[string]int             `json:"links"`
-	Attrs       []json.RawMessage          `json:"attrs"`
-	Deprecation *rdDeprecation             `json:"deprecation"`
-	Inner       map[string]json.RawMessage `json:"inner"`
+	ID          int               `json:"id"`
+	CrateID     int               `json:"crate_id"`
+	Name        string            `json:"name"`
+	Span        *rdSpan           `json:"span"`
+	Visibility  json.RawMessage   `json:"visibility"`
+	Docs        string            `json:"docs"`
+	Links       map[string]int    `json:"links"`
+	Attrs       []json.RawMessage `json:"attrs"`
+	Deprecation *rdDeprecation    `json:"deprecation"`
+	Inner       rdInner           `json:"inner"`
 
 	kind string // the single key of Inner
+}
+
+// rdInner is an item's payload by its kind. A kind without a payload is a
+// plain string, such as the "extern_type" of format version 61.
+type rdInner map[string]json.RawMessage
+
+func (in *rdInner) UnmarshalJSON(b []byte) error {
+	var kind string
+	if json.Unmarshal(b, &kind) == nil {
+		*in = rdInner{kind: json.RawMessage("null")}
+		return nil
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	*in = m
+	return nil
 }
 
 type rdSpan struct {

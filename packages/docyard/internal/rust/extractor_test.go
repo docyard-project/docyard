@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func TestExtract(t *testing.T) {
 	if f.Root != "docyard_rust_fixture" || f.Name != "docyard-rust-fixture" {
 		t.Errorf("root %q, name %q", f.Root, f.Name)
 	}
-	if f.Generator.Tool != "rustdoc-json" || f.Generator.ToolVersion != "61" {
+	if f.Generator.Tool != "rustdoc-json" || !slices.Contains([]string{"61", "62"}, f.Generator.ToolVersion) {
 		t.Errorf("generator: %+v", f.Generator)
 	}
 	if err := schema.ValidateFile(*f); err != nil {

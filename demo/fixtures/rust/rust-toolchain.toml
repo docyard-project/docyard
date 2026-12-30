@@ -1,2 +1,4 @@
+# Pinned: rustdoc's JSON output changes between nightlies. CI installs the same
+# one (.github/workflows/ci.yml); move both dates together.
 [toolchain]
-channel = "nightly"
+channel = "nightly-2026-12-06"

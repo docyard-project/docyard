@@ -277,8 +277,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install griffe
-      # Pinned: rustdoc's JSON output changes between nightlies. Move the date
-      # when the extractor does.
+      # Pinned: rustdoc's JSON output changes between nightlies. The demo's
+      # demo/fixtures/rust/rust-toolchain.toml picks the toolchain its crate is
+      # read with; this installs the same one, so move both dates together.
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: nightly-2026-12-06

@@ -2,6 +2,7 @@ package rust
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -482,6 +483,47 @@ func TestReexportDiagnostics(t *testing.T) {
 	want := "info:src/lib.rs:3,warning:src/lib.rs:4,info:src/lib.rs:5"
 	if strings.Join(got, ",") != want {
 		t.Errorf("diagnostics %v, want %s", got, want)
+	}
+}
+
+// The items of an extern block, as each format version writes them: a foreign
+// type is no item of the reference, and must not keep the rest from being read.
+func TestForeignItems(t *testing.T) {
+	for version, inner := range map[int][2]string{
+		61: {`"extern_type"`, `"expr": ""`},
+		62: {`{"extern_type": {"extern_abi": {"C": {"unwind": false}}}}`,
+			`"expr": null, "extern_abi": {"C": {"unwind": false}}`},
+	} {
+		doc := fmt.Sprintf(`{
+		  "format_version": %d, "root": 0, "crate_version": "1.0.0",
+		  "index": {
+		    "0": {"id": 0, "crate_id": 0, "name": "c", "visibility": "public", "inner": {"module": {"is_crate": true, "items": [1, 2]}}},
+		    "1": {"id": 1, "crate_id": 0, "name": "Opaque", "visibility": "public", "inner": %s},
+		    "2": {"id": 2, "crate_id": 0, "name": "COUNT", "visibility": "public",
+		          "inner": {"static": {"type": {"primitive": "u64"}, "is_mutable": true, "is_unsafe": true, %s}}}
+		  },
+		  "paths": {}, "external_crates": {}
+		}`, version, inner[0], inner[1])
+		parsed, err := ParseRustdoc([]byte(doc))
+		if err != nil {
+			t.Errorf("format version %d: %v", version, err)
+			continue
+		}
+		res, err := Normalize(parsed, NormalizeOptions{})
+		if err != nil {
+			t.Errorf("format version %d: %v", version, err)
+			continue
+		}
+		if len(res.Items) != 2 || res.Items[1].ID != "c.COUNT" {
+			t.Errorf("format version %d: items %+v", version, res.Items)
+			continue
+		}
+		if got := res.Items[1].Signature; got != "pub unsafe static mut COUNT: u64" {
+			t.Errorf("format version %d: signature %q", version, got)
+		}
+		if got := res.Items[1].Value; got != "" {
+			t.Errorf("format version %d: value %q", version, got)
+		}
 	}
 }
 

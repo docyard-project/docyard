@@ -20,6 +20,9 @@ and uses its section as the GitHub release notes.
   are always colored.
   They were plain text when no page read before them used the long name,
   so the same site could come out differently from one build to the next.
+- The Rust reference reads format version 62 of the rustdoc JSON, which nightlies write since December 30, 2026,
+  as well as version 61.
+- A crate with a foreign type (`type` in an `extern` block) no longer fails to be read.
 
 ## 1.1.5
 
