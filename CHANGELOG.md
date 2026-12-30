@@ -8,6 +8,7 @@ and uses its section as the GitHub release notes.
 
 - reST tables in Python docstrings, simple and grid tables, render as tables.
   They showed as run-together text. A grid table with merged cells keeps its layout as preformatted text.
+- Tables in API descriptions no longer break names in the middle of a word.
 - A Python docstring that opens with an underlined title uses the title as its summary,
   also when the underline is shorter than the title but at least four characters long.
   The underline showed as text after it, for example on module pages and in lists of modules.

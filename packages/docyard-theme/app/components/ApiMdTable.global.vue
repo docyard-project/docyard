@@ -21,7 +21,13 @@
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
 }
+/* The table scrolls sideways, so a name in a cell stays whole: prose around
+ * it may break anywhere, which would shrink a column to a few letters. */
 .api-md-table table {
   margin: 0;
+}
+.api-md-table table,
+.api-md-table :deep(.api-link) {
+  overflow-wrap: normal;
 }
 </style>
