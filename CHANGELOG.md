@@ -8,6 +8,8 @@ and uses its section as the GitHub release notes.
 
 - Bold and italic text of more than one word in a Python docstring renders as such.
   Its opening asterisks showed as text, as did those of a bold label that ends in a colon.
+- Ctrl-C or a termination signal that arrives as an external program ends always ends Docyard by that signal.
+  Now and then it exited with the program's error instead.
 - Builds no longer warn about CSS variables that the social card could not resolve.
 - A hand-written `api` folder, which the API reference shares, is titled "API" in the navigation, not "Api".
 - A link written with a leading dot, such as ``:class:`.Queue` ``, shows the name without the dot, as Sphinx does.

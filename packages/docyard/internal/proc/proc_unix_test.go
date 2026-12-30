@@ -120,6 +120,23 @@ func TestInterruptToTheGroupEndsDocyardBySIGINT(t *testing.T) {
 	endedBy(t, docyard, syscall.SIGINT)
 }
 
+// A program stopped by Ctrl-C can end before docyard has looked at the same
+// signal. docyard still ends by it.
+func TestSignalAsTheProgramEndsStillEndsDocyard(t *testing.T) {
+	if signal.Ignored(syscall.SIGINT) {
+		t.Skip("SIGINT is ignored in this process and in the processes it starts")
+	}
+	// The order of the two is up to the scheduler, so try often.
+	for i := 0; i < 20 && !t.Failed(); i++ {
+		docyard := exec.Command(os.Args[0])
+		docyard.Env = append(os.Environ(), helperEnv+"=supervise", childEnv+"=interrupt-parent")
+		if err := docyard.Start(); err != nil {
+			t.Fatal(err)
+		}
+		endedBy(t, docyard, syscall.SIGINT)
+	}
+}
+
 // A supervisor that kills docyard's whole process group (`timeout -s KILL`,
 // `kill -9 -<pgid>`) kills the server with it: it stays in docyard's group.
 func TestKillOfTheGroupStopsTheServer(t *testing.T) {

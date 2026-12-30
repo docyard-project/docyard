@@ -82,6 +82,13 @@ func TestMain(m *testing.M) {
 		// A server that does not stop on SIGTERM.
 		signal.Ignore(syscall.SIGTERM)
 		listen()
+	case "interrupt-parent":
+		// A program that signals docyard and ends before docyard has
+		// looked at the signal.
+		if parent, err := os.FindProcess(os.Getppid()); err == nil {
+			_ = parent.Signal(os.Interrupt)
+		}
+		os.Exit(1)
 	case "listen":
 		listen()
 	}

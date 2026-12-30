@@ -25,6 +25,7 @@ var sup struct {
 	active  int // programs starting or running
 	running map[*os.Process]bool
 	signals chan os.Signal
+	relayed chan struct{} // closed once relay has acted on every signal
 	caught  syscall.Signal
 	kill    *time.Timer
 }
@@ -105,8 +106,9 @@ func begin() {
 	sup.active++
 	if sup.active == 1 && len(sup.watched) > 0 {
 		sup.signals = make(chan os.Signal, 1)
+		sup.relayed = make(chan struct{})
 		signal.Notify(sup.signals, sup.watched...)
-		go relay(sup.signals)
+		go relay(sup.signals, sup.relayed)
 	}
 }
 
@@ -129,10 +131,21 @@ func end(p *os.Process) {
 		sup.Unlock()
 		return
 	}
-	if sup.signals != nil {
-		signal.Stop(sup.signals)
-		close(sup.signals)
-		sup.signals = nil
+	signals, relayed := sup.signals, sup.relayed
+	sup.signals = nil
+	sup.Unlock()
+	if signals != nil {
+		// A program can end before relay has seen the signal that ended
+		// it, so wait for relay before reading what was caught.
+		signal.Stop(signals)
+		close(signals)
+		<-relayed
+	}
+	sup.Lock()
+	if sup.active > 0 {
+		// Another program started meanwhile; its end raises the signal.
+		sup.Unlock()
+		return
 	}
 	if sup.kill != nil {
 		sup.kill.Stop()
@@ -146,15 +159,11 @@ func end(p *os.Process) {
 }
 
 // relay acts on the signals docyard catches while programs run.
-func relay(signals chan os.Signal) {
+func relay(signals chan os.Signal, relayed chan struct{}) {
+	defer close(relayed)
 	for s := range signals {
 		sig := s.(syscall.Signal)
 		sup.Lock()
-		if sup.active == 0 {
-			// The last program ended as the signal came.
-			sup.Unlock()
-			raise(sig)
-		}
 		if sup.caught == 0 {
 			sup.caught = sig
 			sup.kill = time.AfterFunc(grace, killRunning)
