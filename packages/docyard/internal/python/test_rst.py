@@ -63,6 +63,34 @@ class Inline(unittest.TestCase):
         self.assertEqual(r.inline("*emphasis* and **strong**"), "*emphasis* and **strong**")
 
 
+class Emphasis(unittest.TestCase):
+    def test_emphasis_of_several_words_stays(self):
+        for text in (
+            "**Write:** High-speed",
+            "the **Ensemble Transform Filter**\n(ETKF)",
+            "- **Config nodes** that",
+            "*two words* here",
+        ):
+            self.assertEqual(r.inline(text), text)
+
+    def test_emphasis_around_a_construct_stays(self):
+        self.assertEqual(r.inline("**Use ``x`` now**"), "**Use `x` now**")
+
+    def test_starred_names_are_still_escaped(self):
+        self.assertEqual(r.inline("*args, **kwargs"), "\\*args, \\*\\*kwargs")
+        self.assertEqual(r.inline("**kwargs and **options"), "\\*\\*kwargs and \\*\\*options")
+
+
+class LeadingDots(unittest.TestCase):
+    def test_role_target_loses_its_leading_dot(self):
+        self.assertEqual(r.inline(":class:`.JobQueue`"), "`JobQueue`")
+        self.assertEqual(r.inline(":meth:`.queue.enqueue`"), "`queue.enqueue()`")
+
+    def test_interpreted_text_keeps_its_dot(self):
+        # Single backticks often hold a file suffix or name, as in Markdown.
+        self.assertEqual(r.inline("a `.env` file", resolve), "a `.env` file")
+
+
 class Blocks(unittest.TestCase):
     def test_paragraphs_and_lists(self):
         text = "One.\n\n- a\n- b\n  more\n\n1. x\n2. y"

@@ -4,6 +4,12 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.10
+
+- Bold and italic text of more than one word in a Python docstring renders as such.
+  Its opening asterisks showed as text, as did those of a bold label that ends in a colon.
+- A link written with a leading dot, such as ``:class:`.Queue` ``, shows the name without the dot, as Sphinx does.
+
 ## 1.1.9
 
 - The Python reference keeps the parameters a class docstring documents when the class does not spell them out:

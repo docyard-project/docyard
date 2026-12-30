@@ -67,13 +67,23 @@ def code_span(text: str) -> str:
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
-_STAR_NAME = re.compile(r"(?<![\w*\\])(\*{1,2})([A-Za-z_]\w*)(?![\w*])")
+# Emphasis that closes within its paragraph, else a starred parameter name.
+_STARRED = re.compile(
+    r"(?<![\w*\\])(?P<mark>\*{1,2})(?=[^\s*])(?P<inner>(?:(?!\n[ \t]*\n).)+?)(?<=[^\s*])(?P=mark)(?![\w*])"
+    r"|(?<![\w*\\])(?P<stars>\*{1,2})(?P<name>[A-Za-z_]\w*)(?![\w*])",
+    re.S,
+)
 _DUNDER = re.compile(r"(?<![\w\\])__([A-Za-z0-9]\w*?)__(?!\w)")
 
 
 def _plain(text: str) -> str:
     """Escape the plain text between inline constructs for Markdown."""
-    text = _STAR_NAME.sub(lambda m: "\\" + "\\".join(m.group(1)) + m.group(2), text)
+    def starred(m: re.Match[str]) -> str:
+        if m.group("mark") is not None:
+            return m.group("mark") + _plain(m.group("inner")) + m.group("mark")
+        return "\\" + "\\".join(m.group("stars")) + m.group("name")
+
+    text = _STARRED.sub(starred, text)
     return _DUNDER.sub(lambda m: f"\\_\\_{m.group(1)}\\_\\_", text)
 
 
@@ -111,14 +121,16 @@ def _display_of(target: str, titled: str | None, role: str) -> tuple[str, str]:
 
 def inline(text: str, resolve: Resolver | None = None) -> str:
     """Convert the inline markup of text to Markdown."""
-    out: list[str] = []
-    pos = 0
-    for m in _INLINE.finditer(text):
-        out.append(_plain(text[pos : m.start()]))
-        out.append(_span(m, resolve))
-        pos = m.end()
-    out.append(_plain(text[pos:]))
-    return "".join(out)
+    # The constructs are set aside while the text is escaped as a whole, so
+    # that emphasis around one of them is still seen as emphasis.
+    spans: list[str] = []
+
+    def aside(m: re.Match[str]) -> str:
+        spans.append(_span(m, resolve))
+        return f"\x00{len(spans) - 1}\x00"
+
+    plain = _plain(_INLINE.sub(aside, text))
+    return re.sub("\x00(\\d+)\x00", lambda m: spans[int(m.group(1))], plain)
 
 
 def _span(m: re.Match[str], resolve: Resolver | None) -> str:
@@ -135,6 +147,9 @@ def _span(m: re.Match[str], resolve: Resolver | None) -> str:
         titled, target = _split_title(body)
         if role in LINK_ROLES:
             name, display = _display_of(target, titled, role)
+            if titled is None:
+                # A leading dot says where to look; it is not part of the name.
+                display = display.lstrip(".")
             found = None
             if resolve and not target.startswith("!"):
                 found = resolve(name, "role")
