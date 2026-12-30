@@ -54,11 +54,14 @@ export function splitFences(markdown: string): FenceSegment[] {
  * Languages we render using a close relative's Shiki grammar because Shiki
  * ships none of their own. CUDA is C++ with extra keywords, so `cuda`/`cu`
  * fences are highlighted as C++ — far better than the plain-text fallback an
- * unknown language would get. Keyed by lowercased fence-info language token.
+ * unknown language would get. `c++` is a name of the C++ grammar with no
+ * module of its own to list (see nitro/highlightLangs.ts). Keyed by lowercased
+ * fence-info language token.
  */
 export const FENCE_LANG_ALIASES: Record<string, string> = {
   cuda: "cpp",
   cu: "cpp",
+  "c++": "cpp",
 };
 
 /** Opening fence with a leading language token: indent, ticks, gap, language. */

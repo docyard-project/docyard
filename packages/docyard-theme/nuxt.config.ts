@@ -15,6 +15,7 @@ import {
   type RenderMode,
   type RenderTarget,
 } from "./nitro/resolve";
+import { highlightLangs } from "./nitro/highlightLangs";
 import { sitemapOptions } from "./nitro/sitemap";
 
 const { resolve } = createResolver(import.meta.url);
@@ -285,6 +286,8 @@ export default defineNuxtConfig({
       resolve("./modules/page-aliases"),
       { aliases: resolvePageAliases(renderMode, renderTarget) ?? false },
     ],
+    // Renders each page once on a site below a base path.
+    resolve("./modules/prerender-once"),
     // Prerenders every content page, linked or not, where no server can
     // render one on request: a static build, and a hybrid one on Cloudflare
     // without D1 (see resolveContentPrerender).
@@ -320,46 +323,7 @@ export default defineNuxtConfig({
       markdown: {
         highlight: {
           theme: syntaxHighlightTheme,
-          // Grammars Shiki loads for fenced code blocks. A fence whose
-          // language is absent here renders as plain, uncolored text. Each
-          // entry must be a real `@shikijs/langs/<name>` grammar; an unknown
-          // name fails the build. `cuda`/`cu` have no Shiki grammar, so they
-          // are aliased to `cpp` at parse time (see modules/qmd.ts).
-          langs: [
-            // Systems / ML — the primary audience documents these
-            "python",
-            "cpp",
-            "c",
-            "rust",
-            "go",
-            // Shell / ops
-            "bash",
-            "shell",
-            "powershell",
-            "dockerfile",
-            "make",
-            // Config / data
-            "toml",
-            "yaml",
-            "json",
-            "jsonc",
-            "json5",
-            "ini",
-            "sql",
-            "diff",
-            "nix",
-            // Web / authoring
-            "ts",
-            "tsx",
-            "jsx",
-            "javascript",
-            "http",
-            "vue",
-            "html",
-            "css",
-            "markdown",
-            "r",
-          ],
+          langs: [...highlightLangs],
         },
         toc: { depth: 3, searchDepth: 3 },
         remarkPlugins: {

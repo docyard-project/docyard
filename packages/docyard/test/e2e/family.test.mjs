@@ -417,3 +417,22 @@ describe("buildFamily", () => {
     }
   });
 });
+
+describe("renderedTwice", () => {
+  const line = (route) => `[nitro]   ├─ ${route} (12ms)`;
+  const log = (...routes) => routes.map(line).join("\n");
+
+  it("names the pages listed with and without the base path", () => {
+    const text = log("/", "/guide", "/one/", "/one/guide", "/one/other");
+    assert.deepEqual(family.renderedTwice(text, "/one/"), ["/", "/guide"]);
+  });
+
+  it("takes each page once, and files, as fine", () => {
+    const text = log("/", "/guide", "/guide.md", "/one/guide.md");
+    assert.deepEqual(family.renderedTwice(text, "/one/"), []);
+  });
+
+  it("tells a log without pages from one without repeats", () => {
+    assert.equal(family.renderedTwice("built", "/one/"), null);
+  });
+});

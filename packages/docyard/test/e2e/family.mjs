@@ -214,13 +214,34 @@ function writeAndBuild(dir, port, log) {
   log("family: building the root");
   docyard("build", root);
   log("family: building the member");
-  docyard("build", member);
+  const built = docyard("build", member);
   return {
     dir,
     origin,
     root: { dir: root, dist: join(root, "dist") },
-    member: { dir: member, dist: join(member, "dist") },
+    member: {
+      dir: member,
+      dist: join(member, "dist"),
+      log: `${built.stdout}${built.stderr}`,
+    },
   };
+}
+
+// The pages the build log lists both at their route and at their route with
+// the base path before it, so rendered twice; null when the log lists no
+// page. Files (.md, .json) are not pages.
+export function renderedTwice(log, base) {
+  const routes = new Set(
+    [...log.matchAll(/├─ (\/[^\s?]*) \(\d+ms\)/g)]
+      .map((m) => m[1])
+      .filter((route) => !/\.[a-z0-9]+$/.test(route)),
+  );
+  if (routes.size === 0) return null;
+  return [...routes].filter(
+    (route) =>
+      !route.startsWith(base) &&
+      routes.has(route === "/" ? base : `${base}${route.slice(1)}`),
+  );
 }
 
 // The text between the first match of start and the next match of end
@@ -319,6 +340,13 @@ export function checkFamily({ origin, root, member }) {
       fail(`root sitemap_pages.xml lists ${loc}, a member's page`);
     }
   }
+
+  // The member's pages link to each other below its base path; the build
+  // renders each page once all the same.
+  const twice = renderedTwice(member.log, "/one/");
+  if (twice === null) fail("the member's build log lists no page");
+  else if (twice.length)
+    fail(`the member's build renders pages twice: ${twice.join(", ")}`);
 
   // The member's sitemap lists its own pages, below its address.
   const memberLocs = locs(read(member.dist, "sitemap.xml"));

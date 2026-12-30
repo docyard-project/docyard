@@ -4,6 +4,23 @@ Notes for the next release go under its `## X.Y.Z` heading at the top.
 The release workflow refuses to publish a version without that heading
 and uses its section as the GitHub release notes.
 
+## 1.1.6
+
+- A site published below a path, such as a GitHub project site,
+  no longer renders each of its pages twice, which about halves the time a large site takes.
+  The build rendered every page
+  once from its list of pages, and once more for the links to them,
+  which carry the path.
+- In the sidebar of an API whose modules head sections of their own,
+  only the current module is listed open;
+  the others are groups that open on a click.
+  Every page of the API used to carry the entries of every module,
+  which made up most of a page's size and of the time to render it in an API with dozens of modules.
+- Code blocks marked with the short name of a language, such as `sh`, `py`, `js`, or `yml`,
+  are always colored.
+  They were plain text when no page read before them used the long name,
+  so the same site could come out differently from one build to the next.
+
 ## 1.1.5
 
 - The `sitemap.xml` of a family root is the family's sitemap index,

@@ -47,6 +47,10 @@ describe("aliasFenceLanguages", () => {
     expect(aliasFenceLanguages("```cu\nk();\n```")).toBe("```cpp\nk();\n```");
   });
 
+  it("rewrites c++ to cpp", () => {
+    expect(aliasFenceLanguages("```c++\nf();\n```")).toBe("```cpp\nf();\n```");
+  });
+
   it("is case-insensitive on the language token", () => {
     expect(aliasFenceLanguages("```CUDA\nx\n```")).toBe("```cpp\nx\n```");
   });
