@@ -239,6 +239,13 @@ describe("mergeApiNav", () => {
       "/api/a",
     ]);
   });
+  it("writes the title derived from the folder's name as API", () => {
+    const titled = (title: string) =>
+      mergeApiNav<NavLike>([{ title, path: "/api", children: [] }], api)[0]
+        ?.title;
+    expect(titled("Api")).toBe("API");
+    expect(titled("Reference")).toBe("Reference");
+  });
   it("appends them without one, and changes nothing without APIs", () => {
     const nav: NavLike[] = [{ title: "Docs", path: "/docs" }];
     expect(mergeApiNav(nav, api)).toHaveLength(2);

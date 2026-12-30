@@ -8,6 +8,7 @@ and uses its section as the GitHub release notes.
 
 - Bold and italic text of more than one word in a Python docstring renders as such.
   Its opening asterisks showed as text, as did those of a bold label that ends in a colon.
+- A hand-written `api` folder, which the API reference shares, is titled "API" in the navigation, not "Api".
 - A link written with a leading dot, such as ``:class:`.Queue` ``, shows the name without the dot, as Sphinx does.
 
 ## 1.1.9

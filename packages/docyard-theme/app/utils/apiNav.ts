@@ -197,11 +197,9 @@ export function markApiAncestors(
  * overview linking to the reference; `/<site>/api` in a past site version),
  * or append them as sections when there is none.
  */
-export function mergeApiNav<T extends { path?: string; children?: T[] }>(
-  nav: T[],
-  apiNodes: ApiNavNode[],
-  apiPath = "/api",
-): T[] {
+export function mergeApiNav<
+  T extends { title?: string; path?: string; children?: T[] },
+>(nav: T[], apiNodes: ApiNavNode[], apiPath = "/api"): T[] {
   if (!apiNodes.length) return nav;
   const parent = nav.find((item) => item.path === apiPath);
   if (!parent) return [...nav, ...(apiNodes as unknown as T[])];
@@ -209,6 +207,8 @@ export function mergeApiNav<T extends { path?: string; children?: T[] }>(
     item === parent
       ? {
           ...item,
+          // A folder of hand-written pages takes its title from its name.
+          ...(item.title === "Api" ? { title: "API" } : {}),
           children: [...(item.children ?? []), ...(apiNodes as unknown as T[])],
         }
       : item,
