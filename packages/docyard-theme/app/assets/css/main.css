@@ -981,8 +981,10 @@ body {
     --dy-prose-measure: 46rem;
   }
 }
+/* The fallback is for the social card renderer, which reads this rule
+ * without the .docs-prose that defines the variable. */
 .docs-prose :where(p, ul, ol, blockquote, .docyard-callout, .ct, .steps) {
-  max-width: min(100%, var(--dy-prose-measure));
+  max-width: min(100%, var(--dy-prose-measure, 36rem));
 }
 .docs-prose
   :where(

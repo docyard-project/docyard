@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// The card renderer cannot resolve the variable behind Tailwind's border
+// utilities, so the borders are written out.
 defineProps<{
   title: string;
   description?: string;
@@ -48,7 +50,8 @@ defineProps<{
       <!-- Eyebrow/Section metadata tag -->
       <div
         v-if="section"
-        class="px-3 py-1 bg-[#1f1f23] rounded border border-[#27272a] flex items-center justify-center"
+        class="px-3 py-1 bg-[#1f1f23] rounded flex items-center justify-center"
+        style="border: 1px solid #27272a"
       >
         <span
           class="text-xs font-mono uppercase tracking-widest text-[#a1a1aa]"
@@ -74,7 +77,8 @@ defineProps<{
 
     <!-- Bottom Row: Repo URL and Docyard signature -->
     <div
-      class="flex items-center justify-between w-full border-t border-[#1f1f23] pt-6"
+      class="flex items-center justify-between w-full pt-6"
+      style="border-top: 1px solid #1f1f23"
     >
       <div v-if="repoUrl" class="flex items-center gap-2">
         <span class="text-sm font-mono text-[#a1a1aa]">{{ repoUrl }}</span>
